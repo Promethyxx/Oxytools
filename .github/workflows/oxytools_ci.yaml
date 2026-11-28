@@ -1,4 +1,4 @@
-name: Rust CI/CD
+name: Oxytools CI
 
 on:
   workflow_dispatch:
