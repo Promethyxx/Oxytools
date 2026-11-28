@@ -1,4 +1,4 @@
-name: Oxytools CI
+name: Oxytools CI/CD
 
 on:
   workflow_dispatch:
@@ -6,13 +6,16 @@ on:
 permissions:
   contents: write
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
     name: Tests
 
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v7
 
     - name: Install Rust
       uses: dtolnay/rust-toolchain@stable
@@ -66,7 +69,7 @@ jobs:
     name: Build ${{ matrix.label }}
 
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v7
 
     - name: Install Rust
       uses: dtolnay/rust-toolchain@stable
@@ -192,7 +195,7 @@ jobs:
         done
 
     - name: Upload artifacts
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: binaries-${{ matrix.label }}
         path: |
@@ -207,7 +210,7 @@ jobs:
       contents: write
 
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v7
 
     - name: Get version
       id: version
@@ -217,7 +220,7 @@ jobs:
         echo "Version: $VERSION"
 
     - name: Download all artifacts
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         merge-multiple: true
 
@@ -225,10 +228,10 @@ jobs:
       run: ls -lh Oxytools_*
 
     - name: Deploy to GitHub Release
-      uses: softprops/action-gh-release@v2
+      uses: softprops/action-gh-release@v3
       with:
-        tag_name: v${{ steps.version.outputs.version }}
-        name: Oxytools v${{ steps.version.outputs.version }}
+        tag_name: ${{ steps.version.outputs.version }}
+        name: Oxytools ${{ steps.version.outputs.version }}
         body: |
           ## Platforms
           || Oxytools_full | Oxytools_Office |
