@@ -87,8 +87,6 @@ This project is licensed under the GNU General Public License v3.0 — see Licen
   - Tag management, complete custom field, add field
 - fix:
   - pdf merge
-- docs:
-  - Add CHANGELOG.md
 ## 🟡 NEXT
 - WinGet release
 ## 🔵 LATER
