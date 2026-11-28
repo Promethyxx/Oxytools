@@ -56,7 +56,7 @@ fn main() -> eframe::Result {
         options.viewport.icon = Some(std::sync::Arc::new(egui::IconData { rgba: icon_rgba.into_raw(), width, height }));
     }
     let result = eframe::run_native(
-        &format!("{} {}", APP_NAME, VERSION),
+        APP_NAME,
         options,
         Box::new(|cc| {
             let mut app = OxytoolsApp::default();
