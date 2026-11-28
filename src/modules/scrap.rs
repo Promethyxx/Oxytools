@@ -1,4 +1,4 @@
-use chrono::Local;
+use jiff::Zoned;
 use regex::Regex;
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
@@ -193,7 +193,7 @@ pub fn detect_series(paths: &[PathBuf]) -> Option<(String, BTreeSet<u32>)> {
 
 pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, fetch_fanart: bool, fetch_clearlogo: bool) {
     let _ = dotenvy::dotenv();
-    let now = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    let now = Zoned::now().strftime("%Y-%m-%d %H:%M:%S").to_string();
     let year = data.release_date.split('-').next().unwrap_or("").to_string();
     let tag = if data.is_series { "tvshow" } else { "movie" };
     let filename = input_path.file_name().unwrap_or_default().to_string_lossy();
@@ -432,7 +432,7 @@ pub fn save_series_metadata(
     fetch_fanart: bool,
     fetch_clearlogo: bool,
 ) {
-    let now = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    let now = Zoned::now().strftime("%Y-%m-%d %H:%M:%S").to_string();
     let year = data.release_date.split('-').next().unwrap_or("").to_string();
     let base_name = series_name.to_string();
     let tmdb_rating = (data.vote_average * 10.0).round() / 10.0;
