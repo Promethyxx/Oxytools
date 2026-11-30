@@ -274,7 +274,7 @@ pub fn backup_zip(source: &Path, dest_dir: &Path, exclusions: &[&str]) -> Result
         fs::create_dir_all(dest_dir).map_err(|e| format!("Impossible de créer {} : {}", dest_dir.display(), e))?;
     }
 
-    let today = jiff::Zoned::now().strftime("%Y%m%d").to_string();
+    let today = jiff::ZonedDateTime::now().strftime("%Y%m%d").to_string();
     let zip_path = dest_dir.join(format!("Backup_{}.zip", today));
     let zip_str = zip_path.to_string_lossy().to_string();
 

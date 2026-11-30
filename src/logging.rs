@@ -12,7 +12,7 @@ fn log_path() -> std::path::PathBuf {
 }
 
 pub fn log_entry(level: &str, message: &str) {
-    let timestamp = jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S");
+    let timestamp = jiff::ZonedDateTime::now().strftime("%Y-%m-%d %H:%M:%S");
     let thread = std::thread::current();
     let thread_name = thread.name().unwrap_or("worker");
     let log_line = format!("[{}] [{}] [{}] {}\n", timestamp, level, thread_name, message);
