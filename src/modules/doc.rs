@@ -58,13 +58,13 @@ pub fn detecter_format_sortie(output: &Path) -> Option<FormatSortie> {
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  LECTEURS DE FORMATS (Rust pur)
+//  FORMAT READERS (pure Rust)
 // ════════════════════════════════════════════════════════════════════════
 
-/// Lit un fichier texte brut
+/// Reads a plain text file
 fn lire_texte(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path)
-        .map_err(|e| format!("Erreur lecture {:?} : {}", path, e))
+        .map_err(|e| format!("Read error {:?}: {}", path, e))
 }
 
 /// Markdown → HTML via pulldown-cmark
@@ -85,7 +85,7 @@ fn html_vers_md(html: &str) -> String {
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  MARKDOWN STRUCTURÉ — pour préserver gras/italique/titres vers DOCX/ODT/RTF
+//  STRUCTURED MARKDOWN — to keep bold/italic/headings when going to DOCX/ODT/RTF
 // ════════════════════════════════════════════════════════════════════════
 
 #[derive(Debug, Clone)]
@@ -102,8 +102,8 @@ enum Block {
     Paragraph(Vec<Inline>),
 }
 
-/// Parse le Markdown en une liste de blocs avec mise en forme (titres, gras, italique)
-/// au lieu de tout aplatir en texte brut.
+/// Parses Markdown into a list of formatted blocks (headings, bold, italic)
+/// instead of flattening everything to plain text.
 fn md_vers_blocs(texte: &str) -> Vec<Block> {
     use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
@@ -170,7 +170,7 @@ fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-/// Blocs structurés → paragraphes DOCX (XML interne, à insérer dans <w:body>)
+/// Structured blocks → DOCX paragraphs (inner XML, to insert in <w:body>)
 fn blocs_vers_docx_xml(blocks: &[Block]) -> String {
     let mut xml = String::new();
     for block in blocks {
@@ -213,7 +213,7 @@ fn docx_run(inline: &Inline, force_bold: bool, taille: &str) -> String {
     format!("<w:r>{}<w:t xml:space=\"preserve\">{}</w:t></w:r>", rpr, xml_escape(texte))
 }
 
-/// Blocs structurés → paragraphes ODT (XML interne, à insérer dans <office:text>)
+/// Structured blocks → ODT paragraphs (inner XML, to insert in <office:text>)
 fn blocs_vers_odt_xml(blocks: &[Block]) -> String {
     let mut xml = String::new();
     for block in blocks {
@@ -253,7 +253,7 @@ fn odt_span(inline: &Inline, force_bold: bool) -> String {
     }
 }
 
-/// Blocs structurés → RTF
+/// Structured blocks → RTF
 fn blocs_vers_rtf(blocks: &[Block]) -> String {
     let mut rtf = String::new();
     for block in blocks {
@@ -314,7 +314,7 @@ fn rtf_run(inline: &Inline, force_bold: bool) -> String {
     out
 }
 
-/// HTML → texte brut (strip des tags)
+/// HTML → plain text (strips tags)
 fn html_vers_texte(html: &str) -> String {
     let mut result = String::new();
     let mut in_tag = false;
@@ -332,14 +332,14 @@ fn html_vers_texte(html: &str) -> String {
                 result.push(ch);
             }
             _ => {
-                // à l'intérieur d'un tag, on détecte les balises block pour ajouter des newlines
+                // inside a tag, detect block tags to add newlines
                 if !last_was_block && (ch == 'p' || ch == 'd' || ch == 'h' || ch == 'l' || ch == 'b') {
-                    // heuristique simple, pas parfait
+                    // simple heuristic, not perfect
                 }
             }
         }
     }
-    // Décoder les entités HTML courantes
+    // Decode common HTML entities
     result.replace("&amp;", "&")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
@@ -348,7 +348,7 @@ fn html_vers_texte(html: &str) -> String {
         .replace("&nbsp;", " ")
 }
 
-/// Texte brut → HTML (wrap dans pre/p)
+/// Plain text → HTML (wrap in pre/p)
 fn texte_vers_html(texte: &str) -> String {
     let escaped = texte
         .replace('&', "&amp;")
@@ -360,52 +360,52 @@ fn texte_vers_html(texte: &str) -> String {
     format!("<!DOCTYPE html>\n<html><body>\n{}\n</body></html>", paragraphs.join("\n"))
 }
 
-/// Extraire le texte d'un fichier DOCX (zip contenant word/document.xml)
+/// Extracts the text of a DOCX file (zip containing word/document.xml)
 fn lire_docx_texte(path: &Path) -> Result<String, String> {
     let file = std::fs::File::open(path)
-        .map_err(|e| format!("Erreur ouverture DOCX : {}", e))?;
+        .map_err(|e| format!("DOCX open error: {}", e))?;
     let mut archive = zip::ZipArchive::new(file)
-        .map_err(|e| format!("Erreur lecture ZIP DOCX : {}", e))?;
+        .map_err(|e| format!("DOCX ZIP read error: {}", e))?;
 
     let mut xml_content = String::new();
     {
         let mut doc_file = archive.by_name("word/document.xml")
-            .map_err(|e| format!("word/document.xml introuvable : {}", e))?;
+            .map_err(|e| format!("word/document.xml not found: {}", e))?;
         doc_file.read_to_string(&mut xml_content)
-            .map_err(|e| format!("Erreur lecture XML : {}", e))?;
+            .map_err(|e| format!("XML read error: {}", e))?;
     }
 
     extraire_texte_xml(&xml_content, &["w:t"])
 }
 
-/// Extraire le texte d'un fichier ODT (zip contenant content.xml)
+/// Extracts the text of an ODT file (zip containing content.xml)
 fn lire_odt_texte(path: &Path) -> Result<String, String> {
     let file = std::fs::File::open(path)
-        .map_err(|e| format!("Erreur ouverture ODT : {}", e))?;
+        .map_err(|e| format!("ODT open error: {}", e))?;
     let mut archive = zip::ZipArchive::new(file)
-        .map_err(|e| format!("Erreur lecture ZIP ODT : {}", e))?;
+        .map_err(|e| format!("ODT ZIP read error: {}", e))?;
 
     let mut xml_content = String::new();
     {
         let mut content_file = archive.by_name("content.xml")
-            .map_err(|e| format!("content.xml introuvable : {}", e))?;
+            .map_err(|e| format!("content.xml not found: {}", e))?;
         content_file.read_to_string(&mut xml_content)
-            .map_err(|e| format!("Erreur lecture XML : {}", e))?;
+            .map_err(|e| format!("XML read error: {}", e))?;
     }
 
     extraire_texte_xml(&xml_content, &["text:p", "text:h", "text:span"])
 }
 
-/// Extraire le texte d'un fichier PDF via lopdf
+/// Extracts the text of a PDF file via lopdf
 fn lire_pdf_texte(path: &Path) -> Result<String, String> {
     let doc = Document::load(path)
-        .map_err(|e| format!("Erreur chargement PDF : {}", e))?;
+        .map_err(|e| format!("PDF load error: {}", e))?;
     let pages: Vec<u32> = doc.get_pages().keys().copied().collect();
     doc.extract_text(&pages)
-        .map_err(|e| format!("Erreur extraction texte PDF : {}", e))
+        .map_err(|e| format!("PDF text extraction error: {}", e))
 }
 
-/// Extraire le texte d'un XML en cherchant les balises spécifiées
+/// Extracts text from XML by looking for the given tags
 fn extraire_texte_xml(xml: &str, balises_texte: &[&str]) -> Result<String, String> {
     use quick_xml::events::Event;
     use quick_xml::reader::Reader;
@@ -418,13 +418,13 @@ fn extraire_texte_xml(xml: &str, balises_texte: &[&str]) -> Result<String, Strin
     loop {
         match reader.read_event() {
             Ok(Event::Start(ref e)) => {
-                // quick-xml 0.42+ : QName est maintenant backé par &str,
-                // plus besoin de passer par des bytes/from_utf8.
+                // quick-xml 0.42+: QName is now backed by &str,
+                // no more need to go through bytes/from_utf8.
                 let nom = e.name().into_inner();
                 if balises_texte.contains(&nom) {
                     dans_balise_texte = true;
                 }
-                // Détecter les paragraphes pour ajouter des sauts de ligne
+                // Detect paragraphs to add line breaks
                 if nom == "w:p" || nom == "text:p" || nom == "text:h" {
                     profondeur_para += 1;
                     if !texte.is_empty() && !texte.ends_with('\n') {
@@ -446,8 +446,8 @@ fn extraire_texte_xml(xml: &str, balises_texte: &[&str]) -> Result<String, Strin
             }
             Ok(Event::Text(e)) => {
                 if dans_balise_texte || profondeur_para > 0 {
-                    // BytesText est maintenant backé par &str (contenu encore échappé) ;
-                    // on résout les entités XML (&amp; etc.) via unescape().
+                    // BytesText is now backed by &str (content still escaped);
+                    // XML entities (&amp; etc.) are resolved via unescape().
                     let brut = e.into_inner();
                     let t = match quick_xml::escape::unescape(&brut) {
                         Ok(u) => u,
@@ -457,7 +457,7 @@ fn extraire_texte_xml(xml: &str, balises_texte: &[&str]) -> Result<String, Strin
                 }
             }
             Ok(Event::Eof) => break,
-            Err(e) => return Err(format!("Erreur parsing XML : {}", e)),
+            Err(e) => return Err(format!("XML parsing error: {}", e)),
             _ => {}
         }
     }
@@ -466,10 +466,10 @@ fn extraire_texte_xml(xml: &str, balises_texte: &[&str]) -> Result<String, Strin
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  GÉNÉRATEUR PDF (lopdf pur — polices builtin)
+//  PDF GENERATOR (pure lopdf — builtin fonts)
 // ════════════════════════════════════════════════════════════════════════
 
-/// Génère un PDF à partir de texte brut, avec retour à la ligne et pagination
+/// Generates a PDF from plain text, with line wrapping and pagination
 fn texte_vers_pdf(texte: &str, output: &Path) -> Result<(), String> {
     let mut doc = Document::with_version("1.5");
 
@@ -487,7 +487,7 @@ fn texte_vers_pdf(texte: &str, output: &Path) -> Result<(), String> {
         "Encoding" => "WinAnsiEncoding",
     });
 
-    // A4 dimensions en points
+    // A4 dimensions in points
     let page_w = 595.0_f64;
     let page_h = 842.0_f64;
     let marge_gauche = 50.0_f64;
@@ -497,7 +497,7 @@ fn texte_vers_pdf(texte: &str, output: &Path) -> Result<(), String> {
     let taille_police = 11.0_f64;
     let interligne = taille_police * 1.4;
     let largeur_utile = page_w - marge_gauche - marge_droite;
-    // Approximation : ~0.5 * taille_police par caractère en Helvetica
+    // Approximation: ~0.5 * font_size per character in Helvetica
     let chars_par_ligne = (largeur_utile / (taille_police * 0.5)) as usize;
 
     let lignes = decouper_texte(texte, chars_par_ligne);
@@ -508,9 +508,9 @@ fn texte_vers_pdf(texte: &str, output: &Path) -> Result<(), String> {
         .collect();
 
     if pages_contenu.is_empty() {
-        // Document vide : une page blanche
+        // Empty document: one blank page
         let content = Content { operations: vec![] };
-        let content_bytes = content.encode().map_err(|e| format!("Erreur encodage : {}", e))?;
+        let content_bytes = content.encode().map_err(|e| format!("Encoding error: {}", e))?;
         let stream_id = doc.add_object(Stream::new(dictionary! {}, content_bytes));
         let resources = dictionary! {
             "Font" => dictionary! {
@@ -549,7 +549,7 @@ fn texte_vers_pdf(texte: &str, output: &Path) -> Result<(), String> {
         ];
 
         for ligne in page_lignes {
-            // Encoder en WinAnsi (remplacer les caractères non supportés)
+            // Encode to WinAnsi (replace unsupported characters)
             let encoded = encoder_winansi(ligne);
             ops.push(Operation::new("Tj", vec![Object::string_literal(encoded)]));
             ops.push(Operation::new("T*", vec![]));
@@ -558,7 +558,7 @@ fn texte_vers_pdf(texte: &str, output: &Path) -> Result<(), String> {
         ops.push(Operation::new("ET", vec![]));
 
         let content = Content { operations: ops };
-        let content_bytes = content.encode().map_err(|e| format!("Erreur encodage : {}", e))?;
+        let content_bytes = content.encode().map_err(|e| format!("Encoding error: {}", e))?;
         let stream_id = doc.add_object(Stream::new(dictionary! {}, content_bytes));
 
         let resources = dictionary! {
@@ -599,7 +599,7 @@ fn texte_vers_pdf(texte: &str, output: &Path) -> Result<(), String> {
     sauvegarder(&mut doc, output)
 }
 
-/// Découpe le texte en lignes en respectant une largeur max en caractères
+/// Splits text into lines respecting a max width in characters
 fn decouper_texte(texte: &str, max_chars: usize) -> Vec<String> {
     let mut lignes = Vec::new();
     for ligne_brute in texte.lines() {
@@ -613,7 +613,7 @@ fn decouper_texte(texte: &str, max_chars: usize) -> Vec<String> {
                 lignes.push(restant.to_string());
                 break;
             }
-            // Chercher le dernier espace avant la limite
+            // Look for the last space before the limit
             let point_coupe = restant[..max_chars]
                 .rfind(' ')
                 .unwrap_or(max_chars);
@@ -624,14 +624,14 @@ fn decouper_texte(texte: &str, max_chars: usize) -> Vec<String> {
     lignes
 }
 
-/// Encode une chaîne pour WinAnsi (PDF Type1 builtin)
-/// Remplace les caractères UTF-8 non supportés par '?'
+/// Encodes a string for WinAnsi (PDF Type1 builtin)
+/// Replaces unsupported UTF-8 characters with '?'
 fn encoder_winansi(texte: &str) -> Vec<u8> {
     texte.chars().map(|c| {
         match c as u32 {
-            // ASCII standard
+            // Standard ASCII
             0x20..=0x7E => c as u8,
-            // WinAnsi 0x80-0x9F (cp1252 spécifiques)
+            // WinAnsi 0x80-0x9F (cp1252 specific)
             0x20AC => 0x80, // €
             0x201A => 0x82, // ‚
             0x0192 => 0x83, // ƒ
@@ -659,21 +659,21 @@ fn encoder_winansi(texte: &str) -> Vec<u8> {
             0x0153 => 0x9C, // œ
             0x017E => 0x9E, // ž
             0x0178 => 0x9F, // Ÿ
-            // Latin-1 0xA0-0xFF (identiques en WinAnsi et Unicode)
+            // Latin-1 0xA0-0xFF (identical in WinAnsi and Unicode)
             0xA0..=0xFF => c as u8,
-            // Tab → espace
+            // Tab → space
             0x09 => 0x20,
-            // Tout le reste
+            // Everything else
             _ => b'?',
         }
     }).collect()
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  CONVERSION PRINCIPALE (Rust pur — sans pandoc)
+//  MAIN CONVERSION (pure Rust — without pandoc)
 // ════════════════════════════════════════════════════════════════════════
 
-/// Conversion générale : détecte les formats d'entrée/sortie et convertit
+/// General conversion: detects input/output formats and converts
 pub fn convertir(input: &Path, output: &Path) -> bool {
     crate::log_info(&format!("doc::convertir | {:?} -> {}", input, output.display()));
 
@@ -681,7 +681,7 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
     let fmt_out = detecter_format_sortie(output);
 
     let result = match (fmt_in, fmt_out) {
-        // ── Vers PDF ──
+        // ── To PDF ────
         (Some(FormatEntree::Md), Some(FormatSortie::Pdf)) => {
             lire_texte(input).and_then(|t| {
                 let html = md_vers_html(&t);
@@ -706,90 +706,90 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             lire_odt_texte(input).and_then(|t| texte_vers_pdf(&t, output))
         }
 
-        // ── Vers HTML ──
+        // ── To HTML ────
         (Some(FormatEntree::Md), Some(FormatSortie::Html)) => {
             lire_texte(input).map(|t| {
                 let html = md_vers_html(&t);
                 let full = format!("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"></head><body>\n{}\n</body></html>", html);
                 std::fs::write(output, full)
-                    .map_err(|e| format!("Erreur écriture : {}", e))
+                    .map_err(|e| format!("Write error: {}", e))
             }).and_then(|r| r)
         }
         (Some(FormatEntree::Txt) | Some(FormatEntree::Log) | Some(FormatEntree::Csv) |
          Some(FormatEntree::Json) | Some(FormatEntree::Yaml), Some(FormatSortie::Html)) => {
             lire_texte(input).and_then(|t| {
                 let html = texte_vers_html(&t);
-                std::fs::write(output, html).map_err(|e| format!("Erreur écriture : {}", e))
+                std::fs::write(output, html).map_err(|e| format!("Write error: {}", e))
             })
         }
         (Some(FormatEntree::Docx) | Some(FormatEntree::Dotx), Some(FormatSortie::Html)) => {
             lire_docx_texte(input).and_then(|t| {
                 let html = texte_vers_html(&t);
-                std::fs::write(output, html).map_err(|e| format!("Erreur écriture : {}", e))
+                std::fs::write(output, html).map_err(|e| format!("Write error: {}", e))
             })
         }
         (Some(FormatEntree::Odt), Some(FormatSortie::Html)) => {
             lire_odt_texte(input).and_then(|t| {
                 let html = texte_vers_html(&t);
-                std::fs::write(output, html).map_err(|e| format!("Erreur écriture : {}", e))
+                std::fs::write(output, html).map_err(|e| format!("Write error: {}", e))
             })
         }
         (Some(FormatEntree::Pdf), Some(FormatSortie::Html)) => {
             lire_pdf_texte(input).and_then(|t| {
                 let html = texte_vers_html(&t);
-                std::fs::write(output, html).map_err(|e| format!("Erreur écriture : {}", e))
+                std::fs::write(output, html).map_err(|e| format!("Write error: {}", e))
             })
         }
 
-        // ── Vers Markdown ──
+        // ── To Markdown ────
         (Some(FormatEntree::Html), Some(FormatSortie::Md)) => {
             lire_texte(input).and_then(|html| {
                 let md = html_vers_md(&html);
-                std::fs::write(output, md).map_err(|e| format!("Erreur écriture : {}", e))
+                std::fs::write(output, md).map_err(|e| format!("Write error: {}", e))
             })
         }
         (Some(FormatEntree::Docx) | Some(FormatEntree::Dotx), Some(FormatSortie::Md)) => {
             lire_docx_texte(input).and_then(|t| {
-                std::fs::write(output, t).map_err(|e| format!("Erreur écriture : {}", e))
+                std::fs::write(output, t).map_err(|e| format!("Write error: {}", e))
             })
         }
         (Some(FormatEntree::Pdf), Some(FormatSortie::Md)) => {
             lire_pdf_texte(input).and_then(|t| {
-                std::fs::write(output, t).map_err(|e| format!("Erreur écriture : {}", e))
+                std::fs::write(output, t).map_err(|e| format!("Write error: {}", e))
             })
         }
 
-        // ── Vers texte brut ──
+        // ── To plain text ────
         (Some(FormatEntree::Html), Some(FormatSortie::Plain)) => {
             lire_texte(input).and_then(|html| {
                 let texte = html_vers_texte(&html);
-                std::fs::write(output, texte).map_err(|e| format!("Erreur écriture : {}", e))
+                std::fs::write(output, texte).map_err(|e| format!("Write error: {}", e))
             })
         }
         (Some(FormatEntree::Md), Some(FormatSortie::Plain)) => {
             lire_texte(input).and_then(|md| {
                 let html = md_vers_html(&md);
                 let texte = html_vers_texte(&html);
-                std::fs::write(output, texte).map_err(|e| format!("Erreur écriture : {}", e))
+                std::fs::write(output, texte).map_err(|e| format!("Write error: {}", e))
             })
         }
         (Some(FormatEntree::Docx) | Some(FormatEntree::Dotx), Some(FormatSortie::Plain)) => {
             lire_docx_texte(input).and_then(|t| {
-                std::fs::write(output, t).map_err(|e| format!("Erreur écriture : {}", e))
+                std::fs::write(output, t).map_err(|e| format!("Write error: {}", e))
             })
         }
         (Some(FormatEntree::Odt), Some(FormatSortie::Plain)) => {
             lire_odt_texte(input).and_then(|t| {
-                std::fs::write(output, t).map_err(|e| format!("Erreur écriture : {}", e))
+                std::fs::write(output, t).map_err(|e| format!("Write error: {}", e))
             })
         }
         (Some(FormatEntree::Pdf), Some(FormatSortie::Plain)) => {
             lire_pdf_texte(input).and_then(|t| {
-                std::fs::write(output, t).map_err(|e| format!("Erreur écriture : {}", e))
+                std::fs::write(output, t).map_err(|e| format!("Write error: {}", e))
             })
         }
 
-        // ── Depuis Markdown, avec mise en forme préservée (gras/italique/titres) ──
+        // ── From Markdown, keeping formatting (bold/italic/headings) ──────────────
         (Some(FormatEntree::Md), Some(FormatSortie::Docx)) => {
             lire_texte(input).map(|t| md_vers_blocs(&t)).and_then(|b| ecrire_docx_riche(&b, output))
         }
@@ -800,7 +800,7 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             lire_texte(input).map(|t| md_vers_blocs(&t)).and_then(|b| ecrire_rtf_riche(&b, output))
         }
 
-        // ── Vers DOCX (basique : texte dans un docx minimal) ──
+        // ── To DOCX (basic: text in a minimal docx) ───────────
         (_, Some(FormatSortie::Docx)) => {
             let texte = match fmt_in {
                 Some(FormatEntree::Html) => lire_texte(input).map(|h| html_vers_texte(&h)),
@@ -812,7 +812,7 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             texte.and_then(|t| ecrire_docx_simple(&t, output))
         }
 
-        // ── Vers ODT (basique : texte dans un odt minimal) ──
+        // ── To ODT (basic: text in a minimal odt) ───────────
         (_, Some(FormatSortie::Odt)) => {
             let texte = match fmt_in {
                 Some(FormatEntree::Html) => lire_texte(input).map(|h| html_vers_texte(&h)),
@@ -824,7 +824,7 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             texte.and_then(|t| ecrire_odt_simple(&t, output))
         }
 
-        // ── Vers RTF (basique : texte dans un rtf minimal) ──
+        // ── To RTF (basic: text in a minimal rtf) ───────────
         (_, Some(FormatSortie::Rtf)) => {
             let texte = match fmt_in {
                 Some(FormatEntree::Html) => lire_texte(input).map(|h| html_vers_texte(&h)),
@@ -836,7 +836,7 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             texte.and_then(|t| ecrire_rtf_simple(&t, output))
         }
 
-        // ── Vers EPUB (basique : un seul chapitre XHTML) ──
+        // ── To EPUB (basic: a single XHTML chapter) ───────
         (_, Some(FormatSortie::Epub)) => {
             let texte = match fmt_in {
                 Some(FormatEntree::Md) => lire_texte(input).map(|t| { let h = md_vers_html(&t); html_vers_texte(&h) }),
@@ -849,12 +849,12 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             texte.and_then(|t| ecrire_epub_simple(&t, output))
         }
 
-        // ── Copie directe si même format ou inconnu ──
+        // ── Direct copy if same or unknown format ────
         _ => {
-            crate::log_warn(&format!("doc::convertir | conversion non supportée {:?} -> {:?}, copie directe", fmt_in, fmt_out));
+            crate::log_warn(&format!("doc::convertir | unsupported conversion {:?} -> {:?}, direct copy", fmt_in, fmt_out));
             std::fs::copy(input, output)
                 .map(|_| ())
-                .map_err(|e| format!("Erreur copie : {}", e))
+                .map_err(|e| format!("Copy error: {}", e))
         }
     };
 
@@ -864,23 +864,23 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             true
         }
         Err(e) => {
-            crate::log_error(&format!("doc::convertir ÉCHEC | {}", e));
+            crate::log_error(&format!("doc::convertir FAILED | {}", e));
             false
         }
     }
 }
 
-/// Conversion avec formats explicites
+/// Conversion with explicit formats
 pub fn convertir_avec_formats(
     input: &Path, output: &Path,
     _format_entree: Option<FormatEntree>,
     _format_sortie: Option<FormatSortie>,
 ) -> bool {
-    // Délègue à convertir() qui détecte les formats par extension
+    // Delegates to convertir(), which detects formats from extensions
     convertir(input, output)
 }
 
-/// Extraire le texte brut d'un document
+/// Extracts the plain text of a document
 pub fn extraire_texte(input: &Path, output: &Path) -> bool {
     let result = match detecter_format_entree(input) {
         Some(FormatEntree::Docx) | Some(FormatEntree::Dotx) => lire_docx_texte(input),
@@ -898,13 +898,13 @@ pub fn extraire_texte(input: &Path, output: &Path) -> bool {
             std::fs::write(output, texte).is_ok()
         }
         Err(e) => {
-            crate::log_error(&format!("doc::extraire_texte ÉCHEC | {}", e));
+            crate::log_error(&format!("doc::extraire_texte FAILED | {}", e));
             false
         }
     }
 }
 
-/// Écrire un DOCX minimal (un seul paragraphe de texte)
+/// Writes a minimal DOCX (a single text paragraph)
 fn ecrire_docx_simple(texte: &str, output: &Path) -> Result<(), String> {
     let mut corps = String::new();
     for ligne in texte.lines() {
@@ -920,39 +920,39 @@ fn ecrire_docx_riche(blocks: &[Block], output: &Path) -> Result<(), String> {
 fn ecrire_docx_avec_corps(corps_xml: &str, output: &Path) -> Result<(), String> {
     use std::io::Write;
     let file = std::fs::File::create(output)
-        .map_err(|e| format!("Erreur création DOCX : {}", e))?;
+        .map_err(|e| format!("DOCX creation error: {}", e))?;
     let mut zip_writer = zip::ZipWriter::new(file);
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
 
     // [Content_Types].xml
     zip_writer.start_file("[Content_Types].xml", options)
-        .map_err(|e| format!("Erreur ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP error: {}", e))?;
     zip_writer.write_all(br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-</Types>"#).map_err(|e| format!("Erreur écriture : {}", e))?;
+</Types>"#).map_err(|e| format!("Write error: {}", e))?;
 
     // _rels/.rels
     zip_writer.start_file("_rels/.rels", options)
-        .map_err(|e| format!("Erreur ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP error: {}", e))?;
     zip_writer.write_all(br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
-</Relationships>"#).map_err(|e| format!("Erreur écriture : {}", e))?;
+</Relationships>"#).map_err(|e| format!("Write error: {}", e))?;
 
     // word/_rels/document.xml.rels
     zip_writer.start_file("word/_rels/document.xml.rels", options)
-        .map_err(|e| format!("Erreur ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP error: {}", e))?;
     zip_writer.write_all(br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-</Relationships>"#).map_err(|e| format!("Erreur écriture : {}", e))?;
+</Relationships>"#).map_err(|e| format!("Write error: {}", e))?;
 
     // word/document.xml
     zip_writer.start_file("word/document.xml", options)
-        .map_err(|e| format!("Erreur ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP error: {}", e))?;
 
     let mut doc_xml = String::from(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
@@ -960,9 +960,9 @@ fn ecrire_docx_avec_corps(corps_xml: &str, output: &Path) -> Result<(), String> 
 
     doc_xml.push_str(corps_xml);
 
-    // Word exige une section de propriétés (taille de page, marges) directement
-    // dans <w:body> — sans ça, le fichier est structurellement invalide et Word
-    // le signale comme corrompu (ou refuse de l'ouvrir).
+    // Word requires a section properties element (page size, margins) directly
+    // in <w:body>, without it the file is structurally invalid and Word
+    // reports it as corrupted (or refuses to open it).
     doc_xml.push_str(
         "\n    <w:sectPr>\
          \n      <w:pgSz w:w=\"11906\" w:h=\"16838\"/>\
@@ -972,15 +972,15 @@ fn ecrire_docx_avec_corps(corps_xml: &str, output: &Path) -> Result<(), String> 
     doc_xml.push_str("\n  </w:body>\n</w:document>");
 
     zip_writer.write_all(doc_xml.as_bytes())
-        .map_err(|e| format!("Erreur écriture : {}", e))?;
+        .map_err(|e| format!("Write error: {}", e))?;
 
     zip_writer.finish()
-        .map_err(|e| format!("Erreur finalisation ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP finalization error: {}", e))?;
 
     Ok(())
 }
 
-/// Écrire un ODT minimal (un seul paragraphe de texte par ligne)
+/// Writes a minimal ODT (one text paragraph per line)
 fn ecrire_odt_simple(texte: &str, output: &Path) -> Result<(), String> {
     let mut corps = String::new();
     for ligne in texte.lines() {
@@ -1000,33 +1000,33 @@ fn ecrire_odt_riche(blocks: &[Block], output: &Path) -> Result<(), String> {
 fn ecrire_odt_avec_corps(corps_xml: &str, styles_xml: &str, output: &Path) -> Result<(), String> {
     use std::io::Write;
     let file = std::fs::File::create(output)
-        .map_err(|e| format!("Erreur création ODT : {}", e))?;
+        .map_err(|e| format!("ODT creation error: {}", e))?;
     let mut zip_writer = zip::ZipWriter::new(file);
 
-    // Le fichier "mimetype" doit être le premier de l'archive et NON compressé
-    // (exigence du format ODF, sinon certains lecteurs le rejettent).
+    // The "mimetype" file must be first in the archive and NOT compressed
+    // (ODF format requirement, otherwise some readers reject it).
     let stored_options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Stored);
     zip_writer.start_file("mimetype", stored_options)
-        .map_err(|e| format!("Erreur ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP error: {}", e))?;
     zip_writer.write_all(b"application/vnd.oasis.opendocument.text")
-        .map_err(|e| format!("Erreur écriture : {}", e))?;
+        .map_err(|e| format!("Write error: {}", e))?;
 
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
 
     // META-INF/manifest.xml
     zip_writer.start_file("META-INF/manifest.xml", options)
-        .map_err(|e| format!("Erreur ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP error: {}", e))?;
     zip_writer.write_all(br#"<?xml version="1.0" encoding="UTF-8"?>
 <manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
   <manifest:file-entry manifest:full-path="/" manifest:version="1.2" manifest:media-type="application/vnd.oasis.opendocument.text"/>
   <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
-</manifest:manifest>"#).map_err(|e| format!("Erreur écriture : {}", e))?;
+</manifest:manifest>"#).map_err(|e| format!("Write error: {}", e))?;
 
     // content.xml
     zip_writer.start_file("content.xml", options)
-        .map_err(|e| format!("Erreur ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP error: {}", e))?;
 
     let mut content_xml = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
@@ -1046,15 +1046,15 @@ fn ecrire_odt_avec_corps(corps_xml: &str, styles_xml: &str, output: &Path) -> Re
     content_xml.push_str("\n    </office:text>\n  </office:body>\n</office:document-content>");
 
     zip_writer.write_all(content_xml.as_bytes())
-        .map_err(|e| format!("Erreur écriture : {}", e))?;
+        .map_err(|e| format!("Write error: {}", e))?;
 
     zip_writer.finish()
-        .map_err(|e| format!("Erreur finalisation ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP finalization error: {}", e))?;
 
     Ok(())
 }
 
-/// Écrire un RTF minimal (texte brut avec échappement Unicode)
+/// Writes a minimal RTF (plain text with Unicode escaping)
 fn ecrire_rtf_simple(texte: &str, output: &Path) -> Result<(), String> {
     let mut rtf = String::from(r"{\rtf1\ansi\deff0{\fonttbl{\f0 Calibri;}}\f0\fs22");
     for ligne in texte.lines() {
@@ -1064,7 +1064,7 @@ fn ecrire_rtf_simple(texte: &str, output: &Path) -> Result<(), String> {
     }
     rtf.push('}');
 
-    std::fs::write(output, rtf).map_err(|e| format!("Erreur écriture RTF : {}", e))
+    std::fs::write(output, rtf).map_err(|e| format!("RTF write error: {}", e))
 }
 
 fn ecrire_rtf_riche(blocks: &[Block], output: &Path) -> Result<(), String> {
@@ -1073,40 +1073,40 @@ fn ecrire_rtf_riche(blocks: &[Block], output: &Path) -> Result<(), String> {
     rtf.push_str(&blocs_vers_rtf(blocks));
     rtf.push('}');
 
-    std::fs::write(output, rtf).map_err(|e| format!("Erreur écriture RTF : {}", e))
+    std::fs::write(output, rtf).map_err(|e| format!("RTF write error: {}", e))
 }
 
-/// Écrire un EPUB minimal (un seul chapitre XHTML)
+/// Writes a minimal EPUB (a single XHTML chapter)
 fn ecrire_epub_simple(texte: &str, output: &Path) -> Result<(), String> {
     use std::io::Write;
     let file = std::fs::File::create(output)
-        .map_err(|e| format!("Erreur création EPUB : {}", e))?;
+        .map_err(|e| format!("EPUB creation error: {}", e))?;
     let mut zip_writer = zip::ZipWriter::new(file);
 
-    // "mimetype" doit être le premier fichier de l'archive et NON compressé.
+    // "mimetype" must be the first file in the archive and NOT compressed.
     let stored_options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Stored);
     zip_writer.start_file("mimetype", stored_options)
-        .map_err(|e| format!("Erreur ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP error: {}", e))?;
     zip_writer.write_all(b"application/epub+zip")
-        .map_err(|e| format!("Erreur écriture : {}", e))?;
+        .map_err(|e| format!("Write error: {}", e))?;
 
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
 
-    // META-INF/container.xml — pointe vers le package OPF
+    // META-INF/container.xml — points to the OPF package
     zip_writer.start_file("META-INF/container.xml", options)
-        .map_err(|e| format!("Erreur ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP error: {}", e))?;
     zip_writer.write_all(br#"<?xml version="1.0" encoding="UTF-8"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
   <rootfiles>
     <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
   </rootfiles>
-</container>"#).map_err(|e| format!("Erreur écriture : {}", e))?;
+</container>"#).map_err(|e| format!("Write error: {}", e))?;
 
-    // OEBPS/content.opf — métadonnées + manifeste + spine
+    // OEBPS/content.opf — metadata + manifest + spine
     zip_writer.start_file("OEBPS/content.opf", options)
-        .map_err(|e| format!("Erreur ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP error: {}", e))?;
     zip_writer.write_all(br#"<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -1122,11 +1122,11 @@ fn ecrire_epub_simple(texte: &str, output: &Path) -> Result<(), String> {
   <spine>
     <itemref idref="content"/>
   </spine>
-</package>"#).map_err(|e| format!("Erreur écriture : {}", e))?;
+</package>"#).map_err(|e| format!("Write error: {}", e))?;
 
-    // OEBPS/nav.xhtml — table des matières minimale, exigée par EPUB 3
+    // OEBPS/nav.xhtml — minimal table of contents, required by EPUB 3
     zip_writer.start_file("OEBPS/nav.xhtml", options)
-        .map_err(|e| format!("Erreur ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP error: {}", e))?;
     zip_writer.write_all(br#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
@@ -1136,11 +1136,11 @@ fn ecrire_epub_simple(texte: &str, output: &Path) -> Result<(), String> {
     <ol><li><a href="content.xhtml">Document</a></li></ol>
   </nav>
 </body>
-</html>"#).map_err(|e| format!("Erreur écriture : {}", e))?;
+</html>"#).map_err(|e| format!("Write error: {}", e))?;
 
-    // OEBPS/content.xhtml — le contenu réel
+    // OEBPS/content.xhtml — the actual content
     zip_writer.start_file("OEBPS/content.xhtml", options)
-        .map_err(|e| format!("Erreur ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP error: {}", e))?;
     let mut xhtml = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
          <!DOCTYPE html>\n\
@@ -1156,15 +1156,15 @@ fn ecrire_epub_simple(texte: &str, output: &Path) -> Result<(), String> {
     }
     xhtml.push_str("\n</body>\n</html>");
     zip_writer.write_all(xhtml.as_bytes())
-        .map_err(|e| format!("Erreur écriture : {}", e))?;
+        .map_err(|e| format!("Write error: {}", e))?;
 
     zip_writer.finish()
-        .map_err(|e| format!("Erreur finalisation ZIP : {}", e))?;
+        .map_err(|e| format!("ZIP finalization error: {}", e))?;
 
     Ok(())
 }
 
-// Fonctions de compatibilité (dead code mais gardées pour l'API)
+// Compatibility functions (dead code but kept for the API)
 pub fn convertir_csv(input: &Path, output: &Path, _fmt: FormatSortie) -> bool { convertir(input, output) }
 pub fn traiter_log(input: &Path, output: &Path) -> bool { convertir(input, output) }
 pub fn convertir_yaml(input: &Path, output: &Path, _fmt: FormatSortie) -> bool { convertir(input, output) }
@@ -1175,12 +1175,12 @@ pub fn convertir_vers_pdf(input: &Path, _format_entree: Option<FormatEntree>) ->
     if convertir(input, &output) {
         Ok(output.to_string_lossy().to_string())
     } else {
-        Err("Conversion vers PDF échouée".into())
+        Err("Conversion to PDF failed".into())
     }
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  HELPERS — conversion intermédiaire pour opérations PDF
+//  HELPERS — intermediate conversion for PDF operations
 // ════════════════════════════════════════════════════════════════════════
 
 fn est_pdf(path: &Path) -> bool {
@@ -1190,7 +1190,7 @@ fn est_pdf(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Convertit un fichier non-PDF en PDF temporaire (Rust pur)
+/// Converts a non-PDF file to a temporary PDF (pure Rust)
 fn vers_pdf_temp(input: &Path) -> Result<PathBuf, String> {
     let tmp = std::env::temp_dir().join(format!(
         "oxytools_tmp_{}.pdf",
@@ -1200,22 +1200,22 @@ fn vers_pdf_temp(input: &Path) -> Result<PathBuf, String> {
     if convertir(input, &tmp) {
         Ok(tmp)
     } else {
-        Err(format!("Conversion vers PDF temporaire échouée pour {}", input.display()))
+        Err(format!("Conversion to temporary PDF failed for {}", input.display()))
     }
 }
 
-/// Reconvertit un PDF temporaire vers le format original
+/// Converts a temporary PDF back to the original format
 fn depuis_pdf_temp(pdf_path: &Path, output: &Path) -> Result<(), String> {
     let fmt_out = detecter_format_sortie(output);
     if fmt_out.is_none() || matches!(fmt_out, Some(FormatSortie::Pdf)) {
         std::fs::copy(pdf_path, output)
-            .map_err(|e| format!("Erreur copie {} → {} : {}", pdf_path.display(), output.display(), e))?;
+            .map_err(|e| format!("Copy error {} → {}: {}", pdf_path.display(), output.display(), e))?;
         return Ok(());
     }
     if convertir(pdf_path, output) {
         Ok(())
     } else {
-        Err(format!("Reconversion depuis PDF échouée pour {}", output.display()))
+        Err(format!("Conversion back from PDF failed for {}", output.display()))
     }
 }
 
@@ -1231,7 +1231,7 @@ where
         crate::log_info(&format!("appliquer_operation_doc | PDF direct | {:?} -> {}", input, output.display()));
         return op_pdf(input, output);
     }
-    crate::log_info(&format!("appliquer_operation_doc | non-PDF, conversion intermédiaire | {:?}", input));
+    crate::log_info(&format!("appliquer_operation_doc | non-PDF, intermediate conversion | {:?}", input));
     let pdf_in = vers_pdf_temp(input)?;
     let stem = pdf_in.file_stem().unwrap_or_default().to_string_lossy().to_string();
     let pdf_out = pdf_in.with_file_name(format!("{}_out.pdf", stem));
@@ -1247,7 +1247,7 @@ where
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  HELPERS PDF INTERNES
+//  INTERNAL PDF HELPERS
 // ════════════════════════════════════════════════════════════════════════
 
 fn obtenir_pages_ordonnees(doc: &Document) -> Vec<ObjectId> {
@@ -1306,7 +1306,7 @@ fn collecter_references(doc: &Document, obj: &Object, ids: &mut Vec<ObjectId>) {
     }
 }
 
-/// Helper : ajouter un overlay (contenu + police + optionnel graphic state) à une page
+/// Helper: adds an overlay (content + font + optional graphic state) to a page
 fn ajouter_overlay_page(
     doc: &mut Document,
     page_id: ObjectId,
@@ -1317,18 +1317,18 @@ fn ajouter_overlay_page(
 ) -> Result<(), String> {
     let stream_id = doc.add_object(Stream::new(dictionary! {}, content_bytes));
 
-    // Phase 1 : lire resources et contents (emprunt immutable via get_object)
+    // Phase 1: read resources and contents (immutable borrow via get_object)
     let (res_dict, font_ref_id, existing_contents) = {
         let page_obj = doc.get_object(page_id)
-            .map_err(|e| format!("Page introuvable : {}", e))?;
+            .map_err(|e| format!("Page not found: {}", e))?;
         let dict = match page_obj {
             Object::Dictionary(d) => d,
-            _ => return Err("L'objet page n'est pas un dictionnaire".into()),
+            _ => return Err("The page object is not a dictionary".into()),
         };
 
         let res = match dict.get(b"Resources") {
             Ok(Object::Dictionary(r)) => r.clone(),
-            Ok(Object::Reference(_id)) => { lopdf::Dictionary::default() }  // marqueur : on résoudra après
+            Ok(Object::Reference(_id)) => { lopdf::Dictionary::default() }  // placeholder: resolved later
             _ => lopdf::Dictionary::default(),
         };
         let res_ref = match dict.get(b"Resources") {
@@ -1351,14 +1351,14 @@ fn ajouter_overlay_page(
         (res, res_ref, contents)
     };
 
-    // Résoudre les Resources si c'était une référence
+    // Resolve Resources if it was a reference
     let mut resources = if let Some(ref_id) = font_ref_id {
         doc.get_dictionary(ref_id).cloned().unwrap_or(res_dict)
     } else {
         res_dict
     };
 
-    // Résoudre Font
+    // Resolve Font
     let font_ref = match resources.get(b"Font") {
         Ok(Object::Reference(id)) => Some(*id),
         _ => None,
@@ -1373,7 +1373,7 @@ fn ajouter_overlay_page(
     fonts.set(font_name, Object::Reference(font_id));
     resources.set("Font", Object::Dictionary(fonts));
 
-    // Résoudre ExtGState si nécessaire
+    // Resolve ExtGState if needed
     if let Some((gs_name, gs_id)) = extra_gs {
         let gs_ref = match resources.get(b"ExtGState") {
             Ok(Object::Reference(id)) => Some(*id),
@@ -1390,7 +1390,7 @@ fn ajouter_overlay_page(
         resources.set("ExtGState", Object::Dictionary(ext_gstate));
     }
 
-    // Phase 2 : écrire (emprunt mutable)
+    // Phase 2: write (mutable borrow)
     if let Ok(Object::Dictionary(dict)) = doc.get_object_mut(page_id) {
         dict.set("Resources", Object::Dictionary(resources));
         dict.set("Contents", existing_contents);
@@ -1399,9 +1399,9 @@ fn ajouter_overlay_page(
     Ok(())
 }
 
-/// Helper : doc.save() retourne Result<File, _> en 0.38, on le mappe en Result<(), _>
+/// Helper: doc.save() returns Result<File, _> in 0.38, mapped to Result<(), _>
 fn sauvegarder(doc: &mut Document, output: &Path) -> Result<(), String> {
-    doc.save(output).map(|_| ()).map_err(|e| format!("Erreur sauvegarde : {}", e))
+    doc.save(output).map(|_| ()).map_err(|e| format!("Save error: {}", e))
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -1410,14 +1410,14 @@ fn sauvegarder(doc: &mut Document, output: &Path) -> Result<(), String> {
 
 fn pdf_split_interne(input: &Path, output_dir: &Path) -> Result<Vec<String>, String> {
     std::fs::create_dir_all(output_dir)
-        .map_err(|e| format!("Impossible de créer le dossier : {}", e))?;
+        .map_err(|e| format!("Could not create the folder: {}", e))?;
 
     let doc = Document::load(input)
-        .map_err(|e| format!("Erreur chargement PDF : {}", e))?;
+        .map_err(|e| format!("PDF load error: {}", e))?;
     let pages = obtenir_pages_ordonnees(&doc);
 
     if pages.is_empty() {
-        return Err("Le PDF ne contient aucune page".into());
+        return Err("The PDF contains no pages".into());
     }
 
     crate::log_info(&format!("pdf_split_interne | {:?} | {} pages -> {}", input, pages.len(), output_dir.display()));
@@ -1471,12 +1471,12 @@ fn pdf_split_interne(input: &Path, output_dir: &Path) -> Result<Vec<String>, Str
     Ok(fichiers)
 }
 
-/// Split : fonctionne sur PDF et autres formats (convertit d'abord en PDF)
+/// Split: works on PDF and other formats (converts to PDF first)
 pub fn pdf_split(input: &Path, output_dir: &Path) -> Result<Vec<String>, String> {
     if est_pdf(input) {
         return pdf_split_interne(input, output_dir);
     }
-    // Non-PDF : convertir d'abord
+    // Non-PDF: convert first
     let pdf_tmp = vers_pdf_temp(input)?;
     let result = pdf_split_interne(&pdf_tmp, output_dir);
     nettoyer_temp(&pdf_tmp);
@@ -1489,27 +1489,27 @@ pub fn pdf_split(input: &Path, output_dir: &Path) -> Result<Vec<String>, String>
 
 pub fn pdf_merge(inputs: &[&Path], output: &Path) -> Result<(), String> {
     if inputs.is_empty() {
-        return Err("Aucun fichier à fusionner".into());
+        return Err("No files to merge".into());
     }
-    crate::log_info(&format!("pdf_merge | {} fichier(s) -> {}", inputs.len(), output.display()));
+    crate::log_info(&format!("pdf_merge | {} file(s) -> {}", inputs.len(), output.display()));
     for (i, p) in inputs.iter().enumerate() {
         crate::log_info(&format!("  [{}] {:?}", i+1, p));
     }
 
-    // Convertir les non-PDF en PDF temporaire
+    // Convert non-PDF files to temporary PDF
     let mut documents: Vec<Document> = Vec::new();
     let mut temps: Vec<PathBuf> = Vec::new();
     for path in inputs {
         if est_pdf(path) {
             documents.push(
                 Document::load(path)
-                    .map_err(|e| format!("Erreur chargement {} : {}", path.display(), e))?
+                    .map_err(|e| format!("Load error {}: {}", path.display(), e))?
             );
         } else {
             let tmp = vers_pdf_temp(path)?;
             documents.push(
                 Document::load(&tmp)
-                    .map_err(|e| format!("Erreur chargement temp {} : {}", tmp.display(), e))?
+                    .map_err(|e| format!("Temp load error {}: {}", tmp.display(), e))?
             );
             temps.push(tmp);
         }
@@ -1561,8 +1561,8 @@ pub fn pdf_merge(inputs: &[&Path], output: &Path) -> Result<(), String> {
         }
     }
 
-    let pages_obj = pages_object.ok_or("Nœud Pages introuvable")?;
-    let catalog_obj = catalog_object.ok_or("Catalogue introuvable")?;
+    let pages_obj = pages_object.ok_or("Pages node not found")?;
+    let catalog_obj = catalog_object.ok_or("Catalog not found")?;
 
     for (object_id, object) in documents_pages.iter() {
         if let Ok(dict) = object.as_dict() {
@@ -1604,10 +1604,10 @@ pub fn pdf_merge(inputs: &[&Path], output: &Path) -> Result<(), String> {
 
 fn pdf_rotate_interne(input: &Path, output: &Path, rotation: u16, pages_cibles: Option<&[u32]>) -> Result<(), String> {
     let mut doc = Document::load(input)
-        .map_err(|e| format!("Erreur chargement PDF : {}", e))?;
+        .map_err(|e| format!("PDF load error: {}", e))?;
 
     if !matches!(rotation, 90 | 180 | 270) {
-        return Err(format!("Rotation invalide : {}. Utilisez 90, 180 ou 270.", rotation));
+        return Err(format!("Invalid rotation: {}. Use 90, 180 or 270.", rotation));
     }
 
     let pages = obtenir_pages_ordonnees(&doc);
@@ -1640,7 +1640,7 @@ fn pdf_compresser_interne(input: &Path, output: &Path, niveau: u32) -> Result<u6
     let taille_avant = std::fs::metadata(input).map(|m| m.len()).unwrap_or(0);
 
     let mut doc = Document::load(input)
-        .map_err(|e| format!("Erreur chargement PDF : {}", e))?;
+        .map_err(|e| format!("PDF load error: {}", e))?;
 
     doc.delete_zero_length_streams();
     doc.prune_objects();
@@ -1654,20 +1654,20 @@ fn pdf_compresser_interne(input: &Path, output: &Path, niveau: u32) -> Result<u6
         .build();
 
     let mut file = std::fs::File::create(output)
-        .map_err(|e| format!("Erreur création fichier : {}", e))?;
+        .map_err(|e| format!("File creation error: {}", e))?;
     doc.save_with_options(&mut file, options)
-        .map_err(|e| format!("Erreur sauvegarde : {}", e))?;
+        .map_err(|e| format!("Save error: {}", e))?;
 
     let taille_apres = std::fs::metadata(output).map(|m| m.len()).unwrap_or(0);
     Ok(taille_avant.saturating_sub(taille_apres))
 }
 
 pub fn pdf_compresser(input: &Path, output: &Path, niveau: u32) -> Result<u64, String> {
-    crate::log_info(&format!("pdf_compresser | niveau={} | {:?} -> {}", niveau, input, output.display()));
+    crate::log_info(&format!("pdf_compresser | level={} | {:?} -> {}", niveau, input, output.display()));
     if est_pdf(input) {
         let result = pdf_compresser_interne(input, output, niveau);
         if let Ok(bytes_gagnés) = &result {
-            crate::log_info(&format!("pdf_compresser OK | {} octets économisés", bytes_gagnés));
+            crate::log_info(&format!("pdf_compresser OK | {} bytes saved", bytes_gagnés));
         }
         return result;
     }
@@ -1687,7 +1687,7 @@ fn pdf_crop_interne(
     pages_cibles: Option<&[u32]>,
 ) -> Result<(), String> {
     let mut doc = Document::load(input)
-        .map_err(|e| format!("Erreur chargement PDF : {}", e))?;
+        .map_err(|e| format!("PDF load error: {}", e))?;
 
     let pages = obtenir_pages_ordonnees(&doc);
     for (i, &page_id) in pages.iter().enumerate() {
@@ -1695,7 +1695,7 @@ fn pdf_crop_interne(
         if !pages_cibles.is_none_or(|c| c.contains(&page_num)) { continue; }
 
         let [mb_x, mb_y, mb_w, mb_h] = obtenir_mediabox(&doc, page_id)
-            .ok_or_else(|| format!("MediaBox introuvable page {}", page_num))?;
+            .ok_or_else(|| format!("MediaBox not found on page {}", page_num))?;
 
         let largeur = mb_w - mb_x;
         let hauteur = mb_h - mb_y;
@@ -1729,19 +1729,19 @@ pub fn pdf_crop(
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  PDF ORGANIZE — Réorganise / supprime des pages
+//  PDF ORGANIZE — reorders / deletes pages
 // ════════════════════════════════════════════════════════════════════════
 
 fn pdf_organiser_interne(input: &Path, output: &Path, nouvel_ordre: &[u32]) -> Result<(), String> {
     let mut doc = Document::load(input)
-        .map_err(|e| format!("Erreur chargement PDF : {}", e))?;
+        .map_err(|e| format!("PDF load error: {}", e))?;
 
     let pages = obtenir_pages_ordonnees(&doc);
     let total = pages.len() as u32;
 
     for &num in nouvel_ordre {
         if num == 0 || num > total {
-            return Err(format!("Page invalide : {}. Le PDF a {} pages.", num, total));
+            return Err(format!("Invalid page: {}. The PDF has {} pages.", num, total));
         }
     }
 
@@ -1751,10 +1751,10 @@ fn pdf_organiser_interne(input: &Path, output: &Path, nouvel_ordre: &[u32]) -> R
     let new_count = new_kids.len() as i64;
 
     let catalog = doc.catalog()
-        .map_err(|e| format!("Catalogue introuvable : {}", e))?;
+        .map_err(|e| format!("Catalog not found: {}", e))?;
     let pages_id = match catalog.get(b"Pages") {
         Ok(Object::Reference(id)) => *id,
-        _ => return Err("Référence Pages introuvable".into()),
+        _ => return Err("Pages reference not found".into()),
     };
 
     if let Ok(Object::Dictionary(dict)) = doc.get_object_mut(pages_id) {
@@ -1762,9 +1762,9 @@ fn pdf_organiser_interne(input: &Path, output: &Path, nouvel_ordre: &[u32]) -> R
         dict.set("Count", Object::Integer(new_count));
     }
 
-    // Les pages retirées du Kids restent orphelines dans la table d'objets
-    // (flux de contenu, images, polices) tant qu'on ne les élague pas —
-    // sans ça le fichier garde son poids d'origine malgré les pages en moins.
+    // Pages removed from Kids remain orphaned in the object table
+    // (content streams, images, fonts) unless they are pruned,
+    // otherwise the file keeps its original size despite fewer pages.
     doc.prune_objects();
     doc.renumber_objects();
 
@@ -1779,13 +1779,13 @@ pub fn pdf_organiser(input: &Path, output: &Path, nouvel_ordre: &[u32]) -> Resul
 }
 
 pub fn pdf_supprimer_pages(input: &Path, output: &Path, pages_a_supprimer: &[u32]) -> Result<(), String> {
-    // On a besoin du nombre total de pages → charger d'abord
+    // The total page count is needed → load first
     let total = if est_pdf(input) {
-        let doc = Document::load(input).map_err(|e| format!("Erreur : {}", e))?;
+        let doc = Document::load(input).map_err(|e| format!("Error: {}", e))?;
         doc.get_pages().len() as u32
     } else {
         let pdf_tmp = vers_pdf_temp(input)?;
-        let doc = Document::load(&pdf_tmp).map_err(|e| format!("Erreur : {}", e))?;
+        let doc = Document::load(&pdf_tmp).map_err(|e| format!("Error: {}", e))?;
         let total = doc.get_pages().len() as u32;
         nettoyer_temp(&pdf_tmp);
         total
@@ -1796,7 +1796,7 @@ pub fn pdf_supprimer_pages(input: &Path, output: &Path, pages_a_supprimer: &[u32
         .collect();
 
     if pages_a_garder.is_empty() {
-        return Err("Impossible de supprimer toutes les pages".into());
+        return Err("Cannot delete all pages".into());
     }
 
     pdf_organiser(input, output, &pages_a_garder)
@@ -1819,7 +1819,7 @@ fn pdf_numeroter_interne(
     taille_police: f64,
 ) -> Result<(), String> {
     let mut doc = Document::load(input)
-        .map_err(|e| format!("Erreur chargement PDF : {}", e))?;
+        .map_err(|e| format!("PDF load error: {}", e))?;
 
     let font_dict = dictionary! {
         "Type" => "Font",
@@ -1855,7 +1855,7 @@ fn pdf_numeroter_interne(
             ],
         };
         let content_bytes = content.encode()
-            .map_err(|e| format!("Erreur encodage contenu : {}", e))?;
+            .map_err(|e| format!("Content encoding error: {}", e))?;
 
         ajouter_overlay_page(&mut doc, page_id, content_bytes, "Fnum", font_id, None)?;
     }
@@ -1886,7 +1886,7 @@ fn pdf_proteger_interne(
     autoriser_copie: bool,
 ) -> Result<(), String> {
     let mut doc = Document::load(input)
-        .map_err(|e| format!("Erreur chargement PDF : {}", e))?;
+        .map_err(|e| format!("PDF load error: {}", e))?;
 
     let mut perms = Permissions::empty();
     if autoriser_impression {
@@ -1911,10 +1911,10 @@ fn pdf_proteger_interne(
     };
 
     let state = EncryptionState::try_from(version)
-        .map_err(|e| format!("Erreur création chiffrement : {}", e))?;
+        .map_err(|e| format!("Encryption setup error: {}", e))?;
 
     doc.encrypt(&state)
-        .map_err(|e| format!("Erreur chiffrement : {}", e))?;
+        .map_err(|e| format!("Encryption error: {}", e))?;
 
     sauvegarder(&mut doc, output)
 }
@@ -1936,13 +1936,13 @@ pub fn pdf_proteger(
 // ════════════════════════════════════════════════════════════════════════
 
 pub fn pdf_dechiffrer(input: &Path, output: &Path, mot_de_passe: &str) -> Result<(), String> {
-    // Document::load() seul ne fonctionne pas ici : sa tentative automatique de
-    // déchiffrement avec un mot de passe vide échoue sur un PDF protégé par un
-    // vrai mot de passe, et la quasi-totalité des objets n'est alors jamais
-    // chargée — un decrypt() après coup n'a donc presque rien à déchiffrer.
-    // load_with_password() charge et déchiffre en une seule passe avec le bon mot de passe.
+    // Document::load() alone does not work here: its automatic attempt to
+    // decrypt with an empty password fails on a PDF protected by a real
+    // password, and almost none of the objects get loaded, so a later
+    // decrypt() has almost nothing left to decrypt.
+    // load_with_password() loads and decrypts in one pass with the right password.
     let mut doc = Document::load_with_password(input, mot_de_passe)
-        .map_err(|e| format!("Mot de passe incorrect ou erreur chargement/déchiffrement : {}", e))?;
+        .map_err(|e| format!("Wrong password or load/decryption error: {}", e))?;
 
     doc.trailer.remove(b"Encrypt");
 
@@ -1955,7 +1955,7 @@ pub fn pdf_dechiffrer(input: &Path, output: &Path, mot_de_passe: &str) -> Result
 
 fn pdf_reparer_interne(input: &Path, output: &Path) -> Result<(), String> {
     let mut doc = Document::load(input)
-        .map_err(|e| format!("Erreur chargement PDF (fichier trop corrompu ?) : {}", e))?;
+        .map_err(|e| format!("PDF load error (file too corrupted?): {}", e))?;
 
     doc.delete_zero_length_streams();
     doc.prune_objects();
@@ -1983,7 +1983,7 @@ fn pdf_watermark_interne(
     pages_cibles: Option<&[u32]>,
 ) -> Result<(), String> {
     let mut doc = Document::load(input)
-        .map_err(|e| format!("Erreur chargement PDF : {}", e))?;
+        .map_err(|e| format!("PDF load error: {}", e))?;
 
     let gs_dict = dictionary! {
         "Type" => "ExtGState",
@@ -2031,7 +2031,7 @@ fn pdf_watermark_interne(
             ],
         };
         let content_bytes = content.encode()
-            .map_err(|e| format!("Erreur encodage watermark : {}", e))?;
+            .map_err(|e| format!("Watermark encoding error: {}", e))?;
 
         ajouter_overlay_page(
             &mut doc, page_id, content_bytes,
@@ -2059,11 +2059,11 @@ pub fn pdf_watermark(
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  PDF ANNOTATE — ajoute une note de texte (annotation) sur les pages
+//  PDF ANNOTATE — adds a text note (annotation) on pages
 // ════════════════════════════════════════════════════════════════════════
 
-/// Rectangle exprimé en pourcentages de la page (0-100), utilisé pour
-/// positionner une annotation PDF.
+/// Rectangle expressed as page percentages (0-100), used to
+/// position a PDF annotation.
 #[derive(Debug, Clone, Copy)]
 pub struct RectPct {
     pub x: f64,
@@ -2079,7 +2079,7 @@ fn pdf_annoter_interne(
     pages_cibles: Option<&[u32]>,
 ) -> Result<(), String> {
     let mut doc = Document::load(input)
-        .map_err(|e| format!("Erreur chargement PDF : {}", e))?;
+        .map_err(|e| format!("PDF load error: {}", e))?;
 
     let pages = obtenir_pages_ordonnees(&doc);
 
@@ -2091,7 +2091,7 @@ fn pdf_annoter_interne(
         let page_w = mediabox[2] - mediabox[0];
         let page_h = mediabox[3] - mediabox[1];
 
-        // Convertir pourcentages en points
+        // Convert percentages to points
         let abs_x = mediabox[0] + (page_w * rect.x / 100.0);
         let abs_y = mediabox[1] + (page_h * rect.y / 100.0);
         let abs_w = page_w * rect.largeur / 100.0;
@@ -2146,7 +2146,7 @@ pub fn pdf_annoter(
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  PDF SIGN — ajoute un texte de signature (nom + date) en bas de page
+//  PDF SIGN — adds a signature text (name + date) at the bottom of the page
 // ════════════════════════════════════════════════════════════════════════
 
 fn pdf_signer_interne(
@@ -2157,7 +2157,7 @@ fn pdf_signer_interne(
     pages_cibles: Option<&[u32]>,
 ) -> Result<(), String> {
     let mut doc = Document::load(input)
-        .map_err(|e| format!("Erreur chargement PDF : {}", e))?;
+        .map_err(|e| format!("PDF load error: {}", e))?;
 
     let font_dict = dictionary! {
         "Type" => "Font",
@@ -2167,13 +2167,13 @@ fn pdf_signer_interne(
     };
     let font_id = doc.add_object(font_dict);
 
-    // Générer la date au format YYYY-MM-DD
+    // Generate the date in YYYY-MM-DD format
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();
     let secs = now.as_secs();
     let days = secs / 86400;
-    // Approximation simple : jours depuis epoch → date
+    // Simple approximation: days since epoch → date
     let (year, month, day) = jours_vers_date(days);
     let date_str = format!("{:04}-{:02}-{:02}", year, month, day);
     let texte_sign = format!("Signed: {} - {}", nom_signataire, date_str);
@@ -2198,17 +2198,17 @@ fn pdf_signer_interne(
             PositionNumero::HautDroite => (largeur - 200.0, hauteur - 40.0),
         };
 
-        // Ligne de signature + texte
+        // Signature line + text
         let content = Content {
             operations: vec![
-                // Ligne horizontale
+                // Horizontal line
                 Operation::new("q", vec![]),
                 Operation::new("w", vec![0.5.into()]),
                 Operation::new("m", vec![x.into(), (y + taille_police + 2.0).into()]),
                 Operation::new("l", vec![(x + 160.0).into(), (y + taille_police + 2.0).into()]),
                 Operation::new("S", vec![]),
                 Operation::new("Q", vec![]),
-                // Texte
+                // Text
                 Operation::new("BT", vec![]),
                 Operation::new("Tf", vec!["Fsig".into(), taille_police.into()]),
                 Operation::new("rg", vec![0.2.into(), 0.2.into(), 0.2.into()]),
@@ -2218,7 +2218,7 @@ fn pdf_signer_interne(
             ],
         };
         let content_bytes = content.encode()
-            .map_err(|e| format!("Erreur encodage signature : {}", e))?;
+            .map_err(|e| format!("Signature encoding error: {}", e))?;
 
         ajouter_overlay_page(&mut doc, page_id, content_bytes, "Fsig", font_id, None)?;
     }
@@ -2226,9 +2226,9 @@ fn pdf_signer_interne(
     sauvegarder(&mut doc, output)
 }
 
-/// Convertit un nombre de jours depuis l'epoch Unix en (année, mois, jour)
+/// Converts a number of days since the Unix epoch into (year, month, day)
 fn jours_vers_date(jours_epoch: u64) -> (u64, u64, u64) {
-    // Algorithme simplifié depuis les jours Unix
+    // Simplified algorithm from Unix days
     let z = jours_epoch + 719468;
     let era = z / 146097;
     let doe = z - era * 146097;

@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════
-//  OXYTOOLS — Rendu de l'interface (egui)
+//  OXYTOOLS — Interface rendering (egui)
 // ═══════════════════════════════════════════════════════════════
 use crate::app_state::{OxytoolsApp, ModuleType};
 #[cfg(feature = "full")]
@@ -9,7 +9,7 @@ use eframe::egui;
 use std::sync::{Arc, Mutex};
 impl eframe::App for OxytoolsApp {
     fn on_exit(&mut self) {
-        // Kill tous les process ffmpeg en cours à la fermeture
+        // Kill all running ffmpeg processes on exit
         let pids = self.active_pids.lock().unwrap_or_else(|e| e.into_inner()).clone();
         for pid in pids {
             #[cfg(unix)]
@@ -27,18 +27,18 @@ impl eframe::App for OxytoolsApp {
             self.apply_theme(ctx);
             self.verifier_deps();
         }
-        // Si un job en arrière-plan a produit un résultat qui remplace la file
-        // d'attente (ex: un merge combinant plusieurs PDF en un seul), on
-        // bascule dessus ici — sinon une opération suivante tournerait à tort
-        // sur les fichiers d'origine plutôt que sur le résultat produit.
+        // If a background job produced a result that replaces the queue
+        // (e.g. a merge combining several PDFs into one), switch to it
+        // here, otherwise the next operation would wrongly run on the
+        // original files instead of the produced result.
         if let Some(nouveaux) = self.fichiers_produits.lock().unwrap_or_else(|e| e.into_inner()).take() {
             self.current_files = nouveaux;
         }
         ctx.input(|i| {
             if !i.raw.dropped_files.is_empty() {
-                // Depuis egui 0.36, DroppedFile est un trait : path() renvoie
-                // directement un &Path (absolu sur desktop), plus besoin de
-                // fallback via bytes/name comme avant.
+                // Since egui 0.36, DroppedFile is a trait: path() returns a
+                // &Path directly (absolute on desktop), no more need for the
+                // previous bytes/name fallback.
                 self.current_files = i.raw.dropped_files.iter()
                     .map(|f| f.path().to_path_buf())
                     .collect();
@@ -495,7 +495,7 @@ impl eframe::App for OxytoolsApp {
                                     ui.add(egui::TextEdit::singleline(&mut self.resize_height).desired_width(60.0).hint_text("px"));
                                 });
                             }
-                            // Sous-options JXL
+                            // JXL sub-options
                             if self.format_choisi.to_uppercase() == "JXL" {
                                 ui.separator();
                                 ui.horizontal(|ui| {
@@ -518,7 +518,7 @@ impl eframe::App for OxytoolsApp {
                                     _ => { ui.small("Lossless JXL next to the original, skips if .jxl already exists."); },
                                 }
                             }
-                            // Sous-options ICO
+                            // ICO sub-options
                             if self.format_choisi.to_uppercase() == "ICO" {
                                 ui.separator();
                                 ui.label("ICO sizes (multi-size icon):");
@@ -649,7 +649,7 @@ impl eframe::App for OxytoolsApp {
                     ui.separator();
                     match self.audio_action.as_str() {
                         "Convert" => {
-                            // Détection codec au chargement de fichiers
+                            // Detect codec when files are loaded
                             if let Some(f) = self.current_files.first()
                                 && ui.button(self.lang.audio_detect_codec).clicked() {
                                     let codec = modules::audio::detecter_extension(f);
@@ -689,8 +689,8 @@ impl eframe::App for OxytoolsApp {
                         });
                         if ui.checkbox(&mut self.copie_flux, self.lang.video_stream_copy).changed() { self.save_config(); }
                     });
-                    // Codec/accélération n'ont aucun effet en mode copie de flux
-                    // (-c copy conserve le codec source tel quel).
+                    // Codec/acceleration have no effect in stream copy mode
+                    // (-c copy keeps the source codec as is).
                     ui.add_enabled_ui(!self.copie_flux, |ui| {
                         let dispo = modules::video::codecs_et_accelerations_disponibles();
                         ui.horizontal(|ui| {
@@ -706,9 +706,9 @@ impl eframe::App for OxytoolsApp {
                                 }
                             });
                         });
-                        // Liste des accélérations réellement utilisables pour le codec choisi
-                        // (ou l'union de toutes si "auto") — on ne propose jamais une option
-                        // vouée à échouer sur cette machine.
+                        // List of accelerations actually usable for the selected codec
+                        // (or the union of all if "auto"), never offering an option
+                        // bound to fail on this machine.
                         let accels_pour_codec: Vec<&str> = if self.video_codec == "auto" {
                             let mut tous: Vec<&str> = dispo.iter().flat_map(|(_, a)| a.iter().copied()).collect();
                             tous.sort();
@@ -743,7 +743,7 @@ impl eframe::App for OxytoolsApp {
                 },
                 #[cfg(feature = "full")]
                 ModuleType::Scrapper => {
-                    // ── Champs clés ──────────────────────────────────────────
+                    // ── Key fields ───────────────────────────────────────────
                     ui.horizontal(|ui| {
                         ui.label(self.lang.scrap_tmdb_key);
                         ui.add(egui::TextEdit::singleline(&mut self.tmdb_api_key).password(true));
@@ -752,7 +752,7 @@ impl eframe::App for OxytoolsApp {
                         ui.label(self.lang.scrap_fanart_key);
                         ui.add(egui::TextEdit::singleline(&mut self.fanart_api_key).password(true));
                     });
-                    // ── Chemin cible du .env ─────────────────────────────────
+                    // ── .env target path ─────────────────────────────────────
                     let default_env = self.config_dir().join(".env");
                     let save_target = self.keys_env_path.clone().unwrap_or_else(|| default_env.clone());
                     ui.horizontal(|ui| {
@@ -828,29 +828,29 @@ impl eframe::App for OxytoolsApp {
                                 }
                             }
                     });
-                    // ── Status save/load ─────────────────────────────────────
+                    // ── Save/load status ─────────────────────────────────────
                     if !self.scrap_status.is_empty() {
                         ui.label(egui::RichText::new(&self.scrap_status).weak().small());
                     }
                     ui.separator();
-                    // ── Options fanart/clearlogo (point 2) ───────────────────
+                    // ── Fanart/clearlogo options (point 2) ───────────────────
                     ui.horizontal(|ui| {
                         ui.checkbox(&mut self.fetch_fanart, self.lang.scrap_fetch_fanart);
                         ui.checkbox(&mut self.fetch_clearlogo, self.lang.scrap_fetch_clearlogo);
                         ui.separator();
                         let was_enabled = self.scrap_manual_search_enabled;
                         ui.checkbox(&mut self.scrap_manual_search_enabled, self.lang.scrap_manual_search);
-                        // Ouvrir la popup immédiatement si on coche la case
+                        // Open the popup immediately when the box is checked
                         if self.scrap_manual_search_enabled && !was_enabled {
                             self.scrap_popup_query = Some(self.current_stem.clone());
                         }
-                        // Refermer si on décoche
+                        // Close it when unchecked
                         if !self.scrap_manual_search_enabled && self.scrap_popup_query.is_some() {
                             self.scrap_popup_query = None;
                         }
                     });
                     ui.separator();
-                    // ── Recherche ────────────────────────────────────────────
+                    // ── Search ───────────────────────────────────────────────
                     ui.horizontal(|ui| {
                         let status_arc = Arc::clone(&self.status);
                         let lang = self.lang;
@@ -910,12 +910,12 @@ impl eframe::App for OxytoolsApp {
                             }
                         }
                     });
-                    // Vérifier le flag no_result entre les frames et ouvrir la popup
+                    // Check the no_result flag between frames and open the popup
                     if *self.no_result_flag.lock().unwrap_or_else(|e| e.into_inner()) {
                         *self.no_result_flag.lock().unwrap_or_else(|e| e.into_inner()) = false;
                         self.scrap_popup_query = Some(self.current_stem.clone());
                     }
-                    // ── Popup aucun résultat ─────────────────────────────────
+                    // ── No result popup ──────────────────────────────────────
                     if self.scrap_popup_query.is_some() {
                         let mut open = true;
                         egui::Window::new(self.lang.scrap_retry_hint)
@@ -936,14 +936,14 @@ impl eframe::App for OxytoolsApp {
                                     if ui.button(self.lang.scrap_retry_search).clicked() {
                                         self.scrap_popup_query = None;
                                         res2.lock().unwrap_or_else(|e| e.into_inner()).clear();
-                                        // Détecter si c'est un ID numérique ou une URL TMDB
+                                        // Detect whether it is a numeric ID or a TMDB URL
                                         let trimmed = query2.trim().to_string();
                                         let tmdb_id: Option<i64> = trimmed.parse::<i64>().ok().or_else(|| {
-                                            // URL : themoviedb.org/tv/95224 ou /movie/12345
+                                            // URL: themoviedb.org/tv/95224 or /movie/12345
                                             let re = regex::Regex::new(r"themoviedb\.org/(?:tv|movie)/(\d+)").unwrap();
                                             re.captures(&trimmed).and_then(|c| c.get(1)).and_then(|m| m.as_str().parse().ok())
                                         });
-                                        // Détecter is_series depuis l'URL si présent
+                                        // Detect is_series from the URL if present
                                         let is_series_from_url = if trimmed.contains("themoviedb.org/tv/") { Some(true) }
                                             else if trimmed.contains("themoviedb.org/movie/") { Some(false) }
                                             else { None };
@@ -989,12 +989,12 @@ impl eframe::App for OxytoolsApp {
                             self.scrap_manual_search_enabled = false;
                         }
                     }
-                    // ── Résultats avec année + images plus grandes + plein écran (point 3) ──
+                    // ── Results with year + larger images + fullscreen (point 3) ────────────
                     let entries = self.results_ui.lock().unwrap_or_else(|e| e.into_inner()).clone();
                     egui::ScrollArea::vertical().max_height(400.0).show(ui, |ui| {
                         for entry in &entries {
                             ui.horizontal(|ui| {
-                                // Image cliquable — taille 90x135
+                                // Clickable image, size 90x135
                                 if let Some(t) = &entry.texture {
                                     let img = egui::Image::new((t.id(), egui::vec2(90.0, 135.0)))
                                         .sense(egui::Sense::click());
@@ -1002,12 +1002,12 @@ impl eframe::App for OxytoolsApp {
                                     if resp.clicked() {
                                         self.scrap_fullscreen = Some(t.clone());
                                     }
-                                    resp.on_hover_text("Cliquer pour agrandir");
+                                    resp.on_hover_text(if self.lang_id == "fr" { "Cliquer pour agrandir" } else { "Click to enlarge" });
                                 } else {
                                     ui.allocate_space(egui::vec2(90.0, 135.0));
                                 }
                                 ui.vertical(|ui| {
-                                    // Titre + année (point 3)
+                                    // Title + year (point 3)
                                     let year = entry.data.release_date.split('-').next().unwrap_or("");
                                     ui.strong(format!("{} ({})", entry.data.title, year));
                                     ui.label(egui::RichText::new(&entry.data.overview).small().weak());
@@ -1022,9 +1022,9 @@ impl eframe::App for OxytoolsApp {
                                                 } else {
                                                     self.current_files[0].parent().unwrap_or(&self.current_files[0]).to_path_buf()
                                                 };
-                                                // Nom de la série : si dossier → nom du dossier,
-                                                // si fichier → titre extrait par extract_series_info (sans S01E01),
-                                                // fallback stem complet
+                                                // Series name: if folder → folder name,
+                                                // if file → title extracted by extract_series_info (without S01E01),
+                                                // fallback to full stem
                                                 let series_name = if self.current_files[0].is_dir() {
                                                     self.current_files[0].file_name().unwrap_or_default().to_string_lossy().to_string()
                                                 } else {
@@ -1044,7 +1044,7 @@ impl eframe::App for OxytoolsApp {
                             ui.separator();
                         }
                     });
-                    // ── Plein écran image (point 3) ──────────────────────────
+                    // ── Fullscreen image (point 3) ───────────────────────────
                     if self.scrap_fullscreen.is_some() {
                         let mut open = true;
                         egui::Window::new("🖼")
@@ -1109,7 +1109,7 @@ impl eframe::App for OxytoolsApp {
                                 }
                                 *self.status.lock().unwrap_or_else(|e| e.into_inner()) = format!("✅ {ok} images | ⚠️ {err}");
                             }
-                            // ── Inject NFO + Poster avec checkboxes custom ───
+                            // ── Inject NFO + Poster with custom checkboxes ───
                             ui.horizontal(|ui| {
                                 if ui.button(self.lang.tag_inject_nfo_and_poster).clicked() {
                                     let (mut ok, mut err) = (0usize, 0usize);
@@ -1136,7 +1136,7 @@ impl eframe::App for OxytoolsApp {
                                     }
                                     *self.status.lock().unwrap_or_else(|e| e.into_inner()) = format!("✅ {ok} NFO+poster | ⚠️ {err}");
                                 }
-                                // Checkbox NFO custom
+                                // Custom NFO checkbox
                                 ui.checkbox(&mut self.use_custom_nfo, self.lang.tag_custom_nfo);
                                 if self.use_custom_nfo {
                                     let label = self.custom_nfo_path.as_ref()
@@ -1147,7 +1147,7 @@ impl eframe::App for OxytoolsApp {
                                             self.custom_nfo_path = Some(p);
                                         }
                                 }
-                                // Checkbox poster custom
+                                // Custom poster checkbox
                                 ui.checkbox(&mut self.use_custom_poster, self.lang.tag_custom_poster);
                                 if self.use_custom_poster {
                                     let label = self.custom_poster_path.as_ref()
@@ -1202,7 +1202,7 @@ impl eframe::App for OxytoolsApp {
                                 ui.selectable_value(&mut self.rename_cfg.multi_replace, true, "Multiple"); // TODO lang
                             });
                             if !self.rename_cfg.multi_replace {
-                                // ── Mode simple ──
+                                // ── Simple mode ──
                                 ui.horizontal(|ui| {
                                     ui.label(self.lang.rename_find);
                                     ui.text_edit_singleline(&mut self.rename_cfg.find);
@@ -1212,7 +1212,7 @@ impl eframe::App for OxytoolsApp {
                                     ui.text_edit_singleline(&mut self.rename_cfg.replace_with);
                                 });
                             } else {
-                                // ── Mode multiple ──
+                                // ── Multiple mode ──
                                 ui.horizontal(|ui| {
                                     ui.checkbox(&mut self.rename_cfg.multi_replace_enabled, self.lang.rename_enable);
                                 });
@@ -1230,9 +1230,9 @@ impl eframe::App for OxytoolsApp {
                                         self.rename_multi_replace.clear();
                                     }
                                 });
-                                // Import / Export (toujours visible en haut)
+                                // Import / Export (always visible at the top)
                                 ui.horizontal(|ui| {
-                                    // ── Profil actif ────────────────────────────────
+                                    // ── Active profile ──────────────────────────────
                                     if let Some(ref p) = self.rename_last_list_path {
                                         ui.small(format!("📌 {}", p.file_name().unwrap_or_default().to_string_lossy()));
                                         if ui.small_button("✖").on_hover_text("Forget profile").clicked() {
@@ -1272,21 +1272,21 @@ impl eframe::App for OxytoolsApp {
                                         {
                                             match modules::rename::ReplaceList::list_ant_renamer_sets(&path) {
                                                 Ok(sets) if sets.is_empty() => {
-                                                    // Pas de sets nommés, charger CurrentList
+                                                    // No named sets, load CurrentList
                                                     match modules::rename::ReplaceList::load_ant_renamer_xml(&path, None) {
                                                         Ok(list) => self.rename_cfg.replace_list = list,
                                                         Err(e) => log_error(&format!("Import Ant Renamer: {}", e)),
                                                     }
                                                 }
                                                 Ok(sets) if sets.len() == 1 => {
-                                                    // Un seul set, charger directement
+                                                    // Single set, load it directly
                                                     match modules::rename::ReplaceList::load_ant_renamer_xml(&path, Some(&sets[0])) {
                                                         Ok(list) => self.rename_cfg.replace_list = list,
                                                         Err(e) => log_error(&format!("Import Ant Renamer: {}", e)),
                                                     }
                                                 }
                                                 Ok(sets) => {
-                                                    // Plusieurs sets → afficher le sélecteur
+                                                    // Several sets → show the selector
                                                     self.rename_ant_sets = sets;
                                                     self.rename_ant_path = Some(path);
                                                 }
@@ -1300,7 +1300,7 @@ impl eframe::App for OxytoolsApp {
                                         self.save_config();
                                     }
                                 });
-                                // Sélecteur de Set Ant Renamer (affiché si plusieurs sets disponibles)
+                                // Ant Renamer Set selector (shown when several sets are available)
                                 if !self.rename_ant_sets.is_empty() {
                                     ui.horizontal(|ui| {
                                         ui.label("Set :"); // TODO lang
@@ -1316,7 +1316,7 @@ impl eframe::App for OxytoolsApp {
                                                 self.rename_ant_path = None;
                                             }
                                         }
-                                        // Aussi proposer CurrentList
+                                        // Also offer CurrentList
                                         if ui.button("CurrentList").clicked() {
                                             if let Some(ref path) = self.rename_ant_path {
                                                 match modules::rename::ReplaceList::load_ant_renamer_xml(path, None) {
@@ -1333,7 +1333,7 @@ impl eframe::App for OxytoolsApp {
                                         }
                                     });
                                 }
-                                // Tableau des règles (scrollable)
+                                // Rules table (scrollable)
                                 let mut to_remove: Option<usize> = None;
                                 let mut to_move_up: Option<usize> = None;
                                 let mut to_move_down: Option<usize> = None;
@@ -1377,7 +1377,7 @@ impl eframe::App for OxytoolsApp {
                                 ui.selectable_value(&mut self.rename_cfg.insert_from_end, true, "↤ From end"); // TODO lang
                             });
                         });
-                        // ── Suppression de plage ────────────────────────────
+                        // ── Range deletion ──────────────────────────────────
                         ui.collapsing(self.lang.rename_delete_range, |ui| {
                             ui.checkbox(&mut self.rename_cfg.delete_enabled, self.lang.rename_enable);
                             ui.horizontal(|ui| {
@@ -1389,7 +1389,7 @@ impl eframe::App for OxytoolsApp {
                                 ui.selectable_value(&mut self.rename_cfg.delete_from_end, true, "↤ From end"); // TODO lang
                             });
                         });
-                        // ── Numérotation ────────────────────────────────────
+                        // ── Numbering ───────────────────────────────────────
                         ui.collapsing(self.lang.rename_numbering, |ui| {
                             ui.checkbox(&mut self.rename_cfg.num_enabled, self.lang.rename_enable);
                             if self.rename_cfg.num_enabled {
@@ -1417,7 +1417,7 @@ impl eframe::App for OxytoolsApp {
                                 });
                             }
                         });
-                        // ── Casse ───────────────────────────────────────────
+                        // ── Case ────────────────────────────────────────────
                         ui.collapsing(self.lang.rename_case, |ui| {
                             ui.horizontal(|ui| {
                                 for mode in [
@@ -1432,7 +1432,7 @@ impl eframe::App for OxytoolsApp {
                                 }
                             });
                         });
-                        // ── Nettoyage ───────────────────────────────────────
+                        // ── Cleanup ─────────────────────────────────────────
                         ui.collapsing(self.lang.rename_clean, |ui| {
                             ui.checkbox(&mut self.rename_cfg.strip_trailing_spaces, self.lang.rename_trim_spaces);
                             ui.checkbox(&mut self.rename_cfg.strip_double_spaces, self.lang.rename_double_spaces);
@@ -1604,7 +1604,7 @@ impl eframe::App for OxytoolsApp {
                             if self.custom_config_dir.is_some()
                                 && ui.button(self.lang.settings_config_dir_reset).clicked() {
                                     self.custom_config_dir = None;
-                                    // Supprimer config_dir du bootstrap
+                                    // Remove config_dir from the bootstrap
                                     let bootstrap_dir = Self::exe_config_dir();
                                     if let Ok(c) = std::fs::read_to_string(bootstrap_dir.join("settings.toml"))
                                         && let Ok(mut parsed) = c.parse::<toml::Table>() {
@@ -1686,7 +1686,7 @@ impl eframe::App for OxytoolsApp {
                 let total = *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner());
                 let ff_progress = *self.conv_progress.lock().unwrap_or_else(|e| e.into_inner());
                 if ff_progress >= 0.0 {
-                    // Conversion ffmpeg en cours — barre de progression du fichier courant
+                    // ffmpeg conversion running, progress bar for the current file
                     let pct = (ff_progress * 100.0).round() as u32;
                     ui.heading(format!("⚙️ {} {}%", completed + 1, pct));
                     ui.add(egui::ProgressBar::new(ff_progress).animate(false));

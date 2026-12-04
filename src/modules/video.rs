@@ -6,13 +6,13 @@ use std::sync::OnceLock;
 use crate::modules::binaries;
 
 // ════════════════════════════════════════════════════════════════════════
-//  DÉTECTION DYNAMIQUE DES ENCODEURS DISPONIBLES DANS FFMPEG
+//  DYNAMIC DETECTION OF THE ENCODERS AVAILABLE IN FFMPEG
 // ════════════════════════════════════════════════════════════════════════
 
-/// Liste des encodeurs vidéo réellement compilés dans le binaire ffmpeg utilisé
-/// (bundled ou système) — interrogée une seule fois par lancement de l'appli.
-/// Coder en dur "libx264 est toujours dispo" est faux dès qu'un ffmpeg custom
-/// ou un build minimal est utilisé ; on demande directement à ffmpeg.
+/// List of video encoders actually compiled into the ffmpeg binary in use
+/// (bundled or system), queried only once per app launch.
+/// Hardcoding "libx264 is always available" is wrong as soon as a custom
+/// ffmpeg or a minimal build is used; ask ffmpeg directly.
 static ENCODEURS_DISPO: OnceLock<HashSet<String>> = OnceLock::new();
 
 fn encodeurs_disponibles() -> &'static HashSet<String> {
@@ -26,8 +26,8 @@ fn encodeurs_disponibles() -> &'static HashSet<String> {
         let mut set = HashSet::new();
         if let Ok(o) = out {
             let texte = String::from_utf8_lossy(&o.stdout);
-            // Format de sortie ffmpeg -encoders : "  V..... libx264   H.264 / AVC ..."
-            // On ne garde que le nom de l'encodeur (2e colonne), sur les lignes vidéo (V au début).
+            // ffmpeg -encoders output format: "  V..... libx264   H.264 / AVC ..."
+            // Only keep the encoder name (2nd column), on video lines (leading V).
             for ligne in texte.lines() {
                 let ligne = ligne.trim_start();
                 if !ligne.starts_with('V') { continue; }
@@ -36,21 +36,21 @@ fn encodeurs_disponibles() -> &'static HashSet<String> {
                 }
             }
         }
-        crate::log_info(&format!("video::encodeurs_disponibles | {} encodeurs vidéo détectés", set.len()));
+        crate::log_info(&format!("video::encodeurs_disponibles | {} video encoders detected", set.len()));
         set
     })
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  VÉRIFICATION RÉELLE DES ACCÉLÉRATIONS MATÉRIELLES
+//  REAL VERIFICATION OF HARDWARE ACCELERATIONS
 // ════════════════════════════════════════════════════════════════════════
 
-/// Accélérations matérielles dont on a vérifié qu'elles fonctionnent
-/// *réellement* sur cette machine — pas juste "un GPU de cette marque est
-/// listé par l'OS", mais "ffmpeg a réussi à encoder une image avec". Un GPU
-/// détecté par Windows/Linux ne garantit pas que le driver ou l'accélération
-/// matérielle correspondante fonctionne (VM, driver absent, adaptateur
-/// désactivé...) — la seule vérification fiable est de le tester pour de vrai.
+/// Hardware accelerations verified to *actually* work on this machine:
+/// not just "a GPU of this brand is listed by the OS", but "ffmpeg managed
+/// to encode a frame with it". A GPU detected by Windows/Linux does not
+/// guarantee that the driver or the matching hardware acceleration works
+/// (VM, missing driver, disabled adapter...), the only reliable check is
+/// to really test it.
 static ACCEL_FONCTIONNELLES: OnceLock<HashSet<&'static str>> = OnceLock::new();
 
 fn accels_fonctionnelles() -> &'static HashSet<&'static str> {
@@ -61,20 +61,20 @@ fn accels_fonctionnelles() -> &'static HashSet<&'static str> {
                 ok.insert(accel);
             }
         }
-        crate::log_info(&format!("video::accels_fonctionnelles | testées et fonctionnelles : {:?}", ok));
+        crate::log_info(&format!("video::accels_fonctionnelles | tested and working: {:?}", ok));
         ok
     })
 }
 
-/// Tente un encodage minimal (1 image 64x64) avec l'encodeur h264 correspondant
-/// à cette accélération. Sert de test représentatif pour toute la famille
-/// (si h264_nvenc fonctionne, hevc_nvenc/av1_nvenc ont de bonnes chances de
-/// fonctionner aussi sur le même matériel) — tester chaque combinaison
-/// codec×accel individuellement multiplierait inutilement les micro-encodages.
+/// Attempts a minimal encode (1 frame, 64x64) with the h264 encoder matching
+/// this acceleration. Serves as a representative test for the whole family
+/// (if h264_nvenc works, hevc_nvenc/av1_nvenc are likely to work on the same
+/// hardware too), testing every codec×accel combination individually would
+/// needlessly multiply the micro-encodes.
 fn tester_encodeur_reel(accel: &str) -> bool {
     let Some(encodeur) = nom_encodeur("h264", accel) else { return false; };
     if !encodeurs_disponibles().contains(&encodeur) {
-        return false; // même pas compilé dans ce ffmpeg, inutile de tester
+        return false; // not even compiled into this ffmpeg, no need to test
     }
     let resultat = binaries::silent_cmd(binaries::get_ffmpeg())
         .stdin(Stdio::null())
@@ -90,9 +90,9 @@ fn accel_plausible(accel: &str) -> bool {
 
 const ACCEL_MATERIELLES: &[&str] = &["nvenc", "qsv", "amf", "videotoolbox"];
 
-/// Nom d'encodeur ffmpeg pour un codec + une accélération donnés.
-/// VP9 n'a pas d'accélération matérielle largement disponible/testée ici —
-/// on ne fait jamais semblant qu'une combinaison hardware existe pour lui.
+/// ffmpeg encoder name for a given codec + acceleration.
+/// VP9 has no widely available/tested hardware acceleration here,
+/// never pretend a hardware combination exists for it.
 fn nom_encodeur(codec: &str, accel: &str) -> Option<String> {
     match (codec, accel) {
         ("h264", "software") => Some("libx264".into()),
@@ -107,29 +107,29 @@ fn nom_encodeur(codec: &str, accel: &str) -> Option<String> {
     }
 }
 
-/// Résout le vrai encodeur ffmpeg à utiliser pour un codec demandé, en tenant
-/// compte de l'accélération demandée (ou "auto"), de ce que ce ffmpeg sait
-/// réellement faire, et du GPU réellement présent sur la machine. Retombe sur
-/// le logiciel si le matériel demandé/auto n'est pas disponible ou pas
-/// plausible, plutôt que d'échouer avec une erreur ffmpeg cryptique.
+/// Resolves the actual ffmpeg encoder to use for a requested codec, taking
+/// into account the requested acceleration (or "auto"), what this ffmpeg can
+/// really do, and the GPU actually present on the machine. Falls back to
+/// software if the requested/auto hardware is unavailable or not plausible,
+/// rather than failing with a cryptic ffmpeg error.
 fn resoudre_encodeur(codec: &str, accel_demande: &str) -> (String, bool) {
     let dispo = encodeurs_disponibles();
 
     if accel_demande != "auto" && accel_demande != "software" {
-        // Accélération explicitement demandée par l'utilisateur — elle prime,
-        // mais seulement si le GPU correspondant est réellement là.
+        // Acceleration explicitly requested by the user: it takes precedence,
+        // but only if the matching GPU is really there.
         if accel_plausible(accel_demande)
             && let Some(enc) = nom_encodeur(codec, accel_demande)
             && dispo.contains(&enc) {
                 return (enc, true);
             }
         crate::log_warn(&format!(
-            "video::resoudre_encodeur | accélération '{}' demandée mais indisponible/non plausible pour {} — repli logiciel",
+            "video::resoudre_encodeur | acceleration '{}' requested but unavailable/not plausible for {}, falling back to software",
             accel_demande, codec
         ));
     } else if accel_demande == "auto" {
-        // Auto : matériel dans l'ordre de priorité, uniquement parmi ce qui
-        // est à la fois compilé dans ffmpeg ET plausible sur cette machine.
+        // Auto: hardware in priority order, only among what is both compiled
+        // into ffmpeg AND plausible on this machine.
         for &accel in ACCEL_MATERIELLES {
             if !accel_plausible(accel) { continue; }
             if let Some(enc) = nom_encodeur(codec, accel)
@@ -146,10 +146,10 @@ fn resoudre_encodeur(codec: &str, accel_demande: &str) -> (String, bool) {
 //  CONVERSION
 // ════════════════════════════════════════════════════════════════════════
 
-/// Convertit ou change le conteneur d'une vidéo.
-/// `codec` : "auto" (h264 pour mp4/mkv/mov, vp9 pour webm), "h264", "hevc", "av1", "vp9".
-/// `accel` : "auto" (matériel plausible si dispo sinon logiciel), "software",
-///           "nvenc", "qsv", "amf", "videotoolbox".
+/// Converts a video or changes its container.
+/// `codec`: "auto" (h264 for mp4/mkv/mov, vp9 for webm), "h264", "hevc", "av1", "vp9".
+/// `accel`: "auto" (plausible hardware if available, else software), "software",
+///                    "nvenc", "qsv", "amf", "videotoolbox".
 #[allow(clippy::too_many_arguments)]
 pub fn traiter_video(
     input: &PathBuf,
@@ -162,11 +162,11 @@ pub fn traiter_video(
 ) -> Result<Child, std::io::Error> {
     let ffmpeg = binaries::get_ffmpeg();
     crate::log_info(&format!(
-        "video::traiter_video | ffmpeg={:?} | copie_flux={} | audio_only={} | speed={} | codec={} | accel={} | {:?} -> {:?}",
+        "video::traiter_video | ffmpeg={:?} | stream_copy={} | audio_only={} | speed={} | codec={} | accel={} | {:?} -> {:?}",
         ffmpeg, copie_flux, est_audio_uniquement, speed, codec, accel, input, output
     ));
 
-    // -nostdin évite que FFmpeg attende une commande utilisateur en arrière-plan
+    // -nostdin prevents FFmpeg from waiting for a user command in the background
     let mut args: Vec<OsString> = vec![
         "-nostdin".into(),
         "-i".into(),
@@ -188,8 +188,8 @@ pub fn traiter_video(
             .unwrap_or("")
             .to_lowercase();
 
-        // "auto" garde le comportement historique par conteneur ; un choix
-        // explicite de l'utilisateur (h264/hevc/av1/vp9) prime toujours dessus.
+        // "auto" keeps the historical per-container behavior; an explicit user
+        // choice (h264/hevc/av1/vp9) always takes precedence.
         let codec_effectif = if codec == "auto" {
             match ext.as_str() {
                 "webm" => "vp9",
@@ -200,15 +200,15 @@ pub fn traiter_video(
         };
 
         let (encodeur, est_materiel) = resoudre_encodeur(codec_effectif, accel);
-        crate::log_info(&format!("video::traiter_video | encodeur choisi={} (matériel={})", encodeur, est_materiel));
+        crate::log_info(&format!("video::traiter_video | selected encoder={} (hardware={})", encodeur, est_materiel));
 
         args.extend(["-c:v".into(), OsString::from(&encodeur)]);
 
         if est_materiel {
-            // Les encodeurs matériels ont chacun leurs propres presets/options
-            // (souvent incompatibles entre eux) — on laisse ffmpeg utiliser ses
-            // valeurs par défaut plutôt que de deviner des flags spécifiques à
-            // chaque fournisseur (Nvidia/Intel/AMD) sans pouvoir les tester ici.
+            // Hardware encoders each have their own presets/options (often
+            // incompatible with each other), let ffmpeg use its defaults rather
+            // than guessing vendor specific flags (Nvidia/Intel/AMD) without
+            // being able to test them here.
         } else {
             match codec_effectif {
                 "vp9" => {
@@ -227,7 +227,7 @@ pub fn traiter_video(
                     args.extend(["-preset", preset].map(OsString::from));
                 },
                 "av1" => {
-                    // libsvtav1 : preset numérique 0 (le plus lent/meilleur) à 13 (le plus rapide)
+                    // libsvtav1: numeric preset 0 (slowest/best) to 13 (fastest)
                     let preset_svt = match speed {
                         0..=1 => 4,
                         2..=4 => 7,
@@ -237,7 +237,7 @@ pub fn traiter_video(
                     args.extend(["-preset".into(), OsString::from(preset_svt.to_string())]);
                 },
                 _ => {
-                    // h264 (et repli par défaut)
+                    // h264 (and default fallback)
                     let preset = match speed {
                         0..=1 => "slow",
                         2..=4 => "medium",
@@ -252,7 +252,7 @@ pub fn traiter_video(
 
     args.extend(["-y".into(), output.as_os_str().to_os_string()]);
 
-    // On redirige tout vers le néant : pas de logs, pas de buffers pleins, pas de blocage
+    // Redirect everything to nowhere: no logs, no full buffers, no blocking
     let child = binaries::silent_cmd(binaries::get_ffmpeg())
         .args(&args)
         .stdin(Stdio::null())
@@ -261,7 +261,7 @@ pub fn traiter_video(
         .spawn();
 
     if let Err(ref e) = child {
-        crate::log_error(&format!("video::traiter_video impossible de lancer ffmpeg : {}", e));
+        crate::log_error(&format!("video::traiter_video failed to start ffmpeg: {}", e));
     }
     child
 }
@@ -272,7 +272,7 @@ fn num_cpus() -> usize {
         .unwrap_or(4)
 }
 
-/// Analyse le codec audio d'un fichier via ffprobe
+/// Reads the audio codec of a file via ffprobe
 pub fn extraire_nom_codec(input: &PathBuf) -> String {
     let out = binaries::silent_cmd(binaries::get_ffprobe())
         .stdin(Stdio::null())
@@ -296,9 +296,9 @@ pub fn extraire_nom_codec(input: &PathBuf) -> String {
     }
 }
 
-/// Liste, pour chaque codec, les accélérations réellement utilisables sur cette
-/// machine avec ce ffmpeg (compilé ET matériel plausible) — pour construire les
-/// listes déroulantes de l'UI sans jamais proposer une option vouée à échouer.
+/// Lists, for each codec, the accelerations actually usable on this machine
+/// with this ffmpeg (compiled AND plausible hardware), to build the UI
+/// dropdowns without ever offering an option bound to fail.
 pub fn codecs_et_accelerations_disponibles() -> Vec<(&'static str, Vec<&'static str>)> {
     let dispo = encodeurs_disponibles();
     let mut resultat = Vec::new();

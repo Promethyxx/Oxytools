@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
-// Helper pour l'échappement XML
+// XML escaping helper
 fn escape_xml(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -92,9 +92,9 @@ pub fn download_image_bytes(poster_path: &str) -> Option<Vec<u8>> {
     None
 }
 
-/// Parse le nom d'un fichier et retourne (titre_nettoyé, numéro_de_saison)
-/// Supporte S01E01, s01e01, 01x01, 1x01
-/// Retourne None si aucun pattern série détecté.
+/// Parses a file name and returns (cleaned_title, season_number)
+/// Supports S01E01, s01e01, 01x01, 1x01
+/// Returns None if no series pattern is detected.
 pub fn extract_series_info(filename: &str) -> Option<(String, u32)> {
     let re = Regex::new(
         r"(?i)^(.+?)[\s.\-_]+(?:S(\d{1,2})E\d{1,2}|(\d{1,2})x\d{1,2})"
@@ -108,7 +108,7 @@ pub fn extract_series_info(filename: &str) -> Option<(String, u32)> {
         } else {
             1
         };
-        // Nettoyer le titre : remplacer . _ - par espaces, trim
+        // Clean the title: replace . _ - with spaces, trim
         let title = raw_title
             .replace(['.', '_', '-'], " ")
             .split_whitespace()
@@ -120,8 +120,8 @@ pub fn extract_series_info(filename: &str) -> Option<(String, u32)> {
     }
 }
 
-/// Collecte les numéros de saison uniques présents dans une liste de fichiers.
-/// Si `paths` contient un dossier, le scanne récursivement.
+/// Collects the unique season numbers found in a list of files.
+/// If `paths` contains a folder, scans it recursively.
 pub fn collect_season_numbers(paths: &[PathBuf]) -> BTreeSet<u32> {
     let mut seasons = BTreeSet::new();
     for path in paths {
@@ -142,7 +142,7 @@ pub fn collect_season_numbers(paths: &[PathBuf]) -> BTreeSet<u32> {
     seasons
 }
 
-/// Scanne récursivement un dossier et retourne tous les fichiers.
+/// Recursively scans a folder and returns all files.
 fn walk_dir(dir: &PathBuf) -> Vec<PathBuf> {
     let mut result = Vec::new();
     if let Ok(entries) = fs::read_dir(dir) {
@@ -158,10 +158,10 @@ fn walk_dir(dir: &PathBuf) -> Vec<PathBuf> {
     result
 }
 
-/// Détecte si une liste de fichiers/dossiers correspond à une série.
-/// Retourne (titre_nettoyé, saisons_présentes) ou None si pas de pattern série.
+/// Detects whether a list of files/folders is a series.
+/// Returns (cleaned_title, seasons_present) or None if no series pattern.
 pub fn detect_series(paths: &[PathBuf]) -> Option<(String, BTreeSet<u32>)> {
-    // Aplatir : dossiers → tous leurs fichiers récursivement
+    // Flatten: folders → all their files recursively
     let mut all_files: Vec<PathBuf> = Vec::new();
     for path in paths {
         if path.is_dir() {
@@ -171,7 +171,7 @@ pub fn detect_series(paths: &[PathBuf]) -> Option<(String, BTreeSet<u32>)> {
         }
     }
 
-    // Chercher le premier fichier qui matche et collecter toutes les saisons
+    // Find the first matching file and collect all seasons
     let mut title_found: Option<String> = None;
     let mut seasons = BTreeSet::new();
     for file in &all_files {
@@ -209,7 +209,7 @@ pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, 
     xml.push_str("  <epbookmark/>\n");
     xml.push_str(&format!("  <year>{}</year>\n", year));
 
-    // Ratings — arrondi à 1 décimale
+    // Ratings, rounded to 1 decimal
     let tmdb_rating = (data.vote_average * 10.0).round() / 10.0;
     xml.push_str("  <ratings>\n    <rating default=\"false\" max=\"10\" name=\"themoviedb\">\n");
     xml.push_str(&format!("      <value>{:.1}</value>\n", tmdb_rating));
@@ -230,7 +230,7 @@ pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, 
         ));
     }
 
-    // Clearlogo local (téléchargé via fanart.tv)
+    // Local clearlogo (downloaded from fanart.tv)
     xml.push_str(&format!("  <thumb aspect=\"clearlogo\">{}_clearlogo.png</thumb>\n", base_name));
 
     // Fanart
@@ -299,7 +299,7 @@ pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, 
     for t in &data.tags {
         xml.push_str(&format!("  <tag>{}</tag>\n", escape_xml(t)));
     }
-    // Actors — tous, pas limité à 15
+    // Actors, all of them, not limited to 15
     for actor in &data.actors {
         xml.push_str("  <actor>\n");
         xml.push_str(&format!("    <name>{}</name>\n", escape_xml(&actor.name)));
@@ -332,12 +332,12 @@ pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, 
     }
     // Date added
     xml.push_str(&format!("  <dateadded>{}</dateadded>\n", now));
-    // Fileinfo (vide pour l'instant — pourrait être rempli par ffprobe)
+    // Fileinfo (empty for now, could be filled by ffprobe)
     xml.push_str("  <fileinfo>\n    <streamdetails>\n    </streamdetails>\n  </fileinfo>\n");
     xml.push_str(&format!("  <original_filename>{}</original_filename>\n", escape_xml(&filename)));
     xml.push_str(&format!("</{}>\n", tag));
 
-    // Tout dans Extras/
+    // Everything in Extras/
     let client = Client::new();
     let posters_dir = parent_dir.join("Extras");
     let _ = fs::create_dir_all(&posters_dir);
@@ -420,9 +420,9 @@ pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, 
     });
 }
 
-/// Sauvegarde tvshow.nfo + un seasonXX.nfo par saison détectée + les images.
-/// `series_dir`      : dossier racine de la série
-/// `detected_seasons`: numéros de saison détectés dans les fichiers déposés
+/// Saves tvshow.nfo + one seasonXX.nfo per detected season + images.
+/// `series_dir`      : series root folder
+/// `detected_seasons`: season numbers detected in the dropped files
 pub fn save_series_metadata(
     series_dir: PathBuf,
     series_name: &str,
@@ -437,7 +437,7 @@ pub fn save_series_metadata(
     let base_name = series_name.to_string();
     let tmdb_rating = (data.vote_average * 10.0).round() / 10.0;
 
-    // ── Macro-like : construit le bloc commun header+ids+body dans un String ──
+    // ── Macro-like: builds the common header+ids+body block into a String ─────
     macro_rules! push_common {
         ($xml:ident) => {
             $xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
@@ -544,7 +544,7 @@ pub fn save_series_metadata(
         };
     }
 
-    // ── Dossier Extras/ — créé en premier pour NFO et images ────────────────
+    // ── Extras/ folder, created first for NFO and images ────────────────────
     let extras_dir = series_dir.join("Extras");
     let _ = fs::create_dir_all(&extras_dir);
 
@@ -572,7 +572,7 @@ pub fn save_series_metadata(
     push_body!(xml);
     let _ = fs::write(extras_dir.join(format!("{}.nfo", base_name)), &xml);
 
-    // ── seasonXX.nfo — un par saison détectée ────────────────────────────────
+    // ── seasonXX.nfo, one per detected season ────────────────────────────────
     for &season_num in detected_seasons {
         let season_data = data.seasons.iter().find(|s| s.number == season_num);
         let mut sxml = String::new();
@@ -600,9 +600,9 @@ pub fn save_series_metadata(
         let _ = fs::write(extras_dir.join(format!("{}_season{:02}.nfo", base_name, season_num)), &sxml);
     }
 
-    // ── Images en parallèle → dossier Extras/ ──────────────────────────────
+    // ── Images in parallel → Extras/ folder ────────────────────────────────
     let client = Client::new();
-    // extras_dir déjà créé plus haut
+    // extras_dir already created above
 
     if let Some(ref path) = data.poster_path {
         let url = format!("https://image.tmdb.org/t/p/original{}", path);
@@ -669,7 +669,7 @@ pub fn save_series_metadata(
 
 
 
-/// Parse un objet JSON de détail TMDB (film ou série) en ScrapeResult.
+/// Parses a TMDB detail JSON object (movie or series) into a ScrapeResult.
 fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<ScrapeResult> {
     let imdb_id = d["external_ids"]["imdb_id"].as_str().map(|s| s.to_string());
     let wikidata_id = d["external_ids"]["wikidata_id"].as_str().map(|s| s.to_string());
@@ -796,7 +796,7 @@ fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<ScrapeResult> {
 
     Some(ScrapeResult {
         id,
-        title: d[if is_series { "name" } else { "title" }].as_str().unwrap_or("Inconnu").to_string(),
+        title: d[if is_series { "name" } else { "title" }].as_str().unwrap_or("Unknown").to_string(),
         original_title: d[if is_series { "original_name" } else { "original_title" }].as_str().unwrap_or("").to_string(),
         overview: d["overview"].as_str().unwrap_or("").to_string(),
         poster_path: d["poster_path"].as_str().map(|s| s.to_string()),
@@ -814,11 +814,11 @@ fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<ScrapeResult> {
     })
 }
 
-/// Récupère une fiche TMDB directement par ID.
-/// Utilisé quand l'utilisateur entre un ID numérique ou une URL TMDB dans la recherche alternative.
+/// Fetches a TMDB entry directly by ID.
+/// Used when the user enters a numeric ID or a TMDB URL in the alternative search.
 pub fn fetch_by_tmdb_id(id: i64, is_series: bool, tmdb_key: &str) -> Result<Vec<ScrapeResult>, String> {
     let api_key = if tmdb_key.is_empty() {
-        std::env::var("TMDB_API_KEY").map_err(|_| "TMDB_API_KEY manquante".to_string())?
+        std::env::var("TMDB_API_KEY").map_err(|_| "TMDB_API_KEY missing".to_string())?
     } else {
         tmdb_key.to_string()
     };
@@ -831,7 +831,7 @@ pub fn fetch_by_tmdb_id(id: i64, is_series: bool, tmdb_key: &str) -> Result<Vec<
     );
     let d = client.get(&url).send().map_err(|e| e.to_string())?.json::<Value>().map_err(|e| e.to_string())?;
     if d["success"] == false {
-        return Err(format!("ID {} introuvable", id));
+        return Err(format!("ID {} not found", id));
     }
     match parse_detail(&d, id, is_series) {
         Some(r) => Ok(vec![r]),
@@ -841,7 +841,7 @@ pub fn fetch_by_tmdb_id(id: i64, is_series: bool, tmdb_key: &str) -> Result<Vec<
 
 pub fn search_tmdb(query: &str, is_series: bool, tmdb_key: &str) -> Result<Vec<ScrapeResult>, String> {
     let api_key = if tmdb_key.is_empty() {
-        std::env::var("TMDB_API_KEY").map_err(|_| "TMDB_API_KEY manquante".to_string())?
+        std::env::var("TMDB_API_KEY").map_err(|_| "TMDB_API_KEY missing".to_string())?
     } else {
         tmdb_key.to_string()
     };
@@ -851,8 +851,8 @@ pub fn search_tmdb(query: &str, is_series: bool, tmdb_key: &str) -> Result<Vec<S
         .build()
         .map_err(|e| e.to_string())?;
 
-    // Ne strip l'année que si elle est précédée d'un séparateur (espace, point, tiret, parenthèse)
-    // pour ne pas écraser un titre comme "1917" ou "2001"
+    // Only strip the year if preceded by a separator (space, dot, dash, parenthesis)
+    // to avoid wiping a title like "1917" or "2001"
     let re_year = Regex::new(r"[\s.\-_\(](19|20)\d{2}[\s.\-_\)]*$").unwrap();
     let clean_query = re_year
         .replace(query, "")
@@ -882,7 +882,7 @@ pub fn search_tmdb(query: &str, is_series: bool, tmdb_key: &str) -> Result<Vec<S
         for r in results {
             let id = r["id"].as_i64().unwrap_or(0);
 
-            // append_to_response étendu pour récupérer toutes les données
+            // extended append_to_response to fetch all data
             let append = "credits,external_ids,keywords,videos,release_dates,content_ratings";
             let detail_url = format!(
                 "https://api.themoviedb.org/3/{}?api_key={}&language=fr-FR&append_to_response={}",

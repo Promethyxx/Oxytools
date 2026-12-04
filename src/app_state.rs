@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════
-//  OXYTOOLS — État de l'application (données uniquement, pas de logique)
+//  OXYTOOLS — Application state (data only, no logic)
 // ═══════════════════════════════════════════════════════════════
 
 use eframe::egui;
@@ -242,7 +242,7 @@ impl Default for OxytoolsApp {
                 pdf_allow_print: true,
                 pdf_allow_copy: true,
                 pdf_unlock_pass: String::new(),
-                pdf_wm_texte: "CONFIDENTIEL".into(),
+                pdf_wm_texte: "CONFIDENTIAL".into(),
                 pdf_wm_taille: 60.0,
                 pdf_wm_opacite: 0.35,
                 pdf_nouvel_ordre: String::new(),

@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════
-//  OXYTOOLS — Chargement et sauvegarde de la configuration (settings.toml)
+//  OXYTOOLS — Configuration loading and saving (settings.toml)
 // ═══════════════════════════════════════════════════════════════
 
 use crate::app_state::{OxytoolsApp, ModuleType};
@@ -7,7 +7,7 @@ use crate::modules;
 use std::path::PathBuf;
 
 impl OxytoolsApp {
-    /// Chemin du dossier config/exe — toujours à côté de l'exe, sert de bootstrap.
+    /// Path of the config/exe folder, always next to the exe, used as bootstrap.
     pub(crate) fn exe_config_dir() -> std::path::PathBuf {
         let dir = std::env::current_exe()
             .unwrap_or_default()
@@ -19,7 +19,7 @@ impl OxytoolsApp {
         dir
     }
 
-    /// Dossier config effectif : custom si défini, sinon exe_config_dir.
+    /// Effective config folder: custom if set, otherwise exe_config_dir.
     pub(crate) fn config_dir(&self) -> std::path::PathBuf {
         if let Some(ref p) = self.custom_config_dir {
             let _ = std::fs::create_dir_all(p);
@@ -29,7 +29,7 @@ impl OxytoolsApp {
         }
     }
     pub(crate) fn load_config(&mut self) {
-        // Bootstrap : lire custom_config_dir depuis le settings.toml à côté de l'exe
+        // Bootstrap: read custom_config_dir from the settings.toml next to the exe
         if self.custom_config_dir.is_none() {
             let bootstrap = Self::exe_config_dir().join("settings.toml");
             if let Ok(c) = std::fs::read_to_string(&bootstrap)
@@ -129,7 +129,7 @@ impl OxytoolsApp {
                     }
                 }
             }
-        // ── Charger le dernier profil multi-replace ──────────────
+        // ── Load the last multi-replace profile ──────────────────
         if let Ok(c) = std::fs::read_to_string(self.config_dir().join("settings.toml"))
             && let Ok(parsed) = c.parse::<toml::Table>()
                 && let Some(rn) = parsed.get("rename")
@@ -142,7 +142,7 @@ impl OxytoolsApp {
                                 self.rename_last_list_path = Some(path);
                             }
                     }
-        // Charger le path custom de .env si enregistré dans settings.toml
+        // Load the custom .env path if saved in settings.toml
         let custom_env_path: Option<PathBuf> = {
             std::fs::read_to_string(self.config_dir().join("settings.toml"))
                 .ok()
@@ -173,7 +173,7 @@ impl OxytoolsApp {
         if let Some(app_table) = app.as_table_mut() {
             app_table.insert("lang".to_string(), toml::Value::String(self.lang_id.to_string()));
         }
-        // Persister le chemin custom du fichier .env de clés
+        // Persist the custom path of the keys .env file
         let scrapper = parsed.entry("scrapper").or_insert(toml::Value::Table(toml::Table::new()));
         if let Some(scrap_table) = scrapper.as_table_mut() {
             if let Some(ref p) = self.keys_env_path {
@@ -262,7 +262,7 @@ impl OxytoolsApp {
                 }
             }
         }
-        // ── Persister le dernier profil multi-replace ────────────
+        // ── Persist the last multi-replace profile ───────────────
         {
             let rename_table = parsed.entry("rename").or_insert(toml::Value::Table(toml::Table::new()));
             if let Some(rt) = rename_table.as_table_mut() {
@@ -274,9 +274,9 @@ impl OxytoolsApp {
             }
         }
         let toml_str = toml::to_string(&parsed).unwrap_or_default();
-        // Sauver dans le config_dir effectif
+        // Save in the effective config_dir
         let _ = std::fs::write(self.config_dir().join("settings.toml"), &toml_str);
-        // Sauver aussi dans le bootstrap exe pour que custom_config_dir survive au redémarrage
+        // Also save in the exe bootstrap so custom_config_dir survives a restart
         if self.custom_config_dir.is_some() {
             let bootstrap_dir = Self::exe_config_dir();
             let mut bootstrap_parsed = std::fs::read_to_string(bootstrap_dir.join("settings.toml"))

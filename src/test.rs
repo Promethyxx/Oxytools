@@ -2,12 +2,12 @@
 //  OXYTOOLS — Tests
 // ═══════════════════════════════════════════════════════════════
 //
-// Ces tests vérifient le résultat réel de chaque opération (codec,
-// durée, dimensions, nombre de pages, contenu) plutôt que seulement
-// l'existence du fichier de sortie. Les valeurs attendues sont
-// calculées dynamiquement à partir des propriétés du fichier source
-// plutôt que codées en dur, pour ne pas dépendre du contenu exact
-// des fixtures dans tests/.
+// These tests check the actual result of each operation (codec,
+// duration, dimensions, page count, content) rather than only the
+// existence of the output file. Expected values are computed
+// dynamically from the source file properties rather than hardcoded,
+// so they do not depend on the exact content of the fixtures
+// in tests/.
 
 use std::path::Path;
 use std::fs;
@@ -36,17 +36,17 @@ where F: FnOnce() -> Result<std::process::Child, std::io::Error>
 {
     let _lock = FFMPEG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let result = spawn_fn();
-    assert!(result.is_ok(), "{context} spawn échoué : {:?}", result.err());
+    assert!(result.is_ok(), "{context} spawn failed : {:?}", result.err());
     let status = result.unwrap().wait().unwrap();
     assert!(status.success(), "{context} code={:?}", status.code());
 }
 
 fn assert_output(path: &str, context: &str) {
     let p = Path::new(path);
-    assert!(p.exists(), "ÉCHEC {context} — fichier absent : {path}");
+    assert!(p.exists(), "FAIL {context} — missing file: {path}");
     let size = fs::metadata(p).unwrap().len();
-    assert!(size > 0, "ÉCHEC {context} — fichier vide : {path}");
-    println!("  OK {context} — {} octets", size);
+    assert!(size > 0, "FAIL {context} — empty file: {path}");
+    println!("  OK {context} — {} bytes", size);
 }
 
 fn cleanup(path: &str) {
@@ -54,10 +54,10 @@ fn cleanup(path: &str) {
 }
 
 // ───────────────────────────────────────────────────────────────
-//  Helpers de vérification réelle (ffprobe, image, lopdf, zip)
+//  Real verification helpers (ffprobe, image, lopdf, zip)
 // ───────────────────────────────────────────────────────────────
 
-/// Interroge ffprobe pour un champ d'un flux donné (ex: "a:0", "codec_name").
+/// Queries ffprobe for a field of a given stream (e.g. "a:0", "codec_name").
 fn probe_stream_field(path: &str, stream: &str, field: &str) -> Option<String> {
     let out = crate::modules::binaries::silent_cmd(crate::modules::binaries::get_ffprobe())
         .args(["-v", "error", "-select_streams", stream, "-show_entries", &format!("stream={field}"),
@@ -69,7 +69,7 @@ fn probe_stream_field(path: &str, stream: &str, field: &str) -> Option<String> {
     if s.is_empty() { None } else { Some(s) }
 }
 
-/// Durée totale du conteneur en secondes.
+/// Total container duration in seconds.
 fn probe_duration(path: &str) -> f64 {
     let out = crate::modules::binaries::silent_cmd(crate::modules::binaries::get_ffprobe())
         .args(["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1"])
@@ -83,22 +83,22 @@ fn probe_duration(path: &str) -> f64 {
 fn assert_audio_codec(path: &str, codec_attendu: &str, context: &str) {
     let codec = probe_stream_field(path, "a:0", "codec_name");
     assert_eq!(codec.as_deref(), Some(codec_attendu),
-        "ÉCHEC {context} — codec audio attendu '{codec_attendu}', obtenu {codec:?}");
+        "FAIL {context} — expected audio codec '{codec_attendu}', got {codec:?}");
 }
 
 fn assert_video_codec(path: &str, codec_attendu: &str, context: &str) {
     let codec = probe_stream_field(path, "v:0", "codec_name");
     assert_eq!(codec.as_deref(), Some(codec_attendu),
-        "ÉCHEC {context} — codec vidéo attendu '{codec_attendu}', obtenu {codec:?}");
+        "FAIL {context} — expected video codec '{codec_attendu}', got {codec:?}");
 }
 
-/// Vérifie que la durée de sortie est proche de la durée d'entrée (±1s, tolère l'arrondi des conteneurs).
+/// Checks that the output duration is close to the input duration (±1s, tolerates container rounding).
 fn assert_duree_preservee(input: &str, output: &str, context: &str) {
     let d_in = probe_duration(input);
     let d_out = probe_duration(output);
-    assert!(d_in > 0.0, "ÉCHEC {context} — durée source illisible (fixture manquante ou corrompue ?)");
+    assert!(d_in > 0.0, "FAIL {context} — unreadable source duration (missing or corrupted fixture?)");
     assert!((d_in - d_out).abs() < 1.0,
-        "ÉCHEC {context} — durée changée : source {d_in:.2}s, sortie {d_out:.2}s");
+        "FAIL {context} — duration changed: source {d_in:.2}s, output {d_out:.2}s");
 }
 
 fn image_dims(path: &str) -> (u32, u32) {
@@ -108,22 +108,22 @@ fn image_dims(path: &str) -> (u32, u32) {
 
 fn assert_image_dims(path: &str, largeur: u32, hauteur: u32, context: &str) {
     let (w, h) = image_dims(path);
-    assert_eq!((w, h), (largeur, hauteur), "ÉCHEC {context} — dimensions {w}x{h}, attendu {largeur}x{hauteur}");
+    assert_eq!((w, h), (largeur, hauteur), "FAIL {context} — dimensions {w}x{h}, expected {largeur}x{hauteur}");
 }
 
 fn assert_dims_preservees(input: &str, output: &str, context: &str) {
     let (w_in, h_in) = image_dims(input);
     let (w_out, h_out) = image_dims(output);
     assert_eq!((w_in, h_in), (w_out, h_out),
-        "ÉCHEC {context} — dimensions changées : source {w_in}x{h_in}, sortie {w_out}x{h_out}");
+        "FAIL {context} — dimensions changed: source {w_in}x{h_in}, output {w_out}x{h_out}");
 }
 
-/// Vérifie que largeur/hauteur ont été permutées (rotation 90°/270°).
+/// Checks that width/height were swapped (90°/270° rotation).
 fn assert_dims_permutees(input: &str, output: &str, context: &str) {
     let (w_in, h_in) = image_dims(input);
     let (w_out, h_out) = image_dims(output);
     assert_eq!((w_out, h_out), (h_in, w_in),
-        "ÉCHEC {context} — dimensions non permutées : source {w_in}x{h_in}, sortie {w_out}x{h_out}");
+        "FAIL {context} — dimensions not swapped: source {w_in}x{h_in}, output {w_out}x{h_out}");
 }
 
 fn pdf_page_count(path: &str) -> usize {
@@ -135,27 +135,27 @@ fn pdf_page_count(path: &str) -> usize {
 
 fn assert_pdf_pages(path: &str, attendu: usize, context: &str) {
     let n = pdf_page_count(path);
-    assert_eq!(n, attendu, "ÉCHEC {context} — {n} pages, {attendu} attendues");
+    assert_eq!(n, attendu, "FAIL {context} — {n} pages, {attendu} expected");
 }
 
-/// Vérifie qu'un fichier est un ZIP valide (structure OOXML des .docx) contenant une entrée donnée.
+/// Checks that a file is a valid ZIP (OOXML structure of .docx) containing a given entry.
 fn assert_zip_contient(path: &str, entree: &str, context: &str) {
-    let file = fs::File::open(path).unwrap_or_else(|e| panic!("ÉCHEC {context} — ouverture impossible : {e}"));
+    let file = fs::File::open(path).unwrap_or_else(|e| panic!("FAIL {context} — could not open: {e}"));
     let mut archive = zip::ZipArchive::new(file)
-        .unwrap_or_else(|e| panic!("ÉCHEC {context} — pas un zip/docx valide : {e}"));
+        .unwrap_or_else(|e| panic!("FAIL {context} — not a valid zip/docx: {e}"));
     assert!(archive.by_name(entree).is_ok(),
-        "ÉCHEC {context} — entrée '{entree}' absente, structure docx invalide");
+        "FAIL {context} — entry '{entree}' missing, invalid docx structure");
 }
 
-/// Vérifie qu'un fichier texte (HTML/MD) contient une sous-chaîne donnée.
+/// Checks that a text file (HTML/MD) contains a given substring.
 fn assert_contient_texte(path: &str, sous_chaine: &str, context: &str) {
-    let content = fs::read_to_string(path).unwrap_or_else(|e| panic!("ÉCHEC {context} — lecture impossible : {e}"));
+    let content = fs::read_to_string(path).unwrap_or_else(|e| panic!("FAIL {context} — could not read: {e}"));
     assert!(content.contains(sous_chaine),
-        "ÉCHEC {context} — contenu attendu '{sous_chaine}' absent du résultat");
+        "FAIL {context} — expected content '{sous_chaine}' missing from the result");
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  AUDIO — conversion (codec + durée vérifiés réellement)
+//  AUDIO — conversion (codec + duration actually verified)
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_audio_mp3_vers_wav() {
@@ -266,7 +266,7 @@ fn test_audio_detecter_extension_ogg() {
     setup();
     let ext = crate::modules::audio::detecter_extension(Path::new(&format!("{TEST_AUDIO}/ogg.ogg")));
     println!("  codec OGG: '{}'", ext);
-    assert!(!ext.is_empty(), "detecter_extension vide pour OGG");
+    assert!(!ext.is_empty(), "detecter_extension empty for OGG");
 }
 
 #[test]
@@ -274,7 +274,7 @@ fn test_audio_detecter_extension_mp3() {
     setup();
     let ext = crate::modules::audio::detecter_extension(Path::new(&format!("{TEST_AUDIO}/mp3.mp3")));
     println!("  codec MP3: '{}'", ext);
-    assert!(!ext.is_empty(), "detecter_extension vide pour MP3");
+    assert!(!ext.is_empty(), "detecter_extension empty for MP3");
 }
 
 #[test]
@@ -282,19 +282,19 @@ fn test_audio_detecter_extension_flac() {
     setup();
     let ext = crate::modules::audio::detecter_extension(Path::new(&format!("{TEST_AUDIO}/flac.flac")));
     println!("  codec FLAC: '{}'", ext);
-    assert!(!ext.is_empty(), "detecter_extension vide pour FLAC");
+    assert!(!ext.is_empty(), "detecter_extension empty for FLAC");
 }
 
 #[test]
 fn test_audio_formats_compatibles() {
     let fmts = crate::modules::audio::formats_compatibles("mp3");
-    assert!(!fmts.is_empty(), "formats_compatibles mp3 est vide");
-    assert!(fmts.contains(&"wav"), "mp3 devrait pouvoir aller vers wav");
+    assert!(!fmts.is_empty(), "formats_compatibles mp3 is empty");
+    assert!(fmts.contains(&"wav"), "mp3 should be convertible to wav");
     println!("  formats compatibles mp3: {:?}", fmts);
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  PIC — compress (taille réellement réduite ou au moins valide)
+//  PIC — compress (size actually reduced or at least valid)
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_pic_compresser_jpg() {
@@ -303,8 +303,8 @@ fn test_pic_compresser_jpg() {
     let output = format!("{OUT}/pic_jpg_c.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(Path::new(&input), Path::new(&output), 2));
-    assert_output(&output, "compresser JPG");
-    assert_dims_preservees(&input, &output, "compresser JPG");
+    assert_output(&output, "compress JPG");
+    assert_dims_preservees(&input, &output, "compress JPG");
     cleanup(&output);
 }
 
@@ -315,8 +315,8 @@ fn test_pic_compresser_png() {
     let output = format!("{OUT}/pic_png_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(Path::new(&input), Path::new(&output), 2));
-    assert_output(&output, "compresser PNG");
-    assert_dims_preservees(&input, &output, "compresser PNG");
+    assert_output(&output, "compress PNG");
+    assert_dims_preservees(&input, &output, "compress PNG");
     cleanup(&output);
 }
 
@@ -327,8 +327,8 @@ fn test_pic_compresser_webp() {
     let output = format!("{OUT}/pic_webp_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(Path::new(&input), Path::new(&output), 2));
-    assert_output(&output, "compresser WEBP");
-    assert_dims_preservees(&input, &output, "compresser WEBP");
+    assert_output(&output, "compress WEBP");
+    assert_dims_preservees(&input, &output, "compress WEBP");
     cleanup(&output);
 }
 
@@ -339,8 +339,8 @@ fn test_pic_compresser_gif() {
     let output = format!("{OUT}/pic_gif_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(Path::new(&input), Path::new(&output), 2));
-    assert_output(&output, "compresser GIF");
-    assert_dims_preservees(&input, &output, "compresser GIF");
+    assert_output(&output, "compress GIF");
+    assert_dims_preservees(&input, &output, "compress GIF");
     cleanup(&output);
 }
 
@@ -350,11 +350,11 @@ fn test_pic_compresser_svg() {
     let output = format!("{OUT}/pic_svg_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(Path::new(&format!("{TEST_PIC}/svg.svg")), Path::new(&output), 1));
-    assert_output(&output, "compresser SVG");
-    // Le SVG source est vectoriel (pas de dimensions pixel fixes attendues côté source),
-    // on vérifie juste que le PNG produit a des dimensions non nulles.
+    assert_output(&output, "compress SVG");
+    // The source SVG is vector (no fixed pixel dimensions expected on the source side),
+    // only check that the produced PNG has non-zero dimensions.
     let (w, h) = image_dims(&output);
-    assert!(w > 0 && h > 0, "ÉCHEC compresser SVG — dimensions nulles");
+    assert!(w > 0 && h > 0, "FAIL compress SVG — zero dimensions");
     cleanup(&output);
 }
 
@@ -363,14 +363,14 @@ fn test_pic_convertir_raw_vers_png() {
     setup();
     let output = format!("{OUT}/pic_raw2png.png");
     cleanup(&output);
-    // Vérifie le vrai chemin public (convertir), pas la fonction interne
-    // directement — c'est ce chemin qui était court-circuité avant le fix
-    // ("format RAW non supporté" renvoyé sans jamais démosaïquer).
+    // Checks the real public path (convertir), not the internal function
+    // directly: this is the path that was short-circuited before the fix
+    // ("unsupported RAW format" returned without ever demosaicing).
     assert!(crate::modules::pic::convertir(Path::new(&format!("{TEST_PIC}/dng.dng")), Path::new(&output)),
-        "ÉCHEC convertir RAW→PNG — la conversion RAW a échoué");
+        "FAIL convert RAW→PNG — RAW conversion failed");
     assert_output(&output, "RAW→PNG");
     let (w, h) = image_dims(&output);
-    assert!(w > 1 && h > 1, "ÉCHEC RAW→PNG — dimensions suspectes ({w}x{h}), le démosaïquage a probablement échoué");
+    assert!(w > 1 && h > 1, "FAIL RAW→PNG — suspicious dimensions ({w}x{h}), demosaicing probably failed");
     cleanup(&output);
 }
 
@@ -380,10 +380,10 @@ fn test_pic_compresser_raw() {
     let output = format!("{OUT}/pic_raw_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(Path::new(&format!("{TEST_PIC}/dng.dng")), Path::new(&output), 2),
-        "ÉCHEC compresser RAW — la compression RAW a échoué");
-    assert_output(&output, "compresser RAW");
+        "FAIL compress RAW — RAW compression failed");
+    assert_output(&output, "compress RAW");
     let (w, h) = image_dims(&output);
-    assert!(w > 1 && h > 1, "ÉCHEC compresser RAW — dimensions suspectes ({w}x{h})");
+    assert!(w > 1 && h > 1, "FAIL compress RAW — suspicious dimensions ({w}x{h})");
     cleanup(&output);
 }
 
@@ -393,9 +393,9 @@ fn test_pic_compresser_psd() {
     let output = format!("{OUT}/pic_psd_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(Path::new(&format!("{TEST_PIC}/psd.psd")), Path::new(&output), 1));
-    assert_output(&output, "compresser PSD");
+    assert_output(&output, "compress PSD");
     let (w, h) = image_dims(&output);
-    assert!(w > 0 && h > 0, "ÉCHEC compresser PSD — dimensions nulles");
+    assert!(w > 0 && h > 0, "FAIL compress PSD — zero dimensions");
     cleanup(&output);
 }
 
@@ -405,9 +405,9 @@ fn test_pic_compresser_ico() {
     let output = format!("{OUT}/pic_ico_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(Path::new(&format!("{TEST_PIC}/ico.ico")), Path::new(&output), 2));
-    assert_output(&output, "compresser ICO");
+    assert_output(&output, "compress ICO");
     let (w, h) = image_dims(&output);
-    assert!(w > 0 && h > 0, "ÉCHEC compresser ICO — dimensions nulles");
+    assert!(w > 0 && h > 0, "FAIL compress ICO — zero dimensions");
     cleanup(&output);
 }
 
@@ -418,13 +418,13 @@ fn test_pic_compresser_tiff() {
     let output = format!("{OUT}/pic_tiff_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(Path::new(&input), Path::new(&output), 2));
-    assert_output(&output, "compresser TIFF");
-    assert_dims_preservees(&input, &output, "compresser TIFF");
+    assert_output(&output, "compress TIFF");
+    assert_dims_preservees(&input, &output, "compress TIFF");
     cleanup(&output);
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  PIC — rotate (dimensions permutées à 90°/270°, préservées à 180°)
+//  PIC — rotate (dimensions swapped at 90°/270°, preserved at 180°)
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_pic_pivoter_90() {
@@ -433,8 +433,8 @@ fn test_pic_pivoter_90() {
     let output = format!("{OUT}/pic_rot90.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::pivoter(Path::new(&input), Path::new(&output), 90));
-    assert_output(&output, "pivoter 90°");
-    assert_dims_permutees(&input, &output, "pivoter 90°");
+    assert_output(&output, "rotate 90°");
+    assert_dims_permutees(&input, &output, "rotate 90°");
     cleanup(&output);
 }
 
@@ -445,8 +445,8 @@ fn test_pic_pivoter_180() {
     let output = format!("{OUT}/pic_rot180.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::pivoter(Path::new(&input), Path::new(&output), 180));
-    assert_output(&output, "pivoter 180°");
-    assert_dims_preservees(&input, &output, "pivoter 180°");
+    assert_output(&output, "rotate 180°");
+    assert_dims_preservees(&input, &output, "rotate 180°");
     cleanup(&output);
 }
 
@@ -457,13 +457,13 @@ fn test_pic_pivoter_270() {
     let output = format!("{OUT}/pic_rot270.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::pivoter(Path::new(&input), Path::new(&output), 270));
-    assert_output(&output, "pivoter 270°");
-    assert_dims_permutees(&input, &output, "pivoter 270°");
+    assert_output(&output, "rotate 270°");
+    assert_dims_permutees(&input, &output, "rotate 270°");
     cleanup(&output);
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  PIC — crop, resize (dimensions calculées exactement, pas devinées)
+//  PIC — crop, resize (dimensions computed exactly, not guessed)
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_pic_recadrer() {
@@ -473,11 +473,11 @@ fn test_pic_recadrer() {
     cleanup(&output);
     let (w_in, h_in) = image_dims(&input);
     assert!(crate::modules::pic::recadrer(Path::new(&input), Path::new(&output), 10, 10, 50, 50));
-    assert_output(&output, "recadrer");
-    // Même formule que pic::recadrer (division entière) pour ne pas deviner un chiffre au hasard.
+    assert_output(&output, "crop");
+    // Same formula as pic::recadrer (integer division) to avoid guessing a number.
     let attendu_w = (w_in * 50) / 100;
     let attendu_h = (h_in * 50) / 100;
-    assert_image_dims(&output, attendu_w, attendu_h, "recadrer");
+    assert_image_dims(&output, attendu_w, attendu_h, "crop");
     cleanup(&output);
 }
 
@@ -498,10 +498,10 @@ fn test_pic_redimensionner_poids() {
     let output = format!("{OUT}/pic_resize_kb.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::redimensionner_poids(Path::new(&format!("{TEST_PIC}/jpg.jpg")), Path::new(&output), 50));
-    assert_output(&output, "resize max 50Ko");
+    assert_output(&output, "resize max 50KB");
     let taille = fs::metadata(&output).unwrap().len();
     assert!(taille <= 55 * 1024,
-        "ÉCHEC resize max 50Ko — fichier fait {} octets, largement au-dessus de la cible", taille);
+        "FAIL resize max 50KB — file is {} bytes, far above the target", taille);
     cleanup(&output);
 }
 
@@ -510,15 +510,15 @@ fn test_pic_redimensionner_poids_echec_nettoie() {
     setup();
     let output = format!("{OUT}/pic_resize_impossible.jpg");
     cleanup(&output);
-    // Cible volontairement irréaliste (0Ko) pour forcer un échec total et
-    // vérifier que le fichier n'est pas laissé sur le disque malgré le `false`.
+    // Deliberately unrealistic target (0KB) to force a total failure and
+    // check that the file is not left on disk despite the `false`.
     let result = crate::modules::pic::redimensionner_poids(Path::new(&format!("{TEST_PIC}/jpg.jpg")), Path::new(&output), 0);
-    assert!(!result, "redimensionner_poids aurait dû échouer avec une cible de 0Ko");
-    assert!(!Path::new(&output).exists(), "ÉCHEC nettoyage — le fichier de sortie existe encore après un échec total");
+    assert!(!result, "redimensionner_poids should have failed with a 0KB target");
+    assert!(!Path::new(&output).exists(), "FAIL cleanup — the output file still exists after a total failure");
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  PIC — conversions (dimensions préservées à travers le changement de format)
+//  PIC — conversions (dimensions preserved across format change)
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_pic_convertir_jpg_vers_png() {
@@ -552,7 +552,7 @@ fn test_pic_convertir_svg_vers_png() {
     assert!(crate::modules::pic::convertir(Path::new(&format!("{TEST_PIC}/svg.svg")), Path::new(&output)));
     assert_output(&output, "SVG→PNG");
     let (w, h) = image_dims(&output);
-    assert!(w > 0 && h > 0, "ÉCHEC SVG→PNG — dimensions nulles");
+    assert!(w > 0 && h > 0, "FAIL SVG→PNG — zero dimensions");
     cleanup(&output);
 }
 
@@ -647,7 +647,7 @@ fn test_pic_convertir_jxl_vers_jpg() {
     assert!(crate::modules::pic::convertir(Path::new(&input), Path::new(&output)));
     assert_output(&output, "JXL→JPG");
     let (w, h) = image_dims(&output);
-    assert!(w > 0 && h > 0, "ÉCHEC JXL→JPG — dimensions nulles");
+    assert!(w > 0 && h > 0, "FAIL JXL→JPG — zero dimensions");
     cleanup(&output);
 }
 
@@ -660,7 +660,7 @@ fn test_pic_convertir_jxl_vers_png() {
     assert!(crate::modules::pic::convertir(Path::new(&input), Path::new(&output)));
     assert_output(&output, "JXL→PNG");
     let (w, h) = image_dims(&output);
-    assert!(w > 0 && h > 0, "ÉCHEC JXL→PNG — dimensions nulles");
+    assert!(w > 0 && h > 0, "FAIL JXL→PNG — zero dimensions");
     cleanup(&output);
 }
 
@@ -671,7 +671,7 @@ fn test_pic_convertir_jxl_vers_png() {
 fn test_pic_lire_exif() {
     setup();
     let tags = crate::modules::pic::lire_exif(Path::new(&format!("{TEST_PIC}/jpg.jpg")));
-    println!("  EXIF JPG: {} entrées", tags.len());
+    println!("  EXIF JPG: {} entries", tags.len());
 }
 
 #[test]
@@ -681,11 +681,11 @@ fn test_pic_supprimer_exif() {
     let output = format!("{OUT}/pic_no_exif.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::supprimer_exif(Path::new(&input), Path::new(&output)));
-    assert_output(&output, "supprimer EXIF");
-    // Vérification réelle : les tags EXIF doivent avoir disparu du résultat.
+    assert_output(&output, "remove EXIF");
+    // Real check: the EXIF tags must be gone from the result.
     let tags_apres = crate::modules::pic::lire_exif(Path::new(&output));
-    assert!(tags_apres.is_empty(), "ÉCHEC supprimer EXIF — {} tags encore présents après suppression", tags_apres.len());
-    assert_dims_preservees(&input, &output, "supprimer EXIF");
+    assert!(tags_apres.is_empty(), "FAIL remove EXIF — {} tags still present after removal", tags_apres.len());
+    assert_dims_preservees(&input, &output, "remove EXIF");
     cleanup(&output);
 }
 
@@ -695,17 +695,17 @@ fn test_pic_watermark_accents() {
     let input = format!("{TEST_PIC}/jpg.jpg");
     let output = format!("{OUT}/pic_watermark.jpg");
     cleanup(&output);
-    // Texte accentué délibérément — c'est exactement le cas que la police
-    // bitmap maison ratait (rendu en carrés pleins avant le passage à resvg).
+    // Deliberately accented text: exactly the case the homemade bitmap
+    // font failed on (rendered as solid squares before moving to resvg).
     assert!(crate::modules::pic::watermark(Path::new(&input), Path::new(&output), "Été à Montréal", 40.0, 0.5));
     assert_output(&output, "watermark accents");
     assert_dims_preservees(&input, &output, "watermark accents");
-    // Vérification réelle : le watermark doit avoir modifié des pixels —
-    // sinon la fonction n'a rien dessiné du tout silencieusement.
+    // Real check: the watermark must have changed pixels, otherwise the
+    // function silently drew nothing at all.
     let avant = image::open(&input).unwrap().to_rgba8();
     let apres = image::open(&output).unwrap().to_rgba8();
     let pixels_differents = avant.pixels().zip(apres.pixels()).filter(|(a, b)| a != b).count();
-    assert!(pixels_differents > 0, "ÉCHEC watermark — aucun pixel modifié, le texte n'a probablement pas été dessiné");
+    assert!(pixels_differents > 0, "FAIL watermark — no pixel changed, the text was probably not drawn");
     cleanup(&output);
 }
 
@@ -719,10 +719,10 @@ fn test_pic_meme_accents() {
     assert!(crate::modules::pic::meme(Path::new(&input), Path::new(&output), "En haut à gauche", "Légende du bas"));
     assert_output(&output, "meme accents");
     let (w_out, h_out) = image_dims(&output);
-    assert_eq!(w_out, w_in, "ÉCHEC meme — largeur modifiée alors qu'elle ne devrait pas l'être");
-    // Une bande (haut + bas) est ajoutée, chacune de hauteur max(h/8, 40).
+    assert_eq!(w_out, w_in, "FAIL meme — width changed although it should not");
+    // A band (top + bottom) is added, each of height max(h/8, 40).
     let bar_h = (h_in / 8).max(40);
-    assert_eq!(h_out, h_in + 2 * bar_h, "ÉCHEC meme — hauteur des bandes texte incorrecte");
+    assert_eq!(h_out, h_in + 2 * bar_h, "FAIL meme — wrong text band height");
     cleanup(&output);
 }
 
@@ -747,22 +747,22 @@ fn test_pic_html_to_image() {
     assert!(crate::modules::pic::html_to_image(Path::new(&format!("{TEST_DOC}/html.html")), Path::new(&output), 600));
     assert_output(&output, "html_to_image");
     let (w, h) = image_dims(&output);
-    assert_eq!(w, 600, "ÉCHEC html_to_image — largeur différente de celle demandée");
-    assert!(h > 0, "ÉCHEC html_to_image — hauteur nulle");
+    assert_eq!(w, 600, "FAIL html_to_image — width differs from the requested one");
+    assert!(h > 0, "FAIL html_to_image — zero height");
     cleanup(&output);
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  DOC — conversion (structure du résultat vérifiée selon le format)
+//  DOC — conversion (result structure checked according to format)
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_doc_convertir_md_vers_pdf() {
     setup();
     let output = format!("{OUT}/doc_md2pdf.pdf");
     cleanup(&output);
-    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output)), "MD→PDF échoué");
+    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output)), "MD→PDF failed");
     assert_output(&output, "MD→PDF");
-    assert!(pdf_page_count(&output) > 0, "ÉCHEC MD→PDF — 0 page dans le PDF produit");
+    assert!(pdf_page_count(&output) > 0, "FAIL MD→PDF — 0 pages in the produced PDF");
     cleanup(&output);
 }
 
@@ -771,7 +771,7 @@ fn test_doc_convertir_md_vers_html() {
     setup();
     let output = format!("{OUT}/doc_md2html.html");
     cleanup(&output);
-    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output)), "MD→HTML échoué");
+    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output)), "MD→HTML failed");
     assert_output(&output, "MD→HTML");
     assert_contient_texte(&output, "<", "MD→HTML");
     cleanup(&output);
@@ -782,7 +782,7 @@ fn test_doc_convertir_md_vers_docx() {
     setup();
     let output = format!("{OUT}/doc_md2docx.docx");
     cleanup(&output);
-    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output)), "MD→DOCX échoué");
+    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output)), "MD→DOCX failed");
     assert_output(&output, "MD→DOCX");
     assert_zip_contient(&output, "word/document.xml", "MD→DOCX");
     cleanup(&output);
@@ -793,9 +793,9 @@ fn test_doc_convertir_docx_vers_pdf() {
     setup();
     let output = format!("{OUT}/doc_docx2pdf.pdf");
     cleanup(&output);
-    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/docx.docx")), Path::new(&output)), "DOCX→PDF échoué");
+    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/docx.docx")), Path::new(&output)), "DOCX→PDF failed");
     assert_output(&output, "DOCX→PDF");
-    assert!(pdf_page_count(&output) > 0, "ÉCHEC DOCX→PDF — 0 page dans le PDF produit");
+    assert!(pdf_page_count(&output) > 0, "FAIL DOCX→PDF — 0 pages in the produced PDF");
     cleanup(&output);
 }
 
@@ -804,7 +804,7 @@ fn test_doc_convertir_docx_vers_html() {
     setup();
     let output = format!("{OUT}/doc_docx2html.html");
     cleanup(&output);
-    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/docx.docx")), Path::new(&output)), "DOCX→HTML échoué");
+    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/docx.docx")), Path::new(&output)), "DOCX→HTML failed");
     assert_output(&output, "DOCX→HTML");
     assert_contient_texte(&output, "<", "DOCX→HTML");
     cleanup(&output);
@@ -815,9 +815,9 @@ fn test_doc_convertir_html_vers_pdf() {
     setup();
     let output = format!("{OUT}/doc_html2pdf.pdf");
     cleanup(&output);
-    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/html.html")), Path::new(&output)), "HTML→PDF échoué");
+    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/html.html")), Path::new(&output)), "HTML→PDF failed");
     assert_output(&output, "HTML→PDF");
-    assert!(pdf_page_count(&output) > 0, "ÉCHEC HTML→PDF — 0 page dans le PDF produit");
+    assert!(pdf_page_count(&output) > 0, "FAIL HTML→PDF — 0 pages in the produced PDF");
     cleanup(&output);
 }
 
@@ -826,7 +826,7 @@ fn test_doc_convertir_html_vers_md() {
     setup();
     let output = format!("{OUT}/doc_html2md.md");
     cleanup(&output);
-    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/html.html")), Path::new(&output)), "HTML→MD échoué");
+    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/html.html")), Path::new(&output)), "HTML→MD failed");
     assert_output(&output, "HTML→MD");
     cleanup(&output);
 }
@@ -836,9 +836,9 @@ fn test_doc_convertir_txt_vers_pdf() {
     setup();
     let output = format!("{OUT}/doc_txt2pdf.pdf");
     cleanup(&output);
-    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/txt.txt")), Path::new(&output)), "TXT→PDF échoué");
+    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/txt.txt")), Path::new(&output)), "TXT→PDF failed");
     assert_output(&output, "TXT→PDF");
-    assert!(pdf_page_count(&output) > 0, "ÉCHEC TXT→PDF — 0 page dans le PDF produit");
+    assert!(pdf_page_count(&output) > 0, "FAIL TXT→PDF — 0 pages in the produced PDF");
     cleanup(&output);
 }
 
@@ -847,7 +847,7 @@ fn test_doc_convertir_txt_vers_html() {
     setup();
     let output = format!("{OUT}/doc_txt2html.html");
     cleanup(&output);
-    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/txt.txt")), Path::new(&output)), "TXT→HTML échoué");
+    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/txt.txt")), Path::new(&output)), "TXT→HTML failed");
     assert_output(&output, "TXT→HTML");
     assert_contient_texte(&output, "<", "TXT→HTML");
     cleanup(&output);
@@ -858,9 +858,9 @@ fn test_doc_convertir_odt_vers_pdf() {
     setup();
     let output = format!("{OUT}/doc_odt2pdf.pdf");
     cleanup(&output);
-    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/odt.odt")), Path::new(&output)), "ODT→PDF échoué");
+    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/odt.odt")), Path::new(&output)), "ODT→PDF failed");
     assert_output(&output, "ODT→PDF");
-    assert!(pdf_page_count(&output) > 0, "ÉCHEC ODT→PDF — 0 page dans le PDF produit");
+    assert!(pdf_page_count(&output) > 0, "FAIL ODT→PDF — 0 pages in the produced PDF");
     cleanup(&output);
 }
 
@@ -869,7 +869,7 @@ fn test_doc_convertir_odt_vers_html() {
     setup();
     let output = format!("{OUT}/doc_odt2html.html");
     cleanup(&output);
-    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/odt.odt")), Path::new(&output)), "ODT→HTML échoué");
+    assert!(crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/odt.odt")), Path::new(&output)), "ODT→HTML failed");
     assert_output(&output, "ODT→HTML");
     assert_contient_texte(&output, "<", "ODT→HTML");
     cleanup(&output);
@@ -903,18 +903,18 @@ fn test_doc_detecter_format_entree_html() {
 fn test_doc_detecter_format_sortie_pdf() {
     setup();
     let fmt = crate::modules::doc::detecter_format_sortie(Path::new("output.pdf"));
-    println!("  format sortie pdf: {:?}", fmt);
+    println!("  output format pdf: {:?}", fmt);
 }
 
 #[test]
 fn test_doc_detecter_format_sortie_html() {
     setup();
     let fmt = crate::modules::doc::detecter_format_sortie(Path::new("output.html"));
-    println!("  format sortie html: {:?}", fmt);
+    println!("  output format html: {:?}", fmt);
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  DOC — PDF operations (nombre de pages vérifié à chaque étape)
+//  DOC — PDF operations (page count checked at each step)
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_doc_pdf_split() {
@@ -925,15 +925,15 @@ fn test_doc_pdf_split() {
     let _ = fs::create_dir_all(&output_dir);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_split(Path::new(&input), Path::new(&output_dir));
-    assert!(result.is_ok(), "pdf_split échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_split failed : {:?}", result);
     let fichiers: Vec<_> = fs::read_dir(&output_dir).unwrap().filter_map(|e| e.ok()).collect();
     assert_eq!(fichiers.len(), pages_source,
-        "ÉCHEC pdf_split — {} fichiers produits, {} pages attendues (une par page source)",
+        "FAIL pdf_split — {} files produced, {} pages expected (one per source page)",
         fichiers.len(), pages_source);
     for f in &fichiers {
         let p = f.path();
         let n = pdf_page_count(p.to_str().unwrap());
-        assert_eq!(n, 1, "ÉCHEC pdf_split — {:?} contient {n} pages au lieu d'une seule", p);
+        assert_eq!(n, 1, "FAIL pdf_split — {:?} contains {n} pages instead of one", p);
     }
     let _ = fs::remove_dir_all(&output_dir);
 }
@@ -947,7 +947,7 @@ fn test_doc_pdf_merge() {
     let pages_source = pdf_page_count(&input);
     let p = Path::new(&input);
     let result = crate::modules::doc::pdf_merge(&[p, p], Path::new(&output));
-    assert!(result.is_ok(), "pdf_merge échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_merge failed : {:?}", result);
     assert_output(&output, "pdf merge");
     assert_pdf_pages(&output, pages_source * 2, "pdf merge (2 copies)");
     cleanup(&output);
@@ -961,9 +961,9 @@ fn test_doc_pdf_rotate() {
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_rotate(Path::new(&input), Path::new(&output), 90, None);
-    assert!(result.is_ok(), "pdf_rotate 90 échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_rotate 90 failed : {:?}", result);
     assert_output(&output, "pdf rotate 90°");
-    assert_pdf_pages(&output, pages_source, "pdf rotate 90° (nombre de pages inchangé)");
+    assert_pdf_pages(&output, pages_source, "pdf rotate 90° (page count unchanged)");
     cleanup(&output);
 }
 
@@ -975,9 +975,9 @@ fn test_doc_pdf_rotate_180() {
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_rotate(Path::new(&input), Path::new(&output), 180, None);
-    assert!(result.is_ok(), "pdf_rotate 180 échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_rotate 180 failed : {:?}", result);
     assert_output(&output, "pdf rotate 180°");
-    assert_pdf_pages(&output, pages_source, "pdf rotate 180° (nombre de pages inchangé)");
+    assert_pdf_pages(&output, pages_source, "pdf rotate 180° (page count unchanged)");
     cleanup(&output);
 }
 
@@ -990,9 +990,9 @@ fn test_doc_pdf_rotate_pages_specifiques() {
     let pages_source = pdf_page_count(&input);
     let pages = vec![1u32];
     let result = crate::modules::doc::pdf_rotate(Path::new(&input), Path::new(&output), 90, Some(&pages));
-    assert!(result.is_ok(), "pdf_rotate page 1 échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_rotate page 1 failed : {:?}", result);
     assert_output(&output, "pdf rotate page 1");
-    assert_pdf_pages(&output, pages_source, "pdf rotate page 1 (nombre de pages inchangé)");
+    assert_pdf_pages(&output, pages_source, "pdf rotate page 1 (page count unchanged)");
     cleanup(&output);
 }
 
@@ -1004,9 +1004,9 @@ fn test_doc_pdf_compress() {
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_compresser(Path::new(&input), Path::new(&output), 9);
-    assert!(result.is_ok(), "pdf_compresser échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_compresser failed : {:?}", result);
     assert_output(&output, "pdf compress");
-    assert_pdf_pages(&output, pages_source, "pdf compress (nombre de pages inchangé)");
+    assert_pdf_pages(&output, pages_source, "pdf compress (page count unchanged)");
     cleanup(&output);
 }
 
@@ -1018,9 +1018,9 @@ fn test_doc_pdf_crop() {
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_crop(Path::new(&input), Path::new(&output), 10.0, 10.0, 80.0, 80.0, None);
-    assert!(result.is_ok(), "pdf_crop échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_crop failed : {:?}", result);
     assert_output(&output, "pdf crop");
-    assert_pdf_pages(&output, pages_source, "pdf crop (nombre de pages inchangé)");
+    assert_pdf_pages(&output, pages_source, "pdf crop (page count unchanged)");
     cleanup(&output);
 }
 
@@ -1030,9 +1030,9 @@ fn test_doc_pdf_organiser() {
     let output = format!("{OUT}/doc_pdf_org.pdf");
     cleanup(&output);
     let result = crate::modules::doc::pdf_organiser(Path::new(&format!("{TEST_DOC}/pdf.pdf")), Path::new(&output), &[1]);
-    assert!(result.is_ok(), "pdf_organiser échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_organiser failed : {:?}", result);
     assert_output(&output, "pdf organiser");
-    assert_pdf_pages(&output, 1, "pdf organiser (une seule page sélectionnée)");
+    assert_pdf_pages(&output, 1, "pdf organize (a single page selected)");
     cleanup(&output);
 }
 
@@ -1049,9 +1049,9 @@ fn test_doc_pdf_supprimer_pages() {
     let output = format!("{OUT}/doc_pdf_del.pdf");
     cleanup(&output);
     let result = crate::modules::doc::pdf_supprimer_pages(Path::new(&merged), Path::new(&output), &[2]);
-    assert!(result.is_ok(), "pdf_supprimer_pages échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_supprimer_pages failed : {:?}", result);
     assert_output(&output, "pdf supprimer page");
-    assert_pdf_pages(&output, pages_avant - 1, "pdf supprimer page (une page de moins)");
+    assert_pdf_pages(&output, pages_avant - 1, "pdf delete page (one page fewer)");
     cleanup(&output);
     cleanup(&merged);
 }
@@ -1067,9 +1067,9 @@ fn test_doc_pdf_numeroter() {
         Path::new(&input), Path::new(&output), 1,
         crate::modules::doc::PositionNumero::BasCentre, 10.0
     );
-    assert!(result.is_ok(), "pdf_numeroter échoué : {:?}", result);
-    assert_output(&output, "pdf numéroter");
-    assert_pdf_pages(&output, pages_source, "pdf numéroter (nombre de pages inchangé)");
+    assert!(result.is_ok(), "pdf_numeroter failed : {:?}", result);
+    assert_output(&output, "pdf numbering");
+    assert_pdf_pages(&output, pages_source, "pdf numbering (page count unchanged)");
     cleanup(&output);
 }
 
@@ -1081,9 +1081,9 @@ fn test_doc_pdf_watermark() {
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_watermark(Path::new(&input), Path::new(&output), "TEST", 40.0, 0.3, None);
-    assert!(result.is_ok(), "pdf_watermark échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_watermark failed : {:?}", result);
     assert_output(&output, "pdf watermark");
-    assert_pdf_pages(&output, pages_source, "pdf watermark (nombre de pages inchangé)");
+    assert_pdf_pages(&output, pages_source, "pdf watermark (page count unchanged)");
     cleanup(&output);
 }
 
@@ -1095,9 +1095,9 @@ fn test_doc_pdf_repair() {
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_reparer(Path::new(&input), Path::new(&output));
-    assert!(result.is_ok(), "pdf_reparer échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_reparer failed : {:?}", result);
     assert_output(&output, "pdf repair");
-    assert_pdf_pages(&output, pages_source, "pdf repair (nombre de pages inchangé)");
+    assert_pdf_pages(&output, pages_source, "pdf repair (page count unchanged)");
     cleanup(&output);
 }
 
@@ -1112,20 +1112,20 @@ fn test_doc_pdf_protect_unlock() {
     let pages_source = pdf_page_count(&input);
 
     let result = crate::modules::doc::pdf_proteger(Path::new(&input), Path::new(&protected), "owner123", "user123", true, false);
-    assert!(result.is_ok(), "pdf_proteger échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_proteger failed : {:?}", result);
     assert_output(&protected, "pdf protect");
 
     let result = crate::modules::doc::pdf_dechiffrer(Path::new(&protected), Path::new(&unlocked), "owner123");
-    assert!(result.is_ok(), "pdf_dechiffrer échoué : {:?}", result);
+    assert!(result.is_ok(), "pdf_dechiffrer failed : {:?}", result);
     assert_output(&unlocked, "pdf unlock");
-    assert_pdf_pages(&unlocked, pages_source, "pdf protect+unlock (nombre de pages inchangé)");
+    assert_pdf_pages(&unlocked, pages_source, "pdf protect+unlock (page count unchanged)");
 
     cleanup(&protected);
     cleanup(&unlocked);
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  ARCHIVE — zip, 7z, tar + extraction (contenu réellement vérifié)
+//  ARCHIVE — zip, 7z, tar + extraction (content actually verified)
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_archive_compresser_zip() {
@@ -1135,8 +1135,8 @@ fn test_archive_compresser_zip() {
     assert!(crate::modules::archive::compresser(Path::new(&format!("{TEST_PIC}/jpg.jpg")), Path::new(&output), "zip", 6));
     assert_output(&output, "archive zip");
     let file = fs::File::open(&output).unwrap();
-    let archive = zip::ZipArchive::new(file).unwrap_or_else(|e| panic!("ÉCHEC archive zip — pas un zip valide : {e}"));
-    assert_eq!(archive.len(), 1, "ÉCHEC archive zip — {} entrées, 1 attendue", archive.len());
+    let archive = zip::ZipArchive::new(file).unwrap_or_else(|e| panic!("FAIL zip archive — not a valid zip : {e}"));
+    assert_eq!(archive.len(), 1, "FAIL zip archive — {} entries, 1 expected", archive.len());
     cleanup(&output);
 }
 
@@ -1169,12 +1169,12 @@ fn test_archive_extraire_zip() {
     let _ = fs::remove_dir_all(&dir);
     assert!(crate::modules::archive::compresser(Path::new(&format!("{TEST_PIC}/jpg.jpg")), Path::new(&zip), "zip", 6));
     let _ = fs::create_dir_all(&dir);
-    assert!(crate::modules::archive::extraire(Path::new(&zip), Path::new(&dir)), "extraction zip échouée");
+    assert!(crate::modules::archive::extraire(Path::new(&zip), Path::new(&dir)), "zip extraction failed");
     let extrait = Path::new(&dir).join("jpg.jpg");
-    assert!(extrait.exists(), "ÉCHEC extraction zip — jpg.jpg absent du dossier extrait");
+    assert!(extrait.exists(), "FAIL extraction zip — jpg.jpg missing from the extracted folder");
     let taille_extraite = fs::metadata(&extrait).unwrap().len();
     let taille_source = fs::metadata(format!("{TEST_PIC}/jpg.jpg")).unwrap().len();
-    assert_eq!(taille_extraite, taille_source, "ÉCHEC extraction zip — taille du fichier extrait différente de la source");
+    assert_eq!(taille_extraite, taille_source, "FAIL extraction zip — extracted file size differs from the source");
     cleanup(&zip);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -1188,12 +1188,12 @@ fn test_archive_extraire_7z() {
     let _ = fs::remove_dir_all(&dir);
     assert!(crate::modules::archive::compresser(Path::new(&format!("{TEST_PIC}/jpg.jpg")), Path::new(&sz), "7z", 6));
     let _ = fs::create_dir_all(&dir);
-    assert!(crate::modules::archive::extraire(Path::new(&sz), Path::new(&dir)), "extraction 7z échouée");
+    assert!(crate::modules::archive::extraire(Path::new(&sz), Path::new(&dir)), "7z extraction failed");
     let extrait = Path::new(&dir).join("jpg.jpg");
-    assert!(extrait.exists(), "ÉCHEC extraction 7z — jpg.jpg absent du dossier extrait");
+    assert!(extrait.exists(), "FAIL extraction 7z — jpg.jpg missing from the extracted folder");
     let taille_extraite = fs::metadata(&extrait).unwrap().len();
     let taille_source = fs::metadata(format!("{TEST_PIC}/jpg.jpg")).unwrap().len();
-    assert_eq!(taille_extraite, taille_source, "ÉCHEC extraction 7z — taille du fichier extrait différente de la source");
+    assert_eq!(taille_extraite, taille_source, "FAIL extraction 7z — extracted file size differs from the source");
     cleanup(&sz);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -1207,18 +1207,18 @@ fn test_archive_extraire_tar() {
     let _ = fs::remove_dir_all(&dir);
     assert!(crate::modules::archive::compresser(Path::new(&format!("{TEST_PIC}/jpg.jpg")), Path::new(&tar), "tar", 6));
     let _ = fs::create_dir_all(&dir);
-    assert!(crate::modules::archive::extraire(Path::new(&tar), Path::new(&dir)), "extraction tar échouée");
+    assert!(crate::modules::archive::extraire(Path::new(&tar), Path::new(&dir)), "tar extraction failed");
     let extrait = Path::new(&dir).join("jpg.jpg");
-    assert!(extrait.exists(), "ÉCHEC extraction tar — jpg.jpg absent du dossier extrait");
+    assert!(extrait.exists(), "FAIL extraction tar — jpg.jpg missing from the extracted folder");
     let taille_extraite = fs::metadata(&extrait).unwrap().len();
     let taille_source = fs::metadata(format!("{TEST_PIC}/jpg.jpg")).unwrap().len();
-    assert_eq!(taille_extraite, taille_source, "ÉCHEC extraction tar — taille du fichier extrait différente de la source");
+    assert_eq!(taille_extraite, taille_source, "FAIL extraction tar — extracted file size differs from the source");
     cleanup(&tar);
     let _ = fs::remove_dir_all(&dir);
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  RENAME (déjà des vérifications réelles — inchangé)
+//  RENAME (already real checks — unchanged)
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_rename_find_replace() {
@@ -1381,7 +1381,7 @@ fn test_rename_no_change() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  AUDIO — extraction from video (codec + durée vérifiés)
+//  AUDIO — extraction from video (codec + duration verified)
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_audio_extraire_depuis_mkv() {
@@ -1389,13 +1389,13 @@ fn test_audio_extraire_depuis_mkv() {
     let input = format!("{TEST_VIDEO}/mkv.mkv");
     let output = format!("{OUT}/audio_extrait.mkv");
     cleanup(&output);
-    run_ffmpeg(|| crate::modules::audio::extraire(Path::new(&input), Path::new(&output)), "audio extraire mkv");
-    assert_output(&output, "audio extraire mkv");
-    // extraire() ne fait que retirer la vidéo (-vn), le codec audio d'origine doit être conservé.
+    run_ffmpeg(|| crate::modules::audio::extraire(Path::new(&input), Path::new(&output)), "audio extract mkv");
+    assert_output(&output, "audio extract mkv");
+    // extraire() only removes the video (-vn), the original audio codec must be kept.
     let codec_source = probe_stream_field(&input, "a:0", "codec_name");
     let codec_sortie = probe_stream_field(&output, "a:0", "codec_name");
-    assert_eq!(codec_source, codec_sortie, "ÉCHEC audio extraire mkv — codec audio changé alors que -vn ne devrait pas le toucher");
-    assert_duree_preservee(&input, &output, "audio extraire mkv");
+    assert_eq!(codec_source, codec_sortie, "FAIL audio extract mkv — audio codec changed although -vn should not touch it");
+    assert_duree_preservee(&input, &output, "audio extract mkv");
     cleanup(&output);
 }
 
@@ -1405,17 +1405,17 @@ fn test_audio_extraire_depuis_mp4() {
     let input = format!("{TEST_VIDEO}/mp4.mp4");
     let output = format!("{OUT}/audio_extrait_mp4.mkv");
     cleanup(&output);
-    run_ffmpeg(|| crate::modules::audio::extraire(Path::new(&input), Path::new(&output)), "audio extraire mp4");
-    assert_output(&output, "audio extraire mp4");
+    run_ffmpeg(|| crate::modules::audio::extraire(Path::new(&input), Path::new(&output)), "audio extract mp4");
+    assert_output(&output, "audio extract mp4");
     let codec_source = probe_stream_field(&input, "a:0", "codec_name");
     let codec_sortie = probe_stream_field(&output, "a:0", "codec_name");
-    assert_eq!(codec_source, codec_sortie, "ÉCHEC audio extraire mp4 — codec audio changé alors que -vn ne devrait pas le toucher");
-    assert_duree_preservee(&input, &output, "audio extraire mp4");
+    assert_eq!(codec_source, codec_sortie, "FAIL audio extract mp4 — audio codec changed although -vn should not touch it");
+    assert_duree_preservee(&input, &output, "audio extract mp4");
     cleanup(&output);
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  VIDEO — conversions (codec réellement vérifié selon le conteneur cible)
+//  VIDEO — conversions (codec actually checked according to target container)
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_video_mkv_vers_webm() {
@@ -1482,10 +1482,10 @@ fn test_video_copie_flux() {
     cleanup(&output);
     run_ffmpeg(|| crate::modules::video::traiter_video(&input, Path::new(&output), true, false, 1, "auto", "auto"), "copie flux");
     assert_output(&output, "copie flux");
-    // copie_flux=true → "-c copy", le codec source doit être conservé tel quel, pas réencodé.
+    // copie_flux=true → "-c copy", the source codec must be kept as is, not re-encoded.
     let codec_source = probe_stream_field(&input_str, "v:0", "codec_name");
     let codec_sortie = probe_stream_field(&output, "v:0", "codec_name");
-    assert_eq!(codec_source, codec_sortie, "ÉCHEC copie flux — codec vidéo changé alors que -c copy ne devrait pas réencoder");
+    assert_eq!(codec_source, codec_sortie, "FAIL stream copy — video codec changed although -c copy should not re-encode");
     assert_duree_preservee(&input_str, &output, "copie flux");
     cleanup(&output);
 }
@@ -1494,10 +1494,10 @@ fn test_video_copie_flux() {
 fn test_video_codecs_disponibles() {
     setup();
     let liste = crate::modules::video::codecs_et_accelerations_disponibles();
-    assert_eq!(liste.len(), 4, "ÉCHEC codecs_disponibles — 4 codecs attendus (h264/hevc/av1/vp9)");
+    assert_eq!(liste.len(), 4, "FAIL codecs_disponibles — 4 codecs expected (h264/hevc/av1/vp9)");
     for (codec, accels) in &liste {
-        // "software" doit toujours être proposé, quel que soit le matériel détecté.
-        assert!(accels.contains(&"software"), "ÉCHEC codecs_disponibles — {} n'a pas d'option software", codec);
+        // "software" must always be offered, whatever hardware is detected.
+        assert!(accels.contains(&"software"), "FAIL codecs_disponibles — {} has no software option", codec);
         println!("  {} : {:?}", codec, accels);
     }
 }
@@ -1509,10 +1509,10 @@ fn test_video_codec_hevc_explicite() {
     let input = std::path::PathBuf::from(&input_str);
     let output = format!("{OUT}/vid_hevc.mp4");
     cleanup(&output);
-    // Codec explicitement choisi par l'utilisateur (logiciel, pour un résultat
-    // reproductible indépendamment du GPU de la machine qui lance le test).
+    // Codec explicitly chosen by the user (software, for a result that is
+    // reproducible regardless of the GPU of the machine running the test).
     run_ffmpeg(|| crate::modules::video::traiter_video(&input, Path::new(&output), false, false, 4, "hevc", "software"), "hevc explicite");
     assert_output(&output, "hevc explicite");
-    assert_video_codec(&output, "hevc", "hevc explicite (choix utilisateur respecté)");
+    assert_video_codec(&output, "hevc", "explicit hevc (user choice respected)");
     cleanup(&output);
 }

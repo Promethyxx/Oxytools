@@ -25,7 +25,7 @@ impl ExtMode {
     }
 }
 
-// ── Position origin (début ou fin) ──────────────────────────────
+// ── Position origin (start or end) ──────────────────────────────
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Default)]
 pub enum PosOrigin { #[default]
@@ -36,7 +36,7 @@ impl PosOrigin {
     }
 }
 
-// ── Remplacement multiple ───────────────────────────────────────
+// ── Multiple replace ────────────────────────────────────────────
 #[derive(Debug, Clone)]
 pub struct ReplaceRule {
     pub find: String,
@@ -74,7 +74,7 @@ impl ReplaceList {
         if index + 1 < self.rules.len() { self.rules.swap(index, index + 1); }
     }
 
-    /// Applique toutes les règles activées séquentiellement sur un nom.
+    /// Applies all enabled rules sequentially to a name.
     pub fn apply(&self, name: &str) -> String {
         let mut result = name.to_string();
         for rule in &self.rules {
@@ -90,8 +90,8 @@ impl ReplaceList {
         result
     }
 
-    /// Sauvegarde la liste dans un fichier CSV (tab-separated).
-    /// Format : find\treplace\tregex\tenabled
+    /// Saves the list to a CSV file (tab-separated).
+    /// Format: find\treplace\tregex\tenabled
     pub fn save(&self, path: &Path) -> Result<(), String> {
         let mut f = std::fs::File::create(path).map_err(|e| e.to_string())?;
         writeln!(f, "#find\treplace\tregex\tenabled").map_err(|e| e.to_string())?;
@@ -104,7 +104,7 @@ impl ReplaceList {
         Ok(())
     }
 
-    /// Charge une liste depuis un fichier CSV (tab-separated).
+    /// Loads a list from a CSV file (tab-separated).
     pub fn load(path: &Path) -> Result<Self, String> {
         let f = std::fs::File::open(path).map_err(|e| e.to_string())?;
         let reader = BufReader::new(f);
@@ -124,26 +124,26 @@ impl ReplaceList {
         Ok(Self { rules })
     }
 
-    /// Charge depuis un fichier XML Ant Renamer.
-    /// Parse les blocs <Set> et <CurrentList> dans <MultstrRepl>.
-    /// Chaque CDATA contient des lignes "find\treplace".
-    /// Si `set_name` est Some, charge le Set correspondant ; sinon charge <CurrentList>.
+    /// Loads from an Ant Renamer XML file.
+    /// Parses the <Set> and <CurrentList> blocks in <MultstrRepl>.
+    /// Each CDATA contains "find\treplace" lines.
+    /// If `set_name` is Some, loads the matching Set; otherwise loads <CurrentList>.
     pub fn load_ant_renamer_xml(path: &Path, set_name: Option<&str>) -> Result<Self, String> {
         let content = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-        // Trouver le bon bloc CDATA
+        // Find the right CDATA block
         let cdata = if let Some(name) = set_name {
-            // Chercher <Set Name="X"> ... <![CDATA[...]]> ... </Set>
+            // Look for <Set Name="X"> ... <![CDATA[...]]> ... </Set>
             let tag = format!("Set Name=\"{}\"", name);
             let set_start = content.find(&tag).ok_or_else(|| format!("Set '{}' not found", name))?;
             let after = &content[set_start..];
             Self::extract_cdata(after)?
         } else {
-            // Chercher <CurrentList> ... <![CDATA[...]]> ... </CurrentList>
+            // Look for <CurrentList> ... <![CDATA[...]]> ... </CurrentList>
             if let Some(pos) = content.find("<CurrentList>") {
                 let after = &content[pos..];
                 Self::extract_cdata(after)?
             } else {
-                // Fallback : premier Set trouvé
+                // Fallback: first Set found
                 let pos = content.find("<Set ").ok_or("No Set or CurrentList found in XML")?;
                 let after = &content[pos..];
                 Self::extract_cdata(after)?
@@ -152,13 +152,13 @@ impl ReplaceList {
         Self::parse_ant_cdata(&cdata)
     }
 
-    /// Liste les noms de Sets disponibles dans un XML Ant Renamer.
+    /// Lists the Set names available in an Ant Renamer XML.
     pub fn list_ant_renamer_sets(path: &Path) -> Result<Vec<String>, String> {
         let content = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
         let mut sets = Vec::new();
         let mut search_from = 0;
         while let Some(pos) = content[search_from..].find("Set Name=\"") {
-            let abs = search_from + pos + 10; // après 'Set Name="'
+            let abs = search_from + pos + 10; // after 'Set Name="'
             if let Some(end) = content[abs..].find('"') {
                 sets.push(content[abs..abs + end].to_string());
             }
@@ -177,7 +177,7 @@ impl ReplaceList {
         let mut rules = Vec::new();
         for line in cdata.lines() {
             if line.is_empty() { continue; }
-            // Ant Renamer utilise un tab comme séparateur find/replace
+            // Ant Renamer uses a tab as the find/replace separator
             let parts: Vec<&str> = line.splitn(2, '\t').collect();
             if parts.is_empty() { continue; }
             let find = parts[0].to_string();
@@ -199,10 +199,10 @@ pub struct RenameConfig {
     pub strip_leading_dots: bool, pub strip_trailing_spaces: bool,
     pub strip_double_spaces: bool, pub strip_chars: String,
     pub ext_mode: ExtMode, pub ext_new: String,
-    /// Mode remplacement multiple (si true, utilise replace_list au lieu de find/replace_with)
+    /// Multiple replace mode (if true, uses replace_list instead of find/replace_with)
     pub multi_replace: bool,
-    /// Active réellement l'application des règles du mode multiple (indépendant du fait
-    /// que la liste soit chargée en config, pour éviter un remplacement non désiré).
+    /// Actually enables applying the multiple mode rules (independent from the
+    /// list being loaded from config, to avoid an unwanted replacement).
     pub multi_replace_enabled: bool,
     pub replace_list: ReplaceList,
 }
@@ -232,7 +232,7 @@ fn compute_new_name(path: &Path, index: usize, cfg: &RenameConfig) -> String {
     let ext_orig = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_string();
     let mut name = stem;
 
-    // ── Remplacement (simple ou multiple) ───────────────────────
+    // ── Replace (single or multiple) ────────────────────────────
     if cfg.multi_replace {
         if cfg.multi_replace_enabled {
             name = cfg.replace_list.apply(&name);
@@ -241,7 +241,7 @@ fn compute_new_name(path: &Path, index: usize, cfg: &RenameConfig) -> String {
         name = name.replace(&cfg.find, &cfg.replace_with);
     }
 
-    // ── Insertion (from_start ou from_end) ──────────────────────
+    // ── Insertion (from_start or from_end) ──────────────────────
     if !cfg.insert_text.is_empty() {
         let len = name.chars().count();
         let pos = if cfg.insert_from_end {
@@ -254,7 +254,7 @@ fn compute_new_name(path: &Path, index: usize, cfg: &RenameConfig) -> String {
         name = chars.into_iter().collect();
     }
 
-    // ── Suppression (from_start ou from_end) ────────────────────
+    // ── Deletion (from_start or from_end) ───────────────────────
     if cfg.delete_enabled && cfg.delete_count > 0 {
         let chars: Vec<char> = name.chars().collect();
         let len = chars.len();
@@ -317,9 +317,9 @@ pub fn apply_renames(previews: &[(PathBuf, String)]) -> Vec<RenameResult> {
     }).collect()
 }
 
-/// Annule les renommages réussis d'un batch précédent.
-/// `results` est la liste retournée par `apply_renames`.
-/// Chaque entrée réussie est inversée : le fichier renommé reprend son nom d'origine.
+/// Undoes the successful renames of a previous batch.
+/// `results` is the list returned by `apply_renames`.
+/// Each successful entry is reverted: the renamed file gets its original name back.
 pub fn undo_renames(results: &[RenameResult]) -> Vec<RenameResult> {
     results.iter().filter(|r| r.success).map(|r| {
         let parent = r.original.parent().unwrap_or(Path::new(""));

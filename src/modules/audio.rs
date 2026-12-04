@@ -2,10 +2,10 @@ use std::path::Path;
 use crate::modules::binaries;
 
 /// Conversion & Compression
-/// qualite : VBR 0 (meilleure qualite) a 9 (plus leger), mappe selon le codec de sortie
+/// qualite: VBR 0 (best quality) to 9 (smallest), mapped according to the output codec
 pub fn convertir(input: &Path, output: &Path, qualite: u32) -> std::io::Result<std::process::Child> {
     let ffmpeg = binaries::get_ffmpeg();
-    crate::log_info(&format!("audio::convertir | ffmpeg={:?} | qualite={} | {:?} -> {:?}", ffmpeg, qualite, input, output));
+    crate::log_info(&format!("audio::convertir | ffmpeg={:?} | quality={} || {:?} -> {:?}", ffmpeg, qualite, input, output));
     let ext = output
         .extension()
         .and_then(|e| e.to_str())
@@ -42,12 +42,12 @@ pub fn convertir(input: &Path, output: &Path, qualite: u32) -> std::io::Result<s
         .stderr(std::process::Stdio::piped());
     let child = cmd.spawn();
     if let Err(ref e) = child {
-        crate::log_error(&format!("audio::convertir impossible de lancer ffmpeg : {}", e));
+        crate::log_error(&format!("audio::convertir failed to start ffmpeg: {}", e));
     }
     child
 }
 
-/// Détecter le codec via ffprobe
+/// Detect the codec via ffprobe
 pub fn detecter_extension(input: &Path) -> String {
     let result = binaries::silent_cmd(binaries::get_ffprobe())
         .args([
@@ -62,7 +62,7 @@ pub fn detecter_extension(input: &Path) -> String {
     let codec = match result {
         Ok(output) => String::from_utf8_lossy(&output.stdout).trim().to_string(),
         Err(e) => {
-            crate::log_warn(&format!("audio::detecter_extension ffprobe échoué : {}", e));
+            crate::log_warn(&format!("audio::detecter_extension ffprobe failed: {}", e));
             return String::new();
         }
     };
@@ -74,10 +74,10 @@ pub fn detecter_extension(input: &Path) -> String {
     }
 }
 
-/// Retourne les formats de sortie compatibles selon le codec source
+/// Returns the compatible output formats according to the source codec
 pub fn formats_compatibles(codec_source: &str) -> Vec<&'static str> {
-    // ffmpeg gère la quasi-totalité des conversions, mais on filtre
-    // les cas problématiques connus
+    // ffmpeg handles almost all conversions, but known problematic
+    // cases are filtered out
     match codec_source {
         "pcm_s16le" | "pcm_s24le" | "pcm_s32le" | "pcm_f32le" | "flac" | "alac" =>
             vec!["mp3", "aac", "flac", "ogg", "opus", "wav", "m4a"],
@@ -89,13 +89,13 @@ pub fn formats_compatibles(codec_source: &str) -> Vec<&'static str> {
             vec!["mp3", "aac", "flac", "ogg", "opus", "wav", "m4a"],
         "mp3" =>
             vec!["mp3", "aac", "flac", "ogg", "opus", "wav", "m4a"],
-        // Codec inconnu ou vide → tout proposer, ffmpeg tentera
+        // Unknown or empty codec → offer everything, ffmpeg will try
         _ =>
             vec!["mp3", "aac", "flac", "ogg", "opus", "wav", "m4a"],
     }
 }
 
-/// Extraction : Récupère l'audio d'une vidéo
+/// Extraction: gets the audio from a video
 pub fn extraire(input: &Path, output: &Path) -> std::io::Result<std::process::Child> {
     crate::log_info(&format!("audio::extraire | {:?} -> {:?}", input, output));
     let child = binaries::silent_cmd(binaries::get_ffmpeg())
@@ -110,7 +110,7 @@ pub fn extraire(input: &Path, output: &Path) -> std::io::Result<std::process::Ch
         .stderr(std::process::Stdio::piped())
         .spawn();
     if let Err(ref e) = child {
-        crate::log_error(&format!("audio::extraire impossible de lancer ffmpeg : {}", e));
+        crate::log_error(&format!("audio::extraire failed to start ffmpeg: {}", e));
     }
     child
 }

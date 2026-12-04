@@ -6,8 +6,8 @@ use quick_xml::Reader;
 use quick_xml::events::Event;
 use crate::modules::binaries;
 use crate::modules::scrap::extract_series_info;
-/// Lit un fichier NFO et retourne un HashMap.
-/// Les tags dupliqués (genre, tag, studio...) sont joints par " / ".
+/// Reads an NFO file and returns a HashMap.
+/// Duplicate tags (genre, tag, studio...) are joined with " / ".
 pub fn lire_nfo(nfo_path: &Path) -> Result<HashMap<String, String>, String> {
     let file = File::open(nfo_path).map_err(|e| e.to_string())?;
     let mut reader = Reader::from_reader(BufReader::new(file));
@@ -17,12 +17,12 @@ pub fn lire_nfo(nfo_path: &Path) -> Result<HashMap<String, String>, String> {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
-                // quick-xml 0.42+ : QName est backé par &str.
+                // quick-xml 0.42+: QName is backed by &str.
                 current_tag = e.name().into_inner().to_string();
             }
             Ok(Event::Text(e)) => {
-                // BytesText est backé par &str (contenu encore échappé) ;
-                // decode() a disparu, on résout les entités via unescape().
+                // BytesText is backed by &str (content still escaped);
+                // decode() is gone, entities are resolved via unescape().
                 let brut = e.into_inner();
                 let text = match quick_xml::escape::unescape(&brut) {
                     Ok(u) => u,
@@ -38,15 +38,15 @@ pub fn lire_nfo(nfo_path: &Path) -> Result<HashMap<String, String>, String> {
                 current_tag.clear();
             }
             Ok(Event::Eof) => break,
-            Err(e) => return Err(format!("Erreur lecture NFO: {}", e)),
+            Err(e) => return Err(format!("NFO read error: {}", e)),
             _ => {}
         }
         buf.clear();
     }
-    // Joindre les valeurs multiples avec " / "
+    // Join multiple values with " / "
     Ok(data.into_iter().map(|(k, v)| (k, v.join(" / "))).collect())
 }
-/// Crée le fichier XML temporaire pour mkvpropedit
+/// Creates the temporary XML file for mkvpropedit
 fn creer_xml_tags(tags: &HashMap<String, String>) -> String {
     let mut xml = String::from("<?xml version=\"1.0\"?>\n<Tags>\n  <Tag>\n    <Targets><TargetTypeValue>50</TargetTypeValue></Targets>\n");
     for (cle, valeur) in tags {
@@ -60,7 +60,7 @@ fn creer_xml_tags(tags: &HashMap<String, String>) -> String {
     xml.push_str("  </Tag>\n</Tags>");
     xml
 }
-/// Lit les tags Matroska existants d'un MKV via ffprobe
+/// Reads the existing Matroska tags of an MKV via ffprobe
 fn lire_tags_mkv(mkv_path: &Path) -> HashMap<String, String> {
     let mut tags = HashMap::new();
     let output = binaries::silent_cmd(binaries::get_ffprobe())
@@ -73,22 +73,22 @@ fn lire_tags_mkv(mkv_path: &Path) -> HashMap<String, String> {
         .output();
     if let Ok(out) = output {
         let json_str = String::from_utf8_lossy(&out.stdout);
-        // Parse basique des paires "KEY": "VALUE" dans le bloc tags
-        // Format attendu: "format": { "tags": { "KEY": "VALUE", ... } }
+        // Basic parsing of the "KEY": "VALUE" pairs in the tags block
+        // Expected format: "format": { "tags": { "KEY": "VALUE", ... } }
         if let Some(tags_start) = json_str.find("\"tags\"") {
             let bloc = &json_str[tags_start..];
             if let Some(brace) = bloc.find('{') {
                 let inner = &bloc[brace + 1..];
                 if let Some(end) = inner.find('}') {
                     let content = &inner[..end];
-                    // Extraire chaque paire "key": "value"
+                    // Extract each "key": "value" pair
                     let mut rest = content;
                     while let Some(q1) = rest.find('"') {
                         rest = &rest[q1 + 1..];
                         if let Some(q2) = rest.find('"') {
                             let key = rest[..q2].to_string();
                             rest = &rest[q2 + 1..];
-                            // Chercher la valeur après le ":"
+                            // Look for the value after the ":"
                             if let Some(colon) = rest.find(':') {
                                 rest = &rest[colon + 1..];
                                 if let Some(v1) = rest.find('"') {
@@ -109,12 +109,12 @@ fn lire_tags_mkv(mkv_path: &Path) -> HashMap<String, String> {
     tags
 }
 
-/// 1. Marquer une vidéo comme 'VU' (cumul avec les tags existants, ne touche pas au NFO)
+/// 1. Mark a video as watched (adds to existing tags, does not touch the NFO)
 pub fn marquer_vu(mkv_path: &Path, _nfo_path: &Path, lang_id: &str) -> Result<(), String> {
-    // Lire les tags existants du MKV via ffprobe
+    // Read the existing MKV tags via ffprobe
     let mut tags = lire_tags_mkv(mkv_path);
 
-    // Incrémenter playcount (cumul)
+    // Increment playcount (cumulative)
     let pc = tags.get("PLAYCOUNT")
         .and_then(|v| v.parse::<u32>().ok())
         .unwrap_or(0) + 1;
@@ -123,7 +123,7 @@ pub fn marquer_vu(mkv_path: &Path, _nfo_path: &Path, lang_id: &str) -> Result<()
     let watched_label = if lang_id == "fr" { "VU" } else { "WATCHED" };
     tags.insert("KEYWORDS".to_string(), watched_label.to_string());
 
-    // Réinjecter tous les tags (existants + VU) dans le MKV
+    // Reinject all tags (existing + watched) into the MKV
     let xml_content = creer_xml_tags(&tags);
     let temp_xml = "temp_vu.xml";
     std::fs::write(temp_xml, xml_content).map_err(|e| e.to_string())?;
@@ -131,9 +131,9 @@ pub fn marquer_vu(mkv_path: &Path, _nfo_path: &Path, lang_id: &str) -> Result<()
         .args([mkv_path.to_str().unwrap(), "--tags", &format!("global:{}", temp_xml)])
         .status().map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(temp_xml);
-    if status.success() { Ok(()) } else { Err("Erreur marquage VU complet".into()) }
+    if status.success() { Ok(()) } else { Err("Failed to mark as watched".into()) }
 }
-/// 2. Modification directe
+/// 2. Direct modification
 pub fn modifier_tag(mkv_path: &Path, tag: &str, valeur: &str) -> Result<(), String> {
     let status = binaries::silent_cmd(binaries::get_mkvpropedit())
         .args([
@@ -142,21 +142,21 @@ pub fn modifier_tag(mkv_path: &Path, tag: &str, valeur: &str) -> Result<(), Stri
             "--set", &format!("{}={}", tag, valeur),
         ])
         .status().map_err(|e| e.to_string())?;
-    if status.success() { Ok(()) } else { Err("Erreur modification tag".into()) }
+    if status.success() { Ok(()) } else { Err("Tag modification failed".into()) }
 }
-/// 3. Injection complète depuis NFO
-///    Pour une série, cherche seasonXX.nfo dans le dossier parent.
-///    Pour un film, cherche le NFO du même nom que le fichier.
+/// 3. Full injection from NFO
+///       For a series, looks for seasonXX.nfo in the parent folder.
+///       For a movie, looks for the NFO with the same name as the file.
 pub fn appliquer_tags(mkv_path: &Path, nfo_path: &Path) -> Result<(), String> {
-    // Résoudre le bon NFO selon film ou série
+    // Resolve the right NFO depending on movie or series
     let resolved_nfo = resolve_nfo(mkv_path).unwrap_or_else(|| nfo_path.to_path_buf());
     let mut tags = lire_nfo(&resolved_nfo)?;
-    // On supprime le statut de lecture pour ne pas l'écraser
+    // Remove the watch status so it is not overwritten
     tags.remove("playcount");
     tags.remove("watched");
     tags.remove("watchedstatus");
-    tags.remove("KEYWORDS"); // Statut VU géré séparément
-    // Rating dans COMMENT
+    tags.remove("KEYWORDS"); // Watched status handled separately
+    // Rating into COMMENT
     if let Some(rating) = tags.get("value").cloned()
         && let Ok(r) = rating.parse::<f64>() {
             let rounded = (r * 10.0).round() / 10.0;
@@ -167,7 +167,7 @@ pub fn appliquer_tags(mkv_path: &Path, nfo_path: &Path) -> Result<(), String> {
         && !year.is_empty() {
             tags.insert("RELEASETIME".to_string(), year);
         }
-    // premiered → DATE_RELEASED (année seulement)
+    // premiered → DATE_RELEASED (year only)
     if let Some(premiered) = tags.remove("premiered")
         && !premiered.is_empty() {
             let annee = premiered.split('-').next().unwrap_or(&premiered).to_string();
@@ -180,13 +180,13 @@ pub fn appliquer_tags(mkv_path: &Path, nfo_path: &Path) -> Result<(), String> {
         .args([mkv_path.to_str().unwrap(), "--tags", &format!("global:{}", temp_xml)])
         .status().map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(temp_xml);
-    if status.success() { Ok(()) } else { Err("Erreur injection métadonnées".into()) }
+    if status.success() { Ok(()) } else { Err("Metadata injection failed".into()) }
 }
 
-/// Résout le chemin du NFO à utiliser pour un fichier donné.
-/// Cherche d'abord dans le dossier parent, puis dans parent/Extras/.
-/// - Série  → {titre}_season01.nfo puis season01.nfo (compat)
-/// - Film   → stem.nfo
+/// Resolves the NFO path to use for a given file.
+/// Looks in the parent folder first, then in parent/Extras/.
+/// - Series → {title}_season01.nfo then season01.nfo (compat)
+/// - Movie  → stem.nfo
 fn resolve_nfo(mkv_path: &Path) -> Option<std::path::PathBuf> {
     let parent = mkv_path.parent()?;
     let stem = mkv_path.file_stem()?.to_string_lossy();
@@ -206,20 +206,20 @@ fn resolve_nfo(mkv_path: &Path) -> Option<std::path::PathBuf> {
         if let Some(p) = find(&format!("{}_season{:02}.nfo", series_title, season_num)) { return Some(p); }
         if let Some(p) = find(&format!("season{:02}.nfo", season_num)) { return Some(p); }
     }
-    // Film
+    // Movie
     find(&format!("{}.nfo", stem))
 }
 
-/// Résout le chemin du poster à utiliser pour un fichier donné :
-/// Cherche d'abord dans le dossier parent, puis dans parent/Extras/ si il existe.
-/// - Série → {titre}_seasonXX_poster.jpg puis compat season01_poster / season01-poster
-/// - Film  → stem_poster.jpg, stem-poster.jpg, poster.jpg
+/// Resolves the poster path to use for a given file:
+/// Looks in the parent folder first, then in parent/Extras/ if it exists.
+/// - Series → {title}_seasonXX_poster.jpg then compat season01_poster / season01-poster
+/// - Movie  → stem_poster.jpg, stem-poster.jpg, poster.jpg
 fn resolve_poster(mkv_path: &Path) -> Option<std::path::PathBuf> {
     let parent = mkv_path.parent()?;
     let stem = mkv_path.file_stem()?.to_string_lossy();
     let posters_dir = parent.join("Extras");
 
-    // Closure qui cherche un fichier d'abord dans parent, puis dans Extras/
+    // Closure that looks for a file in parent first, then in Extras/
     let find = |filename: &str| -> Option<std::path::PathBuf> {
         let p = parent.join(filename);
         if p.exists() { return Some(p); }
@@ -231,30 +231,30 @@ fn resolve_poster(mkv_path: &Path) -> Option<std::path::PathBuf> {
     };
 
     if let Some((series_title, season_num)) = extract_series_info(&stem) {
-        // Priorité : {titre}_seasonXX_poster.jpg
+        // Priority: {title}_seasonXX_poster.jpg
         if let Some(p) = find(&format!("{}_season{:02}_poster.jpg", series_title, season_num)) { return Some(p); }
-        // Compat : seasonXX_poster.jpg
+        // Compat: seasonXX_poster.jpg
         if let Some(p) = find(&format!("season{:02}_poster.jpg", season_num)) { return Some(p); }
-        // Compat ancienne : seasonXX-poster.jpg
+        // Legacy compat: seasonXX-poster.jpg
         if let Some(p) = find(&format!("season{:02}-poster.jpg", season_num)) { return Some(p); }
         return None;
     }
 
-    // Film
+    // Movie
     if let Some(p) = find(&format!("{}_poster.jpg", stem)) { return Some(p); }
     if let Some(p) = find(&format!("{}-poster.jpg", stem)) { return Some(p); }
     if let Some(p) = find("poster.jpg") { return Some(p); }
     None
 }
 
-/// 4. Injection Poster uniquement (film ou série)
-///    Pour une série : injecte seasonXX-poster.jpg
-///    Pour un film   : injecte stem-poster.jpg / poster.jpg
-///    Pas de fanart ni clearlogo
+/// 4. Poster-only injection (movie or series)
+///       For a series: injects seasonXX-poster.jpg
+///       For a movie : injects stem-poster.jpg / poster.jpg
+///       No fanart or clearlogo
 pub fn ajouter_images_mkv(mkv_path: &Path) -> Result<(), String> {
     let poster_path = match resolve_poster(mkv_path) {
         Some(p) => p,
-        None => return Ok(()), // Pas de poster trouvé, rien à faire
+        None => return Ok(()), // No poster found, nothing to do
     };
     let mime = if poster_path.extension().is_some_and(|e| e == "png") {
         "image/png"
@@ -267,10 +267,10 @@ pub fn ajouter_images_mkv(mkv_path: &Path) -> Result<(), String> {
                "--attachment-mime-type", mime,
                "--add-attachment", poster_path.to_str().unwrap()])
         .status().map_err(|e| e.to_string())?;
-    if status.success() { Ok(()) } else { Err("Erreur injection poster".into()) }
+    if status.success() { Ok(()) } else { Err("Poster injection failed".into()) }
 }
 
-/// 4b. Injection d'un poster choisi manuellement (override custom)
+/// 4b. Injection of a manually chosen poster (custom override)
 pub fn injecter_poster_custom(mkv_path: &Path, poster_path: &Path) -> Result<(), String> {
     let mime = if poster_path.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
         "image/png"
@@ -281,20 +281,20 @@ pub fn injecter_poster_custom(mkv_path: &Path, poster_path: &Path) -> Result<(),
         .arg(mkv_path)
         .args(["--attachment-name", "cover",
                "--attachment-mime-type", mime,
-               "--add-attachment", poster_path.to_str().ok_or("chemin invalide")?])
+               "--add-attachment", poster_path.to_str().ok_or("invalid path")?])
         .status().map_err(|e| e.to_string())?;
-    if status.success() { Ok(()) } else { Err("Erreur injection poster custom".into()) }
+    if status.success() { Ok(()) } else { Err("Custom poster injection failed".into()) }
 }
 pub fn injecter_nfo_et_poster(mkv_path: &Path) -> Result<(), String> {
     // NFO
     if let Some(nfo) = resolve_nfo(mkv_path) {
         appliquer_tags(mkv_path, &nfo)?;
     }
-    // Poster uniquement
+    // Poster only
     ajouter_images_mkv(mkv_path)?;
     Ok(())
 }
-/// 5b. Supprimer TOUS les tags et TOUTES les pièces jointes (Reset total)
+/// 5b. Remove ALL tags and ALL attachments (full reset)
 pub fn supprimer_tous_tags(mkv_path: &Path) -> Result<(), String> {
     let xml_vide = "<?xml version=\"1.0\"?>\n<Tags>\n</Tags>";
     let temp_xml = "temp_reset.xml";
@@ -310,5 +310,5 @@ pub fn supprimer_tous_tags(mkv_path: &Path) -> Result<(), String> {
         .status()
         .map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(temp_xml);
-    if status.success() { Ok(()) } else { Err("Erreur reset".into()) }
+    if status.success() { Ok(()) } else { Err("Reset failed".into()) }
 }

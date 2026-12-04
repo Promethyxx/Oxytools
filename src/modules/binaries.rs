@@ -10,7 +10,7 @@ const EXT: &str = ".exe";
 const EXT: &str = "";
 
 // ════════════════════════════════════════════════════════════════════════
-//  BINAIRES EMBARQUÉS PAR PLATEFORME
+//  EMBEDDED BINARIES PER PLATFORM
 // ════════════════════════════════════════════════════════════════════════
 #[cfg(all(feature = "full", target_os = "windows", target_arch = "x86_64"))]
 mod embedded {
@@ -26,7 +26,7 @@ mod embedded {
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  INTÉGRITÉ — SHA-256 des binaires embarqués/extraits
+//  INTEGRITY — SHA-256 of the embedded/extracted binaries
 // ════════════════════════════════════════════════════════════════════════
 #[cfg(feature = "full")]
 fn sha256_hex(data: &[u8]) -> String {
@@ -44,14 +44,14 @@ pub fn extraire_deps() -> Result<(), String> {
     #[cfg(feature = "full")]
     {
         let temp_dir = std::env::temp_dir().join("oxytools_tools");
-        crate::log_info(&format!("binaries::extraire_deps | dossier temp={:?}", temp_dir));
+        crate::log_info(&format!("binaries::extraire_deps | temp folder={:?}", temp_dir));
         if !temp_dir.exists() {
             std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
         }
 
-        // Restreint l'accès au dossier au seul propriétaire du process.
-        // Empêche un autre utilisateur de la machine de lire, remplacer
-        // ou pré-créer les binaires avant nous (multi-utilisateur / TOCTOU).
+        // Restricts folder access to the process owner only.
+        // Prevents another user of the machine from reading, replacing
+        // or pre-creating the binaries before us (multi-user / TOCTOU).
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -63,9 +63,9 @@ pub fn extraire_deps() -> Result<(), String> {
             let path = temp_dir.join(name);
             let expected = sha256_hex(bytes);
 
-            // Ré-extrait si absent OU si le contenu sur disque ne correspond
-            // plus au binaire embarqué (corruption, extraction interrompue,
-            // ou fichier remplacé entre deux lancements).
+            // Re-extract if missing OR if the content on disk no longer matches
+            // the embedded binary (corruption, interrupted extraction, or file
+            // replaced between two launches).
             let deja_valide = path.exists()
                 && std::fs::read(&path)
                     .map(|existing| sha256_hex(&existing) == expected)
@@ -79,17 +79,16 @@ pub fn extraire_deps() -> Result<(), String> {
                     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
                         .map_err(|e| e.to_string())?;
                 }
-                crate::log_info(&format!("binaries::extraire_deps | extrait {}", name));
+                crate::log_info(&format!("binaries::extraire_deps | extracted {}", name));
             } else {
-                crate::log_info(&format!("binaries::extraire_deps | déjà présent et vérifié {}", name));
+                crate::log_info(&format!("binaries::extraire_deps | already present and verified {}", name));
             }
 
-            // Vérification finale : ce qui est sur le disque doit correspondre
-            // exactement à ce qui est embarqué dans le binaire, sans quoi on
-            // refuse d'utiliser ce fichier.
+            // Final check: what is on disk must match exactly what is embedded
+            // in the binary, otherwise refuse to use this file.
             let on_disk = std::fs::read(&path).map_err(|e| e.to_string())?;
             if sha256_hex(&on_disk) != expected {
-                return Err(format!("binaries::extraire_deps | vérification d'intégrité échouée pour {}", name));
+                return Err(format!("binaries::extraire_deps | integrity check failed for {}", name));
             }
             Ok(())
         };
@@ -101,7 +100,7 @@ pub fn extraire_deps() -> Result<(), String> {
     }
     #[allow(unreachable_code)]
     {
-        crate::log_info("binaries::extraire_deps | mode système (pas de bundled), binaires depuis PATH ou /app/bin/");
+        crate::log_info("binaries::extraire_deps | system mode (not bundled), binaries from PATH or /app/bin/");
         TOOLS_DIR.set(None).ok();
         Ok(())
     }
@@ -125,8 +124,8 @@ pub fn silent_cmd(program: PathBuf) -> Command {
 fn get_tool(name: &str) -> PathBuf {
     match TOOLS_DIR.get() {
         Some(Some(dir)) => dir.join(format!("{name}{EXT}")),
-        // Mode non-bundled : cherche d'abord sur le PATH système, et ne se
-        // rabat sur le chemin Flatpak que si rien n'a été trouvé.
+        // Non-bundled mode: search the system PATH first, and only fall back
+        // to the Flatpak path if nothing was found.
         _ => which::which(name).unwrap_or_else(|_| PathBuf::from(format!("/app/bin/{name}"))),
     }
 }

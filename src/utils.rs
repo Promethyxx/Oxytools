@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════
-//  OXYTOOLS — Fonctions utilitaires pures (aucune dépendance à OxytoolsApp)
+//  OXYTOOLS — Pure utility functions (no dependency on OxytoolsApp)
 // ═══════════════════════════════════════════════════════════════
 
 use std::path::PathBuf;
@@ -29,7 +29,7 @@ pub fn expand_to_mkv(paths: &[PathBuf]) -> Vec<PathBuf> {
     result
 }
 
-/// Lit la durée d'un fichier media via ffprobe. Retourne les secondes ou None.
+/// Reads the duration of a media file via ffprobe. Returns seconds or None.
 pub fn get_duration_secs(path: &std::path::Path) -> Option<f64> {
     let out = crate::modules::binaries::silent_cmd(crate::modules::binaries::get_ffprobe())
         .args(["-v", "quiet", "-print_format", "json", "-show_entries",
@@ -44,7 +44,7 @@ pub fn get_duration_secs(path: &std::path::Path) -> Option<f64> {
     val.split('"').next()?.trim().parse::<f64>().ok()
 }
 
-/// Parse "HH:MM:SS.ss" ou "MM:SS.ss" en secondes.
+/// Parses "HH:MM:SS.ss" or "MM:SS.ss" into seconds.
 pub fn parse_time_to_secs(t: &str) -> Option<f64> {
     let parts: Vec<&str> = t.split(':').collect();
     match parts.as_slice() {
@@ -59,8 +59,8 @@ pub fn parse_time_to_secs(t: &str) -> Option<f64> {
     }
 }
 
-/// Lance un Child ffmpeg et lit son stderr en temps réel pour mettre à jour conv_progress.
-/// Bloque jusqu'à la fin du process. Retourne Ok/Err.
+/// Runs an ffmpeg Child and reads its stderr in real time to update conv_progress.
+/// Blocks until the process ends. Returns Ok/Err.
 pub fn wait_ffmpeg_with_progress(
     mut child: std::process::Child,
     duration_secs: Option<f64>,
@@ -69,7 +69,7 @@ pub fn wait_ffmpeg_with_progress(
 ) -> Result<(), String> {
     use std::io::Read;
 
-    // Enregistrer le PID pour pouvoir killer depuis on_exit
+    // Register the PID so it can be killed from on_exit
     let pid = child.id();
     active_pids.lock().unwrap_or_else(|e| e.into_inner()).push(pid);
 
@@ -85,7 +85,7 @@ pub fn wait_ffmpeg_with_progress(
                     Ok(0) | Err(_) => break,
                     Ok(n) => {
                         accum.push_str(&String::from_utf8_lossy(&buf[..n]));
-                        // ffmpeg sépare ses lignes de progress par \r
+                        // ffmpeg separates its progress lines with \r
                         while let Some(pos) = accum.find('\r') {
                             let line = accum[..pos].to_string();
                             accum = accum[pos + 1..].to_string();

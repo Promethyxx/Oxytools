@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════
-//  OXYTOOLS — Orchestration des jobs de conversion (logique métier)
+//  OXYTOOLS — Conversion job orchestration (business logic)
 // ═══════════════════════════════════════════════════════════════
 
 use crate::app_state::{OxytoolsApp, ModuleType};
@@ -14,7 +14,7 @@ impl OxytoolsApp {
     }
     pub(crate) fn lancer_batch(&mut self, ctx: egui::Context) {
         log_info(&format!(
-            "=== BATCH START | {} fichier(s) | {} workers max | module={:?} | action={} ===",
+            "=== BATCH START | {} file(s) | {} workers max | module={:?} | action={} ===",
             self.current_files.len(),
             self.max_parallel_jobs,
             self.module_actif,
@@ -25,7 +25,7 @@ impl OxytoolsApp {
             }
         ));
         for f in &self.current_files {
-            log_info(&format!("  Fichier en queue: {:?}", f));
+            log_info(&format!("  Queued file: {:?}", f));
         }
 
         *self.completed_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 0;
@@ -149,7 +149,7 @@ impl OxytoolsApp {
                         effective_fmt
                     )),
                     None => {
-                        log_error(&format!("FAILED | file={:?} | reason=fichier sans dossier parent", input));
+                        log_error(&format!("FAILED | file={:?} | reason=file has no parent folder", input));
                         *active.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
                         *completed.lock().unwrap_or_else(|e| e.into_inner()) += 1;
                         let done = *completed.lock().unwrap_or_else(|e| e.into_inner());
@@ -163,7 +163,7 @@ impl OxytoolsApp {
                 // ── Timing ──────────────────────────────────────────────
                 let start = std::time::Instant::now();
                 log_info(&format!(
-                    "START | module={:?} | fichier={:?} | sortie={:?}",
+                    "START | module={:?} | file={:?} | output={:?}",
                     module, input, output
                 ));
 
@@ -172,13 +172,13 @@ impl OxytoolsApp {
                 *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(lang.processing_files, &current.to_string(), &total_count.to_string());
                 ctx.request_repaint();
 
-                // ── Exécution avec résultat détaillé ────────────────────
+                // ── Execution with detailed result ──────────────────────
                 let result: Result<(), String> = match module {
                     ModuleType::Archive => {
                         match archive_action.as_str() {
                             "extract" => {
                                 match input.parent() {
-                                    None => Err(format!("extract: fichier sans dossier parent | {:?}", input)),
+                                    None => Err(format!("extract: file has no parent folder | {:?}", input)),
                                     Some(parent) => {
                                         let dest = parent.join(
                                             input.file_stem().unwrap_or_default().to_string_lossy().to_string()
@@ -201,9 +201,9 @@ impl OxytoolsApp {
                                 }
                             },
                             "multi" => {
-                                // input = un sous-dossier, output = dossier.{fmt} à côté
+                                // input = a subfolder, output = folder.{fmt} next to it
                                 match input.parent() {
-                                    None => Err(format!("multi: fichier sans dossier parent | {:?}", input)),
+                                    None => Err(format!("multi: file has no parent folder | {:?}", input)),
                                     Some(parent) => {
                                         let name = input.file_name().unwrap_or_default().to_string_lossy().to_string();
                                         let multi_out = parent.join(format!("{}.{}", name, fmt));
@@ -217,7 +217,7 @@ impl OxytoolsApp {
                                 }
                             },
                             _ => {
-                                log_info(&format!("Archive: compression fmt={} niveau={} | {:?}", fmt, archive_niveau, input));
+                                log_info(&format!("Archive: compression fmt={} level={} | {:?}", fmt, archive_niveau, input));
                                 if modules::archive::compresser(&input, &output, &fmt, archive_niveau) {
                                     Ok(())
                                 } else {
@@ -232,7 +232,7 @@ impl OxytoolsApp {
                             "extract" => {
                                 log_info(&format!("Audio: extraction | {:?}", input));
                                 match input.parent() {
-                                    None => Err(format!("Audio extract: fichier sans dossier parent | {:?}", input)),
+                                    None => Err(format!("Audio extract: file has no parent folder | {:?}", input)),
                                     Some(parent) => {
                                         let ext = modules::audio::detecter_extension(&input);
                                         let extract_out = parent.join(format!(
@@ -245,7 +245,7 @@ impl OxytoolsApp {
                                                 let dur = utils::get_duration_secs(&input);
                                                 utils::wait_ffmpeg_with_progress(child, dur, &conv_progress, &active_pids)
                                             },
-                                            Err(e) => Err(format!("impossible de lancer ffmpeg extraction: {}", e)),
+                                            Err(e) => Err(format!("failed to start ffmpeg extraction: {}", e)),
                                         }
                                     }
                                 }
@@ -257,7 +257,7 @@ impl OxytoolsApp {
                                         let dur = utils::get_duration_secs(&input);
                                         utils::wait_ffmpeg_with_progress(child, dur, &conv_progress, &active_pids)
                                     },
-                                    Err(e) => Err(format!("impossible de lancer ffmpeg audio: {}", e)),
+                                    Err(e) => Err(format!("failed to start ffmpeg audio: {}", e)),
                                 }
                             },
                         }
@@ -279,7 +279,7 @@ impl OxytoolsApp {
                             "Convert" => {
                                 let format_entree = modules::doc::detecter_format_entree(&input);
                                 let format_sortie = modules::doc::detecter_format_sortie(&output);
-                                log_info(&format!("Doc Convert: entree={:?} sortie={:?}", format_entree, format_sortie));
+                                log_info(&format!("Doc Convert: input={:?} output={:?}", format_entree, format_sortie));
                                 if modules::doc::convertir_avec_formats(&input, &output, format_entree, format_sortie) {
                                     Ok(())
                                 } else {
@@ -288,7 +288,7 @@ impl OxytoolsApp {
                             },
                             "pdf_split" => {
                                 match input.parent() {
-                                    None => Err(format!("pdf_split: fichier sans dossier parent | {:?}", input)),
+                                    None => Err(format!("pdf_split: file has no parent folder | {:?}", input)),
                                     Some(parent) => {
                                         let output_dir = parent.join(format!(
                                             "{}_pages",
@@ -304,18 +304,18 @@ impl OxytoolsApp {
                             },
                             "pdf_merge" => {
                                 match input.parent() {
-                                    None => Err(format!("pdf_merge: fichier sans dossier parent | {:?}", input)),
+                                    None => Err(format!("pdf_merge: file has no parent folder | {:?}", input)),
                                     Some(parent) => {
                                         let paths: Vec<&Path> = pdf_merge_list.iter().map(|p| p.as_path()).collect();
                                         let output_merge = parent.join("merged_oxytools.pdf");
-                                        log_info(&format!("Doc pdf_merge: {} fichiers -> {:?}", paths.len(), output_merge));
+                                        log_info(&format!("Doc pdf_merge: {} files -> {:?}", paths.len(), output_merge));
                                         let resultat = modules::doc::pdf_merge(&paths, &output_merge)
                                             .map_err(|e| format!("pdf_merge failed: {}", e));
                                         if resultat.is_ok() {
-                                            // Le merge combine plusieurs fichiers en un seul — la file
-                                            // d'attente doit basculer sur ce résultat, sinon toute
-                                            // opération suivante (delete pages, etc.) tourne à tort sur
-                                            // les fichiers d'origine plutôt que sur le fichier fusionné.
+                                            // Merge combines several files into one, so the queue must
+                                            // switch to this result, otherwise any following operation
+                                            // (delete pages, etc.) would wrongly run on the original
+                                            // files instead of the merged one.
                                             *fichiers_produits.lock().unwrap_or_else(|e| e.into_inner()) = Some(vec![output_merge.clone()]);
                                         }
                                         resultat
@@ -329,7 +329,7 @@ impl OxytoolsApp {
                                     .map_err(|e| format!("pdf_rotate failed: {}", e))
                             },
                             "pdf_compress" => {
-                                log_info(&format!("Doc pdf_compress: niveau={} | {:?}", pdf_compress_niveau, input));
+                                log_info(&format!("Doc pdf_compress: level={} | {:?}", pdf_compress_niveau, input));
                                 modules::doc::pdf_compresser(&input, &output, pdf_compress_niveau)
                                     .map(|_| ())
                                     .map_err(|e| format!("pdf_compress failed: {}", e))
@@ -344,9 +344,9 @@ impl OxytoolsApp {
                                 let ordre: Vec<u32> = pdf_nouvel_ordre.split(',')
                                     .filter_map(|s| s.trim().parse::<u32>().ok())
                                     .collect();
-                                log_info(&format!("Doc pdf_organize: ordre={:?}", ordre));
+                                log_info(&format!("Doc pdf_organize: order={:?}", ordre));
                                 if ordre.is_empty() {
-                                    Err("pdf_organize: ordre vide ou invalide".to_string())
+                                    Err("pdf_organize: empty or invalid order".to_string())
                                 } else {
                                     modules::doc::pdf_organiser(&input, &output, &ordre)
                                         .map_err(|e| format!("pdf_organize failed: {}", e))
@@ -358,7 +358,7 @@ impl OxytoolsApp {
                                     .collect();
                                 log_info(&format!("Doc pdf_delete_pages: pages={:?}", pages_a_sup));
                                 if pages_a_sup.is_empty() {
-                                    Err("pdf_delete_pages: liste de pages vide ou invalide".to_string())
+                                    Err("pdf_delete_pages: empty or invalid page list".to_string())
                                 } else {
                                     modules::doc::pdf_supprimer_pages(&input, &output, &pages_a_sup)
                                         .map_err(|e| format!("pdf_delete_pages failed: {}", e))
@@ -373,7 +373,7 @@ impl OxytoolsApp {
                                     "HautDroite" => modules::doc::PositionNumero::HautDroite,
                                     _            => modules::doc::PositionNumero::BasCentre,
                                 };
-                                log_info(&format!("Doc pdf_numbers: debut={} position={} taille={}", pdf_num_debut, pdf_num_position, pdf_num_taille));
+                                log_info(&format!("Doc pdf_numbers: start={} position={} size={}", pdf_num_debut, pdf_num_position, pdf_num_taille));
                                 modules::doc::pdf_numeroter(&input, &output, pdf_num_debut, position, pdf_num_taille)
                                     .map_err(|e| format!("pdf_number_pages failed: {}", e))
                             },
@@ -394,13 +394,13 @@ impl OxytoolsApp {
                             },
                             "pdf_watermark" => {
                                 let pages_opt = utils::parse_pages_spec(&pdf_pages);
-                                log_info(&format!("Doc pdf_watermark: texte='{}' taille={} opacite={}", pdf_wm_texte, pdf_wm_taille, pdf_wm_opacite));
+                                log_info(&format!("Doc pdf_watermark: text='{}' size={} opacity={}", pdf_wm_texte, pdf_wm_taille, pdf_wm_opacite));
                                 modules::doc::pdf_watermark(&input, &output, &pdf_wm_texte, pdf_wm_taille, pdf_wm_opacite, pages_opt.as_deref())
                                     .map_err(|e| format!("pdf_watermark failed: {}", e))
                             },
                             "pdf_annotate" => {
                                 let pages_opt = utils::parse_pages_spec(&pdf_pages);
-                                log_info(&format!("Doc pdf_annotate: texte='{}' x={} y={} w={} h={}", pdf_annot_texte, pdf_annot_x, pdf_annot_y, pdf_annot_w, pdf_annot_h));
+                                log_info(&format!("Doc pdf_annotate: text='{}' x={} y={} w={} h={}", pdf_annot_texte, pdf_annot_x, pdf_annot_y, pdf_annot_w, pdf_annot_h));
                                 modules::doc::pdf_annoter(&input, &output, &pdf_annot_texte, modules::doc::RectPct { x: pdf_annot_x, y: pdf_annot_y, largeur: pdf_annot_w, hauteur: pdf_annot_h }, pages_opt.as_deref())
                                     .map_err(|e| format!("pdf_annotate failed: {}", e))
                             },
@@ -414,12 +414,12 @@ impl OxytoolsApp {
                                     "HautDroite" => modules::doc::PositionNumero::HautDroite,
                                     _            => modules::doc::PositionNumero::BasDroite,
                                 };
-                                log_info(&format!("Doc pdf_sign: nom='{}' position={} taille={}", pdf_sign_nom, pdf_sign_position, pdf_sign_taille));
+                                log_info(&format!("Doc pdf_sign: name='{}' position={} size={}", pdf_sign_nom, pdf_sign_position, pdf_sign_taille));
                                 modules::doc::pdf_signer(&input, &output, &pdf_sign_nom, sign_pos, pdf_sign_taille, pages_opt.as_deref())
                                     .map_err(|e| format!("pdf_sign failed: {}", e))
                             },
                             autre => {
-                                log_warn(&format!("Doc: action inconnue '{}', fallback Convert()", autre));
+                                log_warn(&format!("Doc: unknown action '{}', fallback Convert()", autre));
                                 if modules::doc::convertir(&input, &output) {
                                     Ok(())
                                 } else {
@@ -432,7 +432,7 @@ impl OxytoolsApp {
                         log_info(&format!("Image: action={} fmt={} ratio={} | {:?}", img_action, fmt, ratio, input));
                         match img_action.as_str() {
                             "Convert" => {
-                                // Si format JXL, dispatcher selon jxl_mode
+                                // If JXL format, dispatch according to jxl_mode
                                 if fmt.to_uppercase() == "JXL" {
                                     match jxl_mode.as_str() {
                                         "folder" => modules::pic::convertir_jxl_dossier(&input),
@@ -440,10 +440,10 @@ impl OxytoolsApp {
                                         _ => modules::pic::convertir_jxl_lossless(&input),
                                     }
                                 } else if fmt.to_uppercase() == "ICO" {
-                                    // ICO : un fichier par taille
+                                    // ICO: one file per size
                                     log_info(&format!("Image ICO: sizes={:?}", ico_sizes));
                                     match input.parent() {
-                                        None => Err(format!("ICO: fichier sans dossier parent | {:?}", input)),
+                                        None => Err(format!("ICO: file has no parent folder | {:?}", input)),
                                         Some(parent) => {
                                             let stem = input.file_stem().unwrap_or_default().to_string_lossy();
                                             let mut all_ok = true;
@@ -518,7 +518,7 @@ impl OxytoolsApp {
                                 else { Err(format!("pic::crop failed | x={} y={} w={} h={} | file={:?}", crop_x, crop_y, crop_w, crop_h, input)) }
                             },
                             "watermark" => {
-                                log_info(&format!("Image watermark: texte='{}' taille={} opacite={}", img_wm_texte, img_wm_taille, img_wm_opacite));
+                                log_info(&format!("Image watermark: text='{}' size={} opacity={}", img_wm_texte, img_wm_taille, img_wm_opacite));
                                 if modules::pic::watermark(&input, &output, &img_wm_texte, img_wm_taille, img_wm_opacite) { Ok(()) }
                                 else { Err(format!("pic::watermark failed for {:?}", input)) }
                             },
@@ -534,7 +534,7 @@ impl OxytoolsApp {
                             },
                             "html_to_image" => {
                                 match input.parent() {
-                                    None => Err(format!("html_to_image: fichier sans dossier parent | {:?}", input)),
+                                    None => Err(format!("html_to_image: file has no parent folder | {:?}", input)),
                                     Some(parent) => {
                                         let png_out = parent.join(format!(
                                             "{}_oxytools.png",
@@ -547,7 +547,7 @@ impl OxytoolsApp {
                                 }
                             },
                             autre => {
-                                log_warn(&format!("Image: action inconnue '{}', fallback compresser", autre));
+                                log_warn(&format!("Image: unknown action '{}', fallback compresser", autre));
                                 if modules::pic::compresser(&input, &output, ratio) { Ok(()) }
                                 else { Err(format!("pic::compresser fallback failed for {:?}", input)) }
                             },
@@ -556,13 +556,13 @@ impl OxytoolsApp {
                     _ => Ok(()),
                 };
 
-                // ── Résultat + timing ────────────────────────────────────
+                // ── Result + timing ──────────────────────────────────────
                 let elapsed = start.elapsed();
                 match &result {
                     Ok(()) => {
                         if elapsed.as_secs() > 30 {
                             log_warn(&format!(
-                                "OK mais LENT ({:.1}s) | module={:?} | {:?}",
+                                "OK but SLOW ({:.1}s) | module={:?} | {:?}",
                                 elapsed.as_secs_f32(), module, input
                             ));
                         } else {
