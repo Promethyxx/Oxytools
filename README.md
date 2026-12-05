@@ -85,7 +85,8 @@ This project is licensed under the GNU General Public License v3.0 — see Licen
 ## 🟢 IN PROGRESS
 - feat:
   - Visual Workflow
-  - Delete shell confirmation
+  - Delete shell confirmation and traduce dynamically
+  - Best shell integration with new shell menu
   - Tag management, complete custom field, add field
   - Add a button in rename > find and replace > simple
   - Add a button in rename > Insert
