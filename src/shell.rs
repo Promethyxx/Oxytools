@@ -222,8 +222,7 @@ impl OxytoolsApp {
     }
 }
 
-pub fn run_tag(action: ShellAction, files: &[PathBuf], lang: &crate::lang::Lang, lang_id: &str) {
-    let (mut ok, mut err) = (0usize, 0usize);
+pub fn run_tag(action: ShellAction, files: &[PathBuf], lang_id: &str) {
     for path in files {
         let nfo = path.with_extension("nfo");
         let result: Result<(), String> = match action {
@@ -237,21 +236,9 @@ pub fn run_tag(action: ShellAction, files: &[PathBuf], lang: &crate::lang::Lang,
                 r_nfo.and(r_poster)
             }
         };
-        match result {
-            Ok(_) => ok += 1,
-            Err(e) => {
-                crate::log_error(&format!("{:?}: {}", path, e));
-                err += 1;
-            }
+        if let Err(e) = result {
+            crate::log_error(&format!("{:?}: {}", path, e));
         }
-    }
-    if err > 0 {
-        let msg = crate::lang::fmt2(lang.shell_tag_result, &ok.to_string(), &err.to_string());
-        let _ = rfd::MessageDialog::new()
-            .set_title("Oxytools")
-            .set_description(msg)
-            .set_buttons(rfd::MessageButtons::Ok)
-            .show();
     }
 }
 

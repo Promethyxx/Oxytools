@@ -190,7 +190,6 @@ pub struct Lang {
     pub shell_tag_nfo: &'static str,
     pub shell_tag_poster: &'static str,
     pub shell_tag_reset: &'static str,
-    pub shell_tag_result: &'static str,
 }
 
 pub const EN: Lang = Lang {
@@ -363,7 +362,7 @@ pub const EN: Lang = Lang {
     settings_shell_install: "➕ Add to context menu",
     settings_shell_update: "🔄 Update entries",
     settings_shell_remove: "🗑 Remove from context menu",
-    settings_shell_hint: "Adds Oxytools to the right-click menu of .mkv files and folders (Windows 11: under Show more options). Update after moving the exe or changing language.",
+    settings_shell_hint: "Adds Oxytools to the right-click menu of .mkv files and folders (Windows 11: under Show more options). Update after moving the exe.",
     settings_shell_done_installed: "✅ Context menu installed",
     settings_shell_done_removed: "✅ Context menu removed",
     shell_scrap: "Scrapper",
@@ -372,7 +371,6 @@ pub const EN: Lang = Lang {
     shell_tag_nfo: "Tag: inject tags from NFO",
     shell_tag_poster: "Tag: add poster / fanart",
     shell_tag_reset: "Tag: reset tags",
-    shell_tag_result: "✅ {} done · ⚠️ {} failed",
 };
 
 pub const FR: Lang = Lang {
@@ -545,7 +543,7 @@ pub const FR: Lang = Lang {
     settings_shell_install: "➕ Ajouter au menu contextuel",
     settings_shell_update: "🔄 Mettre à jour les entrées",
     settings_shell_remove: "🗑 Retirer du menu contextuel",
-    settings_shell_hint: "Ajoute Oxytools au clic droit des fichiers .mkv et des dossiers (Windows 11 : sous « Afficher plus d'options »). À mettre à jour après un déplacement de l'exe ou un changement de langue.",
+    settings_shell_hint: "Ajoute Oxytools au clic droit des fichiers .mkv et des dossiers (Windows 11 : sous « Afficher plus d'options »). À mettre à jour après un déplacement de l'exe.",
     settings_shell_done_installed: "✅ Menu contextuel installé",
     settings_shell_done_removed: "✅ Menu contextuel retiré",
     shell_scrap: "Scrapper",
@@ -554,7 +552,6 @@ pub const FR: Lang = Lang {
     shell_tag_nfo: "Tag : injecter tags depuis NFO",
     shell_tag_poster: "Tag : ajouter poster / fanart",
     shell_tag_reset: "Tag : réinitialiser les tags",
-    shell_tag_result: "✅ {} réussi(s) · ⚠️ {} échec(s)",
 };
 
 // ─── Helpers de formatage ───────────────────────────────────────────────────

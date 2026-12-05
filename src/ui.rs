@@ -7,6 +7,20 @@ use crate::app_state::ScrapeEntry;
 use crate::{modules, utils, log_error, VERSION};
 use eframe::egui;
 use std::sync::{Arc, Mutex};
+impl OxytoolsApp {
+    fn set_lang(&mut self, lang: &'static crate::lang::Lang, lang_id: &'static str) {
+        self.lang = lang;
+        self.lang_id = lang_id;
+        self.save_config();
+        #[cfg(all(feature = "full", windows))]
+        if crate::shell::is_installed()
+            && let Err(e) = crate::shell::install(lang)
+        {
+            crate::log_error(&format!("Shell menu update: {}", e));
+        }
+    }
+}
+
 impl eframe::App for OxytoolsApp {
     fn on_exit(&mut self) {
         // Kill all running ffmpeg processes on exit
@@ -1577,10 +1591,10 @@ impl eframe::App for OxytoolsApp {
                             let lang_label = if self.lang_id == "fr" { "Français" } else { "English" };
                             egui::ComboBox::from_id_salt("lang_sel").selected_text(lang_label).show_ui(ui, |ui| {
                                 if ui.selectable_label(self.lang_id == "en", "English").clicked() {
-                                    self.lang = &crate::lang::EN; self.lang_id = "en"; self.save_config();
+                                    self.set_lang(&crate::lang::EN, "en");
                                 }
                                 if ui.selectable_label(self.lang_id == "fr", "Français").clicked() {
-                                    self.lang = &crate::lang::FR; self.lang_id = "fr"; self.save_config();
+                                    self.set_lang(&crate::lang::FR, "fr");
                                 }
                             });
                         });
