@@ -245,12 +245,14 @@ pub fn run_tag(action: ShellAction, files: &[PathBuf], lang: &crate::lang::Lang,
             }
         }
     }
-    let msg = crate::lang::fmt2(lang.shell_tag_result, &ok.to_string(), &err.to_string());
-    let _ = rfd::MessageDialog::new()
-        .set_title("Oxytools")
-        .set_description(msg)
-        .set_buttons(rfd::MessageButtons::Ok)
-        .show();
+    if err > 0 {
+        let msg = crate::lang::fmt2(lang.shell_tag_result, &ok.to_string(), &err.to_string());
+        let _ = rfd::MessageDialog::new()
+            .set_title("Oxytools")
+            .set_description(msg)
+            .set_buttons(rfd::MessageButtons::Ok)
+            .show();
+    }
 }
 
 #[cfg(windows)]

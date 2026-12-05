@@ -190,15 +190,15 @@ impl ReplaceList {
 }
 #[derive(Debug, Clone)]
 pub struct RenameConfig {
-    pub find: String, pub replace_with: String, pub use_regex: bool,
-    pub insert_text: String, pub insert_pos: usize, pub insert_from_end: bool,
+    pub find: String, pub replace_with: String, pub use_regex: bool, pub replace_enabled: bool,
+    pub insert_text: String, pub insert_pos: usize, pub insert_from_end: bool, pub insert_enabled: bool,
     pub delete_from: usize, pub delete_count: usize, pub delete_enabled: bool, pub delete_from_end: bool,
     pub num_enabled: bool, pub num_start: usize, pub num_step: usize,
     pub num_padding: usize, pub num_pos: NumPos, pub num_sep: String,
-    pub case_mode: CaseMode,
+    pub case_mode: CaseMode, pub case_enabled: bool,
     pub strip_leading_dots: bool, pub strip_trailing_spaces: bool,
     pub strip_double_spaces: bool, pub strip_chars: String,
-    pub ext_mode: ExtMode, pub ext_new: String,
+    pub ext_mode: ExtMode, pub ext_new: String, pub ext_enabled: bool,
     /// Multiple replace mode (if true, uses replace_list instead of find/replace_with)
     pub multi_replace: bool,
     /// Actually enables applying the multiple mode rules (independent from the
@@ -209,15 +209,15 @@ pub struct RenameConfig {
 impl Default for RenameConfig {
     fn default() -> Self {
         Self {
-            find: String::new(), replace_with: String::new(), use_regex: false,
-            insert_text: String::new(), insert_pos: 0, insert_from_end: false,
+            find: String::new(), replace_with: String::new(), use_regex: false, replace_enabled: false,
+            insert_text: String::new(), insert_pos: 0, insert_from_end: false, insert_enabled: false,
             delete_from: 0, delete_count: 0, delete_enabled: false, delete_from_end: false,
             num_enabled: false, num_start: 1, num_step: 1, num_padding: 2,
             num_pos: NumPos::Suffix, num_sep: " ".into(),
-            case_mode: CaseMode::Unchanged,
+            case_mode: CaseMode::Unchanged, case_enabled: false,
             strip_leading_dots: false, strip_trailing_spaces: true,
             strip_double_spaces: true, strip_chars: String::new(),
-            ext_mode: ExtMode::Unchanged, ext_new: String::new(),
+            ext_mode: ExtMode::Unchanged, ext_new: String::new(), ext_enabled: false,
             multi_replace: false,
             multi_replace_enabled: false,
             replace_list: ReplaceList::new(),
@@ -237,12 +237,12 @@ fn compute_new_name(path: &Path, index: usize, cfg: &RenameConfig) -> String {
         if cfg.multi_replace_enabled {
             name = cfg.replace_list.apply(&name);
         }
-    } else if !cfg.find.is_empty() {
+    } else if cfg.replace_enabled && !cfg.find.is_empty() {
         name = name.replace(&cfg.find, &cfg.replace_with);
     }
 
     // ── Insertion (from_start or from_end) ──────────────────────
-    if !cfg.insert_text.is_empty() {
+    if cfg.insert_enabled && !cfg.insert_text.is_empty() {
         let len = name.chars().count();
         let pos = if cfg.insert_from_end {
             len.saturating_sub(cfg.insert_pos)
@@ -271,7 +271,8 @@ fn compute_new_name(path: &Path, index: usize, cfg: &RenameConfig) -> String {
     if cfg.strip_leading_dots { name = name.trim_start_matches('.').to_string(); }
     if cfg.strip_double_spaces { while name.contains("  ") { name = name.replace("  ", " "); } }
     if cfg.strip_trailing_spaces { name = name.trim().to_string(); }
-    name = match &cfg.case_mode {
+    let case_mode = if cfg.case_enabled { &cfg.case_mode } else { &CaseMode::Unchanged };
+    name = match case_mode {
         CaseMode::Unchanged => name,
         CaseMode::Lower => name.to_lowercase(),
         CaseMode::Upper => name.to_uppercase(),
@@ -292,7 +293,8 @@ fn compute_new_name(path: &Path, index: usize, cfg: &RenameConfig) -> String {
             NumPos::Suffix => format!("{}{}{}", name, cfg.num_sep, num_str),
         };
     }
-    let ext = match &cfg.ext_mode {
+    let ext_mode = if cfg.ext_enabled { &cfg.ext_mode } else { &ExtMode::Unchanged };
+    let ext = match ext_mode {
         ExtMode::Unchanged => if ext_orig.is_empty() { String::new() } else { format!(".{}", ext_orig) },
         ExtMode::Lower => if ext_orig.is_empty() { String::new() } else { format!(".{}", ext_orig.to_lowercase()) },
         ExtMode::Upper => if ext_orig.is_empty() { String::new() } else { format!(".{}", ext_orig.to_uppercase()) },

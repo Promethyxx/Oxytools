@@ -1223,6 +1223,7 @@ fn test_archive_extraire_tar() {
 #[test]
 fn test_rename_find_replace() {
     let cfg = crate::modules::rename::RenameConfig {
+        replace_enabled: true,
         find: "foo".into(),
         replace_with: "bar".into(),
         ..Default::default()
@@ -1236,6 +1237,7 @@ fn test_rename_find_replace() {
 #[test]
 fn test_rename_insert() {
     let cfg = crate::modules::rename::RenameConfig {
+        insert_enabled: true,
         insert_text: "PREFIX_".into(),
         insert_pos: 0,
         ..Default::default()
@@ -1301,6 +1303,7 @@ fn test_rename_numbering_prefix() {
 #[test]
 fn test_rename_case_upper() {
     let cfg = crate::modules::rename::RenameConfig {
+        case_enabled: true,
         case_mode: crate::modules::rename::CaseMode::Upper,
         ..Default::default()
     };
@@ -1313,6 +1316,7 @@ fn test_rename_case_upper() {
 #[test]
 fn test_rename_case_title() {
     let cfg = crate::modules::rename::RenameConfig {
+        case_enabled: true,
         case_mode: crate::modules::rename::CaseMode::Title,
         ..Default::default()
     };
@@ -1325,6 +1329,7 @@ fn test_rename_case_title() {
 #[test]
 fn test_rename_ext_lower() {
     let cfg = crate::modules::rename::RenameConfig {
+        ext_enabled: true,
         ext_mode: crate::modules::rename::ExtMode::Lower,
         ..Default::default()
     };
@@ -1337,6 +1342,7 @@ fn test_rename_ext_lower() {
 #[test]
 fn test_rename_ext_replace() {
     let cfg = crate::modules::rename::RenameConfig {
+        ext_enabled: true,
         ext_mode: crate::modules::rename::ExtMode::Replace,
         ext_new: "png".into(),
         ..Default::default()

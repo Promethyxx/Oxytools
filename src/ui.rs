@@ -1203,6 +1203,7 @@ impl eframe::App for OxytoolsApp {
                             });
                             if !self.rename_cfg.multi_replace {
                                 // ── Simple mode ──
+                                ui.checkbox(&mut self.rename_cfg.replace_enabled, self.lang.rename_enable);
                                 ui.horizontal(|ui| {
                                     ui.label(self.lang.rename_find);
                                     ui.text_edit_singleline(&mut self.rename_cfg.find);
@@ -1366,6 +1367,7 @@ impl eframe::App for OxytoolsApp {
                         });
                         // ── Insertion ───────────────────────────────────────
                         ui.collapsing(self.lang.rename_insert, |ui| {
+                            ui.checkbox(&mut self.rename_cfg.insert_enabled, self.lang.rename_enable);
                             ui.horizontal(|ui| {
                                 ui.label(self.lang.rename_text);
                                 ui.text_edit_singleline(&mut self.rename_cfg.insert_text);
@@ -1419,6 +1421,7 @@ impl eframe::App for OxytoolsApp {
                         });
                         // ── Case ────────────────────────────────────────────
                         ui.collapsing(self.lang.rename_case, |ui| {
+                            ui.checkbox(&mut self.rename_cfg.case_enabled, self.lang.rename_enable);
                             ui.horizontal(|ui| {
                                 for mode in [
                                     modules::rename::CaseMode::Unchanged,
@@ -1444,6 +1447,7 @@ impl eframe::App for OxytoolsApp {
                         });
                         // ── Extension ───────────────────────────────────────
                         ui.collapsing(self.lang.rename_extension, |ui| {
+                            ui.checkbox(&mut self.rename_cfg.ext_enabled, self.lang.rename_enable);
                             ui.horizontal(|ui| {
                                 for mode in [
                                     modules::rename::ExtMode::Unchanged,

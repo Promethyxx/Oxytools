@@ -88,10 +88,6 @@ This project is licensed under the GNU General Public License v3.0 — see Licen
   - Delete shell confirmation and traduce dynamically
   - Best shell integration with new shell menu
   - Tag management, complete custom field, add field
-  - Add a button in rename > find and replace > simple
-  - Add a button in rename > Insert
-    - Add a button in rename > Case
-    - Add a button in rename > Extension
 - fix:
   - pdf merge
 ## 🟡 NEXT
