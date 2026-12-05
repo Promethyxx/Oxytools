@@ -2,7 +2,7 @@
 
 ![Oxytools Logo](assets/oxytools_dark.png)
 
-[![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE.txt)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE.MD)
 [![Rust](https://img.shields.io/badge/rust-2024%20edition-orange.svg)](https://www.rust-lang.org/)
 
 # Oxytools
@@ -71,6 +71,24 @@ The executable is generated in `target/release/`.
 3. Drop your files or browse to select them
 4. Choose your output format
 5. Click "Execute"
+
+---
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+| Role | Member |
+|---|---|
+| Author | [Promethyxx](https://github.com/Promethyxx) |
+| Reviewer | [Promethyxx](https://github.com/Promethyxx) |
+| Approver | [Promethyxx](https://github.com/Promethyxx) |
+
+### Privacy policy
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+Oxytools_full connects to [TMDB](https://www.themoviedb.org/privacy-policy) and [Fanart.tv](https://fanart.tv) only when the user uses the Scraper. Oxytools_Office has no network connectivity.
 
 ---
 
