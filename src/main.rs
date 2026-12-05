@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub(crate) const APP_NAME: &str = if cfg!(feature = "full") { "Oxytools" } else { "Oxytools Office" };
+pub(crate) const APP_ID: &str = if cfg!(feature = "full") { "io.github.Promethyxx.OxytoolsFull" } else { "io.github.Promethyxx.OxytoolsOffice" };
 pub mod lang;
 pub mod logging;
 pub use logging::{log_info, log_warn, log_error};
@@ -46,6 +47,7 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     let mut options = eframe::NativeOptions::default();
+    options.viewport.app_id = Some(APP_ID.into());
     #[cfg(target_os = "windows")]
     let icon_bytes: &[u8] = include_bytes!("../assets/Oxytools_icon.ico");
     #[cfg(not(target_os = "windows"))]

@@ -144,7 +144,7 @@ jobs:
       if: runner.os == 'Linux'
       run: |
         flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-        flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
+        flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
 
     - name: Build Flatpaks
       if: runner.os == 'Linux'
@@ -158,6 +158,8 @@ jobs:
         Type=Application
         Name=Oxytools ${variant}
         Exec=oxytools
+        Icon=${app_id}
+        StartupWMClass=${app_id}
         Categories=AudioVideo;Utility;
         Terminal=false
         EOF
@@ -165,7 +167,7 @@ jobs:
           cat > "${name}.yaml" <<EOF
         app-id: ${app_id}
         runtime: org.freedesktop.Platform
-        runtime-version: '24.08'
+        runtime-version: '26.08'
         sdk: org.freedesktop.Sdk
         command: oxytools
         finish-args:
@@ -181,6 +183,7 @@ jobs:
             build-commands:
               - install -Dm755 oxytools /app/bin/oxytools
               - install -Dm644 app.desktop /app/share/applications/${app_id}.desktop
+              - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/${app_id}.png
             sources:
               - type: file
                 path: stage/${name}
@@ -188,6 +191,9 @@ jobs:
               - type: file
                 path: ${name}.desktop
                 dest-filename: app.desktop
+              - type: file
+                path: assets/Oxytools_icon.png
+                dest-filename: icon.png
         EOF
 
           flatpak-builder --user --force-clean --disable-rofiles-fuse --arch=${{ matrix.flatpak_arch }} --repo=repo-${name} build-${name} "${name}.yaml"
