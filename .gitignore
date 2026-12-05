@@ -10,6 +10,7 @@ tests/_output/
 clippy_output.txt
 deny_output.txt
 test_output.txt
+flatpak_local.sh
 
 # Archives
 *.zip
@@ -29,3 +30,4 @@ config.toml
 flatpak-cargo-generator.py
 cargo-sources.json
 test_output.txt
+flatpak_local.sh
