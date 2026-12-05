@@ -7,6 +7,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use crate::modules;
 
+/// One scraping result with its optional preview texture,
+/// kept alive for display in the results grid.
 #[cfg(feature = "full")]
 #[derive(Clone)]
 pub struct ScrapeEntry {
@@ -14,6 +16,7 @@ pub struct ScrapeEntry {
     pub(crate) texture: Option<egui::TextureHandle>,
 }
 
+/// Module shown in the main window.
 #[derive(PartialEq, Clone, Copy, Debug)]
 pub enum ModuleType {
     Archive,
@@ -31,6 +34,8 @@ pub enum ModuleType {
     Settings,
 }
 
+/// Holds every UI state of the application: current files, module
+/// options, scraping results and rename configuration.
 pub struct OxytoolsApp {
     #[cfg(feature = "full")]
     pub(crate) copie_flux: bool,

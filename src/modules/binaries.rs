@@ -40,6 +40,9 @@ fn sha256_hex(data: &[u8]) -> String {
 // ════════════════════════════════════════════════════════════════════════
 //  EXTRACTION
 // ════════════════════════════════════════════════════════════════════════
+/// Extracts the bundled binaries to a private temp folder, verifying
+/// each file against the SHA-256 of its embedded bytes. In non-bundled
+/// mode, only records that the system PATH must be used.
 pub fn extraire_deps() -> Result<(), String> {
     #[cfg(feature = "full")]
     {
@@ -109,6 +112,7 @@ pub fn extraire_deps() -> Result<(), String> {
 // ════════════════════════════════════════════════════════════════════════
 //  HELPERS
 // ════════════════════════════════════════════════════════════════════════
+/// Builds a `Command` that does not open a console window on Windows.
 pub fn silent_cmd(program: PathBuf) -> Command {
     #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
     let mut cmd = Command::new(program);
@@ -130,10 +134,16 @@ fn get_tool(name: &str) -> PathBuf {
     }
 }
 
+/// Returns the ffmpeg executable path (extracted folder or system PATH).
 pub fn get_ffmpeg()      -> PathBuf { get_tool("ffmpeg") }
+
+/// Returns the ffprobe executable path (extracted folder or system PATH).
 pub fn get_ffprobe()     -> PathBuf { get_tool("ffprobe") }
+
+/// Returns the mkvpropedit executable path (extracted folder or system PATH).
 pub fn get_mkvpropedit() -> PathBuf { get_tool("mkvpropedit") }
 
+/// Deletes the extracted tools folder. In non-bundled mode, does nothing.
 pub fn cleanup() {
     if let Some(Some(dir)) = TOOLS_DIR.get() {
         let _ = std::fs::remove_dir_all(dir);

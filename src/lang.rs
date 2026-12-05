@@ -557,12 +557,15 @@ pub const FR: Lang = Lang {
     shell_tag_result: "✅ {} réussi(s) · ⚠️ {} échec(s)",
 };
 
-// ─── Helpers de formatage ───────────────────────────────────────────────────
+// ─── Formatting helpers ───────────────────────────────────────────────────
+/// Replaces the first `{}` in `template` with `a`, then the next with `b`.
 pub fn fmt2(template: &str, a: &str, b: &str) -> String {
     let s = template.replacen("{}", a, 1);
     s.replacen("{}", b, 1)
 }
 
+/// Replaces the first three `{}` placeholders in `template`
+/// with `a`, `b` and `c`, in order.
 pub fn fmt3(template: &str, a: &str, b: &str, c: &str) -> String {
     let s = template.replacen("{}", a, 1);
     let s = s.replacen("{}", b, 1);

@@ -5,6 +5,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
+/// Action requested on the command line, mapped to the
+/// context-menu entries registered by [`install`].
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ShellAction {
     Scrap,
@@ -51,6 +53,8 @@ impl ShellAction {
     }
 }
 
+/// What the GUI should do after [`launch_from_args`] processed
+/// the command line.
 pub enum Launch {
     Normal,
     Exit,
@@ -58,6 +62,10 @@ pub enum Launch {
     Tag(ShellAction, Vec<PathBuf>),
 }
 
+/// Parses the command line and returns the launch mode.
+/// Falls back to [`Launch::Normal`] when no recognized action or
+/// no path is given, and to [`Launch::Exit`] when the files were
+/// handed over to an already-running instance.
 pub fn launch_from_args() -> Launch {
     let mut args = std::env::args_os().skip(1);
     let Some(first) = args.next() else { return Launch::Normal };
@@ -82,6 +90,9 @@ fn spool_dir() -> PathBuf {
     std::env::temp_dir().join("oxytools_shell")
 }
 
+/// Queues `paths` for the given action and returns the full list to
+/// process. When another instance holds the lock, returns `None` so
+/// the files are processed by that instance instead.
 pub(crate) fn gather(action: ShellAction, paths: &[PathBuf]) -> Option<Vec<PathBuf>> {
     match try_gather(action, paths) {
         Ok(result) => result,
@@ -222,6 +233,8 @@ impl OxytoolsApp {
     }
 }
 
+/// Applies the requested tag operation to each file and shows a
+/// summary dialog with the number of successes and failures.
 pub fn run_tag(action: ShellAction, files: &[PathBuf], lang: &crate::lang::Lang, lang_id: &str) {
     let (mut ok, mut err) = (0usize, 0usize);
     for path in files {
@@ -259,12 +272,16 @@ const ROOTS: [&str; 2] = [
     r"Software\Classes\Directory\shell\Oxytools",
 ];
 
+/// Returns whether the Oxytools context-menu entries are registered
+/// in the registry (Windows only).
 #[cfg(windows)]
 pub fn is_installed() -> bool {
     use winreg::{enums::HKEY_CURRENT_USER, RegKey};
     RegKey::predef(HKEY_CURRENT_USER).open_subkey(ROOTS[0]).is_ok()
 }
 
+/// Registers the Explorer context-menu entries (Windows only),
+/// with localized labels taken from `lang`.
 #[cfg(windows)]
 pub fn install(lang: &crate::lang::Lang) -> Result<(), String> {
     use winreg::{enums::HKEY_CURRENT_USER, RegKey};
@@ -302,6 +319,8 @@ pub fn install(lang: &crate::lang::Lang) -> Result<(), String> {
     Ok(())
 }
 
+/// Removes the Explorer context-menu entries registered by
+/// [`install`] (Windows only).
 #[cfg(windows)]
 pub fn uninstall() -> Result<(), String> {
     use winreg::{enums::HKEY_CURRENT_USER, RegKey};
