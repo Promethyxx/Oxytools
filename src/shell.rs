@@ -249,16 +249,112 @@ const ROOTS: [&str; 2] = [
 ];
 
 #[cfg(windows)]
-pub fn is_installed() -> bool {
+const APP_KEY: &str = r"Software\Oxytools";
+
+#[cfg(windows)]
+const MODERN_VALUE: &str = "ModernMenu";
+
+#[cfg(windows)]
+const PACKAGE_NAME: &str = "Promethyxx.Oxytools";
+
+#[cfg(windows)]
+fn current_exe() -> Result<PathBuf, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    Ok(PathBuf::from(exe.to_string_lossy().trim_start_matches(r"\\?\")))
+}
+
+#[cfg(windows)]
+fn modern_package() -> Option<(PathBuf, PathBuf)> {
+    let exe = current_exe().ok()?;
+    if !exe.file_name()?.eq_ignore_ascii_case("Oxytools.exe") {
+        return None;
+    }
+    let dir = exe.parent()?.to_path_buf();
+    let msix = dir.join("oxytools_shell.msix");
+    (msix.is_file() && dir.join("oxytools_shell.dll").is_file()).then_some((msix, dir))
+}
+
+#[cfg(windows)]
+fn powershell(script: &str) -> Result<(), String> {
+    let output = modules::binaries::silent_cmd(PathBuf::from("powershell.exe"))
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg(format!("$ErrorActionPreference = 'Stop'; {}", script))
+        .output()
+        .map_err(|e| e.to_string())?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
+    }
+}
+
+#[cfg(windows)]
+fn quote(path: &Path) -> String {
+    format!("'{}'", path.to_string_lossy().replace('\'', "''"))
+}
+
+#[cfg(windows)]
+fn classic_installed() -> bool {
     use winreg::{enums::HKEY_CURRENT_USER, RegKey};
     RegKey::predef(HKEY_CURRENT_USER).open_subkey(ROOTS[0]).is_ok()
 }
 
 #[cfg(windows)]
-pub fn install(lang: &crate::lang::Lang) -> Result<(), String> {
+fn modern_installed() -> bool {
     use winreg::{enums::HKEY_CURRENT_USER, RegKey};
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let exe = exe.to_string_lossy().trim_start_matches(r"\\?\").to_string();
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(APP_KEY)
+        .and_then(|k| k.get_value::<String, _>(MODERN_VALUE))
+        .is_ok()
+}
+
+#[cfg(windows)]
+pub fn is_installed() -> bool {
+    classic_installed() || modern_installed()
+}
+
+#[cfg(windows)]
+pub fn refresh(lang: &crate::lang::Lang) -> Result<(), String> {
+    if classic_installed() { install_classic(lang) } else { Ok(()) }
+}
+
+#[cfg(windows)]
+pub fn install(lang: &crate::lang::Lang) -> Result<(), String> {
+    let Some((msix, dir)) = modern_package() else { return install_classic(lang) };
+    let script = format!(
+        "Add-AppxPackage -Path {} -ExternalLocation {} -ForceUpdateFromAnyVersion",
+        quote(&msix),
+        quote(&dir)
+    );
+    if let Err(e) = powershell(&script) {
+        install_classic(lang)?;
+        return Err(e);
+    }
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let (key, _) = RegKey::predef(HKEY_CURRENT_USER)
+        .create_subkey(APP_KEY)
+        .map_err(|e| e.to_string())?;
+    key.set_value(MODERN_VALUE, &dir.to_string_lossy().into_owned())
+        .map_err(|e| e.to_string())?;
+    uninstall_classic()
+}
+
+#[cfg(windows)]
+pub fn uninstall() -> Result<(), String> {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    if modern_installed() {
+        powershell(&format!("Get-AppxPackage -Name {} | Remove-AppxPackage", PACKAGE_NAME))?;
+        RegKey::predef(HKEY_CURRENT_USER)
+            .delete_subkey_all(APP_KEY)
+            .map_err(|e| e.to_string())?;
+    }
+    uninstall_classic()
+}
+
+#[cfg(windows)]
+fn install_classic(lang: &crate::lang::Lang) -> Result<(), String> {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let exe = current_exe()?.to_string_lossy().into_owned();
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let items = [
         ("1scrap", lang.shell_scrap, ShellAction::Scrap),
@@ -292,7 +388,7 @@ pub fn install(lang: &crate::lang::Lang) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-pub fn uninstall() -> Result<(), String> {
+fn uninstall_classic() -> Result<(), String> {
     use winreg::{enums::HKEY_CURRENT_USER, RegKey};
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     for root in ROOTS {

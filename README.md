@@ -67,6 +67,7 @@ The executable is generated in `target/release/`.
 1. Download the latest release from [Releases](../../releases)
 2. Run it:
    - Windows: run the `.exe` - no installation needed
+   - Windows 11 context menu (full version): extract `Oxytools_full_Win-x64.zip` to a permanent folder, run `Oxytools.exe`, then add the menu from Settings (requires a signed release)
    - Linux: install the Flatpak with `flatpak install --user Oxytools_full_Lin-x64.flatpak`, then run `flatpak run io.github.Promethyxx.OxytoolsFull` (`OxytoolsOffice` for Oxytools_Office)
 3. Drop your files or browse to select them
 4. Choose your output format
