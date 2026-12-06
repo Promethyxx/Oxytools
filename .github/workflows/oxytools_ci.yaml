@@ -146,19 +146,19 @@ jobs:
         cp target/${{ matrix.target }}/release/Oxytools stage/Oxytools_full_${{ matrix.label }}
         chmod +x stage/Oxytools_full_${{ matrix.label }}
 
-    - name: Build Office
+    - name: Build Pro
       run: cargo build --release --no-default-features --target ${{ matrix.target }}
 
-    - name: Prepare Office binary (Windows)
+    - name: Prepare Pro binary (Windows)
       if: runner.os == 'Windows'
-      run: Copy-Item target/${{ matrix.target }}/release/Oxytools.exe Oxytools_Office_${{ matrix.label }}.exe
+      run: Copy-Item target/${{ matrix.target }}/release/Oxytools.exe Oxytools_Pro_${{ matrix.label }}.exe
       shell: pwsh
 
-    - name: Prepare Office binary (Linux)
+    - name: Prepare Pro binary (Linux)
       if: runner.os == 'Linux'
       run: |
-        cp target/${{ matrix.target }}/release/Oxytools stage/Oxytools_Office_${{ matrix.label }}
-        chmod +x stage/Oxytools_Office_${{ matrix.label }}
+        cp target/${{ matrix.target }}/release/Oxytools stage/Oxytools_Pro_${{ matrix.label }}
+        chmod +x stage/Oxytools_Pro_${{ matrix.label }}
 
     - name: Gather Windows files
       if: runner.os == 'Windows'
@@ -205,7 +205,7 @@ jobs:
     - name: Build Flatpaks
       if: runner.os == 'Linux'
       run: |
-        for variant in full Office; do
+        for variant in full Pro; do
           name="Oxytools_${variant}_${{ matrix.label }}"
           app_id="io.github.Promethyxx.Oxytools${variant^}"
 
@@ -297,7 +297,7 @@ jobs:
         name: Oxytools ${{ steps.version.outputs.version }}
         body: |
           ## Platforms
-          || Oxytools_full | Oxytools_Office |
+          || Oxytools_full | Oxytools_Pro |
           |---|:---:|:---:|
           | Linux x64 (Flatpak) | ✅ | ✅ |
           | Windows x64 | ✅ | ✅ |

@@ -1,4 +1,4 @@
-# Oxytools_full & Oxytools_Office
+# Oxytools_full & Oxytools_Pro
 
 ![Oxytools Logo](assets/oxytools_dark.png)
 
@@ -9,7 +9,7 @@
 
 Oxytools_full is a Rust portable GUI toolkit that brings together a collection of tools such as conversion, renaming, tagging, and scraping, with bundled binaries (ffmpeg, ffprobe, mkvpropedit).
 
-Oxytools_Office is a restricted version of Oxytools_full with fewer modules, and does not include an API or network connectivity. It is designed for professional use.
+Oxytools_Pro is a restricted version of Oxytools_full with fewer modules, and does not include an API or network connectivity. It is designed for professional use.
 
 ---
 
@@ -21,7 +21,7 @@ Oxytools_Office is a restricted version of Oxytools_full with fewer modules, and
 
 ## Modules and key differences
 
-| Differences | Oxytools_full | Oxytools_Office |
+| Differences | Oxytools_full | Oxytools_Pro |
 |--------|:-----:|:----------:|
 | Archives (7Z, TAR, ZIP) | ✅ | ✅ |
 | Audio (AAC, FLAC, MP3, OGG) | ✅ | ❌ |
@@ -41,7 +41,7 @@ Oxytools_Office is a restricted version of Oxytools_full with fewer modules, and
 || Linux x64 (Flatpak) | Windows x64 |
 |---|:---:|:---:|
 | Oxytools_full | ✅ | ✅ |
-| Oxytools_Office | ✅ | ✅ |
+| Oxytools_Pro | ✅ | ✅ |
 
 ---
 
@@ -56,7 +56,7 @@ You can also find them in the assets of the releases.
 | Version | Command |
 |---|---|
 | Oxytools_full | `cargo build --release` |
-| Oxytools_Office | `cargo office` |
+| Oxytools_Pro | `cargo pro` |
 
 The executable is generated in `target/release/`.
 
@@ -68,7 +68,7 @@ The executable is generated in `target/release/`.
 2. Run it:
    - Windows: run the `.exe` - no installation needed
    - Windows 11 context menu (full version): extract `Oxytools_full_Win-x64.zip` to a permanent folder, run `Oxytools.exe`, then add the menu from Settings (requires a signed release)
-   - Linux: install the Flatpak with `flatpak install --user Oxytools_full_Lin-x64.flatpak`, then run `flatpak run io.github.Promethyxx.OxytoolsFull` (`OxytoolsOffice` for Oxytools_Office)
+   - Linux: install the Flatpak with `flatpak install --user Oxytools_full_Lin-x64.flatpak`, then run `flatpak run io.github.Promethyxx.OxytoolsFull` (`OxytoolsPro` for Oxytools_Pro)
 3. Drop your files or browse to select them
 4. Choose your output format
 5. Click "Execute"
@@ -89,7 +89,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-Oxytools_full connects to [TMDB](https://www.themoviedb.org/privacy-policy) and [Fanart.tv](https://fanart.tv) only when the user uses the Scraper. Oxytools_Office has no network connectivity.
+Oxytools_full connects to [TMDB](https://www.themoviedb.org/privacy-policy) and [Fanart.tv](https://fanart.tv) only when the user uses the Scraper. Oxytools_Pro has no network connectivity.
 
 ---
 

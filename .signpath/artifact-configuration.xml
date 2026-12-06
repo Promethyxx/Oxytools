@@ -3,7 +3,7 @@
   <zip-file>
     <pe-file-set>
       <include path="Oxytools_full_Win-x64.exe" />
-      <include path="Oxytools_Office_Win-x64.exe" />
+      <include path="Oxytools_Pro_Win-x64.exe" />
       <include path="shell/Oxytools.exe" />
       <include path="shell/oxytools_shell.dll" />
       <for-each>

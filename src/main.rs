@@ -1,7 +1,7 @@
 #![windows_subsystem = "windows"]
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const APP_NAME: &str = if cfg!(feature = "full") { "Oxytools" } else { "Oxytools Office" };
-pub(crate) const APP_ID: &str = if cfg!(feature = "full") { "io.github.Promethyxx.OxytoolsFull" } else { "io.github.Promethyxx.OxytoolsOffice" };
+pub(crate) const APP_NAME: &str = if cfg!(feature = "full") { "Oxytools" } else { "Oxytools Pro" };
+pub(crate) const APP_ID: &str = if cfg!(feature = "full") { "io.github.Promethyxx.OxytoolsFull" } else { "io.github.Promethyxx.OxytoolsPro" };
 pub mod lang;
 pub mod logging;
 pub use logging::{log_info, log_warn, log_error};

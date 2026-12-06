@@ -1,4 +1,4 @@
-# Oxytools & Oxytools Office
+# Oxytools & Oxytools Pro
 
 ![Oxytools Logo](assets\oxytools_logo.png)
 
@@ -8,7 +8,7 @@
 ## 🎯 Overview
 
 Oxytools is a gui converter, editor, scrapper and tagger.
-Oxytools Office is a minimalist version with only doc and pic functions.
+Oxytools Pro is a minimalist version with only doc and pic functions.
 It's my first soft, I do it with AI.
 Contributions and feedback are really welcome.
 
