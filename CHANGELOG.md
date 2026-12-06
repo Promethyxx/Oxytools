@@ -1,3 +1,32 @@
+## [0.2.5] - 2026-12-06
+
+### 🚀 Features
+
+- Windows shell integration and dynamic traduce
+
+### 📚 Documentation
+
+- README
+- Update README
+- Update README
+- Update README
+
+### ⚙️ Miscellaneous Tasks
+
+- Replace logo with transparent round version
+- Editing comments
+- Gitignore
+- Prepare signpath and update shell
+
+### 💼 Other
+
+- Update deps and code for jiff 1
+## [0.2.3] - 2026-11-28
+
+### ⚙️ Miscellaneous Tasks
+
+- Update title release
+- Title in windows deletion
 ## [0.2.3] - 2026-11-28
 
 ### 📚 Documentation
@@ -16,6 +45,7 @@
 - Replace winres with winresource
 - Add git-cliff config
 - Replace chrono for jiff
+- Update title
 ## [3.0.4] - 2026-05-24
 
 ### 🐛 Bug Fixes
