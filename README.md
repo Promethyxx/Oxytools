@@ -67,7 +67,6 @@ The executable is generated in `target/release/`.
 1. Download the latest release from [Releases](../../releases)
 2. Run it:
    - Windows: run the `.exe` - no installation needed
-   - Windows 11 context menu (full version): extract `Oxytools_full_Win-x64.zip` to a permanent folder, run `Oxytools.exe`, then add the menu from Settings (requires a signed release)
    - Linux: install the Flatpak with `flatpak install --user Oxytools_full_Lin-x64.flatpak`, then run `flatpak run io.github.Promethyxx.OxytoolsFull` (`OxytoolsPro` for Oxytools_Pro)
 3. Drop your files or browse to select them
 4. Choose your output format
@@ -75,17 +74,7 @@ The executable is generated in `target/release/`.
 
 ---
 
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-| Role | Member |
-|---|---|
-| Author | [Promethyxx](https://github.com/Promethyxx) |
-| Reviewer | [Promethyxx](https://github.com/Promethyxx) |
-| Approver | [Promethyxx](https://github.com/Promethyxx) |
-
-### Privacy policy
+## Privacy policy
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 

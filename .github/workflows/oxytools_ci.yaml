@@ -5,7 +5,6 @@ on:
 
 permissions:
   contents: write
-  actions: read
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -120,25 +119,6 @@ jobs:
       run: Copy-Item target/${{ matrix.target }}/release/Oxytools.exe Oxytools_full_${{ matrix.label }}.exe
       shell: pwsh
 
-    - name: Build context menu package (Windows)
-      if: runner.os == 'Windows'
-      env:
-        PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER || 'CN=Oxytools Unsigned' }}
-      run: |
-        cargo build --release -p oxytools_shell --target ${{ matrix.target }}
-        New-Item -ItemType Directory -Force -Path unsigned/shell, msix | Out-Null
-        Copy-Item target/${{ matrix.target }}/release/Oxytools.exe unsigned/shell/Oxytools.exe
-        Copy-Item target/${{ matrix.target }}/release/oxytools_shell.dll unsigned/shell/
-        Copy-Item assets/Oxytools_icon.png unsigned/shell/logo.png
-        Copy-Item assets/Oxytools_icon.png msix/logo.png
-        $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"(.+)"').Matches[0].Groups[1].Value
-        $publisher = [System.Security.SecurityElement]::Escape($env:PUBLISHER)
-        (Get-Content packaging/windows/AppxManifest.xml -Raw).Replace('__PUBLISHER__', $publisher).Replace('__VERSION__', "$version.0") | Set-Content msix/AppxManifest.xml -Encoding utf8
-        $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
-        & $makeappx.FullName pack /o /nv /d msix /p unsigned/shell/oxytools_shell.msix
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      shell: pwsh
-
     - name: Prepare full binary (Linux)
       if: runner.os == 'Linux'
       run: |
@@ -159,42 +139,6 @@ jobs:
       run: |
         cp target/${{ matrix.target }}/release/Oxytools stage/Oxytools_Pro_${{ matrix.label }}
         chmod +x stage/Oxytools_Pro_${{ matrix.label }}
-
-    - name: Gather Windows files
-      if: runner.os == 'Windows'
-      run: Copy-Item Oxytools_*.exe unsigned/
-      shell: pwsh
-
-    - name: Upload unsigned Windows files
-      id: unsigned
-      if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
-      uses: actions/upload-artifact@v7
-      with:
-        name: unsigned-${{ matrix.label }}
-        path: unsigned/
-        if-no-files-found: error
-
-    - name: Sign with SignPath
-      if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
-      uses: signpath/github-action-submit-signing-request@v3
-      with:
-        api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-        organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-        project-slug: Oxytools
-        signing-policy-slug: release-signing
-        github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
-        wait-for-completion: true
-        wait-for-completion-timeout-in-seconds: 3600
-        output-artifact-directory: signed
-
-    - name: Package Windows release
-      if: runner.os == 'Windows'
-      run: |
-        if (Test-Path signed) {
-          Copy-Item signed/Oxytools_*.exe . -Force
-          Compress-Archive -Path signed/shell/* -DestinationPath Oxytools_full_${{ matrix.label }}.zip -Force
-        }
-      shell: pwsh
 
     - name: Setup Flatpak runtime
       if: runner.os == 'Linux'
@@ -262,7 +206,6 @@ jobs:
         name: binaries-${{ matrix.label }}
         path: |
           Oxytools_*.exe
-          Oxytools_*.zip
           Oxytools_*.flatpak
         if-no-files-found: error
 
@@ -301,9 +244,6 @@ jobs:
           |---|:---:|:---:|
           | Linux x64 (Flatpak) | ✅ | ✅ |
           | Windows x64 | ✅ | ✅ |
-
-          ## Code signing policy
-          Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). See the [policy](https://github.com/${{ github.repository }}#code-signing-policy).
         files: |
           Oxytools_*
       env:
