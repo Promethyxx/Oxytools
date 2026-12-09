@@ -26,7 +26,7 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshots/oxytools_dark_2.png" alt="File renamer, dark theme" width="49%">
+  <img src="assets/screenshots/oxytools_dark_1.png" alt="File renamer, dark theme" width="49%">
 </p>
 <p align="center">
   <img src="assets/screenshots/oxytools_light_1.png" alt="Picture conversion, light theme" width="49%">
