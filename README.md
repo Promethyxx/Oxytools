@@ -76,7 +76,8 @@ This project is licensed under the GNU General Public License v3.0 — see [LICE
 ## 🟡 NEXT
 ### chore:
 - Investigate mkvmerge for MKV only
+- MS Store release
 ## 🔵 LATER
 ### ci:
-- Automate WinGet, MS Store updates through CI pull requests
+- Automate WinGet, MS Store updates through CI
 ---
