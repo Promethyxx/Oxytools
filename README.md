@@ -13,10 +13,12 @@ Oxytools_Pro is a restricted version of Oxytools_full with fewer modules, and do
 
 ---
 
-## Languages supported
-- English
-- French
+---
+- **Platforms:** `Linux x64` · `Windows x64`
+- **Languages:** English · French
 
+---
+Build: https://github.com/Promethyxx/Oxycash/blob/main/BUILD.md
 ---
 
 ## Modules and key differences
@@ -35,16 +37,6 @@ Oxytools_Pro is a restricted version of Oxytools_full with fewer modules, and do
 | Internet access | ✅ | ❌ |
 
 ---
-
-## Platforms
-
-|| Linux x64 (Flatpak) | Windows x64 |
-|---|:---:|:---:|
-| Oxytools_full | ✅ | ✅ |
-| Oxytools_Pro | ✅ | ✅ |
-
----
-
 ## Building from source
 
 You need those binaries to build:
@@ -91,16 +83,20 @@ This project is licensed under the GNU General Public License v3.0 — see Licen
 # Roadmap
 
 ## 🟢 IN PROGRESS
-- feat:
+- WinGet release
+### feat:
   - Visual Workflow
   - Delete shell confirmation and traduce dynamically
   - Best shell integration with new shell menu
   - Tag management, complete custom field, add field
-- fix:
+### fix:
   - pdf merge
+### chore
+- Add languages: Portuguese, Spanish, German, Dutch, Italian, Arabic, Turkish, Mandarin, Korean, Russian, Japanese, Hindi, Polish, Ukrainian
 ## 🟡 NEXT
-- WinGet release
+### Chore:
+-Pprospect mkvmerge for mkv only
 ## 🔵 LATER
-- ci:
-  - Automate WinGet updates through CI pull requests
+### ci:
+  - Automate WinGet, MS Store updates through CI pull requests
 ---
