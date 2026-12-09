@@ -14,7 +14,7 @@ Oxytools_Pro is a restricted version of Oxytools_full with fewer modules, and do
 - **Languages:** English · French
 
 ---
-Build: [BUILD.md](BUILD.md)
+Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 ---
 
 ## Modules and key differences
@@ -43,14 +43,6 @@ Build: [BUILD.md](BUILD.md)
 3. Drop your files or browse to select them
 4. Choose your output format
 5. Click "Execute"
-
----
-
-## Privacy policy
-
-This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
-
-Oxytools_full connects to [TMDB](https://www.themoviedb.org/privacy-policy) and [Fanart.tv](https://fanart.tv) only when the user uses the Scraper. Oxytools_Pro has no network connectivity.
 
 ---
 
