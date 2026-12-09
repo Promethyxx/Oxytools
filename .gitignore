@@ -22,7 +22,7 @@ flatpak_local.sh
 *.swp
 
 # Clés sensibles
-key.envbin/
+key.env
 bin/
 target/
 .env
