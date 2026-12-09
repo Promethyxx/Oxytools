@@ -1,5 +1,3 @@
-# Oxytools_full & Oxytools_Pro
-
 ![Oxytools Logo](assets/oxytools_dark.png)
 
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE.MD)
@@ -12,13 +10,11 @@ Oxytools_full is a Rust portable GUI toolkit that brings together a collection o
 Oxytools_Pro is a restricted version of Oxytools_full with fewer modules, and does not include an API or network connectivity. It is designed for professional use.
 
 ---
-
----
 - **Platforms:** `Linux x64` · `Windows x64`
 - **Languages:** English · French
 
 ---
-Build: https://github.com/Promethyxx/Oxycash/blob/main/BUILD.md
+Build: [BUILD.md](BUILD.md)
 ---
 
 ## Modules and key differences
@@ -35,22 +31,6 @@ Build: https://github.com/Promethyxx/Oxycash/blob/main/BUILD.md
 | Video (mkv, mp4, webm) | ✅ | ❌ |
 | Bundled binaries (ffmpeg, ffprobe, mkvpropedit) | ✅ | ❌ |
 | Internet access | ✅ | ❌ |
-
----
-## Building from source
-
-You need those binaries to build:
-- FFmpeg, FFprobe : https://ffmpeg.org — LGPLv2.1+
-- mkvpropedit (MKVToolNix) : https://mkvtoolnix.download — GPLv2
-
-You can also find them in the assets of the releases.
-
-| Version | Command |
-|---|---|
-| Oxytools_full | `cargo build --release` |
-| Oxytools_Pro | `cargo pro` |
-
-The executable is generated in `target/release/`.
 
 ---
 
@@ -76,7 +56,7 @@ Oxytools_full connects to [TMDB](https://www.themoviedb.org/privacy-policy) and 
 
 ## License
 
-This project is licensed under the GNU General Public License v3.0 — see Licenses.md for details.
+This project is licensed under the GNU General Public License v3.0 — see [LICENSE.MD](LICENSE.MD) for details.
 
 ---
 
@@ -85,18 +65,18 @@ This project is licensed under the GNU General Public License v3.0 — see Licen
 ## 🟢 IN PROGRESS
 - WinGet release
 ### feat:
-  - Visual Workflow
-  - Delete shell confirmation and traduce dynamically
-  - Best shell integration with new shell menu
-  - Tag management, complete custom field, add field
+- Visual Workflow
+- Delete shell confirmation and translate dynamically
+- Better shell integration with the new shell menu
+- Tag management: complete custom fields, add field
 ### fix:
-  - pdf merge
-### chore
+- PDF merge
+### chore:
 - Add languages: Portuguese, Spanish, German, Dutch, Italian, Arabic, Turkish, Mandarin, Korean, Russian, Japanese, Hindi, Polish, Ukrainian
 ## 🟡 NEXT
-### Chore:
--Pprospect mkvmerge for mkv only
+### chore:
+- Investigate mkvmerge for MKV only
 ## 🔵 LATER
 ### ci:
-  - Automate WinGet, MS Store updates through CI pull requests
+- Automate WinGet, MS Store updates through CI pull requests
 ---
