@@ -10,7 +10,7 @@ Place them in `bin/` (Windows, `.exe`) or `bin-linux-x64/` (Linux) before buildi
 
 | Version | Command |
 |---|---|
-| Oxytools_full | `cargo build --release` |
+| Oxytools | `cargo build --release` |
 | Oxytools_Pro | `cargo build --release --no-default-features` |
 
 The executable is generated in `target/release/`.

@@ -14,9 +14,9 @@
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-2024%20edition-orange.svg" alt="Rust"></a>
 </p>
 
-Oxytools_full is a Rust portable GUI toolkit that brings together a collection of tools such as conversion, renaming, tagging, and scraping, with bundled binaries (ffmpeg, ffprobe, mkvpropedit).
+Oxytools is a Rust portable GUI toolkit that brings together a collection of tools such as conversion, renaming, tagging, and scraping, with bundled binaries (ffmpeg, ffprobe, mkvpropedit).
 
-Oxytools_Pro is a restricted version of Oxytools_full with fewer modules, and does not include an API or network connectivity. It is designed for professional use.
+Oxytools_Pro is a restricted version of Oxytools with fewer modules, and does not include an API or network connectivity. It is designed for professional use.
 
 - **Platforms:** `Linux x64` · `Windows x64`
 - **Languages:** English · French
@@ -34,7 +34,7 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
 ## Modules and key differences
 
-| Differences | Oxytools_full | Oxytools_Pro |
+| Differences | Oxytools | Oxytools_Pro |
 |--------|:-----:|:----------:|
 | Archives (7Z, TAR, ZIP) | ✅ | ✅ |
 | Audio (AAC, FLAC, MP3, OGG) | ✅ | ❌ |
@@ -52,7 +52,7 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 1. Download the latest release from [Releases](https://github.com/Promethyxx/Oxytools/releases)
 2. Run it:
    - Windows: run the `.exe` - no installation needed
-   - Linux: install the Flatpak with `flatpak install --user Oxytools_full_Lin-x64.flatpak`, then run `flatpak run io.github.Promethyxx.OxytoolsFull` (`OxytoolsPro` for Oxytools_Pro)
+   - Linux: install the Flatpak with `flatpak install --user Oxytools_Lin_x64.flatpak`, then run `flatpak run io.github.Promethyxx.OxytoolsFull` (`OxytoolsPro` for Oxytools_Pro)
 3. Drop your files or browse to select them
 4. Choose your output format
 5. Click "Execute"
