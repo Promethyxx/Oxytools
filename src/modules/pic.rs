@@ -269,7 +269,7 @@ pub fn generer_ico_multi(input: &Path, output: &Path, sizes: &[u32]) -> bool {
                 let mut svg_data = Vec::new();
                 if file.read_to_end(&mut svg_data).is_err() { return false; }
                 let opt = resvg::usvg::Options::default();
-                let tree = match resvg::usvg::Tree::from_data(&svg_data, &opt) { Ok(t) => t, Err(_) => return false };
+                let tree = match resvg::usvg::Tree::from_data(&svg_data, &opt, &resvg::usvg::Resolvers::default()) { Ok(t) => t, Err(_) => return false };
                 let size = tree.size();
                 let mut pixmap = match resvg::tiny_skia::Pixmap::new(size.width() as u32, size.height() as u32) { Some(p) => p, None => return false };
                 resvg::render(&tree, resvg::tiny_skia::Transform::default(), &mut pixmap.as_mut());
@@ -535,7 +535,7 @@ fn convertir_svg(input: &Path, output: &Path) -> bool {
     }
 
     let opt = resvg::usvg::Options::default();
-    let tree = match resvg::usvg::Tree::from_data(&svg_data, &opt) {
+    let tree = match resvg::usvg::Tree::from_data(&svg_data, &opt, &resvg::usvg::Resolvers::default()) {
         Ok(t) => t,
         Err(_) => return false,
     };
@@ -910,14 +910,16 @@ fn collecter_sources_jxl_inner(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 /// System font database, loaded only once for the whole process:
 /// reloading it on every rendre_texte_svg() call was needlessly slow
 /// (and the slowness could add up on each watermark/meme/html_to_image).
-static FONT_DB: std::sync::OnceLock<std::sync::Arc<resvg::usvg::fontdb::Database>> = std::sync::OnceLock::new();
+static FONT_RESOLVER: std::sync::OnceLock<resvg::usvg::FontdbResolver> = std::sync::OnceLock::new();
 
-fn font_db() -> std::sync::Arc<resvg::usvg::fontdb::Database> {
-    FONT_DB.get_or_init(|| {
-        let mut db = resvg::usvg::fontdb::Database::new();
-        db.load_system_fonts();
-        std::sync::Arc::new(db)
-    }).clone()
+fn font_resolver() -> &'static resvg::usvg::FontdbResolver {
+    FONT_RESOLVER.get_or_init(|| {
+        resvg::usvg::FontdbResolver::new(|| {
+            let mut db = resvg::usvg::fontdb::Database::new();
+            db.load_system_fonts();
+            db
+        })
+    })
 }
 
 fn rendre_texte_svg(texte: &str, taille: f32, couleur_hex: &str) -> Option<image::RgbaImage> {
@@ -938,12 +940,13 @@ fn rendre_texte_svg(texte: &str, taille: f32, couleur_hex: &str) -> Option<image
         baseline = (taille * 1.0).ceil() as u32,
     );
 
-    let opt = resvg::usvg::Options {
-        fontdb: font_db(),
+    let opt = resvg::usvg::Options::default();
+    let resolvers = resvg::usvg::Resolvers {
+        font: font_resolver(),
         ..Default::default()
     };
 
-    let tree = resvg::usvg::Tree::from_str(&svg, &opt).ok()?;
+    let tree = resvg::usvg::Tree::from_str(&svg, &opt, &resolvers).ok()?;
     let size = tree.size();
     let mut pixmap = resvg::tiny_skia::Pixmap::new(size.width() as u32, size.height() as u32)?;
     resvg::render(&tree, resvg::tiny_skia::Transform::default(), &mut pixmap.as_mut());
