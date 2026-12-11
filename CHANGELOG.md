@@ -1,3 +1,20 @@
+## [1.0.0] - 2026-12-11
+
+### 📚 Documentation
+
+- Add privacy policy
+- Update README and add BUILD.md
+- Update README
+- Update README
+- Add screenshots and badges to README
+- Update screenshots and README
+
+### ⚙️ Miscellaneous Tasks
+
+- Delete signpath
+- Deletion of signpath
+- Update deps
+- Update gitignore
 ## [0.2.5] - 2026-12-06
 
 ### 🚀 Features
@@ -10,6 +27,7 @@
 - Update README
 - Update README
 - Update README
+- Update changelog
 
 ### ⚙️ Miscellaneous Tasks
 
