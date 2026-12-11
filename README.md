@@ -64,7 +64,6 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 - WinGet release
 ### feat:
 - Visual Workflow
-- Delete shell confirmation and translate dynamically
 - Better shell integration with the new shell menu
 - Tag management: complete custom fields, add field
 ### fix:
@@ -74,6 +73,7 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 ## 🟡 NEXT
 ### chore:
 - Investigate mkvmerge for MKV only
+- Investigate an Android version
 - MS Store release
 ## 🔵 LATER
 ### ci:
