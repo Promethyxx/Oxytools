@@ -2,8 +2,43 @@
 //  OXYTOOLS — Pure utility functions (no dependency on OxytoolsApp)
 // ═══════════════════════════════════════════════════════════════
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+
+fn is_writable(dir: &Path) -> bool {
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(".write_test");
+    let ok = std::fs::File::create(&probe).is_ok();
+    let _ = std::fs::remove_file(&probe);
+    ok
+}
+
+pub fn default_config_dir() -> PathBuf {
+    static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let beside = std::env::current_exe()
+            .unwrap_or_default()
+            .parent()
+            .unwrap_or(Path::new("."))
+            .join("oxytools_config");
+        if is_writable(&beside) {
+            return beside;
+        }
+        let base = if cfg!(windows) {
+            std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+        } else {
+            std::env::var_os("XDG_CONFIG_HOME")
+                .map(PathBuf::from)
+                .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        };
+        let dir = base.map(|b| b.join("Oxytools")).unwrap_or(beside);
+        let _ = std::fs::create_dir_all(&dir);
+        dir
+    })
+    .clone()
+}
 
 pub fn expand_to_mkv(paths: &[PathBuf]) -> Vec<PathBuf> {
     let mut result = Vec::new();

@@ -264,6 +264,16 @@ fn current_exe() -> Result<PathBuf, String> {
 }
 
 #[cfg(windows)]
+fn launch_path(exe: &Path) -> PathBuf {
+    if exe.to_string_lossy().to_ascii_lowercase().contains(r"\windowsapps\")
+        && let Some(base) = std::env::var_os("LOCALAPPDATA")
+    {
+        return PathBuf::from(base).join("Microsoft").join("WindowsApps").join("Oxytools.exe");
+    }
+    exe.to_path_buf()
+}
+
+#[cfg(windows)]
 fn modern_package() -> Option<(PathBuf, PathBuf)> {
     let exe = current_exe().ok()?;
     if !exe.file_name()?.eq_ignore_ascii_case("Oxytools.exe") {
@@ -354,7 +364,9 @@ pub fn uninstall() -> Result<(), String> {
 #[cfg(windows)]
 fn install_classic(lang: &crate::lang::Lang) -> Result<(), String> {
     use winreg::{enums::HKEY_CURRENT_USER, RegKey};
-    let exe = current_exe()?.to_string_lossy().into_owned();
+    let real_exe = current_exe()?;
+    let exe = real_exe.to_string_lossy().into_owned();
+    let launcher = launch_path(&real_exe).to_string_lossy().into_owned();
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let items = [
         ("1scrap", lang.shell_scrap, ShellAction::Scrap),
@@ -380,7 +392,7 @@ fn install_classic(lang: &crate::lang::Lang) -> Result<(), String> {
             let (cmd, _) = hkcu
                 .create_subkey(format!(r"{}\shell\{}\command", root, id))
                 .map_err(|e| e.to_string())?;
-            cmd.set_value("", &format!("\"{}\" {} \"%1\"", exe, action.arg()))
+            cmd.set_value("", &format!("\"{}\" {} \"%1\"", launcher, action.arg()))
                 .map_err(|e| e.to_string())?;
         }
     }

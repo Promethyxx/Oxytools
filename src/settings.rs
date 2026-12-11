@@ -7,16 +7,9 @@ use crate::modules;
 use std::path::PathBuf;
 
 impl OxytoolsApp {
-    /// Path of the config/exe folder, always next to the exe, used as bootstrap.
+    /// Path of the config folder: next to the exe when writable, otherwise the OS user config folder.
     pub(crate) fn exe_config_dir() -> std::path::PathBuf {
-        let dir = std::env::current_exe()
-            .unwrap_or_default()
-            .parent()
-            .unwrap_or(std::path::Path::new("."))
-            .to_path_buf()
-            .join("oxytools_config");
-        let _ = std::fs::create_dir_all(&dir);
-        dir
+        crate::utils::default_config_dir()
     }
 
     /// Effective config folder: custom if set, otherwise exe_config_dir.

@@ -2,13 +2,7 @@ use std::fs::OpenOptions;
 use std::io::Write;
 
 fn log_path() -> std::path::PathBuf {
-    let dir = std::env::current_exe()
-        .unwrap_or_default()
-        .parent()
-        .unwrap_or(std::path::Path::new("."))
-        .join("oxytools_config");
-    let _ = std::fs::create_dir_all(&dir);
-    dir.join("oxytools.log")
+    crate::utils::default_config_dir().join("oxytools.log")
 }
 
 pub fn log_entry(level: &str, message: &str) {
