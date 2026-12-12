@@ -61,6 +61,7 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 # Roadmap
 
 ## 🟢 IN PROGRESS
+- MS Store release
 - WinGet release
 ### feat:
 - Visual Workflow
@@ -74,7 +75,6 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 ### chore:
 - Investigate mkvmerge for MKV only
 - Investigate an Android version
-- MS Store release
 ## 🔵 LATER
 ### ci:
 - Automate WinGet, MS Store updates through CI
