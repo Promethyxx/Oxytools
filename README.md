@@ -70,7 +70,10 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 ### fix:
 - PDF merge
 ### chore:
-- Add languages: Portuguese, Spanish, German, Dutch, Italian, Arabic, Turkish, Mandarin, Korean, Russian, Japanese, Hindi, Polish, Ukrainian
+- Add languages: Amharic, Arabic, Bengali, Dutch, Egyptian Arabic, German,
+  Hausa, Hindi, Indonesian, Iranian Persian, Italian, Japanese, Korean, 
+  Mandarin, Marathi, Nigerian Pidgin, Polish, Portuguese, Russian, Spanish,
+  Swahili, Tagalog, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Vietnamese
 ## 🟡 NEXT
 ### chore:
 - Investigate mkvmerge for MKV only
