@@ -46,7 +46,9 @@ impl OxytoolsApp {
         let completed = Arc::clone(&self.completed_jobs);
         let total = Arc::clone(&self.total_jobs);
         let status_arc = Arc::clone(&self.status);
+        #[cfg(feature = "full")]
         let conv_progress = Arc::clone(&self.conv_progress);
+        #[cfg(feature = "full")]
         let active_pids = Arc::clone(&self.active_pids);
         let fichiers_produits = Arc::clone(&self.fichiers_produits);
         let lang = self.lang;
@@ -57,7 +59,9 @@ impl OxytoolsApp {
         let copie = self.copie_flux;
         #[cfg(feature = "full")]
         let video_speed = self.video_speed;
+        #[cfg(feature = "full")]
         let video_codec = self.video_codec.clone();
+        #[cfg(feature = "full")]
         let video_accel = self.video_accel.clone();
         #[cfg(feature = "full")]
         let audio_action = self.audio_action.clone();
