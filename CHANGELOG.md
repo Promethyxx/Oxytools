@@ -1,4 +1,37 @@
+## [1.1.0] - 2026-12-14
+
+### 🚀 Features
+
+- Remember window position and open maximized
+
+### 🐛 Bug Fixes
+
+- *(tag)* Pass paths as OsStr instead of to_str().unwrap()
+- Make Pro build clippy-clean, unyank owned_ttf_parser
+
+### 📚 Documentation
+
+- Update README
+- Update README
+
+### ⚙️ Miscellaneous Tasks
+
+- Run workflows on push and pull_request, unify action versions
+- Keep release workflow manual
+## [1.0.1] - 2026-12-12
+
+### 📚 Documentation
+
+- Update README
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.0.1
 ## [1.0.0] - 2026-12-11
+
+### 🐛 Bug Fixes
+
+- *(pic)* Adapt to resvg 0.51 font resolver API
 
 ### 📚 Documentation
 
