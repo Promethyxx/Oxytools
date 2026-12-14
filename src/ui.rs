@@ -23,7 +23,11 @@ impl OxytoolsApp {
 }
 
 impl eframe::App for OxytoolsApp {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        crate::window::track(ctx, &mut self.window_geometry);
+    }
     fn on_exit(&mut self) {
+        crate::window::save(self.window_geometry);
         // Kill all running ffmpeg processes on exit
         let pids = self.active_pids.lock().unwrap_or_else(|e| e.into_inner()).clone();
         for pid in pids {

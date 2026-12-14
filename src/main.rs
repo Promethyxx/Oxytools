@@ -11,6 +11,7 @@ pub mod app_state;
 pub mod settings;
 pub mod jobs;
 pub mod ui;
+pub mod window;
 #[cfg(feature = "full")]
 pub mod shell;
 use app_state::OxytoolsApp;
@@ -57,12 +58,15 @@ fn main() -> eframe::Result {
         let (width, height) = icon_rgba.dimensions();
         options.viewport.icon = Some(std::sync::Arc::new(egui::IconData { rgba: icon_rgba.into_raw(), width, height }));
     }
+    let geometry = window::load();
+    options.viewport = window::restore(options.viewport, geometry);
     let result = eframe::run_native(
         APP_NAME,
         options,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             let mut app = OxytoolsApp::default();
             app.load_config();
+            app.window_geometry = geometry;
             #[cfg(feature = "full")]
             if let shell::Launch::Scrap(files) = launch {
                 app.open_scrap(files);

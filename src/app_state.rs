@@ -60,6 +60,7 @@ pub struct OxytoolsApp {
         #[cfg(feature = "full")]
         pub(crate) custom_poster_path: Option<std::path::PathBuf>,
         pub(crate) current_theme: String,
+        pub(crate) window_geometry: Option<crate::window::Geometry>,
         pub(crate) custom_config_dir: Option<std::path::PathBuf>,
         pub(crate) lang: &'static crate::lang::Lang,
         pub(crate) lang_id: &'static str,
@@ -204,6 +205,7 @@ impl Default for OxytoolsApp {
                 #[cfg(feature = "full")]
                 custom_poster_path: None,
                 current_theme: "Dark".into(),
+                window_geometry: None,
                 custom_config_dir: None,
                 tmdb_api_key: String::new(),
                 fanart_api_key: String::new(),
