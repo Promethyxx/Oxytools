@@ -68,8 +68,8 @@ fn lire_tags_mkv(mkv_path: &Path) -> HashMap<String, String> {
             "-v", "quiet",
             "-print_format", "json",
             "-show_entries", "format_tags",
-            mkv_path.to_str().unwrap(),
         ])
+        .arg(mkv_path)
         .output();
     if let Ok(out) = output {
         let json_str = String::from_utf8_lossy(&out.stdout);
@@ -128,7 +128,8 @@ pub fn marquer_vu(mkv_path: &Path, _nfo_path: &Path, lang_id: &str) -> Result<()
     let temp_xml = "temp_vu.xml";
     std::fs::write(temp_xml, xml_content).map_err(|e| e.to_string())?;
     let status = binaries::silent_cmd(binaries::get_mkvpropedit())
-        .args([mkv_path.to_str().unwrap(), "--tags", &format!("global:{}", temp_xml)])
+        .arg(mkv_path)
+        .args(["--tags", &format!("global:{}", temp_xml)])
         .status().map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(temp_xml);
     if status.success() { Ok(()) } else { Err("Failed to mark as watched".into()) }
@@ -136,8 +137,8 @@ pub fn marquer_vu(mkv_path: &Path, _nfo_path: &Path, lang_id: &str) -> Result<()
 /// 2. Direct modification
 pub fn modifier_tag(mkv_path: &Path, tag: &str, valeur: &str) -> Result<(), String> {
     let status = binaries::silent_cmd(binaries::get_mkvpropedit())
+        .arg(mkv_path)
         .args([
-            mkv_path.to_str().unwrap(),
             "--edit", "info",
             "--set", &format!("{}={}", tag, valeur),
         ])
@@ -145,8 +146,8 @@ pub fn modifier_tag(mkv_path: &Path, tag: &str, valeur: &str) -> Result<(), Stri
     if status.success() { Ok(()) } else { Err("Tag modification failed".into()) }
 }
 /// 3. Full injection from NFO
-///       For a series, looks for seasonXX.nfo in the parent folder.
-///       For a movie, looks for the NFO with the same name as the file.
+///    For a series, looks for seasonXX.nfo in the parent folder.
+///    For a movie, looks for the NFO with the same name as the file.
 pub fn appliquer_tags(mkv_path: &Path, nfo_path: &Path) -> Result<(), String> {
     // Resolve the right NFO depending on movie or series
     let resolved_nfo = resolve_nfo(mkv_path).unwrap_or_else(|| nfo_path.to_path_buf());
@@ -177,7 +178,8 @@ pub fn appliquer_tags(mkv_path: &Path, nfo_path: &Path) -> Result<(), String> {
     let temp_xml = "temp_meta.xml";
     std::fs::write(temp_xml, xml_content).map_err(|e| e.to_string())?;
     let status = binaries::silent_cmd(binaries::get_mkvpropedit())
-        .args([mkv_path.to_str().unwrap(), "--tags", &format!("global:{}", temp_xml)])
+        .arg(mkv_path)
+        .args(["--tags", &format!("global:{}", temp_xml)])
         .status().map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(temp_xml);
     if status.success() { Ok(()) } else { Err("Metadata injection failed".into()) }
@@ -248,9 +250,9 @@ fn resolve_poster(mkv_path: &Path) -> Option<std::path::PathBuf> {
 }
 
 /// 4. Poster-only injection (movie or series)
-///       For a series: injects seasonXX-poster.jpg
-///       For a movie : injects stem-poster.jpg / poster.jpg
-///       No fanart or clearlogo
+///    For a series: injects seasonXX-poster.jpg
+///    For a movie : injects stem-poster.jpg / poster.jpg
+///    No fanart or clearlogo
 pub fn ajouter_images_mkv(mkv_path: &Path) -> Result<(), String> {
     let poster_path = match resolve_poster(mkv_path) {
         Some(p) => p,
@@ -265,7 +267,8 @@ pub fn ajouter_images_mkv(mkv_path: &Path) -> Result<(), String> {
         .arg(mkv_path)
         .args(["--attachment-name", "cover",
                "--attachment-mime-type", mime,
-               "--add-attachment", poster_path.to_str().unwrap()])
+               "--add-attachment"])
+        .arg(poster_path)
         .status().map_err(|e| e.to_string())?;
     if status.success() { Ok(()) } else { Err("Poster injection failed".into()) }
 }
@@ -300,8 +303,8 @@ pub fn supprimer_tous_tags(mkv_path: &Path) -> Result<(), String> {
     let temp_xml = "temp_reset.xml";
     std::fs::write(temp_xml, xml_vide).map_err(|e| e.to_string())?;
     let status = binaries::silent_cmd(binaries::get_mkvpropedit())
+        .arg(mkv_path)
         .args([
-            mkv_path.to_str().unwrap(),
             "--tags", &format!("global:{}", temp_xml),
             "--edit", "info", "--set", "title=",
             "--delete-attachment", "mime-type:image/jpeg",

@@ -1273,7 +1273,7 @@ fn obtenir_mediabox(doc: &Document, page_id: ObjectId) -> Option<[f64; 4]> {
         && arr.len() == 4 {
             let vals: Vec<f64> = arr.iter().filter_map(|o| match o {
                 Object::Integer(i) => Some(*i as f64),
-                Object::Real(r) => Some((*r).into()),
+                Object::Real(r) => Some(*r),
                 _ => None,
             }).collect();
             if vals.len() == 4 {
@@ -2101,10 +2101,10 @@ fn pdf_annoter_interne(
             "Type" => "Annot",
             "Subtype" => "FreeText",
             "Rect" => vec![
-                Object::Real(abs_x as f64),
-                Object::Real(abs_y as f64),
-                Object::Real((abs_x + abs_w) as f64),
-                Object::Real((abs_y + abs_h) as f64),
+                Object::Real(abs_x),
+                Object::Real(abs_y),
+                Object::Real(abs_x + abs_w),
+                Object::Real(abs_y + abs_h),
             ],
             "Contents" => Object::string_literal(texte.to_string()),
             "DA" => Object::string_literal("/Helv 12 Tf 0 0 0 rg".to_string()),
