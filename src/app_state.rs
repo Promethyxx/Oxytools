@@ -2,6 +2,7 @@
 //  OXYTOOLS — Application state (data only, no logic)
 // ═══════════════════════════════════════════════════════════════
 
+#[cfg(feature = "full")]
 use eframe::egui;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -50,9 +51,13 @@ pub struct OxytoolsApp {
         pub(crate) audio_formats_dispo: Vec<String>,
         #[cfg(feature = "full")]
         pub(crate) tag_edit_val: String,
+        #[cfg(feature = "full")]
         pub(crate) use_custom_nfo: bool,
+        #[cfg(feature = "full")]
         pub(crate) custom_nfo_path: Option<std::path::PathBuf>,
+        #[cfg(feature = "full")]
         pub(crate) use_custom_poster: bool,
+        #[cfg(feature = "full")]
         pub(crate) custom_poster_path: Option<std::path::PathBuf>,
         pub(crate) current_theme: String,
         pub(crate) custom_config_dir: Option<std::path::PathBuf>,
@@ -70,13 +75,21 @@ pub struct OxytoolsApp {
         pub(crate) tmdb_api_key: String,
         pub(crate) fanart_api_key: String,
         pub(crate) keys_env_path: Option<PathBuf>,
+        #[cfg(feature = "full")]
         pub(crate) scrap_status: String,
+        #[cfg(feature = "full")]
         pub(crate) fetch_fanart: bool,
+        #[cfg(feature = "full")]
         pub(crate) fetch_clearlogo: bool,
+        #[cfg(feature = "full")]
         pub(crate) scrap_manual_search_enabled: bool,
+        #[cfg(feature = "full")]
         pub(crate) scrap_fullscreen: Option<egui::TextureHandle>,
+        #[cfg(feature = "full")]
         pub(crate) scrap_popup_query: Option<String>,
+        #[cfg(feature = "full")]
         pub(crate) no_result_flag: Arc<Mutex<bool>>,
+        #[cfg(feature = "full")]
         pub(crate) scrap_last_is_series: bool,
         pub(crate) save_doc_format: bool,
         pub(crate) save_image_format: bool,
@@ -95,7 +108,9 @@ pub struct OxytoolsApp {
         pub(crate) save_video_format: bool,
         #[cfg(feature = "full")]
         pub(crate) video_speed: u32,
+        #[cfg(feature = "full")]
         pub(crate) video_codec: String,
+        #[cfg(feature = "full")]
         pub(crate) video_accel: String,
         pub(crate) image_action: String,
         pub(crate) jxl_mode: String,
@@ -180,22 +195,34 @@ impl Default for OxytoolsApp {
                 audio_formats_dispo: vec!["aac","flac","m4a","mp3","ogg","opus","wav"].into_iter().map(String::from).collect(),
                 #[cfg(feature = "full")]
                 tag_edit_val: String::new(),
+                #[cfg(feature = "full")]
                 use_custom_nfo: false,
+                #[cfg(feature = "full")]
                 custom_nfo_path: None,
+                #[cfg(feature = "full")]
                 use_custom_poster: false,
+                #[cfg(feature = "full")]
                 custom_poster_path: None,
                 current_theme: "Dark".into(),
                 custom_config_dir: None,
                 tmdb_api_key: String::new(),
                 fanart_api_key: String::new(),
                 keys_env_path: None,
+                #[cfg(feature = "full")]
                 scrap_status: String::new(),
+                #[cfg(feature = "full")]
                 fetch_fanart: false,
+                #[cfg(feature = "full")]
                 fetch_clearlogo: false,
+                #[cfg(feature = "full")]
                 scrap_manual_search_enabled: false,
+                #[cfg(feature = "full")]
                 scrap_fullscreen: None,
+                #[cfg(feature = "full")]
                 scrap_popup_query: None,
+                #[cfg(feature = "full")]
                 no_result_flag: Arc::new(Mutex::new(false)),
+                #[cfg(feature = "full")]
                 scrap_last_is_series: false,
                 save_doc_format: false,
                 save_image_format: false,
@@ -214,7 +241,9 @@ impl Default for OxytoolsApp {
                 save_video_format: false,
                 #[cfg(feature = "full")]
                 video_speed: 4,
+                #[cfg(feature = "full")]
                 video_codec: "auto".to_string(),
+                #[cfg(feature = "full")]
                 video_accel: "auto".to_string(),
                 image_action: "Convert".into(),
                 jxl_mode: "lossless".into(),

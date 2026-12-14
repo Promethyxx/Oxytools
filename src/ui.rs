@@ -4,8 +4,11 @@
 use crate::app_state::{OxytoolsApp, ModuleType};
 #[cfg(feature = "full")]
 use crate::app_state::ScrapeEntry;
-use crate::{modules, utils, log_error, VERSION};
+use crate::{modules, log_error, VERSION};
+#[cfg(feature = "full")]
+use crate::utils;
 use eframe::egui;
+#[cfg(feature = "full")]
 use std::sync::{Arc, Mutex};
 impl OxytoolsApp {
     fn set_lang(&mut self, lang: &'static crate::lang::Lang, lang_id: &'static str) {
@@ -1669,9 +1672,13 @@ impl eframe::App for OxytoolsApp {
                     });
                 },
             }
-            let mut hide_exec = self.module_actif == ModuleType::Settings || self.module_actif == ModuleType::Rename;
+            #[cfg(not(feature = "full"))]
+            let hide_exec = self.module_actif == ModuleType::Settings || self.module_actif == ModuleType::Rename;
             #[cfg(feature = "full")]
-            { hide_exec = hide_exec || self.module_actif == ModuleType::Scrapper || self.module_actif == ModuleType::Tag; }
+            let hide_exec = self.module_actif == ModuleType::Settings
+                || self.module_actif == ModuleType::Rename
+                || self.module_actif == ModuleType::Scrapper
+                || self.module_actif == ModuleType::Tag;
             if !self.current_files.is_empty() && !hide_exec {
                 ui.separator();
                 if ui.button(self.lang.run_all).clicked() {
