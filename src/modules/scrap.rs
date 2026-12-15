@@ -6,6 +6,30 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::LazyLock;
+
+static RE_SERIES: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(.+?)[\s.\-_]+(?:S(\d{1,2})E\d{1,2}|(\d{1,2})x\d{1,2})")
+        .expect("valid series regex")
+});
+
+static RE_YEAR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"[\s.\-_\(](19|20)\d{2}[\s.\-_\)]*$").expect("valid year regex")
+});
+
+static RE_TMDB_URL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"themoviedb\.org/(?:tv|movie)/(\d+)").expect("valid TMDB URL regex")
+});
+
+pub fn parse_tmdb_id(input: &str) -> Option<i64> {
+    let trimmed = input.trim();
+    trimmed.parse::<i64>().ok().or_else(|| {
+        RE_TMDB_URL
+            .captures(trimmed)
+            .and_then(|c| c.get(1))
+            .and_then(|m| m.as_str().parse().ok())
+    })
+}
 
 // XML escaping helper
 fn escape_xml(text: &str) -> String {
@@ -96,10 +120,7 @@ pub fn download_image_bytes(poster_path: &str) -> Option<Vec<u8>> {
 /// Supports S01E01, s01e01, 01x01, 1x01
 /// Returns None if no series pattern is detected.
 pub fn extract_series_info(filename: &str) -> Option<(String, u32)> {
-    let re = Regex::new(
-        r"(?i)^(.+?)[\s.\-_]+(?:S(\d{1,2})E\d{1,2}|(\d{1,2})x\d{1,2})"
-    ).unwrap();
-    if let Some(caps) = re.captures(filename) {
+    if let Some(caps) = RE_SERIES.captures(filename) {
         let raw_title = caps.get(1)?.as_str();
         let season_num: u32 = if let Some(s) = caps.get(2) {
             s.as_str().parse().unwrap_or(1)
@@ -853,8 +874,7 @@ pub fn search_tmdb(query: &str, is_series: bool, tmdb_key: &str) -> Result<Vec<S
 
     // Only strip the year if preceded by a separator (space, dot, dash, parenthesis)
     // to avoid wiping a title like "1917" or "2001"
-    let re_year = Regex::new(r"[\s.\-_\(](19|20)\d{2}[\s.\-_\)]*$").unwrap();
-    let clean_query = re_year
+    let clean_query = RE_YEAR
         .replace(query, "")
         .to_string()
         .replace(['.', '_', '-'], " ");

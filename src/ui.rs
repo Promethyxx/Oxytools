@@ -831,8 +831,8 @@ impl eframe::App for OxytoolsApp {
                                 if let Ok(content) = std::fs::read_to_string(&p) {
                                     for line in content.lines() {
                                         let line = line.trim().trim_matches('\r');
-                                        if line.starts_with('#') || !line.contains('=') { continue; }
-                                        let (raw_key, raw_val) = line.split_once('=').unwrap();
+                                        if line.starts_with('#') { continue; }
+                                        let Some((raw_key, raw_val)) = line.split_once('=') else { continue; };
                                         let key = raw_key.trim().trim_matches('\r').replace([' ', '_'], "").to_lowercase();
                                         let val = raw_val.trim().trim_matches('\r').trim_matches('"').trim_matches('\'').trim().to_string();
                                         if key.contains("tmdb") {
@@ -942,7 +942,7 @@ impl eframe::App for OxytoolsApp {
                             .resizable(false)
                             .open(&mut open)
                             .show(ctx, |ui| {
-                                let q = self.scrap_popup_query.as_mut().unwrap();
+                                let Some(q) = self.scrap_popup_query.as_mut() else { return; };
                                 ui.text_edit_singleline(q);
                                 let query2 = q.clone();
                                 ui.horizontal(|ui| {
@@ -957,11 +957,7 @@ impl eframe::App for OxytoolsApp {
                                         res2.lock().unwrap_or_else(|e| e.into_inner()).clear();
                                         // Detect whether it is a numeric ID or a TMDB URL
                                         let trimmed = query2.trim().to_string();
-                                        let tmdb_id: Option<i64> = trimmed.parse::<i64>().ok().or_else(|| {
-                                            // URL: themoviedb.org/tv/95224 or /movie/12345
-                                            let re = regex::Regex::new(r"themoviedb\.org/(?:tv|movie)/(\d+)").unwrap();
-                                            re.captures(&trimmed).and_then(|c| c.get(1)).and_then(|m| m.as_str().parse().ok())
-                                        });
+                                        let tmdb_id: Option<i64> = modules::scrap::parse_tmdb_id(&trimmed);
                                         // Detect is_series from the URL if present
                                         let is_series_from_url = if trimmed.contains("themoviedb.org/tv/") { Some(true) }
                                             else if trimmed.contains("themoviedb.org/movie/") { Some(false) }
@@ -1516,22 +1512,21 @@ impl eframe::App for OxytoolsApp {
                             if ui.button(self.lang.rename_reset).clicked() {
                                 self.rename_cfg = modules::rename::RenameConfig::default();
                             }
-                            if let Some(last) = self.rename_undo_stack.last() {
-                                let count = last.len();
-                                if ui.button(self.lang.rename_undo.replace("{}", &count.to_string())).clicked() {
-                                    let batch = self.rename_undo_stack.pop().unwrap();
-                                    let undo_results = modules::rename::undo_renames(&batch);
-                                    for r in &undo_results {
-                                        if r.success {
-                                            let parent = r.original.parent().unwrap_or(std::path::Path::new(""));
-                                            let restored = parent.join(&r.new_name);
-                                            if let Some(pos) = self.current_files.iter().position(|f| *f == r.original) {
-                                                self.current_files[pos] = restored;
-                                            }
+                            if let Some(count) = self.rename_undo_stack.last().map(|last| last.len())
+                                && ui.button(self.lang.rename_undo.replace("{}", &count.to_string())).clicked()
+                                && let Some(batch) = self.rename_undo_stack.pop()
+                            {
+                                let undo_results = modules::rename::undo_renames(&batch);
+                                for r in &undo_results {
+                                    if r.success {
+                                        let parent = r.original.parent().unwrap_or(std::path::Path::new(""));
+                                        let restored = parent.join(&r.new_name);
+                                        if let Some(pos) = self.current_files.iter().position(|f| *f == r.original) {
+                                            self.current_files[pos] = restored;
                                         }
                                     }
-                                    self.rename_results = undo_results;
                                 }
+                                self.rename_results = undo_results;
                             }
                         });
                         ui.separator();

@@ -1524,11 +1524,17 @@ pub fn pdf_merge(inputs: &[&Path], output: &Path) -> Result<(), String> {
         doc.renumber_objects_with(max_id);
         max_id = doc.max_id + 1;
 
-        documents_pages.extend(
-            doc.get_pages().into_values().map(|object_id| {
-                (object_id, doc.get_object(object_id).unwrap().to_owned())
-            }).collect::<BTreeMap<ObjectId, Object>>()
-        );
+        for object_id in doc.get_pages().into_values() {
+            match doc.get_object(object_id) {
+                Ok(object) => {
+                    documents_pages.insert(object_id, object.to_owned());
+                }
+                Err(e) => {
+                    for t in &temps { nettoyer_temp(t); }
+                    return Err(format!("Page object error: {}", e));
+                }
+            }
+        }
         documents_objects.extend(doc.objects);
     }
 
