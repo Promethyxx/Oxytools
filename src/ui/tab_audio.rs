@@ -1,0 +1,70 @@
+use super::*;
+
+impl OxytoolsApp {
+    pub(super) fn ui_audio(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label(self.lang.action_label);
+            egui::ComboBox::from_id_salt("audio_action")
+                .selected_text(&self.audio_action)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut self.audio_action,
+                        "extract".into(),
+                        self.lang.audio_extract,
+                    );
+                    ui.selectable_value(
+                        &mut self.audio_action,
+                        "Convert".into(),
+                        self.lang.doc_convert,
+                    );
+                });
+        });
+        ui.separator();
+        match self.audio_action.as_str() {
+            "Convert" => {
+                // Detect codec when files are loaded
+                if let Some(f) = self.current_files.first()
+                    && ui.button(self.lang.audio_detect_codec).clicked()
+                {
+                    let codec = modules::audio::detecter_extension(f);
+                    let fmts = modules::audio::formats_compatibles(&codec);
+                    self.audio_formats_dispo = fmts.iter().map(|s| s.to_string()).collect();
+                    crate::log_info(&format!(
+                        "Audio: codec detected='{}' | formats compatibles={:?}",
+                        codec, self.audio_formats_dispo
+                    ));
+                }
+                ui.horizontal(|ui| {
+                    ui.label(self.lang.format_label);
+                    egui::ComboBox::from_id_salt("afmt")
+                        .selected_text(&self.format_choisi)
+                        .show_ui(ui, |ui| {
+                            for f in &self.audio_formats_dispo {
+                                ui.selectable_value(&mut self.format_choisi, f.clone(), f.as_str());
+                            }
+                        });
+                });
+                if ui
+                    .add(
+                        egui::Slider::new(&mut self.audio_qualite, 0..=9)
+                            .text(self.lang.audio_vbr_slider),
+                    )
+                    .changed()
+                {
+                    self.save_config();
+                }
+                if ui
+                    .checkbox(&mut self.save_audio_format, self.lang.save_format)
+                    .changed()
+                {
+                    self.save_config();
+                }
+            }
+            "extract" => {
+                ui.label(self.lang.audio_extract_hint1);
+                ui.label(self.lang.audio_extract_hint2);
+            }
+            _ => {}
+        }
+    }
+}

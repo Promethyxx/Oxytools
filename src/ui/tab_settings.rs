@@ -1,0 +1,144 @@
+use super::*;
+
+impl OxytoolsApp {
+    pub(super) fn ui_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.vertical(|ui| {
+            ui.heading(self.lang.settings_heading);
+            let old_theme = self.current_theme.clone();
+            ui.horizontal(|ui| {
+                ui.label(self.lang.settings_theme);
+                egui::ComboBox::from_id_salt("theme_sel")
+                    .selected_text(&self.current_theme)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.current_theme, "Auto".into(), "Auto");
+                        ui.selectable_value(&mut self.current_theme, "Light".into(), "Light");
+                        ui.selectable_value(&mut self.current_theme, "Dark".into(), "Dark");
+                    });
+            });
+            if self.current_theme != old_theme {
+                self.apply_theme(ctx);
+                self.save_config();
+            }
+            ui.horizontal(|ui| {
+                ui.label("Language:");
+                let lang_label = if self.lang_id == "fr" {
+                    "Français"
+                } else {
+                    "English"
+                };
+                egui::ComboBox::from_id_salt("lang_sel")
+                    .selected_text(lang_label)
+                    .show_ui(ui, |ui| {
+                        if ui
+                            .selectable_label(self.lang_id == "en", "English")
+                            .clicked()
+                        {
+                            self.set_lang(&crate::lang::EN, "en");
+                        }
+                        if ui
+                            .selectable_label(self.lang_id == "fr", "Français")
+                            .clicked()
+                        {
+                            self.set_lang(&crate::lang::FR, "fr");
+                        }
+                    });
+            });
+            ui.separator();
+            ui.heading(self.lang.settings_performance);
+            ui.horizontal(|ui| {
+                ui.label(self.lang.settings_max_jobs);
+                if ui
+                    .add(egui::Slider::new(&mut self.max_parallel_jobs, 1..=16).text("threads"))
+                    .changed()
+                {
+                    self.save_config();
+                }
+            });
+            ui.label(self.lang.settings_jobs_hint);
+            ui.separator();
+            ui.heading(self.lang.settings_config_dir);
+            ui.horizontal(|ui| {
+                let current = self.config_dir();
+                ui.label(
+                    egui::RichText::new(current.to_string_lossy())
+                        .weak()
+                        .italics(),
+                );
+            });
+            ui.horizontal(|ui| {
+                if ui.button("📁 Browse…").clicked()
+                    && let Some(p) = rfd::FileDialog::new().pick_folder()
+                {
+                    self.custom_config_dir = Some(p);
+                    self.save_config();
+                }
+                if self.custom_config_dir.is_some()
+                    && ui.button(self.lang.settings_config_dir_reset).clicked()
+                {
+                    self.custom_config_dir = None;
+                    // Remove config_dir from the bootstrap
+                    let bootstrap_dir = Self::exe_config_dir();
+                    if let Ok(c) = std::fs::read_to_string(bootstrap_dir.join("settings.toml"))
+                        && let Ok(mut parsed) = c.parse::<toml::Table>()
+                    {
+                        if let Some(app) = parsed.get_mut("app").and_then(|a| a.as_table_mut()) {
+                            app.remove("config_dir");
+                        }
+                        let _ = std::fs::write(
+                            bootstrap_dir.join("settings.toml"),
+                            toml::to_string(&parsed).unwrap_or_default(),
+                        );
+                    }
+                }
+            });
+            ui.label(
+                egui::RichText::new(self.lang.settings_config_dir_hint)
+                    .small()
+                    .weak(),
+            );
+            #[cfg(all(feature = "full", windows))]
+            {
+                ui.separator();
+                ui.heading(self.lang.settings_shell_heading);
+                let installed = crate::shell::is_installed();
+                ui.horizontal(|ui| {
+                    let label = if installed {
+                        self.lang.settings_shell_update
+                    } else {
+                        self.lang.settings_shell_install
+                    };
+                    if ui.button(label).clicked() {
+                        let msg = match crate::shell::install(self.lang) {
+                            Ok(_) => self.lang.settings_shell_done_installed.to_string(),
+                            Err(e) => format!("⚠️ {}", e),
+                        };
+                        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = msg;
+                    }
+                    if installed && ui.button(self.lang.settings_shell_remove).clicked() {
+                        let msg = match crate::shell::uninstall() {
+                            Ok(_) => self.lang.settings_shell_done_removed.to_string(),
+                            Err(e) => format!("⚠️ {}", e),
+                        };
+                        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = msg;
+                    }
+                });
+                ui.label(
+                    egui::RichText::new(self.lang.settings_shell_hint)
+                        .small()
+                        .weak(),
+                );
+            }
+            ui.separator();
+            ui.heading("Logs");
+            if ui.button("📋 Open log file").clicked() {
+                let log_path = self.config_dir().join("oxytools.log");
+                if log_path.exists() {
+                    let _ = open::that(&log_path);
+                } else {
+                    *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                        "No log file found.".into();
+                }
+            }
+        });
+    }
+}

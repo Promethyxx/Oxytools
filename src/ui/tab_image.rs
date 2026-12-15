@@ -1,0 +1,270 @@
+use super::*;
+
+impl OxytoolsApp {
+    pub(super) fn ui_image(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label(self.lang.action_label);
+            egui::ComboBox::from_id_salt("img_action")
+                .selected_text(&self.image_action)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut self.image_action,
+                        "Convert".into(),
+                        self.lang.doc_convert,
+                    );
+                    ui.selectable_value(&mut self.image_action, "crop".into(), self.lang.img_crop);
+                    ui.selectable_value(
+                        &mut self.image_action,
+                        "html_to_image".into(),
+                        "HTML to Image",
+                    );
+                    ui.selectable_value(&mut self.image_action, "meme".into(), "Meme Generator");
+                    ui.selectable_value(
+                        &mut self.image_action,
+                        "resize".into(),
+                        self.lang.img_resize,
+                    );
+                    ui.selectable_value(
+                        &mut self.image_action,
+                        "rotate".into(),
+                        self.lang.img_rotate,
+                    );
+                    ui.selectable_value(&mut self.image_action, "upscale".into(), "Upscale");
+                    ui.selectable_value(&mut self.image_action, "watermark".into(), "Watermark");
+                });
+        });
+        ui.separator();
+        match self.image_action.as_str() {
+            "Convert" => {
+                ui.horizontal(|ui| {
+                    ui.label(self.lang.format_label);
+                    egui::ComboBox::from_id_salt("ifmt")
+                        .selected_text(&self.format_choisi)
+                        .show_ui(ui, |ui| {
+                            for f in ["exr", "gif", "ico", "jpg", "jxl", "png", "tiff", "webp"] {
+                                ui.selectable_value(&mut self.format_choisi, f.into(), f);
+                            }
+                        });
+                });
+                if ui
+                    .checkbox(&mut self.save_image_format, self.lang.save_format)
+                    .changed()
+                {
+                    self.save_config();
+                }
+                if ui
+                    .add(
+                        egui::Slider::new(&mut self.ratio_img, 1..=10)
+                            .text(self.lang.img_quality_slider),
+                    )
+                    .changed()
+                {
+                    self.save_config();
+                }
+                // Output size (optional, for all formats)
+                if self.format_choisi.to_uppercase() != "ICO" {
+                    ui.separator();
+                    ui.label("Output size (optional, leave empty for original):");
+                    ui.horizontal(|ui| {
+                        ui.label("W:");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.resize_width)
+                                .desired_width(60.0)
+                                .hint_text("px"),
+                        );
+                        ui.label("H:");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.resize_height)
+                                .desired_width(60.0)
+                                .hint_text("px"),
+                        );
+                    });
+                }
+                // JXL sub-options
+                if self.format_choisi.to_uppercase() == "JXL" {
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        ui.label("JXL mode:");
+                        egui::ComboBox::from_id_salt("jxl_mode")
+                            .selected_text(match self.jxl_mode.as_str() {
+                                "folder" => "Folder (separate dir)",
+                                "pivot" => "Pivot (via PNG)",
+                                _ => "Lossless (in-place)",
+                            })
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(
+                                    &mut self.jxl_mode,
+                                    "lossless".into(),
+                                    "Lossless (in-place)",
+                                );
+                                ui.selectable_value(
+                                    &mut self.jxl_mode,
+                                    "folder".into(),
+                                    "Folder (separate dir)",
+                                );
+                                ui.selectable_value(
+                                    &mut self.jxl_mode,
+                                    "pivot".into(),
+                                    "Pivot (via PNG)",
+                                );
+                            });
+                    });
+                    match self.jxl_mode.as_str() {
+                        "folder" => {
+                            ui.small(
+                                "Output in a \"{folder} jxl\" directory next to the source folder.",
+                            );
+                        }
+                        "pivot" => {
+                            ui.small("Re-decode via PNG pivot for problematic files, output: {name}_pivot.jxl.");
+                        }
+                        _ => {
+                            ui.small(
+                                "Lossless JXL next to the original, skips if .jxl already exists.",
+                            );
+                        }
+                    }
+                }
+                // ICO sub-options
+                if self.format_choisi.to_uppercase() == "ICO" {
+                    ui.separator();
+                    ui.label("ICO sizes (multi-size icon):");
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut self.ico_size_16, "16×16");
+                        ui.checkbox(&mut self.ico_size_32, "32×32");
+                        ui.checkbox(&mut self.ico_size_64, "64×64");
+                    });
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut self.ico_size_128, "128×128");
+                        ui.checkbox(&mut self.ico_size_256, "256×256");
+                        ui.checkbox(&mut self.ico_size_512, "512×512");
+                    });
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut self.ico_size_custom, "Custom:");
+                        ui.add_enabled(
+                            self.ico_size_custom,
+                            egui::TextEdit::singleline(&mut self.ico_custom_w)
+                                .desired_width(50.0)
+                                .hint_text("W"),
+                        );
+                        ui.label("×");
+                        ui.add_enabled(
+                            self.ico_size_custom,
+                            egui::TextEdit::singleline(&mut self.ico_custom_h)
+                                .desired_width(50.0)
+                                .hint_text("H"),
+                        );
+                    });
+                    ui.small("Check multiple sizes to generate a multi-resolution .ico file.");
+                }
+            }
+            "resize" => {
+                ui.horizontal(|ui| {
+                    ui.label(self.lang.format_label);
+                    egui::ComboBox::from_id_salt("ifmt_resize")
+                        .selected_text(&self.format_choisi)
+                        .show_ui(ui, |ui| {
+                            for f in ["exr", "gif", "ico", "jpg", "jxl", "png", "tiff", "webp"] {
+                                ui.selectable_value(&mut self.format_choisi, f.into(), f);
+                            }
+                        });
+                });
+                if ui
+                    .checkbox(&mut self.save_image_format, self.lang.save_format)
+                    .changed()
+                {
+                    self.save_config();
+                }
+                ui.separator();
+                ui.label(self.lang.img_resize_px);
+                ui.horizontal(|ui| {
+                    ui.label(self.lang.img_width);
+                    ui.text_edit_singleline(&mut self.resize_width);
+                    ui.label(self.lang.img_height);
+                    ui.text_edit_singleline(&mut self.resize_height);
+                });
+                ui.label(self.lang.img_andor);
+                ui.horizontal(|ui| {
+                    ui.label(self.lang.img_max_size);
+                    ui.text_edit_singleline(&mut self.resize_max_kb);
+                });
+            }
+            "rotate" => {
+                ui.horizontal(|ui| {
+                    ui.label(self.lang.angle_label);
+                    egui::ComboBox::from_id_salt("rot_angle")
+                        .selected_text(format!("{}°", self.rotation_angle))
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut self.rotation_angle, 90, "90°");
+                            ui.selectable_value(&mut self.rotation_angle, 180, "180°");
+                            ui.selectable_value(&mut self.rotation_angle, 270, "270°");
+                        });
+                });
+            }
+            "crop" => {
+                ui.label(self.lang.img_coordinates);
+                ui.horizontal(|ui| {
+                    ui.label("X:");
+                    ui.add(egui::Slider::new(&mut self.crop_x, 0..=100));
+                    ui.label("Y:");
+                    ui.add(egui::Slider::new(&mut self.crop_y, 0..=100));
+                });
+                ui.horizontal(|ui| {
+                    ui.label(self.lang.img_width);
+                    ui.add(egui::Slider::new(&mut self.crop_width, 1..=100));
+                    ui.label(self.lang.img_height);
+                    ui.add(egui::Slider::new(&mut self.crop_height, 1..=100));
+                });
+            }
+            "watermark" => {
+                ui.label("Add a text watermark over the image.");
+                ui.horizontal(|ui| {
+                    ui.label("Text:");
+                    ui.text_edit_singleline(&mut self.img_wm_texte);
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Size:");
+                    ui.add(
+                        egui::Slider::new(&mut self.img_wm_taille, 12.0..=120.0).fixed_decimals(0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Opacity:");
+                    ui.add(
+                        egui::Slider::new(&mut self.img_wm_opacite, 0.05..=1.0).fixed_decimals(2),
+                    );
+                });
+            }
+            "meme" => {
+                ui.label("Add meme-style text (white on black bars).");
+                ui.horizontal(|ui| {
+                    ui.label("Top text:");
+                    ui.text_edit_singleline(&mut self.img_meme_top);
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Bottom text:");
+                    ui.text_edit_singleline(&mut self.img_meme_bottom);
+                });
+            }
+            "upscale" => {
+                ui.label("Enlarge image using Lanczos interpolation.");
+                ui.horizontal(|ui| {
+                    ui.label("Factor:");
+                    egui::ComboBox::from_id_salt("upscale_factor")
+                        .selected_text(format!("{}x", self.img_upscale_factor))
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut self.img_upscale_factor, 2, "2x");
+                            ui.selectable_value(&mut self.img_upscale_factor, 3, "3x");
+                            ui.selectable_value(&mut self.img_upscale_factor, 4, "4x");
+                            ui.selectable_value(&mut self.img_upscale_factor, 8, "8x");
+                        });
+                });
+            }
+            "html_to_image" => {
+                ui.label("Render an HTML file as a PNG image.");
+                ui.small("Drop an .html file, output will be a PNG snapshot of the text content.");
+            }
+            _ => {}
+        }
+    }
+}
