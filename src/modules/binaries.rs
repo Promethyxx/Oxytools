@@ -14,14 +14,14 @@ const EXT: &str = "";
 // ════════════════════════════════════════════════════════════════════════
 #[cfg(all(feature = "full", target_os = "windows", target_arch = "x86_64"))]
 mod embedded {
-    pub const FFMPEG:      &[u8] = include_bytes!("../../bin/ffmpeg.exe");
-    pub const FFPROBE:     &[u8] = include_bytes!("../../bin/ffprobe.exe");
+    pub const FFMPEG: &[u8] = include_bytes!("../../bin/ffmpeg.exe");
+    pub const FFPROBE: &[u8] = include_bytes!("../../bin/ffprobe.exe");
     pub const MKVPROPEDIT: &[u8] = include_bytes!("../../bin/mkvpropedit.exe");
 }
 #[cfg(all(feature = "full", target_os = "linux", target_arch = "x86_64"))]
 mod embedded {
-    pub const FFMPEG:      &[u8] = include_bytes!("../../bin-linux-x64/ffmpeg");
-    pub const FFPROBE:     &[u8] = include_bytes!("../../bin-linux-x64/ffprobe");
+    pub const FFMPEG: &[u8] = include_bytes!("../../bin-linux-x64/ffmpeg");
+    pub const FFPROBE: &[u8] = include_bytes!("../../bin-linux-x64/ffprobe");
     pub const MKVPROPEDIT: &[u8] = include_bytes!("../../bin-linux-x64/mkvpropedit");
 }
 
@@ -44,7 +44,10 @@ pub fn extraire_deps() -> Result<(), String> {
     #[cfg(feature = "full")]
     {
         let temp_dir = std::env::temp_dir().join("oxytools_tools");
-        crate::log_info(&format!("binaries::extraire_deps | temp folder={:?}", temp_dir));
+        crate::log_info(&format!(
+            "binaries::extraire_deps | temp folder={:?}",
+            temp_dir
+        ));
         if !temp_dir.exists() {
             std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
         }
@@ -81,26 +84,34 @@ pub fn extraire_deps() -> Result<(), String> {
                 }
                 crate::log_info(&format!("binaries::extraire_deps | extracted {}", name));
             } else {
-                crate::log_info(&format!("binaries::extraire_deps | already present and verified {}", name));
+                crate::log_info(&format!(
+                    "binaries::extraire_deps | already present and verified {}",
+                    name
+                ));
             }
 
             // Final check: what is on disk must match exactly what is embedded
             // in the binary, otherwise refuse to use this file.
             let on_disk = std::fs::read(&path).map_err(|e| e.to_string())?;
             if sha256_hex(&on_disk) != expected {
-                return Err(format!("binaries::extraire_deps | integrity check failed for {}", name));
+                return Err(format!(
+                    "binaries::extraire_deps | integrity check failed for {}",
+                    name
+                ));
             }
             Ok(())
         };
-        f(&format!("ffmpeg{EXT}"),      embedded::FFMPEG)?;
-        f(&format!("ffprobe{EXT}"),     embedded::FFPROBE)?;
+        f(&format!("ffmpeg{EXT}"), embedded::FFMPEG)?;
+        f(&format!("ffprobe{EXT}"), embedded::FFPROBE)?;
         f(&format!("mkvpropedit{EXT}"), embedded::MKVPROPEDIT)?;
         TOOLS_DIR.set(Some(temp_dir)).ok();
         return Ok(());
     }
     #[allow(unreachable_code)]
     {
-        crate::log_info("binaries::extraire_deps | system mode (not bundled), binaries from PATH or /app/bin/");
+        crate::log_info(
+            "binaries::extraire_deps | system mode (not bundled), binaries from PATH or /app/bin/",
+        );
         TOOLS_DIR.set(None).ok();
         Ok(())
     }
@@ -130,9 +141,15 @@ fn get_tool(name: &str) -> PathBuf {
     }
 }
 
-pub fn get_ffmpeg()      -> PathBuf { get_tool("ffmpeg") }
-pub fn get_ffprobe()     -> PathBuf { get_tool("ffprobe") }
-pub fn get_mkvpropedit() -> PathBuf { get_tool("mkvpropedit") }
+pub fn get_ffmpeg() -> PathBuf {
+    get_tool("ffmpeg")
+}
+pub fn get_ffprobe() -> PathBuf {
+    get_tool("ffprobe")
+}
+pub fn get_mkvpropedit() -> PathBuf {
+    get_tool("mkvpropedit")
+}
 
 pub fn cleanup() {
     if let Some(Some(dir)) = TOOLS_DIR.get() {

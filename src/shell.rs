@@ -60,8 +60,12 @@ pub enum Launch {
 
 pub fn launch_from_args() -> Launch {
     let mut args = std::env::args_os().skip(1);
-    let Some(first) = args.next() else { return Launch::Normal };
-    let Some(action) = first.to_str().and_then(ShellAction::from_arg) else { return Launch::Normal };
+    let Some(first) = args.next() else {
+        return Launch::Normal;
+    };
+    let Some(action) = first.to_str().and_then(ShellAction::from_arg) else {
+        return Launch::Normal;
+    };
     let paths: Vec<PathBuf> = args.map(PathBuf::from).collect();
     if paths.is_empty() {
         return Launch::Normal;
@@ -119,7 +123,12 @@ fn try_gather(action: ShellAction, paths: &[PathBuf]) -> std::io::Result<Option<
 
 fn acquire(lock: &Path) -> bool {
     for _ in 0..2 {
-        if OpenOptions::new().write(true).create_new(true).open(lock).is_ok() {
+        if OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(lock)
+            .is_ok()
+        {
             return true;
         }
         let stale = std::fs::metadata(lock)
@@ -216,8 +225,10 @@ impl OxytoolsApp {
             .unwrap_or_default()
             .to_string_lossy()
             .to_string();
-        *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-            self.lang.files_loaded.replace("{}", &files.len().to_string());
+        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
+            .lang
+            .files_loaded
+            .replace("{}", &files.len().to_string());
         self.current_files = files;
     }
 }
@@ -260,15 +271,23 @@ const PACKAGE_NAME: &str = "Promethyxx.Oxytools";
 #[cfg(windows)]
 fn current_exe() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    Ok(PathBuf::from(exe.to_string_lossy().trim_start_matches(r"\\?\")))
+    Ok(PathBuf::from(
+        exe.to_string_lossy().trim_start_matches(r"\\?\"),
+    ))
 }
 
 #[cfg(windows)]
 fn launch_path(exe: &Path) -> PathBuf {
-    if exe.to_string_lossy().to_ascii_lowercase().contains(r"\windowsapps\")
+    if exe
+        .to_string_lossy()
+        .to_ascii_lowercase()
+        .contains(r"\windowsapps\")
         && let Some(base) = std::env::var_os("LOCALAPPDATA")
     {
-        return PathBuf::from(base).join("Microsoft").join("WindowsApps").join("Oxytools.exe");
+        return PathBuf::from(base)
+            .join("Microsoft")
+            .join("WindowsApps")
+            .join("Oxytools.exe");
     }
     exe.to_path_buf()
 }
@@ -305,13 +324,15 @@ fn quote(path: &Path) -> String {
 
 #[cfg(windows)]
 fn classic_installed() -> bool {
-    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
-    RegKey::predef(HKEY_CURRENT_USER).open_subkey(ROOTS[0]).is_ok()
+    use winreg::{RegKey, enums::HKEY_CURRENT_USER};
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(ROOTS[0])
+        .is_ok()
 }
 
 #[cfg(windows)]
 fn modern_installed() -> bool {
-    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    use winreg::{RegKey, enums::HKEY_CURRENT_USER};
     RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey(APP_KEY)
         .and_then(|k| k.get_value::<String, _>(MODERN_VALUE))
@@ -325,12 +346,18 @@ pub fn is_installed() -> bool {
 
 #[cfg(windows)]
 pub fn refresh(lang: &crate::lang::Lang) -> Result<(), String> {
-    if classic_installed() { install_classic(lang) } else { Ok(()) }
+    if classic_installed() {
+        install_classic(lang)
+    } else {
+        Ok(())
+    }
 }
 
 #[cfg(windows)]
 pub fn install(lang: &crate::lang::Lang) -> Result<(), String> {
-    let Some((msix, dir)) = modern_package() else { return install_classic(lang) };
+    let Some((msix, dir)) = modern_package() else {
+        return install_classic(lang);
+    };
     let script = format!(
         "Add-AppxPackage -Path {} -ExternalLocation {} -ForceUpdateFromAnyVersion",
         quote(&msix),
@@ -340,7 +367,7 @@ pub fn install(lang: &crate::lang::Lang) -> Result<(), String> {
         install_classic(lang)?;
         return Err(e);
     }
-    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    use winreg::{RegKey, enums::HKEY_CURRENT_USER};
     let (key, _) = RegKey::predef(HKEY_CURRENT_USER)
         .create_subkey(APP_KEY)
         .map_err(|e| e.to_string())?;
@@ -351,9 +378,12 @@ pub fn install(lang: &crate::lang::Lang) -> Result<(), String> {
 
 #[cfg(windows)]
 pub fn uninstall() -> Result<(), String> {
-    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    use winreg::{RegKey, enums::HKEY_CURRENT_USER};
     if modern_installed() {
-        powershell(&format!("Get-AppxPackage -Name {} | Remove-AppxPackage", PACKAGE_NAME))?;
+        powershell(&format!(
+            "Get-AppxPackage -Name {} | Remove-AppxPackage",
+            PACKAGE_NAME
+        ))?;
         RegKey::predef(HKEY_CURRENT_USER)
             .delete_subkey_all(APP_KEY)
             .map_err(|e| e.to_string())?;
@@ -363,7 +393,7 @@ pub fn uninstall() -> Result<(), String> {
 
 #[cfg(windows)]
 fn install_classic(lang: &crate::lang::Lang) -> Result<(), String> {
-    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    use winreg::{RegKey, enums::HKEY_CURRENT_USER};
     let real_exe = current_exe()?;
     let exe = real_exe.to_string_lossy().into_owned();
     let launcher = launch_path(&real_exe).to_string_lossy().into_owned();
@@ -379,16 +409,21 @@ fn install_classic(lang: &crate::lang::Lang) -> Result<(), String> {
     for root in ROOTS {
         let _ = hkcu.delete_subkey_all(root);
         let (key, _) = hkcu.create_subkey(root).map_err(|e| e.to_string())?;
-        key.set_value("MUIVerb", &"Oxytools").map_err(|e| e.to_string())?;
-        key.set_value("Icon", &format!("\"{}\",0", exe)).map_err(|e| e.to_string())?;
-        key.set_value("SubCommands", &"").map_err(|e| e.to_string())?;
-        key.set_value("MultiSelectModel", &"Player").map_err(|e| e.to_string())?;
+        key.set_value("MUIVerb", &"Oxytools")
+            .map_err(|e| e.to_string())?;
+        key.set_value("Icon", &format!("\"{}\",0", exe))
+            .map_err(|e| e.to_string())?;
+        key.set_value("SubCommands", &"")
+            .map_err(|e| e.to_string())?;
+        key.set_value("MultiSelectModel", &"Player")
+            .map_err(|e| e.to_string())?;
         for (id, label, action) in &items {
             let (sub, _) = hkcu
                 .create_subkey(format!(r"{}\shell\{}", root, id))
                 .map_err(|e| e.to_string())?;
             sub.set_value("MUIVerb", label).map_err(|e| e.to_string())?;
-            sub.set_value("MultiSelectModel", &"Player").map_err(|e| e.to_string())?;
+            sub.set_value("MultiSelectModel", &"Player")
+                .map_err(|e| e.to_string())?;
             let (cmd, _) = hkcu
                 .create_subkey(format!(r"{}\shell\{}\command", root, id))
                 .map_err(|e| e.to_string())?;
@@ -401,7 +436,7 @@ fn install_classic(lang: &crate::lang::Lang) -> Result<(), String> {
 
 #[cfg(windows)]
 fn uninstall_classic() -> Result<(), String> {
-    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    use winreg::{RegKey, enums::HKEY_CURRENT_USER};
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     for root in ROOTS {
         match hkcu.delete_subkey_all(root) {

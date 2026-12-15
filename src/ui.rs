@@ -1,12 +1,12 @@
 // ═══════════════════════════════════════════════════════════════
 //  OXYTOOLS — Interface rendering (egui)
 // ═══════════════════════════════════════════════════════════════
-use crate::app_state::{OxytoolsApp, ModuleType};
 #[cfg(feature = "full")]
 use crate::app_state::ScrapeEntry;
-use crate::{modules, log_error, VERSION};
+use crate::app_state::{ModuleType, OxytoolsApp};
 #[cfg(feature = "full")]
 use crate::utils;
+use crate::{VERSION, log_error, modules};
 use eframe::egui;
 #[cfg(feature = "full")]
 use std::sync::{Arc, Mutex};
@@ -29,14 +29,29 @@ impl eframe::App for OxytoolsApp {
     fn on_exit(&mut self) {
         crate::window::save(self.window_geometry);
         // Kill all running ffmpeg processes on exit
-        let pids = self.active_pids.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let pids = self
+            .active_pids
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         for pid in pids {
             #[cfg(unix)]
-            { let _ = std::process::Command::new("kill").arg(pid.to_string()).status(); }
+            {
+                let _ = std::process::Command::new("kill")
+                    .arg(pid.to_string())
+                    .status();
+            }
             #[cfg(windows)]
-            { let _ = std::process::Command::new("taskkill").args(["/PID", &pid.to_string(), "/F"]).status(); }
+            {
+                let _ = std::process::Command::new("taskkill")
+                    .args(["/PID", &pid.to_string(), "/F"])
+                    .status();
+            }
         }
-        self.active_pids.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.active_pids
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
     }
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
@@ -50,7 +65,12 @@ impl eframe::App for OxytoolsApp {
         // (e.g. a merge combining several PDFs into one), switch to it
         // here, otherwise the next operation would wrongly run on the
         // original files instead of the produced result.
-        if let Some(nouveaux) = self.fichiers_produits.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        if let Some(nouveaux) = self
+            .fichiers_produits
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+        {
             self.current_files = nouveaux;
         }
         ctx.input(|i| {
@@ -58,17 +78,30 @@ impl eframe::App for OxytoolsApp {
                 // Since egui 0.36, DroppedFile is a trait: path() returns a
                 // &Path directly (absolute on desktop), no more need for the
                 // previous bytes/name fallback.
-                self.current_files = i.raw.dropped_files.iter()
+                self.current_files = i
+                    .raw
+                    .dropped_files
+                    .iter()
                     .map(|f| f.path().to_path_buf())
                     .collect();
                 self.current_files.sort();
                 if let Some(p) = self.current_files.first() {
-                    self.current_stem = p.file_stem().unwrap_or_default().to_string_lossy().to_string();
+                    self.current_stem = p
+                        .file_stem()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_string();
                 }
                 #[cfg(feature = "full")]
-                self.results_ui.lock().unwrap_or_else(|e| e.into_inner()).clear();
+                self.results_ui
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clear();
                 if !self.current_files.is_empty() {
-                    *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self.lang.files_loaded.replace("{}", &self.current_files.len().to_string());
+                    *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
+                        .lang
+                        .files_loaded
+                        .replace("{}", &self.current_files.len().to_string());
                 }
             }
         });

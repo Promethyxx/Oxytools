@@ -13,9 +13,8 @@ static RE_SERIES: LazyLock<Regex> = LazyLock::new(|| {
         .expect("valid series regex")
 });
 
-static RE_YEAR: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"[\s.\-_\(](19|20)\d{2}[\s.\-_\)]*$").expect("valid year regex")
-});
+static RE_YEAR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[\s.\-_\(](19|20)\d{2}[\s.\-_\)]*$").expect("valid year regex"));
 
 static RE_TMDB_URL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"themoviedb\.org/(?:tv|movie)/(\d+)").expect("valid TMDB URL regex")
@@ -110,9 +109,10 @@ pub fn download_image_bytes(poster_path: &str) -> Option<Vec<u8>> {
     let url = format!("https://image.tmdb.org/t/p/w92{}", poster_path);
     let client = Client::new();
     if let Ok(res) = client.get(url).send()
-        && let Ok(bytes) = res.bytes() {
-            return Some(bytes.to_vec());
-        }
+        && let Ok(bytes) = res.bytes()
+    {
+        return Some(bytes.to_vec());
+    }
     None
 }
 
@@ -148,9 +148,8 @@ pub fn collect_season_numbers(paths: &[PathBuf]) -> BTreeSet<u32> {
     for path in paths {
         if path.is_dir() {
             if let Ok(entries) = fs::read_dir(path) {
-                let subpaths: Vec<PathBuf> = entries
-                    .filter_map(|e| e.ok().map(|e| e.path()))
-                    .collect();
+                let subpaths: Vec<PathBuf> =
+                    entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
                 seasons.extend(collect_season_numbers(&subpaths));
             }
         } else {
@@ -206,26 +205,47 @@ pub fn detect_series(paths: &[PathBuf]) -> Option<(String, BTreeSet<u32>)> {
     }
 
     if let Some(title) = title_found
-        && !seasons.is_empty() {
-            return Some((title, seasons));
-        }
+        && !seasons.is_empty()
+    {
+        return Some((title, seasons));
+    }
     None
 }
 
-pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, fetch_fanart: bool, fetch_clearlogo: bool) {
+pub fn save_metadata(
+    input_path: PathBuf,
+    data: ScrapeResult,
+    fanart_key: &str,
+    fetch_fanart: bool,
+    fetch_clearlogo: bool,
+) {
     let _ = dotenvy::dotenv();
-    let now = ZonedDateTime::now().strftime("%Y-%m-%d %H:%M:%S").to_string();
-    let year = data.release_date.split('-').next().unwrap_or("").to_string();
+    let now = ZonedDateTime::now()
+        .strftime("%Y-%m-%d %H:%M:%S")
+        .to_string();
+    let year = data
+        .release_date
+        .split('-')
+        .next()
+        .unwrap_or("")
+        .to_string();
     let tag = if data.is_series { "tvshow" } else { "movie" };
     let filename = input_path.file_name().unwrap_or_default().to_string_lossy();
-    let base_name = input_path.file_stem().unwrap_or_default().to_string_lossy().to_string();
+    let base_name = input_path
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
     let parent_dir = input_path.parent().unwrap_or(&input_path);
 
     let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
     xml.push_str(&format!("<!--created on {} by oxytools for KODI-->\n", now));
     xml.push_str(&format!("<{}>\n", tag));
     xml.push_str(&format!("  <title>{}</title>\n", escape_xml(&data.title)));
-    xml.push_str(&format!("  <originaltitle>{}</originaltitle>\n", escape_xml(&data.original_title)));
+    xml.push_str(&format!(
+        "  <originaltitle>{}</originaltitle>\n",
+        escape_xml(&data.original_title)
+    ));
     xml.push_str("  <sorttitle/>\n");
     xml.push_str("  <epbookmark/>\n");
     xml.push_str(&format!("  <year>{}</year>\n", year));
@@ -240,35 +260,50 @@ pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, 
     xml.push_str("  <userrating>0</userrating>\n  <top250>0</top250>\n");
     xml.push_str("  <set/>\n");
     xml.push_str(&format!("  <plot>{}</plot>\n", escape_xml(&data.overview)));
-    xml.push_str(&format!("  <outline>{}</outline>\n", escape_xml(&data.overview)));
-    xml.push_str(&format!("  <tagline>{}</tagline>\n", escape_xml(&data.tagline)));
+    xml.push_str(&format!(
+        "  <outline>{}</outline>\n",
+        escape_xml(&data.overview)
+    ));
+    xml.push_str(&format!(
+        "  <tagline>{}</tagline>\n",
+        escape_xml(&data.tagline)
+    ));
     xml.push_str(&format!("  <runtime>{}</runtime>\n", data.runtime));
 
     // Poster
     if let Some(poster) = &data.poster_path {
         xml.push_str(&format!(
-            "  <thumb aspect=\"poster\">https://image.tmdb.org/t/p/original{}</thumb>\n", poster
+            "  <thumb aspect=\"poster\">https://image.tmdb.org/t/p/original{}</thumb>\n",
+            poster
         ));
     }
 
     // Local clearlogo (downloaded from fanart.tv)
-    xml.push_str(&format!("  <thumb aspect=\"clearlogo\">{}_clearlogo.png</thumb>\n", base_name));
+    xml.push_str(&format!(
+        "  <thumb aspect=\"clearlogo\">{}_clearlogo.png</thumb>\n",
+        base_name
+    ));
 
     // Fanart
     if let Some(backdrop) = &data.backdrop_path {
         xml.push_str("  <fanart>\n");
         xml.push_str(&format!(
-            "    <thumb>https://image.tmdb.org/t/p/original{}</thumb>\n", backdrop
+            "    <thumb>https://image.tmdb.org/t/p/original{}</thumb>\n",
+            backdrop
         ));
         xml.push_str("  </fanart>\n");
     }
 
     // Certification
     if let Some(cert) = &data.certification
-        && cert != "N/A" {
-            xml.push_str(&format!("  <mpaa>{}</mpaa>\n", escape_xml(cert)));
-            xml.push_str(&format!("  <certification>{}</certification>\n", escape_xml(cert)));
-        }
+        && cert != "N/A"
+    {
+        xml.push_str(&format!("  <mpaa>{}</mpaa>\n", escape_xml(cert)));
+        xml.push_str(&format!(
+            "  <certification>{}</certification>\n",
+            escape_xml(cert)
+        ));
+    }
 
     // IDs
     if let Some(imdb) = &data.imdb_id {
@@ -277,20 +312,35 @@ pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, 
     xml.push_str(&format!("  <tmdbid>{}</tmdbid>\n", data.id));
 
     // UniqueIDs
-    xml.push_str(&format!("  <uniqueid default=\"false\" type=\"tmdb\">{}</uniqueid>\n", data.id));
+    xml.push_str(&format!(
+        "  <uniqueid default=\"false\" type=\"tmdb\">{}</uniqueid>\n",
+        data.id
+    ));
     if let Some(imdb) = &data.imdb_id {
-        xml.push_str(&format!("  <uniqueid default=\"true\" type=\"imdb\">{}</uniqueid>\n", escape_xml(imdb)));
+        xml.push_str(&format!(
+            "  <uniqueid default=\"true\" type=\"imdb\">{}</uniqueid>\n",
+            escape_xml(imdb)
+        ));
     }
     if let Some(tvdb) = data.tvdb_id {
-        xml.push_str(&format!("  <uniqueid default=\"false\" type=\"tvdb\">{}</uniqueid>\n", tvdb));
+        xml.push_str(&format!(
+            "  <uniqueid default=\"false\" type=\"tvdb\">{}</uniqueid>\n",
+            tvdb
+        ));
     }
     if let Some(wiki) = &data.wikidata_id {
-        xml.push_str(&format!("  <uniqueid default=\"false\" type=\"wikidata\">{}</uniqueid>\n", escape_xml(wiki)));
+        xml.push_str(&format!(
+            "  <uniqueid default=\"false\" type=\"wikidata\">{}</uniqueid>\n",
+            escape_xml(wiki)
+        ));
     }
 
     // Country
     if !data.country.is_empty() {
-        xml.push_str(&format!("  <country>{}</country>\n", escape_xml(&data.country)));
+        xml.push_str(&format!(
+            "  <country>{}</country>\n",
+            escape_xml(&data.country)
+        ));
     }
     xml.push_str("  <status/>\n  <code/>\n");
     xml.push_str(&format!("  <premiered>{}</premiered>\n", data.release_date));
@@ -306,12 +356,20 @@ pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, 
     }
     // Writers (credits)
     for w in &data.writers {
-        xml.push_str(&format!("  <credits tmdbid=\"{}\">{}</credits>\n", w.tmdbid, escape_xml(&w.name)));
+        xml.push_str(&format!(
+            "  <credits tmdbid=\"{}\">{}</credits>\n",
+            w.tmdbid,
+            escape_xml(&w.name)
+        ));
     }
     // Director
     if let Some(d) = &data.director {
         if let Some(did) = data.director_tmdbid {
-            xml.push_str(&format!("  <director tmdbid=\"{}\">{}</director>\n", did, escape_xml(d)));
+            xml.push_str(&format!(
+                "  <director tmdbid=\"{}\">{}</director>\n",
+                did,
+                escape_xml(d)
+            ));
         } else {
             xml.push_str(&format!("  <director>{}</director>\n", escape_xml(d)));
         }
@@ -328,7 +386,10 @@ pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, 
         if let Some(t) = &actor.thumb {
             xml.push_str(&format!("    <thumb>{}</thumb>\n", t));
         }
-        xml.push_str(&format!("    <profile>{}</profile>\n", escape_xml(&actor.profile)));
+        xml.push_str(&format!(
+            "    <profile>{}</profile>\n",
+            escape_xml(&actor.profile)
+        ));
         xml.push_str(&format!("    <tmdbid>{}</tmdbid>\n", actor.id));
         xml.push_str("  </actor>\n");
     }
@@ -340,22 +401,34 @@ pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, 
         if let Some(t) = &p.thumb {
             xml.push_str(&format!("    <thumb>{}</thumb>\n", t));
         }
-        xml.push_str(&format!("    <profile>{}</profile>\n", escape_xml(&p.profile)));
+        xml.push_str(&format!(
+            "    <profile>{}</profile>\n",
+            escape_xml(&p.profile)
+        ));
         xml.push_str("  </producer>\n");
     }
     // Trailer
     if let Some(key) = &data.trailer_key {
-        xml.push_str(&format!("  <trailer>plugin://plugin.video.youtube/play/?video_id={}</trailer>\n", key));
+        xml.push_str(&format!(
+            "  <trailer>plugin://plugin.video.youtube/play/?video_id={}</trailer>\n",
+            key
+        ));
     }
     // Languages
     if !data.languages.is_empty() {
-        xml.push_str(&format!("  <languages>{}</languages>\n", escape_xml(&data.languages.join(", "))));
+        xml.push_str(&format!(
+            "  <languages>{}</languages>\n",
+            escape_xml(&data.languages.join(", "))
+        ));
     }
     // Date added
     xml.push_str(&format!("  <dateadded>{}</dateadded>\n", now));
     // Fileinfo (empty for now, could be filled by ffprobe)
     xml.push_str("  <fileinfo>\n    <streamdetails>\n    </streamdetails>\n  </fileinfo>\n");
-    xml.push_str(&format!("  <original_filename>{}</original_filename>\n", escape_xml(&filename)));
+    xml.push_str(&format!(
+        "  <original_filename>{}</original_filename>\n",
+        escape_xml(&filename)
+    ));
     xml.push_str(&format!("</{}>\n", tag));
 
     // Everything in Extras/
@@ -371,26 +444,29 @@ pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, 
         let client_clone = client.clone();
         std::thread::spawn(move || {
             if let Ok(res) = client_clone.get(poster_url).send()
-                && let Ok(bytes) = res.bytes() {
-                    let _ = fs::write(out_path, bytes);
-                }
+                && let Ok(bytes) = res.bytes()
+            {
+                let _ = fs::write(out_path, bytes);
+            }
         });
     }
 
-    if fetch_fanart
-        && let Some(ref path) = data.backdrop_path {
-            let fanart_url = format!("https://image.tmdb.org/t/p/original{}", path);
-            let out_path = posters_dir.join(format!("{}_fanart.jpg", base_name));
-            let client_clone = client.clone();
-            std::thread::spawn(move || {
-                if let Ok(res) = client_clone.get(fanart_url).send()
-                    && let Ok(bytes) = res.bytes() {
-                        let _ = fs::write(out_path, bytes);
-                    }
-            });
-        }
+    if fetch_fanart && let Some(ref path) = data.backdrop_path {
+        let fanart_url = format!("https://image.tmdb.org/t/p/original{}", path);
+        let out_path = posters_dir.join(format!("{}_fanart.jpg", base_name));
+        let client_clone = client.clone();
+        std::thread::spawn(move || {
+            if let Ok(res) = client_clone.get(fanart_url).send()
+                && let Ok(bytes) = res.bytes()
+            {
+                let _ = fs::write(out_path, bytes);
+            }
+        });
+    }
 
-    if !fetch_clearlogo { return; }
+    if !fetch_clearlogo {
+        return;
+    }
     let fanart_api_key = if fanart_key.is_empty() {
         match std::env::var("FANART_API_KEY") {
             Ok(k) => k,
@@ -405,39 +481,50 @@ pub fn save_metadata(input_path: PathBuf, data: ScrapeResult, fanart_key: &str, 
     let is_series = data.is_series;
     let logo_url = if is_series {
         if let Some(tvdb) = tvdb_id {
-            format!("https://webservice.fanart.tv/v3/tv/{}?api_key={}", tvdb, fanart_api_key)
+            format!(
+                "https://webservice.fanart.tv/v3/tv/{}?api_key={}",
+                tvdb, fanart_api_key
+            )
         } else {
-            format!("https://webservice.fanart.tv/v3/tv/{}?api_key={}", tmdb_id, fanart_api_key)
+            format!(
+                "https://webservice.fanart.tv/v3/tv/{}?api_key={}",
+                tmdb_id, fanart_api_key
+            )
         }
     } else {
-        format!("https://webservice.fanart.tv/v3/movies/{}?api_key={}", tmdb_id, fanart_api_key)
+        format!(
+            "https://webservice.fanart.tv/v3/movies/{}?api_key={}",
+            tmdb_id, fanart_api_key
+        )
     };
 
     let out_logo_path = posters_dir.join(format!("{}_clearlogo.png", base_name));
     std::thread::spawn(move || {
         if let Ok(res) = client.get(&logo_url).send()
-            && let Ok(json) = res.json::<Value>() {
-                let logo_path = if is_series {
-                    json["hdtvlogo"]
-                        .as_array()
-                        .or_else(|| json["clearlogo"].as_array())
-                        .and_then(|arr| arr.first())
-                        .and_then(|v| v["url"].as_str())
-                } else {
-                    json["hdmovielogo"]
-                        .as_array()
-                        .or_else(|| json["hdclearlogo"].as_array())
-                        .or_else(|| json["movielogo"].as_array())
-                        .and_then(|arr| arr.first())
-                        .and_then(|v| v["url"].as_str())
-                };
+            && let Ok(json) = res.json::<Value>()
+        {
+            let logo_path = if is_series {
+                json["hdtvlogo"]
+                    .as_array()
+                    .or_else(|| json["clearlogo"].as_array())
+                    .and_then(|arr| arr.first())
+                    .and_then(|v| v["url"].as_str())
+            } else {
+                json["hdmovielogo"]
+                    .as_array()
+                    .or_else(|| json["hdclearlogo"].as_array())
+                    .or_else(|| json["movielogo"].as_array())
+                    .and_then(|arr| arr.first())
+                    .and_then(|v| v["url"].as_str())
+            };
 
-                if let Some(url) = logo_path
-                    && let Ok(img_res) = Client::new().get(url).send()
-                        && let Ok(bytes) = img_res.bytes() {
-                            let _ = fs::write(out_logo_path, bytes);
-                        }
+            if let Some(url) = logo_path
+                && let Ok(img_res) = Client::new().get(url).send()
+                && let Ok(bytes) = img_res.bytes()
+            {
+                let _ = fs::write(out_logo_path, bytes);
             }
+        }
     });
 }
 
@@ -453,8 +540,15 @@ pub fn save_series_metadata(
     fetch_fanart: bool,
     fetch_clearlogo: bool,
 ) {
-    let now = ZonedDateTime::now().strftime("%Y-%m-%d %H:%M:%S").to_string();
-    let year = data.release_date.split('-').next().unwrap_or("").to_string();
+    let now = ZonedDateTime::now()
+        .strftime("%Y-%m-%d %H:%M:%S")
+        .to_string();
+    let year = data
+        .release_date
+        .split('-')
+        .next()
+        .unwrap_or("")
+        .to_string();
     let base_name = series_name.to_string();
     let tmdb_rating = (data.vote_average * 10.0).round() / 10.0;
 
@@ -465,17 +559,28 @@ pub fn save_series_metadata(
             $xml.push_str(&format!("<!--created on {} by oxytools for KODI-->\n", now));
             $xml.push_str("<tvshow>\n");
             $xml.push_str(&format!("  <title>{}</title>\n", escape_xml(&data.title)));
-            $xml.push_str(&format!("  <originaltitle>{}</originaltitle>\n", escape_xml(&data.original_title)));
+            $xml.push_str(&format!(
+                "  <originaltitle>{}</originaltitle>\n",
+                escape_xml(&data.original_title)
+            ));
             $xml.push_str("  <sorttitle/>\n");
             $xml.push_str(&format!("  <year>{}</year>\n", year));
-            $xml.push_str("  <ratings>\n    <rating default=\"false\" max=\"10\" name=\"themoviedb\">\n");
+            $xml.push_str(
+                "  <ratings>\n    <rating default=\"false\" max=\"10\" name=\"themoviedb\">\n",
+            );
             $xml.push_str(&format!("      <value>{:.1}</value>\n", tmdb_rating));
             $xml.push_str(&format!("      <votes>{}</votes>\n", data.vote_count));
             $xml.push_str("    </rating>\n  </ratings>\n");
             $xml.push_str("  <userrating>0</userrating>\n  <top250>0</top250>\n  <set/>\n");
             $xml.push_str(&format!("  <plot>{}</plot>\n", escape_xml(&data.overview)));
-            $xml.push_str(&format!("  <outline>{}</outline>\n", escape_xml(&data.overview)));
-            $xml.push_str(&format!("  <tagline>{}</tagline>\n", escape_xml(&data.tagline)));
+            $xml.push_str(&format!(
+                "  <outline>{}</outline>\n",
+                escape_xml(&data.overview)
+            ));
+            $xml.push_str(&format!(
+                "  <tagline>{}</tagline>\n",
+                escape_xml(&data.tagline)
+            ));
             $xml.push_str(&format!("  <runtime>{}</runtime>\n", data.runtime));
         };
     }
@@ -486,15 +591,27 @@ pub fn save_series_metadata(
                 $xml.push_str(&format!("  <id>{}</id>\n", escape_xml(imdb)));
             }
             $xml.push_str(&format!("  <tmdbid>{}</tmdbid>\n", data.id));
-            $xml.push_str(&format!("  <uniqueid default=\"false\" type=\"tmdb\">{}</uniqueid>\n", data.id));
+            $xml.push_str(&format!(
+                "  <uniqueid default=\"false\" type=\"tmdb\">{}</uniqueid>\n",
+                data.id
+            ));
             if let Some(ref imdb) = data.imdb_id {
-                $xml.push_str(&format!("  <uniqueid default=\"true\" type=\"imdb\">{}</uniqueid>\n", escape_xml(imdb)));
+                $xml.push_str(&format!(
+                    "  <uniqueid default=\"true\" type=\"imdb\">{}</uniqueid>\n",
+                    escape_xml(imdb)
+                ));
             }
             if let Some(tvdb) = data.tvdb_id {
-                $xml.push_str(&format!("  <uniqueid default=\"false\" type=\"tvdb\">{}</uniqueid>\n", tvdb));
+                $xml.push_str(&format!(
+                    "  <uniqueid default=\"false\" type=\"tvdb\">{}</uniqueid>\n",
+                    tvdb
+                ));
             }
             if let Some(ref wiki) = data.wikidata_id {
-                $xml.push_str(&format!("  <uniqueid default=\"false\" type=\"wikidata\">{}</uniqueid>\n", escape_xml(wiki)));
+                $xml.push_str(&format!(
+                    "  <uniqueid default=\"false\" type=\"wikidata\">{}</uniqueid>\n",
+                    escape_xml(wiki)
+                ));
             }
         };
     }
@@ -504,11 +621,17 @@ pub fn save_series_metadata(
             if let Some(ref cert) = data.certification {
                 if cert != "N/A" {
                     $xml.push_str(&format!("  <mpaa>{}</mpaa>\n", escape_xml(cert)));
-                    $xml.push_str(&format!("  <certification>{}</certification>\n", escape_xml(cert)));
+                    $xml.push_str(&format!(
+                        "  <certification>{}</certification>\n",
+                        escape_xml(cert)
+                    ));
                 }
             }
             if !data.country.is_empty() {
-                $xml.push_str(&format!("  <country>{}</country>\n", escape_xml(&data.country)));
+                $xml.push_str(&format!(
+                    "  <country>{}</country>\n",
+                    escape_xml(&data.country)
+                ));
             }
             $xml.push_str("  <status/>\n  <code/>\n");
             $xml.push_str(&format!("  <premiered>{}</premiered>\n", data.release_date));
@@ -520,11 +643,19 @@ pub fn save_series_metadata(
                 $xml.push_str(&format!("  <studio>{}</studio>\n", escape_xml(studio)));
             }
             for w in &data.writers {
-                $xml.push_str(&format!("  <credits tmdbid=\"{}\">{}</credits>\n", w.tmdbid, escape_xml(&w.name)));
+                $xml.push_str(&format!(
+                    "  <credits tmdbid=\"{}\">{}</credits>\n",
+                    w.tmdbid,
+                    escape_xml(&w.name)
+                ));
             }
             if let Some(ref d) = data.director {
                 if let Some(did) = data.director_tmdbid {
-                    $xml.push_str(&format!("  <director tmdbid=\"{}\">{}</director>\n", did, escape_xml(d)));
+                    $xml.push_str(&format!(
+                        "  <director tmdbid=\"{}\">{}</director>\n",
+                        did,
+                        escape_xml(d)
+                    ));
                 } else {
                     $xml.push_str(&format!("  <director>{}</director>\n", escape_xml(d)));
                 }
@@ -539,7 +670,10 @@ pub fn save_series_metadata(
                 if let Some(ref t) = actor.thumb {
                     $xml.push_str(&format!("    <thumb>{}</thumb>\n", t));
                 }
-                $xml.push_str(&format!("    <profile>{}</profile>\n", escape_xml(&actor.profile)));
+                $xml.push_str(&format!(
+                    "    <profile>{}</profile>\n",
+                    escape_xml(&actor.profile)
+                ));
                 $xml.push_str(&format!("    <tmdbid>{}</tmdbid>\n", actor.id));
                 $xml.push_str("  </actor>\n");
             }
@@ -550,17 +684,28 @@ pub fn save_series_metadata(
                 if let Some(ref t) = p.thumb {
                     $xml.push_str(&format!("    <thumb>{}</thumb>\n", t));
                 }
-                $xml.push_str(&format!("    <profile>{}</profile>\n", escape_xml(&p.profile)));
+                $xml.push_str(&format!(
+                    "    <profile>{}</profile>\n",
+                    escape_xml(&p.profile)
+                ));
                 $xml.push_str("  </producer>\n");
             }
             if let Some(ref key) = data.trailer_key {
-                $xml.push_str(&format!("  <trailer>plugin://plugin.video.youtube/play/?video_id={}</trailer>\n", key));
+                $xml.push_str(&format!(
+                    "  <trailer>plugin://plugin.video.youtube/play/?video_id={}</trailer>\n",
+                    key
+                ));
             }
             if !data.languages.is_empty() {
-                $xml.push_str(&format!("  <languages>{}</languages>\n", escape_xml(&data.languages.join(", "))));
+                $xml.push_str(&format!(
+                    "  <languages>{}</languages>\n",
+                    escape_xml(&data.languages.join(", "))
+                ));
             }
             $xml.push_str(&format!("  <dateadded>{}</dateadded>\n", now));
-            $xml.push_str("  <fileinfo>\n    <streamdetails>\n    </streamdetails>\n  </fileinfo>\n");
+            $xml.push_str(
+                "  <fileinfo>\n    <streamdetails>\n    </streamdetails>\n  </fileinfo>\n",
+            );
             $xml.push_str("</tvshow>\n");
         };
     }
@@ -573,9 +718,16 @@ pub fn save_series_metadata(
     let mut xml = String::new();
     push_common!(xml);
     if let Some(ref poster) = data.poster_path {
-        xml.push_str(&format!("  <thumb aspect=\"poster\">https://image.tmdb.org/t/p/original{}</thumb>\n", poster));
+        xml.push_str(&format!(
+            "  <thumb aspect=\"poster\">https://image.tmdb.org/t/p/original{}</thumb>\n",
+            poster
+        ));
     }
-    for season in data.seasons.iter().filter(|s| s.number > 0 && detected_seasons.contains(&s.number)) {
+    for season in data
+        .seasons
+        .iter()
+        .filter(|s| s.number > 0 && detected_seasons.contains(&s.number))
+    {
         if let Some(ref p) = season.poster_path {
             xml.push_str(&format!(
                 "  <thumb aspect=\"poster\" type=\"season\" season=\"{}\">https://image.tmdb.org/t/p/original{}</thumb>\n",
@@ -583,10 +735,16 @@ pub fn save_series_metadata(
             ));
         }
     }
-    xml.push_str(&format!("  <thumb aspect=\"clearlogo\">{}_clearlogo.png</thumb>\n", base_name));
+    xml.push_str(&format!(
+        "  <thumb aspect=\"clearlogo\">{}_clearlogo.png</thumb>\n",
+        base_name
+    ));
     if let Some(ref backdrop) = data.backdrop_path {
         xml.push_str("  <fanart>\n");
-        xml.push_str(&format!("    <thumb>https://image.tmdb.org/t/p/original{}</thumb>\n", backdrop));
+        xml.push_str(&format!(
+            "    <thumb>https://image.tmdb.org/t/p/original{}</thumb>\n",
+            backdrop
+        ));
         xml.push_str("  </fanart>\n");
     }
     push_ids!(xml);
@@ -606,19 +764,28 @@ pub fn save_series_metadata(
                 ));
             }
             if !s.overview.is_empty() {
-                sxml.push_str(&format!("  <seasondesc>{}</seasondesc>\n", escape_xml(&s.overview)));
+                sxml.push_str(&format!(
+                    "  <seasondesc>{}</seasondesc>\n",
+                    escape_xml(&s.overview)
+                ));
             }
             sxml.push_str(&format!("  <season>{}</season>\n", season_num));
             if !s.air_date.is_empty() {
                 sxml.push_str(&format!("  <premiered>{}</premiered>\n", s.air_date));
             }
-            sxml.push_str(&format!("  <episodecount>{}</episodecount>\n", s.episode_count));
+            sxml.push_str(&format!(
+                "  <episodecount>{}</episodecount>\n",
+                s.episode_count
+            ));
         } else {
             sxml.push_str(&format!("  <season>{}</season>\n", season_num));
         }
         push_ids!(sxml);
         push_body!(sxml);
-        let _ = fs::write(extras_dir.join(format!("{}_season{:02}.nfo", base_name, season_num)), &sxml);
+        let _ = fs::write(
+            extras_dir.join(format!("{}_season{:02}.nfo", base_name, season_num)),
+            &sxml,
+        );
     }
 
     // ── Images in parallel → Extras/ folder ────────────────────────────────
@@ -631,32 +798,49 @@ pub fn save_series_metadata(
         let c = client.clone();
         std::thread::spawn(move || {
             if let Ok(res) = c.get(url).send()
-                && let Ok(bytes) = res.bytes() { let _ = fs::write(out, bytes); }
+                && let Ok(bytes) = res.bytes()
+            {
+                let _ = fs::write(out, bytes);
+            }
         });
     }
-    if fetch_fanart
-        && let Some(ref path) = data.backdrop_path {
-            let url = format!("https://image.tmdb.org/t/p/original{}", path);
-            let out = extras_dir.join(format!("{}_fanart.jpg", base_name));
-            let c = client.clone();
-            std::thread::spawn(move || {
-                if let Ok(res) = c.get(url).send()
-                    && let Ok(bytes) = res.bytes() { let _ = fs::write(out, bytes); }
-            });
-        }
-    for season in data.seasons.iter().filter(|s| s.number > 0 && detected_seasons.contains(&s.number)) {
+    if fetch_fanart && let Some(ref path) = data.backdrop_path {
+        let url = format!("https://image.tmdb.org/t/p/original{}", path);
+        let out = extras_dir.join(format!("{}_fanart.jpg", base_name));
+        let c = client.clone();
+        std::thread::spawn(move || {
+            if let Ok(res) = c.get(url).send()
+                && let Ok(bytes) = res.bytes()
+            {
+                let _ = fs::write(out, bytes);
+            }
+        });
+    }
+    for season in data
+        .seasons
+        .iter()
+        .filter(|s| s.number > 0 && detected_seasons.contains(&s.number))
+    {
         if let Some(ref pp) = season.poster_path {
             let url = format!("https://image.tmdb.org/t/p/original{}", pp);
-            let out = extras_dir.join(format!("{}_season{:02}_poster.jpg", base_name, season.number));
+            let out = extras_dir.join(format!(
+                "{}_season{:02}_poster.jpg",
+                base_name, season.number
+            ));
             let c = client.clone();
             std::thread::spawn(move || {
                 if let Ok(res) = c.get(url).send()
-                    && let Ok(bytes) = res.bytes() { let _ = fs::write(out, bytes); }
+                    && let Ok(bytes) = res.bytes()
+                {
+                    let _ = fs::write(out, bytes);
+                }
             });
         }
     }
 
-    if !fetch_clearlogo { return; }
+    if !fetch_clearlogo {
+        return;
+    }
     let fanart_api_key = if fanart_key.is_empty() {
         match std::env::var("FANART_API_KEY") {
             Ok(k) => k,
@@ -668,32 +852,42 @@ pub fn save_series_metadata(
     let tmdb_id = data.id;
     let tvdb_id = data.tvdb_id;
     let logo_url = if let Some(tvdb) = tvdb_id {
-        format!("https://webservice.fanart.tv/v3/tv/{}?api_key={}", tvdb, fanart_api_key)
+        format!(
+            "https://webservice.fanart.tv/v3/tv/{}?api_key={}",
+            tvdb, fanart_api_key
+        )
     } else {
-        format!("https://webservice.fanart.tv/v3/tv/{}?api_key={}", tmdb_id, fanart_api_key)
+        format!(
+            "https://webservice.fanart.tv/v3/tv/{}?api_key={}",
+            tmdb_id, fanart_api_key
+        )
     };
     let out_logo = extras_dir.join(format!("{}_clearlogo.png", base_name));
     std::thread::spawn(move || {
         if let Ok(res) = client.get(&logo_url).send()
-            && let Ok(json) = res.json::<Value>() {
-                let url = json["hdtvlogo"]
-                    .as_array()
-                    .or_else(|| json["clearlogo"].as_array())
-                    .and_then(|arr| arr.first())
-                    .and_then(|v| v["url"].as_str());
-                if let Some(u) = url
-                    && let Ok(img) = Client::new().get(u).send()
-                        && let Ok(bytes) = img.bytes() { let _ = fs::write(out_logo, bytes); }
+            && let Ok(json) = res.json::<Value>()
+        {
+            let url = json["hdtvlogo"]
+                .as_array()
+                .or_else(|| json["clearlogo"].as_array())
+                .and_then(|arr| arr.first())
+                .and_then(|v| v["url"].as_str());
+            if let Some(u) = url
+                && let Ok(img) = Client::new().get(u).send()
+                && let Ok(bytes) = img.bytes()
+            {
+                let _ = fs::write(out_logo, bytes);
             }
+        }
     });
 }
-
-
 
 /// Parses a TMDB detail JSON object (movie or series) into a ScrapeResult.
 fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<ScrapeResult> {
     let imdb_id = d["external_ids"]["imdb_id"].as_str().map(|s| s.to_string());
-    let wikidata_id = d["external_ids"]["wikidata_id"].as_str().map(|s| s.to_string());
+    let wikidata_id = d["external_ids"]["wikidata_id"]
+        .as_str()
+        .map(|s| s.to_string());
     let tvdb_id = d["external_ids"]["tvdb_id"].as_i64();
 
     let mut actors = Vec::new();
@@ -702,16 +896,21 @@ fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<ScrapeResult> {
             actors.push(Actor {
                 name: a["name"].as_str().unwrap_or("").to_string(),
                 role: a["character"].as_str().unwrap_or("").to_string(),
-                thumb: a["profile_path"].as_str()
+                thumb: a["profile_path"]
+                    .as_str()
                     .map(|s| format!("https://image.tmdb.org/t/p/h632{}", s)),
-                profile: format!("https://www.themoviedb.org/person/{}", a["id"].as_i64().unwrap_or(0)),
+                profile: format!(
+                    "https://www.themoviedb.org/person/{}",
+                    a["id"].as_i64().unwrap_or(0)
+                ),
                 id: a["id"].as_i64().unwrap_or(0),
             });
         }
     }
 
     let (director, director_tmdbid) = if !is_series {
-        let dir = d["credits"]["crew"].as_array()
+        let dir = d["credits"]["crew"]
+            .as_array()
             .and_then(|crew| crew.iter().find(|m| m["job"] == "Director"));
         (
             dir.and_then(|m| m["name"].as_str()).map(|s| s.to_string()),
@@ -720,7 +919,9 @@ fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<ScrapeResult> {
     } else {
         let creator = d["created_by"].as_array().and_then(|c| c.first());
         (
-            creator.and_then(|m| m["name"].as_str()).map(|s| s.to_string()),
+            creator
+                .and_then(|m| m["name"].as_str())
+                .map(|s| s.to_string()),
             creator.and_then(|m| m["id"].as_i64()),
         )
     };
@@ -730,8 +931,14 @@ fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<ScrapeResult> {
         for c in crew {
             let job = c["job"].as_str().unwrap_or("");
             if job == "Screenplay" || job == "Writer" || job == "Story" {
-                let w = Writer { name: c["name"].as_str().unwrap_or("").to_string(), tmdbid: c["id"].as_i64().unwrap_or(0) };
-                if !writers.iter().any(|existing: &Writer| existing.tmdbid == w.tmdbid) {
+                let w = Writer {
+                    name: c["name"].as_str().unwrap_or("").to_string(),
+                    tmdbid: c["id"].as_i64().unwrap_or(0),
+                };
+                if !writers
+                    .iter()
+                    .any(|existing: &Writer| existing.tmdbid == w.tmdbid)
+                {
                     writers.push(w);
                 }
             }
@@ -742,12 +949,21 @@ fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<ScrapeResult> {
     if let Some(crew) = d["credits"]["crew"].as_array() {
         for c in crew {
             let job = c["job"].as_str().unwrap_or("");
-            if job == "Producer" || job == "Executive Producer" || job == "Co-Producer" || job == "Associate Producer" {
+            if job == "Producer"
+                || job == "Executive Producer"
+                || job == "Co-Producer"
+                || job == "Associate Producer"
+            {
                 producers.push(Producer {
                     name: c["name"].as_str().unwrap_or("").to_string(),
                     role: job.to_string(),
-                    thumb: c["profile_path"].as_str().map(|s| format!("https://image.tmdb.org/t/p/h632{}", s)),
-                    profile: format!("https://www.themoviedb.org/person/{}", c["id"].as_i64().unwrap_or(0)),
+                    thumb: c["profile_path"]
+                        .as_str()
+                        .map(|s| format!("https://image.tmdb.org/t/p/h632{}", s)),
+                    profile: format!(
+                        "https://www.themoviedb.org/person/{}",
+                        c["id"].as_i64().unwrap_or(0)
+                    ),
                     tmdbid: c["id"].as_i64().unwrap_or(0),
                 });
             }
@@ -755,102 +971,204 @@ fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<ScrapeResult> {
     }
 
     let runtime = if is_series {
-        d["episode_run_time"].as_array().and_then(|a| a.first()).and_then(|v| v.as_u64()).unwrap_or(45)
+        d["episode_run_time"]
+            .as_array()
+            .and_then(|a| a.first())
+            .and_then(|v| v.as_u64())
+            .unwrap_or(45)
     } else {
         d["runtime"].as_u64().unwrap_or(0)
     };
 
-    let country = d["production_countries"].as_array()
-        .map(|arr| arr.iter().filter_map(|c| c["iso_3166_1"].as_str()).collect::<Vec<_>>().join(", "))
+    let country = d["production_countries"]
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|c| c["iso_3166_1"].as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
         .unwrap_or_default();
 
     let certification = if is_series {
-        d["content_ratings"]["results"].as_array()
+        d["content_ratings"]["results"]
+            .as_array()
             .and_then(|arr| arr.iter().find(|c| c["iso_3166_1"].as_str() == Some("FR")))
-            .and_then(|c| c["rating"].as_str()).map(|r| format!("FR:{}", r))
+            .and_then(|c| c["rating"].as_str())
+            .map(|r| format!("FR:{}", r))
     } else {
-        d["release_dates"]["results"].as_array()
+        d["release_dates"]["results"]
+            .as_array()
             .and_then(|arr| arr.iter().find(|c| c["iso_3166_1"].as_str() == Some("FR")))
             .and_then(|c| c["release_dates"].as_array())
-            .and_then(|releases| releases.iter().find(|r| r["certification"].as_str().is_some_and(|s| !s.is_empty())))
-            .and_then(|r| r["certification"].as_str()).map(|r| format!("FR:{}", r))
+            .and_then(|releases| {
+                releases
+                    .iter()
+                    .find(|r| r["certification"].as_str().is_some_and(|s| !s.is_empty()))
+            })
+            .and_then(|r| r["certification"].as_str())
+            .map(|r| format!("FR:{}", r))
     };
 
     let keywords_key = if is_series { "results" } else { "keywords" };
-    let tags = d["keywords"][keywords_key].as_array()
-        .map(|arr| arr.iter().filter_map(|kw| kw["name"].as_str().map(|s| s.to_string())).collect::<Vec<_>>())
+    let tags = d["keywords"][keywords_key]
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|kw| kw["name"].as_str().map(|s| s.to_string()))
+                .collect::<Vec<_>>()
+        })
         .unwrap_or_default();
 
-    let trailer_key = d["videos"]["results"].as_array()
-        .and_then(|arr| arr.iter().find(|v| v["site"].as_str() == Some("YouTube") && v["type"].as_str() == Some("Trailer")))
-        .and_then(|v| v["key"].as_str()).map(|s| s.to_string());
+    let trailer_key = d["videos"]["results"]
+        .as_array()
+        .and_then(|arr| {
+            arr.iter().find(|v| {
+                v["site"].as_str() == Some("YouTube") && v["type"].as_str() == Some("Trailer")
+            })
+        })
+        .and_then(|v| v["key"].as_str())
+        .map(|s| s.to_string());
 
-    let languages = d["spoken_languages"].as_array()
-        .map(|arr| arr.iter().filter_map(|l| l["english_name"].as_str().map(|s| s.to_string())).collect::<Vec<_>>())
+    let languages = d["spoken_languages"]
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|l| l["english_name"].as_str().map(|s| s.to_string()))
+                .collect::<Vec<_>>()
+        })
         .unwrap_or_default();
 
     let studios = if is_series {
-        d["networks"].as_array()
-            .map(|arr| arr.iter().filter_map(|s| s["name"].as_str().map(|n| n.to_string())).collect::<Vec<_>>())
+        d["networks"]
+            .as_array()
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|s| s["name"].as_str().map(|n| n.to_string()))
+                    .collect::<Vec<_>>()
+            })
             .unwrap_or_default()
     } else {
-        d["production_companies"].as_array()
-            .map(|arr| arr.iter().filter_map(|s| s["name"].as_str().map(|n| n.to_string())).collect::<Vec<_>>())
+        d["production_companies"]
+            .as_array()
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|s| s["name"].as_str().map(|n| n.to_string()))
+                    .collect::<Vec<_>>()
+            })
             .unwrap_or_default()
     };
 
     let seasons = if is_series {
-        d["seasons"].as_array()
-            .map(|arr| arr.iter().filter_map(|s| {
-                let number = s["season_number"].as_u64()? as u32;
-                Some(Season {
-                    number,
-                    name: s["name"].as_str().unwrap_or("").to_string(),
-                    overview: s["overview"].as_str().unwrap_or("").to_string(),
-                    poster_path: s["poster_path"].as_str().map(|p| p.to_string()),
-                    air_date: s["air_date"].as_str().unwrap_or("").to_string(),
-                    episode_count: s["episode_count"].as_u64().unwrap_or(0) as u32,
-                })
-            }).collect())
+        d["seasons"]
+            .as_array()
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|s| {
+                        let number = s["season_number"].as_u64()? as u32;
+                        Some(Season {
+                            number,
+                            name: s["name"].as_str().unwrap_or("").to_string(),
+                            overview: s["overview"].as_str().unwrap_or("").to_string(),
+                            poster_path: s["poster_path"].as_str().map(|p| p.to_string()),
+                            air_date: s["air_date"].as_str().unwrap_or("").to_string(),
+                            episode_count: s["episode_count"].as_u64().unwrap_or(0) as u32,
+                        })
+                    })
+                    .collect()
+            })
             .unwrap_or_default()
-    } else { vec![] };
+    } else {
+        vec![]
+    };
 
     Some(ScrapeResult {
         id,
-        title: d[if is_series { "name" } else { "title" }].as_str().unwrap_or("Unknown").to_string(),
-        original_title: d[if is_series { "original_name" } else { "original_title" }].as_str().unwrap_or("").to_string(),
+        title: d[if is_series { "name" } else { "title" }]
+            .as_str()
+            .unwrap_or("Unknown")
+            .to_string(),
+        original_title: d[if is_series {
+            "original_name"
+        } else {
+            "original_title"
+        }]
+        .as_str()
+        .unwrap_or("")
+        .to_string(),
         overview: d["overview"].as_str().unwrap_or("").to_string(),
         poster_path: d["poster_path"].as_str().map(|s| s.to_string()),
         backdrop_path: d["backdrop_path"].as_str().map(|s| s.to_string()),
-        release_date: d[if is_series { "first_air_date" } else { "release_date" }].as_str().unwrap_or("").to_string(),
+        release_date: d[if is_series {
+            "first_air_date"
+        } else {
+            "release_date"
+        }]
+        .as_str()
+        .unwrap_or("")
+        .to_string(),
         vote_average: d["vote_average"].as_f64().unwrap_or(0.0),
         vote_count: d["vote_count"].as_u64().unwrap_or(0),
         runtime: runtime as u32,
         tagline: d["tagline"].as_str().unwrap_or("").to_string(),
-        genres: d["genres"].as_array().unwrap_or(&vec![]).iter()
-            .map(|g| g["name"].as_str().unwrap_or("").to_string()).collect(),
-        studios, actors, director, director_tmdbid, writers, producers,
-        imdb_id, wikidata_id, tvdb_id, country, certification, tags, trailer_key, languages,
-        is_series, seasons,
+        genres: d["genres"]
+            .as_array()
+            .unwrap_or(&vec![])
+            .iter()
+            .map(|g| g["name"].as_str().unwrap_or("").to_string())
+            .collect(),
+        studios,
+        actors,
+        director,
+        director_tmdbid,
+        writers,
+        producers,
+        imdb_id,
+        wikidata_id,
+        tvdb_id,
+        country,
+        certification,
+        tags,
+        trailer_key,
+        languages,
+        is_series,
+        seasons,
     })
 }
 
 /// Fetches a TMDB entry directly by ID.
 /// Used when the user enters a numeric ID or a TMDB URL in the alternative search.
-pub fn fetch_by_tmdb_id(id: i64, is_series: bool, tmdb_key: &str) -> Result<Vec<ScrapeResult>, String> {
+pub fn fetch_by_tmdb_id(
+    id: i64,
+    is_series: bool,
+    tmdb_key: &str,
+) -> Result<Vec<ScrapeResult>, String> {
     let api_key = if tmdb_key.is_empty() {
         std::env::var("TMDB_API_KEY").map_err(|_| "TMDB_API_KEY missing".to_string())?
     } else {
         tmdb_key.to_string()
     };
-    let client = Client::builder().user_agent("OXYON/2.1").build().map_err(|e| e.to_string())?;
+    let client = Client::builder()
+        .user_agent("OXYON/2.1")
+        .build()
+        .map_err(|e| e.to_string())?;
     let append = "credits,external_ids,keywords,videos,release_dates,content_ratings";
     let url = format!(
         "https://api.themoviedb.org/3/{}?api_key={}&language=fr-FR&append_to_response={}",
-        if is_series { format!("tv/{}", id) } else { format!("movie/{}", id) },
-        api_key, append
+        if is_series {
+            format!("tv/{}", id)
+        } else {
+            format!("movie/{}", id)
+        },
+        api_key,
+        append
     );
-    let d = client.get(&url).send().map_err(|e| e.to_string())?.json::<Value>().map_err(|e| e.to_string())?;
+    let d = client
+        .get(&url)
+        .send()
+        .map_err(|e| e.to_string())?
+        .json::<Value>()
+        .map_err(|e| e.to_string())?;
     if d["success"] == false {
         return Err(format!("ID {} not found", id));
     }
@@ -860,7 +1178,11 @@ pub fn fetch_by_tmdb_id(id: i64, is_series: bool, tmdb_key: &str) -> Result<Vec<
     }
 }
 
-pub fn search_tmdb(query: &str, is_series: bool, tmdb_key: &str) -> Result<Vec<ScrapeResult>, String> {
+pub fn search_tmdb(
+    query: &str,
+    is_series: bool,
+    tmdb_key: &str,
+) -> Result<Vec<ScrapeResult>, String> {
     let api_key = if tmdb_key.is_empty() {
         std::env::var("TMDB_API_KEY").map_err(|_| "TMDB_API_KEY missing".to_string())?
     } else {
@@ -906,7 +1228,11 @@ pub fn search_tmdb(query: &str, is_series: bool, tmdb_key: &str) -> Result<Vec<S
             let append = "credits,external_ids,keywords,videos,release_dates,content_ratings";
             let detail_url = format!(
                 "https://api.themoviedb.org/3/{}?api_key={}&language=fr-FR&append_to_response={}",
-                if is_series { format!("tv/{}", id) } else { format!("movie/{}", id) },
+                if is_series {
+                    format!("tv/{}", id)
+                } else {
+                    format!("movie/{}", id)
+                },
                 api_key,
                 append
             );
@@ -915,9 +1241,10 @@ pub fn search_tmdb(query: &str, is_series: bool, tmdb_key: &str) -> Result<Vec<S
                 .get(detail_url)
                 .send()
                 .and_then(|resp| resp.json::<Value>())
-                && let Some(result) = parse_detail(&d, id, is_series) {
-                    list.push(result);
-                }
+                && let Some(result) = parse_detail(&d, id, is_series)
+            {
+                list.push(result);
+            }
         }
     }
     Ok(list)

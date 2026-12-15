@@ -1,15 +1,15 @@
 pub struct Lang {
     // Status bar
     pub drop_files: &'static str,
-    pub starting_tasks: &'static str,       // format: {}
-    pub processing_files: &'static str,     // format: {}/{}
-    pub done_files: &'static str,           // format: {}/{}
-    pub files_loaded: &'static str,         // format: {}
+    pub starting_tasks: &'static str,   // format: {}
+    pub processing_files: &'static str, // format: {}/{}
+    pub done_files: &'static str,       // format: {}/{}
+    pub files_loaded: &'static str,     // format: {}
     pub done: &'static str,
-    pub missing: &'static str,              // format: {}
-    pub active_pending: &'static str,       // format: {} · {}
-    pub done_processed: &'static str,       // format: {}
-    pub processing_pct: &'static str,       // format: {}/{} ({}%)
+    pub missing: &'static str,        // format: {}
+    pub active_pending: &'static str, // format: {} · {}
+    pub done_processed: &'static str, // format: {}
+    pub processing_pct: &'static str, // format: {}/{} ({}%)
 
     // Modules tabs
     pub tab_archive: &'static str,
@@ -104,8 +104,8 @@ pub struct Lang {
     pub video_accel_label: &'static str,
 
     // Scrapper
-    pub scrap_tmdb_key: &'static str,       // movies only
-    pub scrap_fanart_key: &'static str,     // covers only
+    pub scrap_tmdb_key: &'static str,   // movies only
+    pub scrap_fanart_key: &'static str, // covers only
     pub scrap_save_keys: &'static str,
     pub scrap_load_keys: &'static str,
     pub scrap_keys_path: &'static str,

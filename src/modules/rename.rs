@@ -1,38 +1,63 @@
-use std::path::{Path, PathBuf};
 use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum CaseMode { Unchanged, Lower, Upper, Title, Sentence }
+pub enum CaseMode {
+    Unchanged,
+    Lower,
+    Upper,
+    Title,
+    Sentence,
+}
 impl CaseMode {
     pub fn label(&self) -> &'static str {
         match self {
-            CaseMode::Unchanged => "Unchanged", CaseMode::Lower => "lowercase",
-            CaseMode::Upper => "UPPERCASE", CaseMode::Title => "Title Case",
+            CaseMode::Unchanged => "Unchanged",
+            CaseMode::Lower => "lowercase",
+            CaseMode::Upper => "UPPERCASE",
+            CaseMode::Title => "Title Case",
             CaseMode::Sentence => "Sentence case",
         }
     }
 }
 #[derive(Debug, Clone, PartialEq)]
-pub enum NumPos { Prefix, Suffix }
+pub enum NumPos {
+    Prefix,
+    Suffix,
+}
 #[derive(Debug, Clone, PartialEq)]
-pub enum ExtMode { Unchanged, Lower, Upper, Replace, Remove }
+pub enum ExtMode {
+    Unchanged,
+    Lower,
+    Upper,
+    Replace,
+    Remove,
+}
 impl ExtMode {
     pub fn label(&self) -> &'static str {
         match self {
-            ExtMode::Unchanged => "Unchanged", ExtMode::Lower => "lowercase",
-            ExtMode::Upper => "UPPERCASE", ExtMode::Replace => "Replace", ExtMode::Remove => "Remove",
+            ExtMode::Unchanged => "Unchanged",
+            ExtMode::Lower => "lowercase",
+            ExtMode::Upper => "UPPERCASE",
+            ExtMode::Replace => "Replace",
+            ExtMode::Remove => "Remove",
         }
     }
 }
 
 // ── Position origin (start or end) ──────────────────────────────
-#[derive(Debug, Clone, PartialEq)]
-#[derive(Default)]
-pub enum PosOrigin { #[default]
-FromStart, FromEnd }
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum PosOrigin {
+    #[default]
+    FromStart,
+    FromEnd,
+}
 impl PosOrigin {
     pub fn label(&self) -> &'static str {
-        match self { PosOrigin::FromStart => "From start", PosOrigin::FromEnd => "From end" }
+        match self {
+            PosOrigin::FromStart => "From start",
+            PosOrigin::FromEnd => "From end",
+        }
     }
 }
 
@@ -46,7 +71,12 @@ pub struct ReplaceRule {
 }
 impl ReplaceRule {
     pub fn new(find: impl Into<String>, replace: impl Into<String>) -> Self {
-        Self { find: find.into(), replace: replace.into(), use_regex: false, enabled: true }
+        Self {
+            find: find.into(),
+            replace: replace.into(),
+            use_regex: false,
+            enabled: true,
+        }
     }
 }
 
@@ -56,29 +86,39 @@ pub struct ReplaceList {
 }
 
 impl ReplaceList {
-    pub fn new() -> Self { Self { rules: Vec::new() } }
+    pub fn new() -> Self {
+        Self { rules: Vec::new() }
+    }
 
     pub fn add(&mut self, find: impl Into<String>, replace: impl Into<String>) {
         self.rules.push(ReplaceRule::new(find, replace));
     }
 
     pub fn remove(&mut self, index: usize) {
-        if index < self.rules.len() { self.rules.remove(index); }
+        if index < self.rules.len() {
+            self.rules.remove(index);
+        }
     }
 
     pub fn move_up(&mut self, index: usize) {
-        if index > 0 && index < self.rules.len() { self.rules.swap(index, index - 1); }
+        if index > 0 && index < self.rules.len() {
+            self.rules.swap(index, index - 1);
+        }
     }
 
     pub fn move_down(&mut self, index: usize) {
-        if index + 1 < self.rules.len() { self.rules.swap(index, index + 1); }
+        if index + 1 < self.rules.len() {
+            self.rules.swap(index, index + 1);
+        }
     }
 
     /// Applies all enabled rules sequentially to a name.
     pub fn apply(&self, name: &str) -> String {
         let mut result = name.to_string();
         for rule in &self.rules {
-            if !rule.enabled || rule.find.is_empty() { continue; }
+            if !rule.enabled || rule.find.is_empty() {
+                continue;
+            }
             if rule.use_regex {
                 if let Ok(re) = regex::Regex::new(&rule.find) {
                     result = re.replace_all(&result, rule.replace.as_str()).to_string();
@@ -98,8 +138,12 @@ impl ReplaceList {
         for r in &self.rules {
             let find_esc = r.find.replace('\t', "\\t").replace('\n', "\\n");
             let repl_esc = r.replace.replace('\t', "\\t").replace('\n', "\\n");
-            writeln!(f, "{}\t{}\t{}\t{}", find_esc, repl_esc, r.use_regex, r.enabled)
-                .map_err(|e| e.to_string())?;
+            writeln!(
+                f,
+                "{}\t{}\t{}\t{}",
+                find_esc, repl_esc, r.use_regex, r.enabled
+            )
+            .map_err(|e| e.to_string())?;
         }
         Ok(())
     }
@@ -112,14 +156,23 @@ impl ReplaceList {
         for line in reader.lines() {
             let line = line.map_err(|e| e.to_string())?;
             let line = line.trim();
-            if line.is_empty() || line.starts_with('#') { continue; }
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
             let parts: Vec<&str> = line.splitn(4, '\t').collect();
-            if parts.len() < 2 { continue; }
+            if parts.len() < 2 {
+                continue;
+            }
             let find = parts[0].replace("\\t", "\t").replace("\\n", "\n");
             let replace = parts[1].replace("\\t", "\t").replace("\\n", "\n");
             let use_regex = parts.get(2).is_some_and(|v| v.trim() == "true");
             let enabled = parts.get(3).is_none_or(|v| v.trim() != "false");
-            rules.push(ReplaceRule { find, replace, use_regex, enabled });
+            rules.push(ReplaceRule {
+                find,
+                replace,
+                use_regex,
+                enabled,
+            });
         }
         Ok(Self { rules })
     }
@@ -134,7 +187,9 @@ impl ReplaceList {
         let cdata = if let Some(name) = set_name {
             // Look for <Set Name="X"> ... <![CDATA[...]]> ... </Set>
             let tag = format!("Set Name=\"{}\"", name);
-            let set_start = content.find(&tag).ok_or_else(|| format!("Set '{}' not found", name))?;
+            let set_start = content
+                .find(&tag)
+                .ok_or_else(|| format!("Set '{}' not found", name))?;
             let after = &content[set_start..];
             Self::extract_cdata(after)?
         } else {
@@ -144,7 +199,9 @@ impl ReplaceList {
                 Self::extract_cdata(after)?
             } else {
                 // Fallback: first Set found
-                let pos = content.find("<Set ").ok_or("No Set or CurrentList found in XML")?;
+                let pos = content
+                    .find("<Set ")
+                    .ok_or("No Set or CurrentList found in XML")?;
                 let after = &content[pos..];
                 Self::extract_cdata(after)?
             }
@@ -176,29 +233,58 @@ impl ReplaceList {
     fn parse_ant_cdata(cdata: &str) -> Result<Self, String> {
         let mut rules = Vec::new();
         for line in cdata.lines() {
-            if line.is_empty() { continue; }
+            if line.is_empty() {
+                continue;
+            }
             // Ant Renamer uses a tab as the find/replace separator
             let parts: Vec<&str> = line.splitn(2, '\t').collect();
-            if parts.is_empty() { continue; }
+            if parts.is_empty() {
+                continue;
+            }
             let find = parts[0].to_string();
             let replace = parts.get(1).map_or(String::new(), |s| s.to_string());
-            if find.is_empty() { continue; }
-            rules.push(ReplaceRule { find, replace, use_regex: false, enabled: true });
+            if find.is_empty() {
+                continue;
+            }
+            rules.push(ReplaceRule {
+                find,
+                replace,
+                use_regex: false,
+                enabled: true,
+            });
         }
         Ok(Self { rules })
     }
 }
 #[derive(Debug, Clone)]
 pub struct RenameConfig {
-    pub find: String, pub replace_with: String, pub use_regex: bool, pub replace_enabled: bool,
-    pub insert_text: String, pub insert_pos: usize, pub insert_from_end: bool, pub insert_enabled: bool,
-    pub delete_from: usize, pub delete_count: usize, pub delete_enabled: bool, pub delete_from_end: bool,
-    pub num_enabled: bool, pub num_start: usize, pub num_step: usize,
-    pub num_padding: usize, pub num_pos: NumPos, pub num_sep: String,
-    pub case_mode: CaseMode, pub case_enabled: bool,
-    pub strip_leading_dots: bool, pub strip_trailing_spaces: bool,
-    pub strip_double_spaces: bool, pub strip_chars: String,
-    pub ext_mode: ExtMode, pub ext_new: String, pub ext_enabled: bool,
+    pub find: String,
+    pub replace_with: String,
+    pub use_regex: bool,
+    pub replace_enabled: bool,
+    pub insert_text: String,
+    pub insert_pos: usize,
+    pub insert_from_end: bool,
+    pub insert_enabled: bool,
+    pub delete_from: usize,
+    pub delete_count: usize,
+    pub delete_enabled: bool,
+    pub delete_from_end: bool,
+    pub num_enabled: bool,
+    pub num_start: usize,
+    pub num_step: usize,
+    pub num_padding: usize,
+    pub num_pos: NumPos,
+    pub num_sep: String,
+    pub case_mode: CaseMode,
+    pub case_enabled: bool,
+    pub strip_leading_dots: bool,
+    pub strip_trailing_spaces: bool,
+    pub strip_double_spaces: bool,
+    pub strip_chars: String,
+    pub ext_mode: ExtMode,
+    pub ext_new: String,
+    pub ext_enabled: bool,
     /// Multiple replace mode (if true, uses replace_list instead of find/replace_with)
     pub multi_replace: bool,
     /// Actually enables applying the multiple mode rules (independent from the
@@ -209,15 +295,33 @@ pub struct RenameConfig {
 impl Default for RenameConfig {
     fn default() -> Self {
         Self {
-            find: String::new(), replace_with: String::new(), use_regex: false, replace_enabled: false,
-            insert_text: String::new(), insert_pos: 0, insert_from_end: false, insert_enabled: false,
-            delete_from: 0, delete_count: 0, delete_enabled: false, delete_from_end: false,
-            num_enabled: false, num_start: 1, num_step: 1, num_padding: 2,
-            num_pos: NumPos::Suffix, num_sep: " ".into(),
-            case_mode: CaseMode::Unchanged, case_enabled: false,
-            strip_leading_dots: false, strip_trailing_spaces: true,
-            strip_double_spaces: true, strip_chars: String::new(),
-            ext_mode: ExtMode::Unchanged, ext_new: String::new(), ext_enabled: false,
+            find: String::new(),
+            replace_with: String::new(),
+            use_regex: false,
+            replace_enabled: false,
+            insert_text: String::new(),
+            insert_pos: 0,
+            insert_from_end: false,
+            insert_enabled: false,
+            delete_from: 0,
+            delete_count: 0,
+            delete_enabled: false,
+            delete_from_end: false,
+            num_enabled: false,
+            num_start: 1,
+            num_step: 1,
+            num_padding: 2,
+            num_pos: NumPos::Suffix,
+            num_sep: " ".into(),
+            case_mode: CaseMode::Unchanged,
+            case_enabled: false,
+            strip_leading_dots: false,
+            strip_trailing_spaces: true,
+            strip_double_spaces: true,
+            strip_chars: String::new(),
+            ext_mode: ExtMode::Unchanged,
+            ext_new: String::new(),
+            ext_enabled: false,
             multi_replace: false,
             multi_replace_enabled: false,
             replace_list: ReplaceList::new(),
@@ -225,11 +329,23 @@ impl Default for RenameConfig {
     }
 }
 pub fn preview(files: &[PathBuf], cfg: &RenameConfig) -> Vec<(PathBuf, String)> {
-    files.iter().enumerate().map(|(i, p)| (p.clone(), compute_new_name(p, i, cfg))).collect()
+    files
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (p.clone(), compute_new_name(p, i, cfg)))
+        .collect()
 }
 fn compute_new_name(path: &Path, index: usize, cfg: &RenameConfig) -> String {
-    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
-    let ext_orig = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_string();
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_string();
+    let ext_orig = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_string();
     let mut name = stem;
 
     // ── Replace (single or multiple) ────────────────────────────
@@ -250,7 +366,9 @@ fn compute_new_name(path: &Path, index: usize, cfg: &RenameConfig) -> String {
             cfg.insert_pos.min(len)
         };
         let mut chars: Vec<char> = name.chars().collect();
-        for (j, c) in cfg.insert_text.chars().enumerate() { chars.insert(pos + j, c); }
+        for (j, c) in cfg.insert_text.chars().enumerate() {
+            chars.insert(pos + j, c);
+        }
         name = chars.into_iter().collect();
     }
 
@@ -267,89 +385,193 @@ fn compute_new_name(path: &Path, index: usize, cfg: &RenameConfig) -> String {
         name = chars[..from].iter().chain(chars[to..].iter()).collect();
     }
 
-    if !cfg.strip_chars.is_empty() { name = name.chars().filter(|c| !cfg.strip_chars.contains(*c)).collect(); }
-    if cfg.strip_leading_dots { name = name.trim_start_matches('.').to_string(); }
-    if cfg.strip_double_spaces { while name.contains("  ") { name = name.replace("  ", " "); } }
-    if cfg.strip_trailing_spaces { name = name.trim().to_string(); }
-    let case_mode = if cfg.case_enabled { &cfg.case_mode } else { &CaseMode::Unchanged };
+    if !cfg.strip_chars.is_empty() {
+        name = name
+            .chars()
+            .filter(|c| !cfg.strip_chars.contains(*c))
+            .collect();
+    }
+    if cfg.strip_leading_dots {
+        name = name.trim_start_matches('.').to_string();
+    }
+    if cfg.strip_double_spaces {
+        while name.contains("  ") {
+            name = name.replace("  ", " ");
+        }
+    }
+    if cfg.strip_trailing_spaces {
+        name = name.trim().to_string();
+    }
+    let case_mode = if cfg.case_enabled {
+        &cfg.case_mode
+    } else {
+        &CaseMode::Unchanged
+    };
     name = match case_mode {
         CaseMode::Unchanged => name,
         CaseMode::Lower => name.to_lowercase(),
         CaseMode::Upper => name.to_uppercase(),
-        CaseMode::Title => name.split_whitespace().map(|w| {
-            let mut c = w.chars();
-            match c.next() { None => String::new(), Some(f) => f.to_uppercase().to_string() + &c.as_str().to_lowercase() }
-        }).collect::<Vec<_>>().join(" "),
+        CaseMode::Title => name
+            .split_whitespace()
+            .map(|w| {
+                let mut c = w.chars();
+                match c.next() {
+                    None => String::new(),
+                    Some(f) => f.to_uppercase().to_string() + &c.as_str().to_lowercase(),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
         CaseMode::Sentence => {
             let mut c = name.chars();
-            match c.next() { None => String::new(), Some(f) => f.to_uppercase().to_string() + &c.as_str().to_lowercase() }
+            match c.next() {
+                None => String::new(),
+                Some(f) => f.to_uppercase().to_string() + &c.as_str().to_lowercase(),
+            }
         }
     };
     if cfg.num_enabled {
         let n = cfg.num_start + index * cfg.num_step;
-        let num_str = if cfg.num_padding > 0 { format!("{:0>width$}", n, width = cfg.num_padding) } else { n.to_string() };
+        let num_str = if cfg.num_padding > 0 {
+            format!("{:0>width$}", n, width = cfg.num_padding)
+        } else {
+            n.to_string()
+        };
         name = match cfg.num_pos {
             NumPos::Prefix => format!("{}{}{}", num_str, cfg.num_sep, name),
             NumPos::Suffix => format!("{}{}{}", name, cfg.num_sep, num_str),
         };
     }
-    let ext_mode = if cfg.ext_enabled { &cfg.ext_mode } else { &ExtMode::Unchanged };
+    let ext_mode = if cfg.ext_enabled {
+        &cfg.ext_mode
+    } else {
+        &ExtMode::Unchanged
+    };
     let ext = match ext_mode {
-        ExtMode::Unchanged => if ext_orig.is_empty() { String::new() } else { format!(".{}", ext_orig) },
-        ExtMode::Lower => if ext_orig.is_empty() { String::new() } else { format!(".{}", ext_orig.to_lowercase()) },
-        ExtMode::Upper => if ext_orig.is_empty() { String::new() } else { format!(".{}", ext_orig.to_uppercase()) },
-        ExtMode::Replace => if cfg.ext_new.is_empty() { String::new() } else { format!(".{}", cfg.ext_new.trim_start_matches('.')) },
+        ExtMode::Unchanged => {
+            if ext_orig.is_empty() {
+                String::new()
+            } else {
+                format!(".{}", ext_orig)
+            }
+        }
+        ExtMode::Lower => {
+            if ext_orig.is_empty() {
+                String::new()
+            } else {
+                format!(".{}", ext_orig.to_lowercase())
+            }
+        }
+        ExtMode::Upper => {
+            if ext_orig.is_empty() {
+                String::new()
+            } else {
+                format!(".{}", ext_orig.to_uppercase())
+            }
+        }
+        ExtMode::Replace => {
+            if cfg.ext_new.is_empty() {
+                String::new()
+            } else {
+                format!(".{}", cfg.ext_new.trim_start_matches('.'))
+            }
+        }
         ExtMode::Remove => String::new(),
     };
     format!("{}{}", name, ext)
 }
 pub struct RenameResult {
-    pub original: PathBuf, pub new_name: String, pub success: bool, pub error: Option<String>,
+    pub original: PathBuf,
+    pub new_name: String,
+    pub success: bool,
+    pub error: Option<String>,
 }
 pub fn apply_renames(previews: &[(PathBuf, String)]) -> Vec<RenameResult> {
-    previews.iter().map(|(original, new_name)| {
-        let parent = original.parent().unwrap_or(Path::new(""));
-        let dest = parent.join(new_name);
-        if dest == *original { return RenameResult { original: original.clone(), new_name: new_name.clone(), success: true, error: None }; }
-        if dest.exists() { return RenameResult { original: original.clone(), new_name: new_name.clone(), success: false, error: Some(format!("Already exists: {}", new_name)) }; }
-        match std::fs::rename(original, &dest) {
-            Ok(_)  => RenameResult { original: original.clone(), new_name: new_name.clone(), success: true,  error: None },
-            Err(e) => RenameResult { original: original.clone(), new_name: new_name.clone(), success: false, error: Some(e.to_string()) },
-        }
-    }).collect()
+    previews
+        .iter()
+        .map(|(original, new_name)| {
+            let parent = original.parent().unwrap_or(Path::new(""));
+            let dest = parent.join(new_name);
+            if dest == *original {
+                return RenameResult {
+                    original: original.clone(),
+                    new_name: new_name.clone(),
+                    success: true,
+                    error: None,
+                };
+            }
+            if dest.exists() {
+                return RenameResult {
+                    original: original.clone(),
+                    new_name: new_name.clone(),
+                    success: false,
+                    error: Some(format!("Already exists: {}", new_name)),
+                };
+            }
+            match std::fs::rename(original, &dest) {
+                Ok(_) => RenameResult {
+                    original: original.clone(),
+                    new_name: new_name.clone(),
+                    success: true,
+                    error: None,
+                },
+                Err(e) => RenameResult {
+                    original: original.clone(),
+                    new_name: new_name.clone(),
+                    success: false,
+                    error: Some(e.to_string()),
+                },
+            }
+        })
+        .collect()
 }
 
 /// Undoes the successful renames of a previous batch.
 /// `results` is the list returned by `apply_renames`.
 /// Each successful entry is reverted: the renamed file gets its original name back.
 pub fn undo_renames(results: &[RenameResult]) -> Vec<RenameResult> {
-    results.iter().filter(|r| r.success).map(|r| {
-        let parent = r.original.parent().unwrap_or(Path::new(""));
-        let current = parent.join(&r.new_name);
-        let dest    = r.original.clone();
-        let dest_name = dest.file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string();
-        if !current.exists() {
-            return RenameResult {
-                original: current,
-                new_name: dest_name,
-                success: false,
-                error: Some("File not found".into()),
-            };
-        }
-        if dest.exists() {
-            return RenameResult {
-                original: current,
-                new_name: dest_name,
-                success: false,
-                error: Some(format!("Already exists: {}", dest.display())),
-            };
-        }
-        match std::fs::rename(&current, &dest) {
-            Ok(_)  => RenameResult { original: current, new_name: dest_name, success: true,  error: None },
-            Err(e) => RenameResult { original: current, new_name: dest_name, success: false, error: Some(e.to_string()) },
-        }
-    }).collect()
+    results
+        .iter()
+        .filter(|r| r.success)
+        .map(|r| {
+            let parent = r.original.parent().unwrap_or(Path::new(""));
+            let current = parent.join(&r.new_name);
+            let dest = r.original.clone();
+            let dest_name = dest
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string();
+            if !current.exists() {
+                return RenameResult {
+                    original: current,
+                    new_name: dest_name,
+                    success: false,
+                    error: Some("File not found".into()),
+                };
+            }
+            if dest.exists() {
+                return RenameResult {
+                    original: current,
+                    new_name: dest_name,
+                    success: false,
+                    error: Some(format!("Already exists: {}", dest.display())),
+                };
+            }
+            match std::fs::rename(&current, &dest) {
+                Ok(_) => RenameResult {
+                    original: current,
+                    new_name: dest_name,
+                    success: true,
+                    error: None,
+                },
+                Err(e) => RenameResult {
+                    original: current,
+                    new_name: dest_name,
+                    success: false,
+                    error: Some(e.to_string()),
+                },
+            }
+        })
+        .collect()
 }

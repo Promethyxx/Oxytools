@@ -1,19 +1,27 @@
 #![windows_subsystem = "windows"]
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub(crate) const APP_NAME: &str = if cfg!(feature = "full") { "Oxytools" } else { "Oxytools Pro" };
-pub(crate) const APP_ID: &str = if cfg!(feature = "full") { "io.github.Promethyxx.OxytoolsFull" } else { "io.github.Promethyxx.OxytoolsPro" };
+pub(crate) const APP_NAME: &str = if cfg!(feature = "full") {
+    "Oxytools"
+} else {
+    "Oxytools Pro"
+};
+pub(crate) const APP_ID: &str = if cfg!(feature = "full") {
+    "io.github.Promethyxx.OxytoolsFull"
+} else {
+    "io.github.Promethyxx.OxytoolsPro"
+};
 pub mod lang;
 pub mod logging;
-pub use logging::{log_info, log_warn, log_error};
-pub mod modules;
-pub mod utils;
+pub use logging::{log_error, log_info, log_warn};
 pub mod app_state;
-pub mod settings;
 pub mod jobs;
-pub mod ui;
-pub mod window;
+pub mod modules;
+pub mod settings;
 #[cfg(feature = "full")]
 pub mod shell;
+pub mod ui;
+pub mod utils;
+pub mod window;
 use app_state::OxytoolsApp;
 #[cfg(test)]
 #[path = "test.rs"]
@@ -56,7 +64,11 @@ fn main() -> eframe::Result {
     if let Ok(icon_data) = image::load_from_memory(icon_bytes) {
         let icon_rgba = icon_data.to_rgba8();
         let (width, height) = icon_rgba.dimensions();
-        options.viewport.icon = Some(std::sync::Arc::new(egui::IconData { rgba: icon_rgba.into_raw(), width, height }));
+        options.viewport.icon = Some(std::sync::Arc::new(egui::IconData {
+            rgba: icon_rgba.into_raw(),
+            width,
+            height,
+        }));
     }
     let geometry = window::load();
     options.viewport = window::restore(options.viewport, geometry);

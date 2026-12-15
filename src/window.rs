@@ -25,7 +25,9 @@ pub fn restore(viewport: egui::ViewportBuilder, saved: Option<Geometry>) -> egui
     let Some(g) = saved else {
         return viewport.with_maximized(true);
     };
-    let mut viewport = viewport.with_position([g.x, g.y]).with_maximized(g.maximized);
+    let mut viewport = viewport
+        .with_position([g.x, g.y])
+        .with_maximized(g.maximized);
     if g.width > 0.0 && g.height > 0.0 {
         viewport = viewport.with_inner_size([g.width, g.height]);
     }
@@ -44,7 +46,9 @@ pub fn track(ctx: &egui::Context, geometry: &mut Option<Geometry>) {
             g.x = outer.min.x;
             g.y = outer.min.y;
         }
-        if !g.maximized && let Some(inner) = info.inner_rect {
+        if !g.maximized
+            && let Some(inner) = info.inner_rect
+        {
             g.width = inner.width();
             g.height = inner.height();
         }

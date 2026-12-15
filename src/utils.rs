@@ -45,14 +45,16 @@ pub fn expand_to_mkv(paths: &[PathBuf]) -> Vec<PathBuf> {
     for p in paths {
         if p.is_dir() {
             if let Ok(entries) = std::fs::read_dir(p) {
-                let mut sub: Vec<PathBuf> = entries
-                    .filter_map(|e| e.ok().map(|e| e.path()))
-                    .collect();
+                let mut sub: Vec<PathBuf> =
+                    entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
                 sub.sort();
                 for sp in &sub {
                     if sp.is_dir() {
                         result.extend(expand_to_mkv(std::slice::from_ref(sp)));
-                    } else if sp.extension().is_some_and(|e| e.eq_ignore_ascii_case("mkv")) {
+                    } else if sp
+                        .extension()
+                        .is_some_and(|e| e.eq_ignore_ascii_case("mkv"))
+                    {
                         result.push(sp.clone());
                     }
                 }
@@ -67,9 +69,17 @@ pub fn expand_to_mkv(paths: &[PathBuf]) -> Vec<PathBuf> {
 /// Reads the duration of a media file via ffprobe. Returns seconds or None.
 pub fn get_duration_secs(path: &std::path::Path) -> Option<f64> {
     let out = crate::modules::binaries::silent_cmd(crate::modules::binaries::get_ffprobe())
-        .args(["-v", "quiet", "-print_format", "json", "-show_entries",
-               "format=duration", path.to_str()?])
-        .output().ok()?;
+        .args([
+            "-v",
+            "quiet",
+            "-print_format",
+            "json",
+            "-show_entries",
+            "format=duration",
+            path.to_str()?,
+        ])
+        .output()
+        .ok()?;
     let json = String::from_utf8_lossy(&out.stdout);
     // "duration": "3725.123456"
     let key = "\"duration\":";
@@ -106,7 +116,10 @@ pub fn wait_ffmpeg_with_progress(
 
     // Register the PID so it can be killed from on_exit
     let pid = child.id();
-    active_pids.lock().unwrap_or_else(|e| e.into_inner()).push(pid);
+    active_pids
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(pid);
 
     let stderr = child.stderr.take();
     let (tx, rx) = std::sync::mpsc::channel::<String>();
@@ -139,22 +152,33 @@ pub fn wait_ffmpeg_with_progress(
             if let Some(pos) = line.find("time=") {
                 let time_str = line[pos + 5..].split_whitespace().next().unwrap_or("");
                 if let (Some(elapsed), Some(total)) = (parse_time_to_secs(time_str), duration_secs)
-                    && total > 0.0 {
-                        *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = (elapsed / total).min(1.0) as f32;
-                    }
+                    && total > 0.0
+                {
+                    *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) =
+                        (elapsed / total).min(1.0) as f32;
+                }
             }
         }
         match child.try_wait() {
             Ok(Some(status)) => {
                 *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = -1.0;
-                active_pids.lock().unwrap_or_else(|e| e.into_inner()).retain(|&p| p != pid);
-                return if status.success() { Ok(()) }
-                       else { Err(format!("ffmpeg exited with code {:?}", status.code())) };
+                active_pids
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .retain(|&p| p != pid);
+                return if status.success() {
+                    Ok(())
+                } else {
+                    Err(format!("ffmpeg exited with code {:?}", status.code()))
+                };
             }
             Ok(None) => std::thread::sleep(std::time::Duration::from_millis(100)),
             Err(e) => {
                 *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = -1.0;
-                active_pids.lock().unwrap_or_else(|e| e.into_inner()).retain(|&p| p != pid);
+                active_pids
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .retain(|&p| p != pid);
                 return Err(format!("wait error: {}", e));
             }
         }
@@ -166,7 +190,8 @@ pub fn parse_pages_spec(spec: &str) -> Option<Vec<u32>> {
     if trimmed.is_empty() || trimmed == "1-end" {
         return None;
     }
-    let pages: Vec<u32> = trimmed.split(',')
+    let pages: Vec<u32> = trimmed
+        .split(',')
         .filter_map(|s| s.trim().parse::<u32>().ok())
         .collect();
     if pages.is_empty() { None } else { Some(pages) }

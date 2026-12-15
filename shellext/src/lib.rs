@@ -9,11 +9,22 @@ use std::ffi::{OsString, c_void};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use windows::Win32::Foundation::{CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_INVALIDARG, E_NOTIMPL, E_POINTER, HMODULE, S_FALSE, S_OK};
+use windows::Win32::Foundation::{
+    CLASS_E_CLASSNOTAVAILABLE, CLASS_E_NOAGGREGATION, E_INVALIDARG, E_NOTIMPL, E_POINTER, HMODULE,
+    S_FALSE, S_OK,
+};
 use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx, IClassFactory, IClassFactory_Impl};
-use windows::Win32::System::LibraryLoader::{GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetModuleFileNameW, GetModuleHandleExW};
-use windows::Win32::UI::Shell::{ECF_DEFAULT, ECF_HASSUBCOMMANDS, ECS_ENABLED, IEnumExplorerCommand, IEnumExplorerCommand_Impl, IExplorerCommand, IExplorerCommand_Impl, IShellItemArray, SHStrDupW, SIGDN_FILESYSPATH};
-use windows_core::{BOOL, GUID, HRESULT, HSTRING, IUnknown, Interface, PCWSTR, PWSTR, Ref, Result, implement};
+use windows::Win32::System::LibraryLoader::{
+    GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+    GetModuleFileNameW, GetModuleHandleExW,
+};
+use windows::Win32::UI::Shell::{
+    ECF_DEFAULT, ECF_HASSUBCOMMANDS, ECS_ENABLED, IEnumExplorerCommand, IEnumExplorerCommand_Impl,
+    IExplorerCommand, IExplorerCommand_Impl, IShellItemArray, SHStrDupW, SIGDN_FILESYSPATH,
+};
+use windows_core::{
+    BOOL, GUID, HRESULT, HSTRING, IUnknown, Interface, PCWSTR, PWSTR, Ref, Result, implement,
+};
 
 const CLSID_OXYTOOLS: GUID = GUID::from_u128(0x7CEA5172A87747219FB3843F46E59E14);
 const MAX_ARGS_LEN: usize = 30_000;
@@ -44,7 +55,9 @@ fn module_dir() -> Option<PathBuf> {
     if len == 0 {
         return None;
     }
-    PathBuf::from(OsString::from_wide(&buffer[..len])).parent().map(PathBuf::from)
+    PathBuf::from(OsString::from_wide(&buffer[..len]))
+        .parent()
+        .map(PathBuf::from)
 }
 
 fn exe_path() -> Option<PathBuf> {
@@ -52,7 +65,10 @@ fn exe_path() -> Option<PathBuf> {
 }
 
 fn read_settings(dir: &std::path::Path) -> Option<toml::Table> {
-    std::fs::read_to_string(dir.join("settings.toml")).ok()?.parse().ok()
+    std::fs::read_to_string(dir.join("settings.toml"))
+        .ok()?
+        .parse()
+        .ok()
 }
 
 fn app_value(table: &toml::Table, key: &str) -> Option<String> {
@@ -83,7 +99,9 @@ fn selected_paths(items: &IShellItemArray) -> Result<Vec<OsString>> {
     for i in 0..count {
         unsafe {
             let item = items.GetItemAt(i)?;
-            let Ok(name) = item.GetDisplayName(SIGDN_FILESYSPATH) else { continue };
+            let Ok(name) = item.GetDisplayName(SIGDN_FILESYSPATH) else {
+                continue;
+            };
             paths.push(OsString::from_wide(name.as_wide()));
             CoTaskMemFree(Some(name.0 as *const c_void));
         }
@@ -105,7 +123,10 @@ fn launch(arg: &str, paths: &[OsString]) {
             len += next;
             end += 1;
         }
-        let _ = std::process::Command::new(&exe).arg(arg).args(&paths[start..end]).spawn();
+        let _ = std::process::Command::new(&exe)
+            .arg(arg)
+            .args(&paths[start..end])
+            .spawn();
         start = end;
     }
 }
@@ -159,7 +180,10 @@ impl IExplorerCommand_Impl for Command_Impl {
     fn EnumSubCommands(&self) -> Result<IEnumExplorerCommand> {
         match self.item {
             Some(_) => Err(E_NOTIMPL.into()),
-            None => Ok(SubCommands { next: AtomicUsize::new(0) }.into()),
+            None => Ok(SubCommands {
+                next: AtomicUsize::new(0),
+            }
+            .into()),
         }
     }
 }
@@ -170,7 +194,12 @@ struct SubCommands {
 }
 
 impl IEnumExplorerCommand_Impl for SubCommands_Impl {
-    fn Next(&self, count: u32, commands: *mut Option<IExplorerCommand>, fetched: *mut u32) -> HRESULT {
+    fn Next(
+        &self,
+        count: u32,
+        commands: *mut Option<IExplorerCommand>,
+        fetched: *mut u32,
+    ) -> HRESULT {
         if commands.is_null() {
             return E_POINTER;
         }
@@ -181,7 +210,11 @@ impl IEnumExplorerCommand_Impl for SubCommands_Impl {
                 break;
             }
             self.next.store(i + 1, Ordering::SeqCst);
-            unsafe { commands.add(done as usize).write(Some(Command { item: Some(i) }.into())) };
+            unsafe {
+                commands
+                    .add(done as usize)
+                    .write(Some(Command { item: Some(i) }.into()))
+            };
             done += 1;
         }
         if !fetched.is_null() {
@@ -201,7 +234,10 @@ impl IEnumExplorerCommand_Impl for SubCommands_Impl {
     }
 
     fn Clone(&self) -> Result<IEnumExplorerCommand> {
-        Ok(SubCommands { next: AtomicUsize::new(self.next.load(Ordering::SeqCst)) }.into())
+        Ok(SubCommands {
+            next: AtomicUsize::new(self.next.load(Ordering::SeqCst)),
+        }
+        .into())
     }
 }
 
@@ -209,7 +245,12 @@ impl IEnumExplorerCommand_Impl for SubCommands_Impl {
 struct Factory;
 
 impl IClassFactory_Impl for Factory_Impl {
-    fn CreateInstance(&self, outer: Ref<IUnknown>, iid: *const GUID, object: *mut *mut c_void) -> Result<()> {
+    fn CreateInstance(
+        &self,
+        outer: Ref<IUnknown>,
+        iid: *const GUID,
+        object: *mut *mut c_void,
+    ) -> Result<()> {
         if outer.is_some() {
             return Err(CLASS_E_NOAGGREGATION.into());
         }
@@ -223,7 +264,11 @@ impl IClassFactory_Impl for Factory_Impl {
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "system" fn DllGetClassObject(clsid: *const GUID, iid: *const GUID, object: *mut *mut c_void) -> HRESULT {
+unsafe extern "system" fn DllGetClassObject(
+    clsid: *const GUID,
+    iid: *const GUID,
+    object: *mut *mut c_void,
+) -> HRESULT {
     if clsid.is_null() || iid.is_null() || object.is_null() {
         return E_INVALIDARG;
     }

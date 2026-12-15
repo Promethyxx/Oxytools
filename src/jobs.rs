@@ -2,8 +2,8 @@
 //  OXYTOOLS — Conversion job orchestration (business logic)
 // ═══════════════════════════════════════════════════════════════
 
-use crate::app_state::{OxytoolsApp, ModuleType};
-use crate::{modules, utils, log_info, log_warn, log_error};
+use crate::app_state::{ModuleType, OxytoolsApp};
+use crate::{log_error, log_info, log_warn, modules, utils};
 use eframe::egui;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -19,23 +19,29 @@ impl OxytoolsApp {
             self.max_parallel_jobs,
             self.module_actif,
             match self.module_actif {
-                ModuleType::Doc   => self.doc_action.as_str(),
+                ModuleType::Doc => self.doc_action.as_str(),
                 ModuleType::Image => self.image_action.as_str(),
-                _                 => "-",
+                _ => "-",
             }
         ));
         for f in &self.current_files {
             log_info(&format!("  Queued file: {:?}", f));
         }
 
-        *self.completed_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 0;
+        *self
+            .completed_jobs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = 0;
         *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = self.current_files.len();
         *self.active_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 0;
         let mut queue = self.job_queue.lock().unwrap_or_else(|e| e.into_inner());
         queue.clear();
         queue.extend(self.current_files.clone());
         drop(queue);
-        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self.lang.starting_tasks.replace("{}", &self.current_files.len().to_string());
+        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
+            .lang
+            .starting_tasks
+            .replace("{}", &self.current_files.len().to_string());
         for _ in 0..self.max_parallel_jobs.min(self.current_files.len()) {
             self.spawn_worker(ctx.clone());
         }
@@ -116,16 +122,33 @@ impl OxytoolsApp {
         let img_upscale_factor = self.img_upscale_factor;
         let ico_sizes: Vec<u32> = {
             let mut s = Vec::new();
-            if self.ico_size_16 { s.push(16); }
-            if self.ico_size_32 { s.push(32); }
-            if self.ico_size_64 { s.push(64); }
-            if self.ico_size_128 { s.push(128); }
-            if self.ico_size_256 { s.push(256); }
-            if self.ico_size_512 { s.push(512); }
+            if self.ico_size_16 {
+                s.push(16);
+            }
+            if self.ico_size_32 {
+                s.push(32);
+            }
+            if self.ico_size_64 {
+                s.push(64);
+            }
+            if self.ico_size_128 {
+                s.push(128);
+            }
+            if self.ico_size_256 {
+                s.push(256);
+            }
+            if self.ico_size_512 {
+                s.push(512);
+            }
             if self.ico_size_custom
                 && let Ok(w) = self.ico_custom_w.parse::<u32>()
-                    && w > 0 { s.push(w); }
-            if s.is_empty() { s.push(256); }
+                && w > 0
+            {
+                s.push(w);
+            }
+            if s.is_empty() {
+                s.push(256);
+            }
             s
         };
         let convert_resize_w = self.resize_width.parse::<u32>().unwrap_or(0);
@@ -153,12 +176,19 @@ impl OxytoolsApp {
                         effective_fmt
                     )),
                     None => {
-                        log_error(&format!("FAILED | file={:?} | reason=file has no parent folder", input));
+                        log_error(&format!(
+                            "FAILED | file={:?} | reason=file has no parent folder",
+                            input
+                        ));
                         *active.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
                         *completed.lock().unwrap_or_else(|e| e.into_inner()) += 1;
                         let done = *completed.lock().unwrap_or_else(|e| e.into_inner());
                         let total_count = *total.lock().unwrap_or_else(|e| e.into_inner());
-                        *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(lang.processing_files, &done.to_string(), &total_count.to_string());
+                        *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(
+                            lang.processing_files,
+                            &done.to_string(),
+                            &total_count.to_string(),
+                        );
                         ctx.request_repaint();
                         continue;
                     }
@@ -171,28 +201,40 @@ impl OxytoolsApp {
                     module, input, output
                 ));
 
-                let current = *completed.lock().unwrap_or_else(|e| e.into_inner()) + *active.lock().unwrap_or_else(|e| e.into_inner());
+                let current = *completed.lock().unwrap_or_else(|e| e.into_inner())
+                    + *active.lock().unwrap_or_else(|e| e.into_inner());
                 let total_count = *total.lock().unwrap_or_else(|e| e.into_inner());
-                *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(lang.processing_files, &current.to_string(), &total_count.to_string());
+                *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(
+                    lang.processing_files,
+                    &current.to_string(),
+                    &total_count.to_string(),
+                );
                 ctx.request_repaint();
 
                 // ── Execution with detailed result ──────────────────────
                 let result: Result<(), String> = match module {
                     ModuleType::Archive => {
                         match archive_action.as_str() {
-                            "extract" => {
-                                match input.parent() {
-                                    None => Err(format!("extract: file has no parent folder | {:?}", input)),
-                                    Some(parent) => {
-                                        let dest = parent.join(
-                                            input.file_stem().unwrap_or_default().to_string_lossy().to_string()
-                                        );
-                                        log_info(&format!("Archive: extraction | {:?} -> {:?}", input, dest));
-                                        if modules::archive::extraire(&input, &dest) {
-                                            Ok(())
-                                        } else {
-                                            Err(format!("extraire() failed | file={:?}", input))
-                                        }
+                            "extract" => match input.parent() {
+                                None => {
+                                    Err(format!("extract: file has no parent folder | {:?}", input))
+                                }
+                                Some(parent) => {
+                                    let dest = parent.join(
+                                        input
+                                            .file_stem()
+                                            .unwrap_or_default()
+                                            .to_string_lossy()
+                                            .to_string(),
+                                    );
+                                    log_info(&format!(
+                                        "Archive: extraction | {:?} -> {:?}",
+                                        input, dest
+                                    ));
+                                    if modules::archive::extraire(&input, &dest) {
+                                        Ok(())
+                                    } else {
+                                        Err(format!("extraire() failed | file={:?}", input))
                                     }
                                 }
                             },
@@ -201,151 +243,266 @@ impl OxytoolsApp {
                                 if modules::archive::convertir(&input, &fmt) {
                                     Ok(())
                                 } else {
-                                    Err(format!("convertir() failed | fmt={} | file={:?}", fmt, input))
+                                    Err(format!(
+                                        "convertir() failed | fmt={} | file={:?}",
+                                        fmt, input
+                                    ))
                                 }
-                            },
+                            }
                             "multi" => {
                                 // input = a subfolder, output = folder.{fmt} next to it
                                 match input.parent() {
-                                    None => Err(format!("multi: file has no parent folder | {:?}", input)),
+                                    None => Err(format!(
+                                        "multi: file has no parent folder | {:?}",
+                                        input
+                                    )),
                                     Some(parent) => {
-                                        let name = input.file_name().unwrap_or_default().to_string_lossy().to_string();
+                                        let name = input
+                                            .file_name()
+                                            .unwrap_or_default()
+                                            .to_string_lossy()
+                                            .to_string();
                                         let multi_out = parent.join(format!("{}.{}", name, fmt));
-                                        log_info(&format!("Archive multi: {} -> {:?}", name, multi_out));
-                                        if modules::archive::compresser(&input, &multi_out, &fmt, archive_niveau) {
+                                        log_info(&format!(
+                                            "Archive multi: {} -> {:?}",
+                                            name, multi_out
+                                        ));
+                                        if modules::archive::compresser(
+                                            &input,
+                                            &multi_out,
+                                            &fmt,
+                                            archive_niveau,
+                                        ) {
                                             Ok(())
                                         } else {
-                                            Err(format!("multi compresser() failed | {} | fmt={}", name, fmt))
+                                            Err(format!(
+                                                "multi compresser() failed | {} | fmt={}",
+                                                name, fmt
+                                            ))
                                         }
                                     }
                                 }
-                            },
+                            }
                             _ => {
-                                log_info(&format!("Archive: compression fmt={} level={} | {:?}", fmt, archive_niveau, input));
-                                if modules::archive::compresser(&input, &output, &fmt, archive_niveau) {
+                                log_info(&format!(
+                                    "Archive: compression fmt={} level={} | {:?}",
+                                    fmt, archive_niveau, input
+                                ));
+                                if modules::archive::compresser(
+                                    &input,
+                                    &output,
+                                    &fmt,
+                                    archive_niveau,
+                                ) {
                                     Ok(())
                                 } else {
-                                    Err(format!("compresser() returned false | fmt={} | file={:?}", fmt, input))
+                                    Err(format!(
+                                        "compresser() returned false | fmt={} | file={:?}",
+                                        fmt, input
+                                    ))
                                 }
-                            },
+                            }
                         }
-                    },
+                    }
                     #[cfg(feature = "full")]
-                    ModuleType::Audio => {
-                        match audio_action.as_str() {
-                            "extract" => {
-                                log_info(&format!("Audio: extraction | {:?}", input));
-                                match input.parent() {
-                                    None => Err(format!("Audio extract: file has no parent folder | {:?}", input)),
-                                    Some(parent) => {
-                                        let ext = modules::audio::detecter_extension(&input);
-                                        let extract_out = parent.join(format!(
-                                            "{}_oxytools.{}",
-                                            input.file_stem().unwrap_or_default().to_string_lossy(),
-                                            if ext.is_empty() { "mka".to_string() } else { ext }
-                                        ));
-                                        match modules::audio::extraire(&input, &extract_out) {
-                                            Ok(child) => {
-                                                let dur = utils::get_duration_secs(&input);
-                                                utils::wait_ffmpeg_with_progress(child, dur, &conv_progress, &active_pids)
-                                            },
-                                            Err(e) => Err(format!("failed to start ffmpeg extraction: {}", e)),
+                    ModuleType::Audio => match audio_action.as_str() {
+                        "extract" => {
+                            log_info(&format!("Audio: extraction | {:?}", input));
+                            match input.parent() {
+                                None => Err(format!(
+                                    "Audio extract: file has no parent folder | {:?}",
+                                    input
+                                )),
+                                Some(parent) => {
+                                    let ext = modules::audio::detecter_extension(&input);
+                                    let extract_out = parent.join(format!(
+                                        "{}_oxytools.{}",
+                                        input.file_stem().unwrap_or_default().to_string_lossy(),
+                                        if ext.is_empty() {
+                                            "mka".to_string()
+                                        } else {
+                                            ext
+                                        }
+                                    ));
+                                    match modules::audio::extraire(&input, &extract_out) {
+                                        Ok(child) => {
+                                            let dur = utils::get_duration_secs(&input);
+                                            utils::wait_ffmpeg_with_progress(
+                                                child,
+                                                dur,
+                                                &conv_progress,
+                                                &active_pids,
+                                            )
+                                        }
+                                        Err(e) => {
+                                            Err(format!("failed to start ffmpeg extraction: {}", e))
                                         }
                                     }
                                 }
-                            },
-                            _ => {
-                                log_info(&format!("Audio: conversion | {:?}", input));
-                                match modules::audio::convertir(&input, &output, audio_qualite) {
-                                    Ok(child) => {
-                                        let dur = utils::get_duration_secs(&input);
-                                        utils::wait_ffmpeg_with_progress(child, dur, &conv_progress, &active_pids)
-                                    },
-                                    Err(e) => Err(format!("failed to start ffmpeg audio: {}", e)),
+                            }
+                        }
+                        _ => {
+                            log_info(&format!("Audio: conversion | {:?}", input));
+                            match modules::audio::convertir(&input, &output, audio_qualite) {
+                                Ok(child) => {
+                                    let dur = utils::get_duration_secs(&input);
+                                    utils::wait_ffmpeg_with_progress(
+                                        child,
+                                        dur,
+                                        &conv_progress,
+                                        &active_pids,
+                                    )
                                 }
-                            },
+                                Err(e) => Err(format!("failed to start ffmpeg audio: {}", e)),
+                            }
                         }
                     },
                     #[cfg(feature = "full")]
                     ModuleType::Video => {
-                        log_info(&format!("Video: copie_flux={} speed={} codec={} accel={} | {:?}", copie, video_speed, video_codec, video_accel, input));
-                        match modules::video::traiter_video(&input, &output, copie, false, video_speed, &video_codec, &video_accel) {
+                        log_info(&format!(
+                            "Video: copie_flux={} speed={} codec={} accel={} | {:?}",
+                            copie, video_speed, video_codec, video_accel, input
+                        ));
+                        match modules::video::traiter_video(
+                            &input,
+                            &output,
+                            copie,
+                            false,
+                            video_speed,
+                            &video_codec,
+                            &video_accel,
+                        ) {
                             Ok(child) => {
                                 let dur = utils::get_duration_secs(&input);
-                                utils::wait_ffmpeg_with_progress(child, dur, &conv_progress, &active_pids)
-                            },
+                                utils::wait_ffmpeg_with_progress(
+                                    child,
+                                    dur,
+                                    &conv_progress,
+                                    &active_pids,
+                                )
+                            }
                             Err(e) => Err(format!("failed to start ffmpeg video: {}", e)),
                         }
-                    },
+                    }
                     ModuleType::Doc => {
                         log_info(&format!("Doc: action={} | {:?}", doc_action, input));
                         match doc_action.as_str() {
                             "Convert" => {
                                 let format_entree = modules::doc::detecter_format_entree(&input);
                                 let format_sortie = modules::doc::detecter_format_sortie(&output);
-                                log_info(&format!("Doc Convert: input={:?} output={:?}", format_entree, format_sortie));
-                                if modules::doc::convertir_avec_formats(&input, &output, format_entree, format_sortie) {
+                                log_info(&format!(
+                                    "Doc Convert: input={:?} output={:?}",
+                                    format_entree, format_sortie
+                                ));
+                                if modules::doc::convertir_avec_formats(
+                                    &input,
+                                    &output,
+                                    format_entree,
+                                    format_sortie,
+                                ) {
                                     Ok(())
                                 } else {
-                                    Err(format!("Convert_avec_formats failed | input={:?} output={:?} | file={:?}", format_entree, format_sortie, input))
+                                    Err(format!(
+                                        "Convert_avec_formats failed | input={:?} output={:?} | file={:?}",
+                                        format_entree, format_sortie, input
+                                    ))
                                 }
-                            },
-                            "pdf_split" => {
-                                match input.parent() {
-                                    None => Err(format!("pdf_split: file has no parent folder | {:?}", input)),
-                                    Some(parent) => {
-                                        let output_dir = parent.join(format!(
-                                            "{}_pages",
-                                            input.file_stem().unwrap_or_default().to_string_lossy()
-                                        ));
-                                        std::fs::create_dir_all(&output_dir).ok();
-                                        log_info(&format!("Doc pdf_split: output_dir={:?}", output_dir));
-                                        modules::doc::pdf_split(&input, &output_dir)
-                                            .map(|_| ())
-                                            .map_err(|e| format!("pdf_split failed: {}", e))
-                                    }
+                            }
+                            "pdf_split" => match input.parent() {
+                                None => Err(format!(
+                                    "pdf_split: file has no parent folder | {:?}",
+                                    input
+                                )),
+                                Some(parent) => {
+                                    let output_dir = parent.join(format!(
+                                        "{}_pages",
+                                        input.file_stem().unwrap_or_default().to_string_lossy()
+                                    ));
+                                    std::fs::create_dir_all(&output_dir).ok();
+                                    log_info(&format!(
+                                        "Doc pdf_split: output_dir={:?}",
+                                        output_dir
+                                    ));
+                                    modules::doc::pdf_split(&input, &output_dir)
+                                        .map(|_| ())
+                                        .map_err(|e| format!("pdf_split failed: {}", e))
                                 }
                             },
                             "pdf_merge" => {
                                 match input.parent() {
-                                    None => Err(format!("pdf_merge: file has no parent folder | {:?}", input)),
+                                    None => Err(format!(
+                                        "pdf_merge: file has no parent folder | {:?}",
+                                        input
+                                    )),
                                     Some(parent) => {
-                                        let paths: Vec<&Path> = pdf_merge_list.iter().map(|p| p.as_path()).collect();
+                                        let paths: Vec<&Path> =
+                                            pdf_merge_list.iter().map(|p| p.as_path()).collect();
                                         let output_merge = parent.join("merged_oxytools.pdf");
-                                        log_info(&format!("Doc pdf_merge: {} files -> {:?}", paths.len(), output_merge));
-                                        let resultat = modules::doc::pdf_merge(&paths, &output_merge)
-                                            .map_err(|e| format!("pdf_merge failed: {}", e));
+                                        log_info(&format!(
+                                            "Doc pdf_merge: {} files -> {:?}",
+                                            paths.len(),
+                                            output_merge
+                                        ));
+                                        let resultat =
+                                            modules::doc::pdf_merge(&paths, &output_merge)
+                                                .map_err(|e| format!("pdf_merge failed: {}", e));
                                         if resultat.is_ok() {
                                             // Merge combines several files into one, so the queue must
                                             // switch to this result, otherwise any following operation
                                             // (delete pages, etc.) would wrongly run on the original
                                             // files instead of the merged one.
-                                            *fichiers_produits.lock().unwrap_or_else(|e| e.into_inner()) = Some(vec![output_merge.clone()]);
+                                            *fichiers_produits
+                                                .lock()
+                                                .unwrap_or_else(|e| e.into_inner()) =
+                                                Some(vec![output_merge.clone()]);
                                         }
                                         resultat
                                     }
                                 }
-                            },
+                            }
                             "pdf_rotate" => {
                                 let pages_opt = utils::parse_pages_spec(&pdf_pages);
-                                log_info(&format!("Doc pdf_rotate: angle={} pages={:?}", pdf_angle, pages_opt));
-                                modules::doc::pdf_rotate(&input, &output, pdf_angle, pages_opt.as_deref())
-                                    .map_err(|e| format!("pdf_rotate failed: {}", e))
-                            },
+                                log_info(&format!(
+                                    "Doc pdf_rotate: angle={} pages={:?}",
+                                    pdf_angle, pages_opt
+                                ));
+                                modules::doc::pdf_rotate(
+                                    &input,
+                                    &output,
+                                    pdf_angle,
+                                    pages_opt.as_deref(),
+                                )
+                                .map_err(|e| format!("pdf_rotate failed: {}", e))
+                            }
                             "pdf_compress" => {
-                                log_info(&format!("Doc pdf_compress: level={} | {:?}", pdf_compress_niveau, input));
+                                log_info(&format!(
+                                    "Doc pdf_compress: level={} | {:?}",
+                                    pdf_compress_niveau, input
+                                ));
                                 modules::doc::pdf_compresser(&input, &output, pdf_compress_niveau)
                                     .map(|_| ())
                                     .map_err(|e| format!("pdf_compress failed: {}", e))
-                            },
+                            }
                             "pdf_crop" => {
                                 let pages_opt = utils::parse_pages_spec(&pdf_pages);
-                                log_info(&format!("Doc pdf_crop: x={} y={} w={} h={} pages={:?}", pdf_crop_x, pdf_crop_y, pdf_crop_w, pdf_crop_h, pages_opt));
-                                modules::doc::pdf_crop(&input, &output, pdf_crop_x, pdf_crop_y, pdf_crop_w, pdf_crop_h, pages_opt.as_deref())
-                                    .map_err(|e| format!("pdf_crop failed: {}", e))
-                            },
+                                log_info(&format!(
+                                    "Doc pdf_crop: x={} y={} w={} h={} pages={:?}",
+                                    pdf_crop_x, pdf_crop_y, pdf_crop_w, pdf_crop_h, pages_opt
+                                ));
+                                modules::doc::pdf_crop(
+                                    &input,
+                                    &output,
+                                    pdf_crop_x,
+                                    pdf_crop_y,
+                                    pdf_crop_w,
+                                    pdf_crop_h,
+                                    pages_opt.as_deref(),
+                                )
+                                .map_err(|e| format!("pdf_crop failed: {}", e))
+                            }
                             "pdf_organize" => {
-                                let ordre: Vec<u32> = pdf_nouvel_ordre.split(',')
+                                let ordre: Vec<u32> = pdf_nouvel_ordre
+                                    .split(',')
                                     .filter_map(|s| s.trim().parse::<u32>().ok())
                                     .collect();
                                 log_info(&format!("Doc pdf_organize: order={:?}", ordre));
@@ -355,9 +512,10 @@ impl OxytoolsApp {
                                     modules::doc::pdf_organiser(&input, &output, &ordre)
                                         .map_err(|e| format!("pdf_organize failed: {}", e))
                                 }
-                            },
+                            }
                             "pdf_delete_pages" => {
-                                let pages_a_sup: Vec<u32> = pdf_pages.split(',')
+                                let pages_a_sup: Vec<u32> = pdf_pages
+                                    .split(',')
                                     .filter_map(|s| s.trim().parse::<u32>().ok())
                                     .collect();
                                 log_info(&format!("Doc pdf_delete_pages: pages={:?}", pages_a_sup));
@@ -367,73 +525,136 @@ impl OxytoolsApp {
                                     modules::doc::pdf_supprimer_pages(&input, &output, &pages_a_sup)
                                         .map_err(|e| format!("pdf_delete_pages failed: {}", e))
                                 }
-                            },
+                            }
                             "pdf_numbers" => {
                                 let position = match pdf_num_position.as_str() {
-                                    "BasGauche"  => modules::doc::PositionNumero::BasGauche,
-                                    "BasDroite"  => modules::doc::PositionNumero::BasDroite,
+                                    "BasGauche" => modules::doc::PositionNumero::BasGauche,
+                                    "BasDroite" => modules::doc::PositionNumero::BasDroite,
                                     "HautCentre" => modules::doc::PositionNumero::HautCentre,
                                     "HautGauche" => modules::doc::PositionNumero::HautGauche,
                                     "HautDroite" => modules::doc::PositionNumero::HautDroite,
-                                    _            => modules::doc::PositionNumero::BasCentre,
+                                    _ => modules::doc::PositionNumero::BasCentre,
                                 };
-                                log_info(&format!("Doc pdf_numbers: start={} position={} size={}", pdf_num_debut, pdf_num_position, pdf_num_taille));
-                                modules::doc::pdf_numeroter(&input, &output, pdf_num_debut, position, pdf_num_taille)
-                                    .map_err(|e| format!("pdf_number_pages failed: {}", e))
-                            },
+                                log_info(&format!(
+                                    "Doc pdf_numbers: start={} position={} size={}",
+                                    pdf_num_debut, pdf_num_position, pdf_num_taille
+                                ));
+                                modules::doc::pdf_numeroter(
+                                    &input,
+                                    &output,
+                                    pdf_num_debut,
+                                    position,
+                                    pdf_num_taille,
+                                )
+                                .map_err(|e| format!("pdf_number_pages failed: {}", e))
+                            }
                             "pdf_protect" => {
-                                log_info(&format!("Doc pdf_protect: print={} copy={}", pdf_allow_print, pdf_allow_copy));
-                                modules::doc::pdf_proteger(&input, &output, &pdf_owner_pass, &pdf_user_pass, pdf_allow_print, pdf_allow_copy)
-                                    .map_err(|e| format!("pdf_protect failed: {}", e))
-                            },
+                                log_info(&format!(
+                                    "Doc pdf_protect: print={} copy={}",
+                                    pdf_allow_print, pdf_allow_copy
+                                ));
+                                modules::doc::pdf_proteger(
+                                    &input,
+                                    &output,
+                                    &pdf_owner_pass,
+                                    &pdf_user_pass,
+                                    pdf_allow_print,
+                                    pdf_allow_copy,
+                                )
+                                .map_err(|e| format!("pdf_protect failed: {}", e))
+                            }
                             "pdf_unlock" => {
                                 log_info("Doc pdf_unlock");
                                 modules::doc::pdf_dechiffrer(&input, &output, &pdf_unlock_pass)
                                     .map_err(|e| format!("pdf_unlock failed: {}", e))
-                            },
+                            }
                             "pdf_repair" => {
                                 log_info(&format!("Doc pdf_repair: {:?}", input));
                                 modules::doc::pdf_reparer(&input, &output)
                                     .map_err(|e| format!("pdf_repair failed: {}", e))
-                            },
+                            }
                             "pdf_watermark" => {
                                 let pages_opt = utils::parse_pages_spec(&pdf_pages);
-                                log_info(&format!("Doc pdf_watermark: text='{}' size={} opacity={}", pdf_wm_texte, pdf_wm_taille, pdf_wm_opacite));
-                                modules::doc::pdf_watermark(&input, &output, &pdf_wm_texte, pdf_wm_taille, pdf_wm_opacite, pages_opt.as_deref())
-                                    .map_err(|e| format!("pdf_watermark failed: {}", e))
-                            },
+                                log_info(&format!(
+                                    "Doc pdf_watermark: text='{}' size={} opacity={}",
+                                    pdf_wm_texte, pdf_wm_taille, pdf_wm_opacite
+                                ));
+                                modules::doc::pdf_watermark(
+                                    &input,
+                                    &output,
+                                    &pdf_wm_texte,
+                                    pdf_wm_taille,
+                                    pdf_wm_opacite,
+                                    pages_opt.as_deref(),
+                                )
+                                .map_err(|e| format!("pdf_watermark failed: {}", e))
+                            }
                             "pdf_annotate" => {
                                 let pages_opt = utils::parse_pages_spec(&pdf_pages);
-                                log_info(&format!("Doc pdf_annotate: text='{}' x={} y={} w={} h={}", pdf_annot_texte, pdf_annot_x, pdf_annot_y, pdf_annot_w, pdf_annot_h));
-                                modules::doc::pdf_annoter(&input, &output, &pdf_annot_texte, modules::doc::RectPct { x: pdf_annot_x, y: pdf_annot_y, largeur: pdf_annot_w, hauteur: pdf_annot_h }, pages_opt.as_deref())
-                                    .map_err(|e| format!("pdf_annotate failed: {}", e))
-                            },
+                                log_info(&format!(
+                                    "Doc pdf_annotate: text='{}' x={} y={} w={} h={}",
+                                    pdf_annot_texte,
+                                    pdf_annot_x,
+                                    pdf_annot_y,
+                                    pdf_annot_w,
+                                    pdf_annot_h
+                                ));
+                                modules::doc::pdf_annoter(
+                                    &input,
+                                    &output,
+                                    &pdf_annot_texte,
+                                    modules::doc::RectPct {
+                                        x: pdf_annot_x,
+                                        y: pdf_annot_y,
+                                        largeur: pdf_annot_w,
+                                        hauteur: pdf_annot_h,
+                                    },
+                                    pages_opt.as_deref(),
+                                )
+                                .map_err(|e| format!("pdf_annotate failed: {}", e))
+                            }
                             "pdf_sign" => {
                                 let pages_opt = utils::parse_pages_spec(&pdf_pages);
                                 let sign_pos = match pdf_sign_position.as_str() {
-                                    "BasGauche"  => modules::doc::PositionNumero::BasGauche,
-                                    "BasDroite"  => modules::doc::PositionNumero::BasDroite,
+                                    "BasGauche" => modules::doc::PositionNumero::BasGauche,
+                                    "BasDroite" => modules::doc::PositionNumero::BasDroite,
                                     "HautCentre" => modules::doc::PositionNumero::HautCentre,
                                     "HautGauche" => modules::doc::PositionNumero::HautGauche,
                                     "HautDroite" => modules::doc::PositionNumero::HautDroite,
-                                    _            => modules::doc::PositionNumero::BasDroite,
+                                    _ => modules::doc::PositionNumero::BasDroite,
                                 };
-                                log_info(&format!("Doc pdf_sign: name='{}' position={} size={}", pdf_sign_nom, pdf_sign_position, pdf_sign_taille));
-                                modules::doc::pdf_signer(&input, &output, &pdf_sign_nom, sign_pos, pdf_sign_taille, pages_opt.as_deref())
-                                    .map_err(|e| format!("pdf_sign failed: {}", e))
-                            },
+                                log_info(&format!(
+                                    "Doc pdf_sign: name='{}' position={} size={}",
+                                    pdf_sign_nom, pdf_sign_position, pdf_sign_taille
+                                ));
+                                modules::doc::pdf_signer(
+                                    &input,
+                                    &output,
+                                    &pdf_sign_nom,
+                                    sign_pos,
+                                    pdf_sign_taille,
+                                    pages_opt.as_deref(),
+                                )
+                                .map_err(|e| format!("pdf_sign failed: {}", e))
+                            }
                             autre => {
-                                log_warn(&format!("Doc: unknown action '{}', fallback Convert()", autre));
+                                log_warn(&format!(
+                                    "Doc: unknown action '{}', fallback Convert()",
+                                    autre
+                                ));
                                 if modules::doc::convertir(&input, &output) {
                                     Ok(())
                                 } else {
                                     Err(format!("Convert() fallback failed for {:?}", input))
                                 }
-                            },
+                            }
                         }
-                    },
+                    }
                     ModuleType::Image => {
-                        log_info(&format!("Image: action={} fmt={} ratio={} | {:?}", img_action, fmt, ratio, input));
+                        log_info(&format!(
+                            "Image: action={} fmt={} ratio={} | {:?}",
+                            img_action, fmt, ratio, input
+                        ));
                         match img_action.as_str() {
                             "Convert" => {
                                 // If JXL format, dispatch according to jxl_mode
@@ -447,116 +668,253 @@ impl OxytoolsApp {
                                     // ICO: one file per size
                                     log_info(&format!("Image ICO: sizes={:?}", ico_sizes));
                                     match input.parent() {
-                                        None => Err(format!("ICO: file has no parent folder | {:?}", input)),
+                                        None => Err(format!(
+                                            "ICO: file has no parent folder | {:?}",
+                                            input
+                                        )),
                                         Some(parent) => {
-                                            let stem = input.file_stem().unwrap_or_default().to_string_lossy();
+                                            let stem = input
+                                                .file_stem()
+                                                .unwrap_or_default()
+                                                .to_string_lossy();
                                             let mut all_ok = true;
                                             for &sz in &ico_sizes {
-                                                let ico_out = parent.join(format!("{}_{sz}x{sz}.ico", stem));
-                                                log_info(&format!("ICO entry: {}x{} -> {:?}", sz, sz, ico_out));
-                                                if !modules::pic::generer_ico_multi(&input, &ico_out, &[sz]) {
-                                                    log_error(&format!("pic::generer_ico_multi failed | {}x{} | {:?}", sz, sz, input));
+                                                let ico_out =
+                                                    parent.join(format!("{}_{sz}x{sz}.ico", stem));
+                                                log_info(&format!(
+                                                    "ICO entry: {}x{} -> {:?}",
+                                                    sz, sz, ico_out
+                                                ));
+                                                if !modules::pic::generer_ico_multi(
+                                                    &input,
+                                                    &ico_out,
+                                                    &[sz],
+                                                ) {
+                                                    log_error(&format!(
+                                                        "pic::generer_ico_multi failed | {}x{} | {:?}",
+                                                        sz, sz, input
+                                                    ));
                                                     all_ok = false;
                                                 }
                                             }
-                                            if all_ok { Ok(()) }
-                                            else { Err(format!("ICO: some sizes failed | {:?}", input)) }
+                                            if all_ok {
+                                                Ok(())
+                                            } else {
+                                                Err(format!("ICO: some sizes failed | {:?}", input))
+                                            }
                                         }
                                     }
                                 } else if convert_resize_w > 0 && convert_resize_h > 0 {
                                     // Resize before converting
-                                    log_info(&format!("Image Convert+resize: {}x{} fmt={}", convert_resize_w, convert_resize_h, fmt));
+                                    log_info(&format!(
+                                        "Image Convert+resize: {}x{} fmt={}",
+                                        convert_resize_w, convert_resize_h, fmt
+                                    ));
                                     let mut temp_name = output.as_os_str().to_os_string();
                                     temp_name.push("_temp_cvt.png");
                                     let temp = PathBuf::from(temp_name);
-                                    if modules::pic::redimensionner_pixels(&input, &temp, convert_resize_w, convert_resize_h) {
-                                        let result = if modules::pic::compresser(&temp, &output, ratio) { Ok(()) }
-                                        else { Err(format!("pic::compresser after resize failed | {:?}", input)) };
+                                    if modules::pic::redimensionner_pixels(
+                                        &input,
+                                        &temp,
+                                        convert_resize_w,
+                                        convert_resize_h,
+                                    ) {
+                                        let result =
+                                            if modules::pic::compresser(&temp, &output, ratio) {
+                                                Ok(())
+                                            } else {
+                                                Err(format!(
+                                                    "pic::compresser after resize failed | {:?}",
+                                                    input
+                                                ))
+                                            };
                                         let _ = std::fs::remove_file(&temp);
                                         result
                                     } else {
-                                        Err(format!("pic::resize for convert failed | {}x{} | {:?}", convert_resize_w, convert_resize_h, input))
+                                        Err(format!(
+                                            "pic::resize for convert failed | {}x{} | {:?}",
+                                            convert_resize_w, convert_resize_h, input
+                                        ))
                                     }
                                 } else {
-                                    if modules::pic::compresser(&input, &output, ratio) { Ok(()) }
-                                    else { Err(format!("pic::compresser failed | fmt={} ratio={} | {:?}", fmt, ratio, input)) }
+                                    if modules::pic::compresser(&input, &output, ratio) {
+                                        Ok(())
+                                    } else {
+                                        Err(format!(
+                                            "pic::compresser failed | fmt={} ratio={} | {:?}",
+                                            fmt, ratio, input
+                                        ))
+                                    }
                                 }
-                            },
+                            }
                             "resize" => {
-                                log_info(&format!("Image resize: w={} h={} kb={}", resize_w, resize_h, resize_kb));
+                                log_info(&format!(
+                                    "Image resize: w={} h={} kb={}",
+                                    resize_w, resize_h, resize_kb
+                                ));
                                 if resize_w > 0 && resize_h > 0 {
                                     if resize_kb > 0 {
                                         let mut temp_name = output.as_os_str().to_os_string();
                                         temp_name.push(format!("_temp.{}", fmt));
                                         let temp = PathBuf::from(temp_name);
-                                        if modules::pic::redimensionner_pixels(&input, &temp, resize_w, resize_h) {
-                                            if modules::pic::redimensionner_poids(&temp, &output, resize_kb) {
+                                        if modules::pic::redimensionner_pixels(
+                                            &input, &temp, resize_w, resize_h,
+                                        ) {
+                                            if modules::pic::redimensionner_poids(
+                                                &temp, &output, resize_kb,
+                                            ) {
                                                 Ok(())
                                             } else {
-                                                Err(format!("resize by size failed | max_kb={} | file={:?}", resize_kb, input))
+                                                Err(format!(
+                                                    "resize by size failed | max_kb={} | file={:?}",
+                                                    resize_kb, input
+                                                ))
                                             }
                                         } else {
-                                            Err(format!("resize by pixels failed | w={} h={} | file={:?}", resize_w, resize_h, input))
+                                            Err(format!(
+                                                "resize by pixels failed | w={} h={} | file={:?}",
+                                                resize_w, resize_h, input
+                                            ))
                                         }
                                     } else {
-                                        if modules::pic::redimensionner_pixels(&input, &output, resize_w, resize_h) { Ok(()) }
-                                        else { Err(format!("resize by pixels failed | w={} h={} | file={:?}", resize_w, resize_h, input)) }
+                                        if modules::pic::redimensionner_pixels(
+                                            &input, &output, resize_w, resize_h,
+                                        ) {
+                                            Ok(())
+                                        } else {
+                                            Err(format!(
+                                                "resize by pixels failed | w={} h={} | file={:?}",
+                                                resize_w, resize_h, input
+                                            ))
+                                        }
                                     }
                                 } else if resize_kb > 0 {
-                                    if modules::pic::redimensionner_poids(&input, &output, resize_kb) { Ok(()) }
-                                    else { Err(format!("resize by size only failed | max_kb={} | file={:?}", resize_kb, input)) }
+                                    if modules::pic::redimensionner_poids(
+                                        &input, &output, resize_kb,
+                                    ) {
+                                        Ok(())
+                                    } else {
+                                        Err(format!(
+                                            "resize by size only failed | max_kb={} | file={:?}",
+                                            resize_kb, input
+                                        ))
+                                    }
                                 } else {
-                                    log_warn("Image resize: no w/h or kb specified, fallback to compress");
-                                    if modules::pic::compresser(&input, &output, 1) { Ok(()) }
-                                    else { Err(format!("pic::compresser fallback failed for {:?}", input)) }
+                                    log_warn(
+                                        "Image resize: no w/h or kb specified, fallback to compress",
+                                    );
+                                    if modules::pic::compresser(&input, &output, 1) {
+                                        Ok(())
+                                    } else {
+                                        Err(format!(
+                                            "pic::compresser fallback failed for {:?}",
+                                            input
+                                        ))
+                                    }
                                 }
-                            },
+                            }
                             "rotate" => {
                                 log_info(&format!("Image rotate: angle={}", angle));
-                                if modules::pic::pivoter(&input, &output, angle) { Ok(()) }
-                                else { Err(format!("pic::rotate failed | angle={} | file={:?}", angle, input)) }
-                            },
+                                if modules::pic::pivoter(&input, &output, angle) {
+                                    Ok(())
+                                } else {
+                                    Err(format!(
+                                        "pic::rotate failed | angle={} | file={:?}",
+                                        angle, input
+                                    ))
+                                }
+                            }
                             "crop" => {
-                                log_info(&format!("Image crop: x={} y={} w={} h={}", crop_x, crop_y, crop_w, crop_h));
-                                if modules::pic::recadrer(&input, &output, crop_x, crop_y, crop_w, crop_h) { Ok(()) }
-                                else { Err(format!("pic::crop failed | x={} y={} w={} h={} | file={:?}", crop_x, crop_y, crop_w, crop_h, input)) }
-                            },
+                                log_info(&format!(
+                                    "Image crop: x={} y={} w={} h={}",
+                                    crop_x, crop_y, crop_w, crop_h
+                                ));
+                                if modules::pic::recadrer(
+                                    &input, &output, crop_x, crop_y, crop_w, crop_h,
+                                ) {
+                                    Ok(())
+                                } else {
+                                    Err(format!(
+                                        "pic::crop failed | x={} y={} w={} h={} | file={:?}",
+                                        crop_x, crop_y, crop_w, crop_h, input
+                                    ))
+                                }
+                            }
                             "watermark" => {
-                                log_info(&format!("Image watermark: text='{}' size={} opacity={}", img_wm_texte, img_wm_taille, img_wm_opacite));
-                                if modules::pic::watermark(&input, &output, &img_wm_texte, img_wm_taille, img_wm_opacite) { Ok(()) }
-                                else { Err(format!("pic::watermark failed for {:?}", input)) }
-                            },
+                                log_info(&format!(
+                                    "Image watermark: text='{}' size={} opacity={}",
+                                    img_wm_texte, img_wm_taille, img_wm_opacite
+                                ));
+                                if modules::pic::watermark(
+                                    &input,
+                                    &output,
+                                    &img_wm_texte,
+                                    img_wm_taille,
+                                    img_wm_opacite,
+                                ) {
+                                    Ok(())
+                                } else {
+                                    Err(format!("pic::watermark failed for {:?}", input))
+                                }
+                            }
                             "meme" => {
-                                log_info(&format!("Image meme: top='{}' bottom='{}'", img_meme_top, img_meme_bottom));
-                                if modules::pic::meme(&input, &output, &img_meme_top, &img_meme_bottom) { Ok(()) }
-                                else { Err(format!("pic::meme failed for {:?}", input)) }
-                            },
+                                log_info(&format!(
+                                    "Image meme: top='{}' bottom='{}'",
+                                    img_meme_top, img_meme_bottom
+                                ));
+                                if modules::pic::meme(
+                                    &input,
+                                    &output,
+                                    &img_meme_top,
+                                    &img_meme_bottom,
+                                ) {
+                                    Ok(())
+                                } else {
+                                    Err(format!("pic::meme failed for {:?}", input))
+                                }
+                            }
                             "upscale" => {
                                 log_info(&format!("Image upscale: factor={}x", img_upscale_factor));
-                                if modules::pic::upscale(&input, &output, img_upscale_factor) { Ok(()) }
-                                else { Err(format!("pic::upscale failed for {:?}", input)) }
-                            },
-                            "html_to_image" => {
-                                match input.parent() {
-                                    None => Err(format!("html_to_image: file has no parent folder | {:?}", input)),
-                                    Some(parent) => {
-                                        let png_out = parent.join(format!(
-                                            "{}_oxytools.png",
-                                            input.file_stem().unwrap_or_default().to_string_lossy()
-                                        ));
-                                        log_info(&format!("Image html_to_image: {:?} -> {:?}", input, png_out));
-                                        if modules::pic::html_to_image(&input, &png_out, 1024) { Ok(()) }
-                                        else { Err(format!("pic::html_to_image failed for {:?}", input)) }
+                                if modules::pic::upscale(&input, &output, img_upscale_factor) {
+                                    Ok(())
+                                } else {
+                                    Err(format!("pic::upscale failed for {:?}", input))
+                                }
+                            }
+                            "html_to_image" => match input.parent() {
+                                None => Err(format!(
+                                    "html_to_image: file has no parent folder | {:?}",
+                                    input
+                                )),
+                                Some(parent) => {
+                                    let png_out = parent.join(format!(
+                                        "{}_oxytools.png",
+                                        input.file_stem().unwrap_or_default().to_string_lossy()
+                                    ));
+                                    log_info(&format!(
+                                        "Image html_to_image: {:?} -> {:?}",
+                                        input, png_out
+                                    ));
+                                    if modules::pic::html_to_image(&input, &png_out, 1024) {
+                                        Ok(())
+                                    } else {
+                                        Err(format!("pic::html_to_image failed for {:?}", input))
                                     }
                                 }
                             },
                             autre => {
-                                log_warn(&format!("Image: unknown action '{}', fallback compresser", autre));
-                                if modules::pic::compresser(&input, &output, ratio) { Ok(()) }
-                                else { Err(format!("pic::compresser fallback failed for {:?}", input)) }
-                            },
+                                log_warn(&format!(
+                                    "Image: unknown action '{}', fallback compresser",
+                                    autre
+                                ));
+                                if modules::pic::compresser(&input, &output, ratio) {
+                                    Ok(())
+                                } else {
+                                    Err(format!("pic::compresser fallback failed for {:?}", input))
+                                }
+                            }
                         }
-                    },
+                    }
                     _ => Ok(()),
                 };
 
@@ -567,19 +925,26 @@ impl OxytoolsApp {
                         if elapsed.as_secs() > 30 {
                             log_warn(&format!(
                                 "OK but SLOW ({:.1}s) | module={:?} | {:?}",
-                                elapsed.as_secs_f32(), module, input
+                                elapsed.as_secs_f32(),
+                                module,
+                                input
                             ));
                         } else {
                             log_info(&format!(
                                 "OK ({:.2}s) | module={:?} | {:?}",
-                                elapsed.as_secs_f32(), module, input
+                                elapsed.as_secs_f32(),
+                                module,
+                                input
                             ));
                         }
-                    },
+                    }
                     Err(raison) => {
                         log_error(&format!(
                             "FAILED ({:.2}s) | module={:?} | file={:?} | reason={}",
-                            elapsed.as_secs_f32(), module, input, raison
+                            elapsed.as_secs_f32(),
+                            module,
+                            input,
+                            raison
                         ));
                     }
                 }
@@ -589,10 +954,21 @@ impl OxytoolsApp {
                 let done = *completed.lock().unwrap_or_else(|e| e.into_inner());
                 let total_count = *total.lock().unwrap_or_else(|e| e.into_inner());
                 if done >= total_count {
-                    log_info(&format!("=== BATCH END | {}/{} files processed ===", done, total_count));
-                    *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(lang.done_files, &done.to_string(), &total_count.to_string());
+                    log_info(&format!(
+                        "=== BATCH END | {}/{} files processed ===",
+                        done, total_count
+                    ));
+                    *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(
+                        lang.done_files,
+                        &done.to_string(),
+                        &total_count.to_string(),
+                    );
                 } else {
-                    *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(lang.processing_files, &done.to_string(), &total_count.to_string());
+                    *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(
+                        lang.processing_files,
+                        &done.to_string(),
+                        &total_count.to_string(),
+                    );
                 }
                 ctx.request_repaint();
             }

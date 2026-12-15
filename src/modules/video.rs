@@ -1,9 +1,9 @@
+use crate::modules::binaries;
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 use std::sync::OnceLock;
-use crate::modules::binaries;
 
 // ════════════════════════════════════════════════════════════════════════
 //  DYNAMIC DETECTION OF THE ENCODERS AVAILABLE IN FFMPEG
@@ -30,13 +30,18 @@ fn encodeurs_disponibles() -> &'static HashSet<String> {
             // Only keep the encoder name (2nd column), on video lines (leading V).
             for ligne in texte.lines() {
                 let ligne = ligne.trim_start();
-                if !ligne.starts_with('V') { continue; }
+                if !ligne.starts_with('V') {
+                    continue;
+                }
                 if let Some(nom) = ligne.split_whitespace().nth(1) {
                     set.insert(nom.to_string());
                 }
             }
         }
-        crate::log_info(&format!("video::encodeurs_disponibles | {} video encoders detected", set.len()));
+        crate::log_info(&format!(
+            "video::encodeurs_disponibles | {} video encoders detected",
+            set.len()
+        ));
         set
     })
 }
@@ -61,7 +66,10 @@ fn accels_fonctionnelles() -> &'static HashSet<&'static str> {
                 ok.insert(accel);
             }
         }
-        crate::log_info(&format!("video::accels_fonctionnelles | tested and working: {:?}", ok));
+        crate::log_info(&format!(
+            "video::accels_fonctionnelles | tested and working: {:?}",
+            ok
+        ));
         ok
     })
 }
@@ -72,13 +80,23 @@ fn accels_fonctionnelles() -> &'static HashSet<&'static str> {
 /// hardware too), testing every codec×accel combination individually would
 /// needlessly multiply the micro-encodes.
 fn tester_encodeur_reel(accel: &str) -> bool {
-    let Some(encodeur) = nom_encodeur("h264", accel) else { return false; };
+    let Some(encodeur) = nom_encodeur("h264", accel) else {
+        return false;
+    };
     if !encodeurs_disponibles().contains(&encodeur) {
         return false; // not even compiled into this ffmpeg, no need to test
     }
     let resultat = binaries::silent_cmd(binaries::get_ffmpeg())
         .stdin(Stdio::null())
-        .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:size=64x64"])
+        .args([
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=black:size=64x64",
+        ])
         .args(["-frames:v", "1", "-c:v", &encodeur, "-f", "null", "-"])
         .output();
     matches!(resultat, Ok(o) if o.status.success())
@@ -120,9 +138,10 @@ fn resoudre_encodeur(codec: &str, accel_demande: &str) -> (String, bool) {
         // but only if the matching GPU is really there.
         if accel_plausible(accel_demande)
             && let Some(enc) = nom_encodeur(codec, accel_demande)
-            && dispo.contains(&enc) {
-                return (enc, true);
-            }
+            && dispo.contains(&enc)
+        {
+            return (enc, true);
+        }
         crate::log_warn(&format!(
             "video::resoudre_encodeur | acceleration '{}' requested but unavailable/not plausible for {}, falling back to software",
             accel_demande, codec
@@ -131,15 +150,21 @@ fn resoudre_encodeur(codec: &str, accel_demande: &str) -> (String, bool) {
         // Auto: hardware in priority order, only among what is both compiled
         // into ffmpeg AND plausible on this machine.
         for &accel in ACCEL_MATERIELLES {
-            if !accel_plausible(accel) { continue; }
+            if !accel_plausible(accel) {
+                continue;
+            }
             if let Some(enc) = nom_encodeur(codec, accel)
-                && dispo.contains(&enc) {
-                    return (enc, true);
-                }
+                && dispo.contains(&enc)
+            {
+                return (enc, true);
+            }
         }
     }
 
-    (nom_encodeur(codec, "software").unwrap_or_else(|| "libx264".into()), false)
+    (
+        nom_encodeur(codec, "software").unwrap_or_else(|| "libx264".into()),
+        false,
+    )
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -200,7 +225,10 @@ pub fn traiter_video(
         };
 
         let (encodeur, est_materiel) = resoudre_encodeur(codec_effectif, accel);
-        crate::log_info(&format!("video::traiter_video | selected encoder={} (hardware={})", encodeur, est_materiel));
+        crate::log_info(&format!(
+            "video::traiter_video | selected encoder={} (hardware={})",
+            encodeur, est_materiel
+        ));
 
         args.extend(["-c:v".into(), OsString::from(&encodeur)]);
 
@@ -216,36 +244,36 @@ pub fn traiter_video(
                     args.extend(["-row-mt", "1", "-deadline", "realtime"].map(OsString::from));
                     args.extend(["-threads".into(), OsString::from(threads.to_string())]);
                     args.extend(["-speed".into(), OsString::from(speed.to_string())]);
-                },
+                }
                 "hevc" => {
                     let preset = match speed {
                         0..=1 => "slow",
                         2..=4 => "medium",
                         5..=6 => "fast",
-                        _     => "ultrafast",
+                        _ => "ultrafast",
                     };
                     args.extend(["-preset", preset].map(OsString::from));
-                },
+                }
                 "av1" => {
                     // libsvtav1: numeric preset 0 (slowest/best) to 13 (fastest)
                     let preset_svt = match speed {
                         0..=1 => 4,
                         2..=4 => 7,
                         5..=6 => 10,
-                        _     => 12,
+                        _ => 12,
                     };
                     args.extend(["-preset".into(), OsString::from(preset_svt.to_string())]);
-                },
+                }
                 _ => {
                     // h264 (and default fallback)
                     let preset = match speed {
                         0..=1 => "slow",
                         2..=4 => "medium",
                         5..=6 => "fast",
-                        _     => "ultrafast",
+                        _ => "ultrafast",
                     };
                     args.extend(["-preset", preset].map(OsString::from));
-                },
+                }
             }
         }
     }
@@ -261,7 +289,10 @@ pub fn traiter_video(
         .spawn();
 
     if let Err(ref e) = child {
-        crate::log_error(&format!("video::traiter_video failed to start ffmpeg: {}", e));
+        crate::log_error(&format!(
+            "video::traiter_video failed to start ffmpeg: {}",
+            e
+        ));
     }
     child
 }
@@ -306,11 +337,14 @@ pub fn codecs_et_accelerations_disponibles() -> Vec<(&'static str, Vec<&'static 
     for codec in ["h264", "hevc", "av1", "vp9"] {
         let mut accels = vec!["software"];
         for &accel in ACCEL_MATERIELLES {
-            if !accel_plausible(accel) { continue; }
+            if !accel_plausible(accel) {
+                continue;
+            }
             if let Some(enc) = nom_encodeur(codec, accel)
-                && dispo.contains(&enc) {
-                    accels.push(accel);
-                }
+                && dispo.contains(&enc)
+            {
+                accels.push(accel);
+            }
         }
         resultat.push((codec, accels));
     }

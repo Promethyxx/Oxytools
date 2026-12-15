@@ -7,6 +7,20 @@ on:
   workflow_dispatch:
 
 jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    name: Rustfmt
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
   clippy:
     runs-on: ubuntu-latest
     name: Clippy
