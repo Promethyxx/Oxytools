@@ -5,6 +5,16 @@ First off, thank you for considering contributing to Oxytools!
 The best way to contribute right now is to help us with translations.
 If you are fluent in multiple languages, your help is invaluable to make this project accessible to everyone.
 
+To add a language:
+
+1. Copy `locales/en.toml` to `locales/<code>.toml` (for example `locales/de.toml`).
+2. Translate the values only. Keep the keys unchanged and keep the same number of `{}` placeholders.
+3. Register the language in the `LANGUAGES` list in `src/lang.rs`:
+   `Language { id: "de", name: "Deutsch", source: include_str!("../locales/de.toml") },`
+4. Run `cargo test lang` to check the file.
+
+Keys missing from your file fall back to English, so a partial translation is welcome.
+
 💡 Share Your Ideas
 We value your feedback and suggestions.
 Please share your ideas or feature requests by opening an issue.

@@ -188,7 +188,7 @@ impl Default for OxytoolsApp {
             ratio_img: 2,
             #[cfg(feature = "full")]
             results_ui: Arc::new(Mutex::new(Vec::new())),
-            status: Arc::new(Mutex::new(crate::lang::EN.drop_files.into())),
+            status: Arc::new(Mutex::new(crate::lang::english().drop_files.into())),
             deps_manquantes: Vec::new(),
             #[cfg(feature = "full")]
             audio_action: "Convert".into(),
@@ -320,7 +320,7 @@ impl Default for OxytoolsApp {
             rename_ant_path: None,
             rename_undo_stack: Vec::new(),
             rename_last_list_path: None,
-            lang: &crate::lang::EN,
+            lang: crate::lang::english(),
             lang_id: "en",
         }
     }

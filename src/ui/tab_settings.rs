@@ -21,25 +21,21 @@ impl OxytoolsApp {
             }
             ui.horizontal(|ui| {
                 ui.label("Language:");
-                let lang_label = if self.lang_id == "fr" {
-                    "Français"
-                } else {
-                    "English"
-                };
+                let lang_label = crate::lang::LANGUAGES
+                    .iter()
+                    .find(|l| l.id == self.lang_id)
+                    .map_or("English", |l| l.name);
                 egui::ComboBox::from_id_salt("lang_sel")
                     .selected_text(lang_label)
                     .show_ui(ui, |ui| {
-                        if ui
-                            .selectable_label(self.lang_id == "en", "English")
-                            .clicked()
-                        {
-                            self.set_lang(&crate::lang::EN, "en");
-                        }
-                        if ui
-                            .selectable_label(self.lang_id == "fr", "Français")
-                            .clicked()
-                        {
-                            self.set_lang(&crate::lang::FR, "fr");
+                        for language in crate::lang::LANGUAGES {
+                            if ui
+                                .selectable_label(self.lang_id == language.id, language.name)
+                                .clicked()
+                            {
+                                let (lang, lang_id) = crate::lang::get(language.id);
+                                self.set_lang(lang, lang_id);
+                            }
                         }
                     });
             });

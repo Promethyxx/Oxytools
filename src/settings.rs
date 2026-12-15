@@ -71,14 +71,9 @@ impl OxytoolsApp {
                 .and_then(|a| a.get("lang"))
                 .and_then(|l| l.as_str())
             {
-                self.lang = match lang_str {
-                    "fr" => &crate::lang::FR,
-                    _ => &crate::lang::EN,
-                };
-                self.lang_id = match lang_str {
-                    "fr" => "fr",
-                    _ => "en",
-                };
+                let (lang, lang_id) = crate::lang::get(lang_str);
+                self.lang = lang;
+                self.lang_id = lang_id;
             }
             if let Some(doc) = parsed.get("doc")
                 && let Some(fmt) = doc.get("format").and_then(|f| f.as_str())

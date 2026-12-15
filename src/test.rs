@@ -2081,3 +2081,51 @@ fn test_video_codec_hevc_explicite() {
     assert_video_codec(&output, "hevc", "explicit hevc (user choice respected)");
     cleanup(&output);
 }
+
+fn placeholders(s: &str) -> usize {
+    s.matches("{}").count()
+}
+
+#[test]
+fn test_lang_anglais_complet() {
+    let en = crate::lang::LANGUAGES[0]
+        .source
+        .parse::<toml::Table>()
+        .expect("en.toml must be valid TOML");
+    for key in crate::lang::KEYS {
+        let value = en.get(*key).and_then(|v| v.as_str());
+        assert!(
+            value.is_some_and(|v| !v.is_empty()),
+            "en.toml: missing or empty key `{key}`"
+        );
+    }
+}
+
+#[test]
+fn test_lang_traductions_coherentes() {
+    let en = crate::lang::LANGUAGES[0]
+        .source
+        .parse::<toml::Table>()
+        .expect("en.toml must be valid TOML");
+    for language in crate::lang::LANGUAGES {
+        let table = language
+            .source
+            .parse::<toml::Table>()
+            .unwrap_or_else(|e| panic!("{}.toml is not valid TOML: {e}", language.id));
+        for (key, value) in &table {
+            assert!(
+                crate::lang::KEYS.contains(&key.as_str()),
+                "{}.toml: unknown key `{key}`",
+                language.id
+            );
+            let translated = value.as_str().unwrap_or_default();
+            let reference = en.get(key).and_then(|v| v.as_str()).unwrap_or_default();
+            assert_eq!(
+                placeholders(translated),
+                placeholders(reference),
+                "{}.toml: `{key}` must keep the same number of {{}} placeholders as en.toml",
+                language.id
+            );
+        }
+    }
+}
