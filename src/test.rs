@@ -11,7 +11,7 @@
 
 use std::fs;
 use std::path::Path;
-use std::sync::{Mutex, Once};
+use std::sync::Once;
 
 const TEST_AUDIO: &str = "tests/audio";
 const TEST_DOC: &str = "tests/doc";
@@ -20,29 +20,32 @@ const TEST_VIDEO: &str = "tests/video";
 const OUT: &str = "tests/_output";
 
 static INIT: Once = Once::new();
-/// Global mutex to serialize FFmpeg operations (prevents concurrent crashes)
-static FFMPEG_LOCK: Mutex<()> = Mutex::new(());
 
-fn setup() {
+fn setup_tools() {
     INIT.call_once(|| {
         let _ = crate::modules::binaries::extraire_deps();
     });
-    let _ = fs::create_dir_all(OUT);
 }
 
-/// Locks the ffmpeg mutex, executes the spawn, and THEN waits for it to finish (sequential execution guaranteed)
+/// Returns a clean output directory that belongs to a single test,
+/// so tests never share files and can run in parallel.
+fn setup(name: &str) -> String {
+    setup_tools();
+    let dir = format!("{OUT}/{name}");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("cannot create the test output directory");
+    dir
+}
+
+/// Spawns the process and waits for it to finish
 fn run_ffmpeg<F>(spawn_fn: F, context: &str)
 where
     F: FnOnce() -> Result<std::process::Child, std::io::Error>,
 {
-    let _lock = FFMPEG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let result = spawn_fn();
-    assert!(
-        result.is_ok(),
-        "{context} spawn failed : {:?}",
-        result.err()
-    );
-    let status = result.unwrap().wait().unwrap();
+    let mut child = spawn_fn().unwrap_or_else(|e| panic!("{context} spawn failed : {e:?}"));
+    let status = child
+        .wait()
+        .unwrap_or_else(|e| panic!("{context} wait failed : {e:?}"));
     assert!(status.success(), "{context} code={:?}", status.code());
 }
 
@@ -211,9 +214,9 @@ fn assert_contient_texte(path: &str, sous_chaine: &str, context: &str) {
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_audio_mp3_vers_wav() {
-    setup();
+    let out_dir = setup("test_audio_mp3_vers_wav");
     let input = format!("{TEST_AUDIO}/mp3.mp3");
-    let output = format!("{OUT}/audio_mp3_to_wav.wav");
+    let output = format!("{out_dir}/audio_mp3_to_wav.wav");
     cleanup(&output);
     run_ffmpeg(
         || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
@@ -227,9 +230,9 @@ fn test_audio_mp3_vers_wav() {
 
 #[test]
 fn test_audio_wav_vers_flac() {
-    setup();
+    let out_dir = setup("test_audio_wav_vers_flac");
     let input = format!("{TEST_AUDIO}/wav.wav");
-    let output = format!("{OUT}/audio_wav_to_flac.flac");
+    let output = format!("{out_dir}/audio_wav_to_flac.flac");
     cleanup(&output);
     run_ffmpeg(
         || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
@@ -243,9 +246,9 @@ fn test_audio_wav_vers_flac() {
 
 #[test]
 fn test_audio_ogg_vers_mp3() {
-    setup();
+    let out_dir = setup("test_audio_ogg_vers_mp3");
     let input = format!("{TEST_AUDIO}/ogg.ogg");
-    let output = format!("{OUT}/audio_ogg_to_mp3.mp3");
+    let output = format!("{out_dir}/audio_ogg_to_mp3.mp3");
     cleanup(&output);
     run_ffmpeg(
         || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
@@ -259,9 +262,9 @@ fn test_audio_ogg_vers_mp3() {
 
 #[test]
 fn test_audio_aac_vers_mp3() {
-    setup();
+    let out_dir = setup("test_audio_aac_vers_mp3");
     let input = format!("{TEST_AUDIO}/aac.aac");
-    let output = format!("{OUT}/audio_aac_to_mp3.mp3");
+    let output = format!("{out_dir}/audio_aac_to_mp3.mp3");
     cleanup(&output);
     run_ffmpeg(
         || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
@@ -275,9 +278,9 @@ fn test_audio_aac_vers_mp3() {
 
 #[test]
 fn test_audio_flac_vers_mp3() {
-    setup();
+    let out_dir = setup("test_audio_flac_vers_mp3");
     let input = format!("{TEST_AUDIO}/flac.flac");
-    let output = format!("{OUT}/audio_flac_to_mp3.mp3");
+    let output = format!("{out_dir}/audio_flac_to_mp3.mp3");
     cleanup(&output);
     run_ffmpeg(
         || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
@@ -291,9 +294,9 @@ fn test_audio_flac_vers_mp3() {
 
 #[test]
 fn test_audio_wav_vers_mp3() {
-    setup();
+    let out_dir = setup("test_audio_wav_vers_mp3");
     let input = format!("{TEST_AUDIO}/wav.wav");
-    let output = format!("{OUT}/audio_wav_to_mp3.mp3");
+    let output = format!("{out_dir}/audio_wav_to_mp3.mp3");
     cleanup(&output);
     run_ffmpeg(
         || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
@@ -307,9 +310,9 @@ fn test_audio_wav_vers_mp3() {
 
 #[test]
 fn test_audio_mp3_vers_ogg() {
-    setup();
+    let out_dir = setup("test_audio_mp3_vers_ogg");
     let input = format!("{TEST_AUDIO}/mp3.mp3");
-    let output = format!("{OUT}/audio_mp3_to_ogg.ogg");
+    let output = format!("{out_dir}/audio_mp3_to_ogg.ogg");
     cleanup(&output);
     run_ffmpeg(
         || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
@@ -323,9 +326,9 @@ fn test_audio_mp3_vers_ogg() {
 
 #[test]
 fn test_audio_mp3_vers_aac() {
-    setup();
+    let out_dir = setup("test_audio_mp3_vers_aac");
     let input = format!("{TEST_AUDIO}/mp3.mp3");
-    let output = format!("{OUT}/audio_mp3_to_aac.aac");
+    let output = format!("{out_dir}/audio_mp3_to_aac.aac");
     cleanup(&output);
     run_ffmpeg(
         || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
@@ -339,7 +342,7 @@ fn test_audio_mp3_vers_aac() {
 
 #[test]
 fn test_audio_detecter_extension_ogg() {
-    setup();
+    setup_tools();
     let ext =
         crate::modules::audio::detecter_extension(Path::new(&format!("{TEST_AUDIO}/ogg.ogg")));
     println!("  codec OGG: '{}'", ext);
@@ -348,7 +351,7 @@ fn test_audio_detecter_extension_ogg() {
 
 #[test]
 fn test_audio_detecter_extension_mp3() {
-    setup();
+    setup_tools();
     let ext =
         crate::modules::audio::detecter_extension(Path::new(&format!("{TEST_AUDIO}/mp3.mp3")));
     println!("  codec MP3: '{}'", ext);
@@ -357,7 +360,7 @@ fn test_audio_detecter_extension_mp3() {
 
 #[test]
 fn test_audio_detecter_extension_flac() {
-    setup();
+    setup_tools();
     let ext =
         crate::modules::audio::detecter_extension(Path::new(&format!("{TEST_AUDIO}/flac.flac")));
     println!("  codec FLAC: '{}'", ext);
@@ -377,9 +380,9 @@ fn test_audio_formats_compatibles() {
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_pic_compresser_jpg() {
-    setup();
+    let out_dir = setup("test_pic_compresser_jpg");
     let input = format!("{TEST_PIC}/jpg.jpg");
-    let output = format!("{OUT}/pic_jpg_c.jpg");
+    let output = format!("{out_dir}/pic_jpg_c.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(
         Path::new(&input),
@@ -393,9 +396,9 @@ fn test_pic_compresser_jpg() {
 
 #[test]
 fn test_pic_compresser_png() {
-    setup();
+    let out_dir = setup("test_pic_compresser_png");
     let input = format!("{TEST_PIC}/png.png");
-    let output = format!("{OUT}/pic_png_c.png");
+    let output = format!("{out_dir}/pic_png_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(
         Path::new(&input),
@@ -409,9 +412,9 @@ fn test_pic_compresser_png() {
 
 #[test]
 fn test_pic_compresser_webp() {
-    setup();
+    let out_dir = setup("test_pic_compresser_webp");
     let input = format!("{TEST_PIC}/webp.webp");
-    let output = format!("{OUT}/pic_webp_c.png");
+    let output = format!("{out_dir}/pic_webp_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(
         Path::new(&input),
@@ -425,9 +428,9 @@ fn test_pic_compresser_webp() {
 
 #[test]
 fn test_pic_compresser_gif() {
-    setup();
+    let out_dir = setup("test_pic_compresser_gif");
     let input = format!("{TEST_PIC}/gif.gif");
-    let output = format!("{OUT}/pic_gif_c.png");
+    let output = format!("{out_dir}/pic_gif_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(
         Path::new(&input),
@@ -441,8 +444,8 @@ fn test_pic_compresser_gif() {
 
 #[test]
 fn test_pic_compresser_svg() {
-    setup();
-    let output = format!("{OUT}/pic_svg_c.png");
+    let out_dir = setup("test_pic_compresser_svg");
+    let output = format!("{out_dir}/pic_svg_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(
         Path::new(&format!("{TEST_PIC}/svg.svg")),
@@ -459,8 +462,8 @@ fn test_pic_compresser_svg() {
 
 #[test]
 fn test_pic_convertir_raw_vers_png() {
-    setup();
-    let output = format!("{OUT}/pic_raw2png.png");
+    let out_dir = setup("test_pic_convertir_raw_vers_png");
+    let output = format!("{out_dir}/pic_raw2png.png");
     cleanup(&output);
     // Checks the real public path (convertir), not the internal function
     // directly: this is the path that was short-circuited before the fix
@@ -483,8 +486,8 @@ fn test_pic_convertir_raw_vers_png() {
 
 #[test]
 fn test_pic_compresser_raw() {
-    setup();
-    let output = format!("{OUT}/pic_raw_c.png");
+    let out_dir = setup("test_pic_compresser_raw");
+    let output = format!("{out_dir}/pic_raw_c.png");
     cleanup(&output);
     assert!(
         crate::modules::pic::compresser(
@@ -505,8 +508,8 @@ fn test_pic_compresser_raw() {
 
 #[test]
 fn test_pic_compresser_psd() {
-    setup();
-    let output = format!("{OUT}/pic_psd_c.png");
+    let out_dir = setup("test_pic_compresser_psd");
+    let output = format!("{out_dir}/pic_psd_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(
         Path::new(&format!("{TEST_PIC}/psd.psd")),
@@ -521,8 +524,8 @@ fn test_pic_compresser_psd() {
 
 #[test]
 fn test_pic_compresser_ico() {
-    setup();
-    let output = format!("{OUT}/pic_ico_c.png");
+    let out_dir = setup("test_pic_compresser_ico");
+    let output = format!("{out_dir}/pic_ico_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(
         Path::new(&format!("{TEST_PIC}/ico.ico")),
@@ -537,9 +540,9 @@ fn test_pic_compresser_ico() {
 
 #[test]
 fn test_pic_compresser_tiff() {
-    setup();
+    let out_dir = setup("test_pic_compresser_tiff");
     let input = format!("{TEST_PIC}/tiff.tiff");
-    let output = format!("{OUT}/pic_tiff_c.png");
+    let output = format!("{out_dir}/pic_tiff_c.png");
     cleanup(&output);
     assert!(crate::modules::pic::compresser(
         Path::new(&input),
@@ -556,9 +559,9 @@ fn test_pic_compresser_tiff() {
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_pic_pivoter_90() {
-    setup();
+    let out_dir = setup("test_pic_pivoter_90");
     let input = format!("{TEST_PIC}/jpg.jpg");
-    let output = format!("{OUT}/pic_rot90.jpg");
+    let output = format!("{out_dir}/pic_rot90.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::pivoter(
         Path::new(&input),
@@ -572,9 +575,9 @@ fn test_pic_pivoter_90() {
 
 #[test]
 fn test_pic_pivoter_180() {
-    setup();
+    let out_dir = setup("test_pic_pivoter_180");
     let input = format!("{TEST_PIC}/jpg.jpg");
-    let output = format!("{OUT}/pic_rot180.jpg");
+    let output = format!("{out_dir}/pic_rot180.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::pivoter(
         Path::new(&input),
@@ -588,9 +591,9 @@ fn test_pic_pivoter_180() {
 
 #[test]
 fn test_pic_pivoter_270() {
-    setup();
+    let out_dir = setup("test_pic_pivoter_270");
     let input = format!("{TEST_PIC}/jpg.jpg");
-    let output = format!("{OUT}/pic_rot270.jpg");
+    let output = format!("{out_dir}/pic_rot270.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::pivoter(
         Path::new(&input),
@@ -607,9 +610,9 @@ fn test_pic_pivoter_270() {
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_pic_recadrer() {
-    setup();
+    let out_dir = setup("test_pic_recadrer");
     let input = format!("{TEST_PIC}/jpg.jpg");
-    let output = format!("{OUT}/pic_crop.jpg");
+    let output = format!("{out_dir}/pic_crop.jpg");
     cleanup(&output);
     let (w_in, h_in) = image_dims(&input);
     assert!(crate::modules::pic::recadrer(
@@ -630,8 +633,8 @@ fn test_pic_recadrer() {
 
 #[test]
 fn test_pic_redimensionner_pixels() {
-    setup();
-    let output = format!("{OUT}/pic_resize_px.jpg");
+    let out_dir = setup("test_pic_redimensionner_pixels");
+    let output = format!("{out_dir}/pic_resize_px.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::redimensionner_pixels(
         Path::new(&format!("{TEST_PIC}/jpg.jpg")),
@@ -646,8 +649,8 @@ fn test_pic_redimensionner_pixels() {
 
 #[test]
 fn test_pic_redimensionner_poids() {
-    setup();
-    let output = format!("{OUT}/pic_resize_kb.jpg");
+    let out_dir = setup("test_pic_redimensionner_poids");
+    let output = format!("{out_dir}/pic_resize_kb.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::redimensionner_poids(
         Path::new(&format!("{TEST_PIC}/jpg.jpg")),
@@ -666,8 +669,8 @@ fn test_pic_redimensionner_poids() {
 
 #[test]
 fn test_pic_redimensionner_poids_echec_nettoie() {
-    setup();
-    let output = format!("{OUT}/pic_resize_impossible.jpg");
+    let out_dir = setup("test_pic_redimensionner_poids_echec_nettoie");
+    let output = format!("{out_dir}/pic_resize_impossible.jpg");
     cleanup(&output);
     // Deliberately unrealistic target (0KB) to force a total failure and
     // check that the file is not left on disk despite the `false`.
@@ -691,9 +694,9 @@ fn test_pic_redimensionner_poids_echec_nettoie() {
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_pic_convertir_jpg_vers_png() {
-    setup();
+    let out_dir = setup("test_pic_convertir_jpg_vers_png");
     let input = format!("{TEST_PIC}/jpg.jpg");
-    let output = format!("{OUT}/pic_jpg2png.png");
+    let output = format!("{out_dir}/pic_jpg2png.png");
     cleanup(&output);
     assert!(crate::modules::pic::convertir(
         Path::new(&input),
@@ -706,9 +709,9 @@ fn test_pic_convertir_jpg_vers_png() {
 
 #[test]
 fn test_pic_convertir_png_vers_jpg() {
-    setup();
+    let out_dir = setup("test_pic_convertir_png_vers_jpg");
     let input = format!("{TEST_PIC}/png.png");
-    let output = format!("{OUT}/pic_png2jpg.jpg");
+    let output = format!("{out_dir}/pic_png2jpg.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::convertir(
         Path::new(&input),
@@ -721,8 +724,8 @@ fn test_pic_convertir_png_vers_jpg() {
 
 #[test]
 fn test_pic_convertir_svg_vers_png() {
-    setup();
-    let output = format!("{OUT}/pic_svg2png.png");
+    let out_dir = setup("test_pic_convertir_svg_vers_png");
+    let output = format!("{out_dir}/pic_svg2png.png");
     cleanup(&output);
     assert!(crate::modules::pic::convertir(
         Path::new(&format!("{TEST_PIC}/svg.svg")),
@@ -736,9 +739,9 @@ fn test_pic_convertir_svg_vers_png() {
 
 #[test]
 fn test_pic_convertir_jpg_vers_webp() {
-    setup();
+    let out_dir = setup("test_pic_convertir_jpg_vers_webp");
     let input = format!("{TEST_PIC}/jpg.jpg");
-    let output = format!("{OUT}/pic_jpg2webp.webp");
+    let output = format!("{out_dir}/pic_jpg2webp.webp");
     cleanup(&output);
     assert!(crate::modules::pic::convertir(
         Path::new(&input),
@@ -751,9 +754,9 @@ fn test_pic_convertir_jpg_vers_webp() {
 
 #[test]
 fn test_pic_convertir_png_vers_webp() {
-    setup();
+    let out_dir = setup("test_pic_convertir_png_vers_webp");
     let input = format!("{TEST_PIC}/png.png");
-    let output = format!("{OUT}/pic_png2webp.webp");
+    let output = format!("{out_dir}/pic_png2webp.webp");
     cleanup(&output);
     assert!(crate::modules::pic::convertir(
         Path::new(&input),
@@ -766,9 +769,9 @@ fn test_pic_convertir_png_vers_webp() {
 
 #[test]
 fn test_pic_convertir_webp_vers_png() {
-    setup();
+    let out_dir = setup("test_pic_convertir_webp_vers_png");
     let input = format!("{TEST_PIC}/webp.webp");
-    let output = format!("{OUT}/pic_webp2png.png");
+    let output = format!("{out_dir}/pic_webp2png.png");
     cleanup(&output);
     assert!(crate::modules::pic::convertir(
         Path::new(&input),
@@ -781,9 +784,9 @@ fn test_pic_convertir_webp_vers_png() {
 
 #[test]
 fn test_pic_convertir_gif_vers_png() {
-    setup();
+    let out_dir = setup("test_pic_convertir_gif_vers_png");
     let input = format!("{TEST_PIC}/gif.gif");
-    let output = format!("{OUT}/pic_gif2png.png");
+    let output = format!("{out_dir}/pic_gif2png.png");
     cleanup(&output);
     assert!(crate::modules::pic::convertir(
         Path::new(&input),
@@ -796,9 +799,9 @@ fn test_pic_convertir_gif_vers_png() {
 
 #[test]
 fn test_pic_convertir_tiff_vers_jpg() {
-    setup();
+    let out_dir = setup("test_pic_convertir_tiff_vers_jpg");
     let input = format!("{TEST_PIC}/tiff.tiff");
-    let output = format!("{OUT}/pic_tiff2jpg.jpg");
+    let output = format!("{out_dir}/pic_tiff2jpg.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::convertir(
         Path::new(&input),
@@ -811,9 +814,9 @@ fn test_pic_convertir_tiff_vers_jpg() {
 
 #[test]
 fn test_pic_convertir_jpg_vers_jxl() {
-    setup();
+    let out_dir = setup("test_pic_convertir_jpg_vers_jxl");
     let input = format!("{TEST_PIC}/jpg.jpg");
-    let output = format!("{OUT}/pic_jpg2jxl.jxl");
+    let output = format!("{out_dir}/pic_jpg2jxl.jxl");
     cleanup(&output);
     assert!(crate::modules::pic::convertir(
         Path::new(&input),
@@ -825,9 +828,9 @@ fn test_pic_convertir_jpg_vers_jxl() {
 
 #[test]
 fn test_pic_convertir_png_vers_jxl() {
-    setup();
+    let out_dir = setup("test_pic_convertir_png_vers_jxl");
     let input = format!("{TEST_PIC}/png.png");
-    let output = format!("{OUT}/pic_png2jxl.jxl");
+    let output = format!("{out_dir}/pic_png2jxl.jxl");
     cleanup(&output);
     assert!(crate::modules::pic::convertir(
         Path::new(&input),
@@ -839,9 +842,9 @@ fn test_pic_convertir_png_vers_jxl() {
 
 #[test]
 fn test_pic_convertir_jxl_vers_jpg() {
-    setup();
+    let out_dir = setup("test_pic_convertir_jxl_vers_jpg");
     let input = format!("{TEST_PIC}/jxl.jxl");
-    let output = format!("{OUT}/pic_jxl2jpg.jpg");
+    let output = format!("{out_dir}/pic_jxl2jpg.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::convertir(
         Path::new(&input),
@@ -855,9 +858,9 @@ fn test_pic_convertir_jxl_vers_jpg() {
 
 #[test]
 fn test_pic_convertir_jxl_vers_png() {
-    setup();
+    let out_dir = setup("test_pic_convertir_jxl_vers_png");
     let input = format!("{TEST_PIC}/jxl.jxl");
-    let output = format!("{OUT}/pic_jxl2png.png");
+    let output = format!("{out_dir}/pic_jxl2png.png");
     cleanup(&output);
     assert!(crate::modules::pic::convertir(
         Path::new(&input),
@@ -874,16 +877,16 @@ fn test_pic_convertir_jxl_vers_png() {
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_pic_lire_exif() {
-    setup();
+    setup_tools();
     let tags = crate::modules::pic::lire_exif(Path::new(&format!("{TEST_PIC}/jpg.jpg")));
     println!("  EXIF JPG: {} entries", tags.len());
 }
 
 #[test]
 fn test_pic_supprimer_exif() {
-    setup();
+    let out_dir = setup("test_pic_supprimer_exif");
     let input = format!("{TEST_PIC}/jpg.jpg");
-    let output = format!("{OUT}/pic_no_exif.jpg");
+    let output = format!("{out_dir}/pic_no_exif.jpg");
     cleanup(&output);
     assert!(crate::modules::pic::supprimer_exif(
         Path::new(&input),
@@ -903,9 +906,9 @@ fn test_pic_supprimer_exif() {
 
 #[test]
 fn test_pic_watermark_accents() {
-    setup();
+    let out_dir = setup("test_pic_watermark_accents");
     let input = format!("{TEST_PIC}/jpg.jpg");
-    let output = format!("{OUT}/pic_watermark.jpg");
+    let output = format!("{out_dir}/pic_watermark.jpg");
     cleanup(&output);
     // Deliberately accented text: exactly the case the homemade bitmap
     // font failed on (rendered as solid squares before moving to resvg).
@@ -936,9 +939,9 @@ fn test_pic_watermark_accents() {
 
 #[test]
 fn test_pic_meme_accents() {
-    setup();
+    let out_dir = setup("test_pic_meme_accents");
     let input = format!("{TEST_PIC}/jpg.jpg");
-    let output = format!("{OUT}/pic_meme.jpg");
+    let output = format!("{out_dir}/pic_meme.jpg");
     cleanup(&output);
     let (w_in, h_in) = image_dims(&input);
     assert!(crate::modules::pic::meme(
@@ -965,9 +968,9 @@ fn test_pic_meme_accents() {
 
 #[test]
 fn test_pic_upscale() {
-    setup();
+    let out_dir = setup("test_pic_upscale");
     let input = format!("{TEST_PIC}/jpg.jpg");
-    let output = format!("{OUT}/pic_upscale.jpg");
+    let output = format!("{out_dir}/pic_upscale.jpg");
     cleanup(&output);
     let (w_in, h_in) = image_dims(&input);
     assert!(crate::modules::pic::upscale(
@@ -982,8 +985,8 @@ fn test_pic_upscale() {
 
 #[test]
 fn test_pic_html_to_image() {
-    setup();
-    let output = format!("{OUT}/pic_html2img.png");
+    let out_dir = setup("test_pic_html_to_image");
+    let output = format!("{out_dir}/pic_html2img.png");
     cleanup(&output);
     assert!(crate::modules::pic::html_to_image(
         Path::new(&format!("{TEST_DOC}/html.html")),
@@ -1005,8 +1008,8 @@ fn test_pic_html_to_image() {
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_doc_convertir_md_vers_pdf() {
-    setup();
-    let output = format!("{OUT}/doc_md2pdf.pdf");
+    let out_dir = setup("test_doc_convertir_md_vers_pdf");
+    let output = format!("{out_dir}/doc_md2pdf.pdf");
     cleanup(&output);
     assert!(
         crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output)),
@@ -1022,8 +1025,8 @@ fn test_doc_convertir_md_vers_pdf() {
 
 #[test]
 fn test_doc_convertir_md_vers_html() {
-    setup();
-    let output = format!("{OUT}/doc_md2html.html");
+    let out_dir = setup("test_doc_convertir_md_vers_html");
+    let output = format!("{out_dir}/doc_md2html.html");
     cleanup(&output);
     assert!(
         crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output)),
@@ -1036,8 +1039,8 @@ fn test_doc_convertir_md_vers_html() {
 
 #[test]
 fn test_doc_convertir_md_vers_docx() {
-    setup();
-    let output = format!("{OUT}/doc_md2docx.docx");
+    let out_dir = setup("test_doc_convertir_md_vers_docx");
+    let output = format!("{out_dir}/doc_md2docx.docx");
     cleanup(&output);
     assert!(
         crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output)),
@@ -1050,8 +1053,8 @@ fn test_doc_convertir_md_vers_docx() {
 
 #[test]
 fn test_doc_convertir_docx_vers_pdf() {
-    setup();
-    let output = format!("{OUT}/doc_docx2pdf.pdf");
+    let out_dir = setup("test_doc_convertir_docx_vers_pdf");
+    let output = format!("{out_dir}/doc_docx2pdf.pdf");
     cleanup(&output);
     assert!(
         crate::modules::doc::convertir(
@@ -1070,8 +1073,8 @@ fn test_doc_convertir_docx_vers_pdf() {
 
 #[test]
 fn test_doc_convertir_docx_vers_html() {
-    setup();
-    let output = format!("{OUT}/doc_docx2html.html");
+    let out_dir = setup("test_doc_convertir_docx_vers_html");
+    let output = format!("{out_dir}/doc_docx2html.html");
     cleanup(&output);
     assert!(
         crate::modules::doc::convertir(
@@ -1087,8 +1090,8 @@ fn test_doc_convertir_docx_vers_html() {
 
 #[test]
 fn test_doc_convertir_html_vers_pdf() {
-    setup();
-    let output = format!("{OUT}/doc_html2pdf.pdf");
+    let out_dir = setup("test_doc_convertir_html_vers_pdf");
+    let output = format!("{out_dir}/doc_html2pdf.pdf");
     cleanup(&output);
     assert!(
         crate::modules::doc::convertir(
@@ -1107,8 +1110,8 @@ fn test_doc_convertir_html_vers_pdf() {
 
 #[test]
 fn test_doc_convertir_html_vers_md() {
-    setup();
-    let output = format!("{OUT}/doc_html2md.md");
+    let out_dir = setup("test_doc_convertir_html_vers_md");
+    let output = format!("{out_dir}/doc_html2md.md");
     cleanup(&output);
     assert!(
         crate::modules::doc::convertir(
@@ -1123,8 +1126,8 @@ fn test_doc_convertir_html_vers_md() {
 
 #[test]
 fn test_doc_convertir_txt_vers_pdf() {
-    setup();
-    let output = format!("{OUT}/doc_txt2pdf.pdf");
+    let out_dir = setup("test_doc_convertir_txt_vers_pdf");
+    let output = format!("{out_dir}/doc_txt2pdf.pdf");
     cleanup(&output);
     assert!(
         crate::modules::doc::convertir(
@@ -1143,8 +1146,8 @@ fn test_doc_convertir_txt_vers_pdf() {
 
 #[test]
 fn test_doc_convertir_txt_vers_html() {
-    setup();
-    let output = format!("{OUT}/doc_txt2html.html");
+    let out_dir = setup("test_doc_convertir_txt_vers_html");
+    let output = format!("{out_dir}/doc_txt2html.html");
     cleanup(&output);
     assert!(
         crate::modules::doc::convertir(
@@ -1160,8 +1163,8 @@ fn test_doc_convertir_txt_vers_html() {
 
 #[test]
 fn test_doc_convertir_odt_vers_pdf() {
-    setup();
-    let output = format!("{OUT}/doc_odt2pdf.pdf");
+    let out_dir = setup("test_doc_convertir_odt_vers_pdf");
+    let output = format!("{out_dir}/doc_odt2pdf.pdf");
     cleanup(&output);
     assert!(
         crate::modules::doc::convertir(
@@ -1180,8 +1183,8 @@ fn test_doc_convertir_odt_vers_pdf() {
 
 #[test]
 fn test_doc_convertir_odt_vers_html() {
-    setup();
-    let output = format!("{OUT}/doc_odt2html.html");
+    let out_dir = setup("test_doc_convertir_odt_vers_html");
+    let output = format!("{out_dir}/doc_odt2html.html");
     cleanup(&output);
     assert!(
         crate::modules::doc::convertir(
@@ -1200,14 +1203,14 @@ fn test_doc_convertir_odt_vers_html() {
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_doc_detecter_format_entree_md() {
-    setup();
+    setup_tools();
     let fmt = crate::modules::doc::detecter_format_entree(Path::new(&format!("{TEST_DOC}/md.md")));
     println!("  format entree MD: {:?}", fmt);
 }
 
 #[test]
 fn test_doc_detecter_format_entree_docx() {
-    setup();
+    setup_tools();
     let fmt =
         crate::modules::doc::detecter_format_entree(Path::new(&format!("{TEST_DOC}/docx.docx")));
     println!("  format entree DOCX: {:?}", fmt);
@@ -1215,7 +1218,7 @@ fn test_doc_detecter_format_entree_docx() {
 
 #[test]
 fn test_doc_detecter_format_entree_html() {
-    setup();
+    setup_tools();
     let fmt =
         crate::modules::doc::detecter_format_entree(Path::new(&format!("{TEST_DOC}/html.html")));
     println!("  format entree HTML: {:?}", fmt);
@@ -1223,14 +1226,14 @@ fn test_doc_detecter_format_entree_html() {
 
 #[test]
 fn test_doc_detecter_format_sortie_pdf() {
-    setup();
+    setup_tools();
     let fmt = crate::modules::doc::detecter_format_sortie(Path::new("output.pdf"));
     println!("  output format pdf: {:?}", fmt);
 }
 
 #[test]
 fn test_doc_detecter_format_sortie_html() {
-    setup();
+    setup_tools();
     let fmt = crate::modules::doc::detecter_format_sortie(Path::new("output.html"));
     println!("  output format html: {:?}", fmt);
 }
@@ -1240,9 +1243,9 @@ fn test_doc_detecter_format_sortie_html() {
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_doc_pdf_split() {
-    setup();
+    let out_dir = setup("test_doc_pdf_split");
     let input = format!("{TEST_DOC}/pdf.pdf");
-    let output_dir = format!("{OUT}/pdf_split_pages");
+    let output_dir = format!("{out_dir}/pdf_split_pages");
     let _ = fs::remove_dir_all(&output_dir);
     let _ = fs::create_dir_all(&output_dir);
     let pages_source = pdf_page_count(&input);
@@ -1273,9 +1276,9 @@ fn test_doc_pdf_split() {
 
 #[test]
 fn test_doc_pdf_merge() {
-    setup();
+    let out_dir = setup("test_doc_pdf_merge");
     let input = format!("{TEST_DOC}/pdf.pdf");
-    let output = format!("{OUT}/doc_pdf_merged.pdf");
+    let output = format!("{out_dir}/doc_pdf_merged.pdf");
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let p = Path::new(&input);
@@ -1288,9 +1291,9 @@ fn test_doc_pdf_merge() {
 
 #[test]
 fn test_doc_pdf_rotate() {
-    setup();
+    let out_dir = setup("test_doc_pdf_rotate");
     let input = format!("{TEST_DOC}/pdf.pdf");
-    let output = format!("{OUT}/doc_pdf_rot90.pdf");
+    let output = format!("{out_dir}/doc_pdf_rot90.pdf");
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_rotate(Path::new(&input), Path::new(&output), 90, None);
@@ -1306,9 +1309,9 @@ fn test_doc_pdf_rotate() {
 
 #[test]
 fn test_doc_pdf_rotate_180() {
-    setup();
+    let out_dir = setup("test_doc_pdf_rotate_180");
     let input = format!("{TEST_DOC}/pdf.pdf");
-    let output = format!("{OUT}/doc_pdf_rot180.pdf");
+    let output = format!("{out_dir}/doc_pdf_rot180.pdf");
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_rotate(Path::new(&input), Path::new(&output), 180, None);
@@ -1324,9 +1327,9 @@ fn test_doc_pdf_rotate_180() {
 
 #[test]
 fn test_doc_pdf_rotate_pages_specifiques() {
-    setup();
+    let out_dir = setup("test_doc_pdf_rotate_pages_specifiques");
     let input = format!("{TEST_DOC}/pdf.pdf");
-    let output = format!("{OUT}/doc_pdf_rot_p1.pdf");
+    let output = format!("{out_dir}/doc_pdf_rot_p1.pdf");
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let pages = vec![1u32];
@@ -1344,9 +1347,9 @@ fn test_doc_pdf_rotate_pages_specifiques() {
 
 #[test]
 fn test_doc_pdf_compress() {
-    setup();
+    let out_dir = setup("test_doc_pdf_compress");
     let input = format!("{TEST_DOC}/pdf.pdf");
-    let output = format!("{OUT}/doc_pdf_comp.pdf");
+    let output = format!("{out_dir}/doc_pdf_comp.pdf");
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_compresser(Path::new(&input), Path::new(&output), 9);
@@ -1358,9 +1361,9 @@ fn test_doc_pdf_compress() {
 
 #[test]
 fn test_doc_pdf_crop() {
-    setup();
+    let out_dir = setup("test_doc_pdf_crop");
     let input = format!("{TEST_DOC}/pdf.pdf");
-    let output = format!("{OUT}/doc_pdf_crop.pdf");
+    let output = format!("{out_dir}/doc_pdf_crop.pdf");
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_crop(
@@ -1380,8 +1383,8 @@ fn test_doc_pdf_crop() {
 
 #[test]
 fn test_doc_pdf_organiser() {
-    setup();
-    let output = format!("{OUT}/doc_pdf_org.pdf");
+    let out_dir = setup("test_doc_pdf_organiser");
+    let output = format!("{out_dir}/doc_pdf_org.pdf");
     cleanup(&output);
     let result = crate::modules::doc::pdf_organiser(
         Path::new(&format!("{TEST_DOC}/pdf.pdf")),
@@ -1396,15 +1399,15 @@ fn test_doc_pdf_organiser() {
 
 #[test]
 fn test_doc_pdf_supprimer_pages() {
-    setup();
+    let out_dir = setup("test_doc_pdf_supprimer_pages");
     let input = format!("{TEST_DOC}/pdf.pdf");
-    let merged = format!("{OUT}/doc_pdf_for_del.pdf");
+    let merged = format!("{out_dir}/doc_pdf_for_del.pdf");
     cleanup(&merged);
     let p = Path::new(&input);
     let _ = crate::modules::doc::pdf_merge(&[p, p, p], Path::new(&merged));
     let pages_avant = pdf_page_count(&merged);
 
-    let output = format!("{OUT}/doc_pdf_del.pdf");
+    let output = format!("{out_dir}/doc_pdf_del.pdf");
     cleanup(&output);
     let result =
         crate::modules::doc::pdf_supprimer_pages(Path::new(&merged), Path::new(&output), &[2]);
@@ -1417,9 +1420,9 @@ fn test_doc_pdf_supprimer_pages() {
 
 #[test]
 fn test_doc_pdf_numeroter() {
-    setup();
+    let out_dir = setup("test_doc_pdf_numeroter");
     let input = format!("{TEST_DOC}/pdf.pdf");
-    let output = format!("{OUT}/doc_pdf_num.pdf");
+    let output = format!("{out_dir}/doc_pdf_num.pdf");
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_numeroter(
@@ -1441,9 +1444,9 @@ fn test_doc_pdf_numeroter() {
 
 #[test]
 fn test_doc_pdf_watermark() {
-    setup();
+    let out_dir = setup("test_doc_pdf_watermark");
     let input = format!("{TEST_DOC}/pdf.pdf");
-    let output = format!("{OUT}/doc_pdf_wm.pdf");
+    let output = format!("{out_dir}/doc_pdf_wm.pdf");
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_watermark(
@@ -1466,9 +1469,9 @@ fn test_doc_pdf_watermark() {
 
 #[test]
 fn test_doc_pdf_repair() {
-    setup();
+    let out_dir = setup("test_doc_pdf_repair");
     let input = format!("{TEST_DOC}/pdf.pdf");
-    let output = format!("{OUT}/doc_pdf_rep.pdf");
+    let output = format!("{out_dir}/doc_pdf_rep.pdf");
     cleanup(&output);
     let pages_source = pdf_page_count(&input);
     let result = crate::modules::doc::pdf_reparer(Path::new(&input), Path::new(&output));
@@ -1480,10 +1483,10 @@ fn test_doc_pdf_repair() {
 
 #[test]
 fn test_doc_pdf_protect_unlock() {
-    setup();
+    let out_dir = setup("test_doc_pdf_protect_unlock");
     let input = format!("{TEST_DOC}/pdf.pdf");
-    let protected = format!("{OUT}/doc_pdf_prot.pdf");
-    let unlocked = format!("{OUT}/doc_pdf_unlk.pdf");
+    let protected = format!("{out_dir}/doc_pdf_prot.pdf");
+    let unlocked = format!("{out_dir}/doc_pdf_unlk.pdf");
     cleanup(&protected);
     cleanup(&unlocked);
     let pages_source = pdf_page_count(&input);
@@ -1521,8 +1524,8 @@ fn test_doc_pdf_protect_unlock() {
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_archive_compresser_zip() {
-    setup();
-    let output = format!("{OUT}/arc_test.zip");
+    let out_dir = setup("test_archive_compresser_zip");
+    let output = format!("{out_dir}/arc_test.zip");
     cleanup(&output);
     assert!(crate::modules::archive::compresser(
         Path::new(&format!("{TEST_PIC}/jpg.jpg")),
@@ -1545,8 +1548,8 @@ fn test_archive_compresser_zip() {
 
 #[test]
 fn test_archive_compresser_7z() {
-    setup();
-    let output = format!("{OUT}/arc_test.7z");
+    let out_dir = setup("test_archive_compresser_7z");
+    let output = format!("{out_dir}/arc_test.7z");
     cleanup(&output);
     assert!(crate::modules::archive::compresser(
         Path::new(&format!("{TEST_PIC}/jpg.jpg")),
@@ -1560,8 +1563,8 @@ fn test_archive_compresser_7z() {
 
 #[test]
 fn test_archive_compresser_tar() {
-    setup();
-    let output = format!("{OUT}/arc_test.tar.gz");
+    let out_dir = setup("test_archive_compresser_tar");
+    let output = format!("{out_dir}/arc_test.tar.gz");
     cleanup(&output);
     assert!(crate::modules::archive::compresser(
         Path::new(&format!("{TEST_PIC}/jpg.jpg")),
@@ -1575,9 +1578,9 @@ fn test_archive_compresser_tar() {
 
 #[test]
 fn test_archive_extraire_zip() {
-    setup();
-    let zip = format!("{OUT}/arc_ext.zip");
-    let dir = format!("{OUT}/arc_ext_zip");
+    let out_dir = setup("test_archive_extraire_zip");
+    let zip = format!("{out_dir}/arc_ext.zip");
+    let dir = format!("{out_dir}/arc_ext_zip");
     cleanup(&zip);
     let _ = fs::remove_dir_all(&dir);
     assert!(crate::modules::archive::compresser(
@@ -1608,9 +1611,9 @@ fn test_archive_extraire_zip() {
 
 #[test]
 fn test_archive_extraire_7z() {
-    setup();
-    let sz = format!("{OUT}/arc_ext.7z");
-    let dir = format!("{OUT}/arc_ext_7z");
+    let out_dir = setup("test_archive_extraire_7z");
+    let sz = format!("{out_dir}/arc_ext.7z");
+    let dir = format!("{out_dir}/arc_ext_7z");
     cleanup(&sz);
     let _ = fs::remove_dir_all(&dir);
     assert!(crate::modules::archive::compresser(
@@ -1641,9 +1644,9 @@ fn test_archive_extraire_7z() {
 
 #[test]
 fn test_archive_extraire_tar() {
-    setup();
-    let tar = format!("{OUT}/arc_ext.tar.gz");
-    let dir = format!("{OUT}/arc_ext_tar");
+    let out_dir = setup("test_archive_extraire_tar");
+    let tar = format!("{out_dir}/arc_ext.tar.gz");
+    let dir = format!("{out_dir}/arc_ext_tar");
     cleanup(&tar);
     let _ = fs::remove_dir_all(&dir);
     assert!(crate::modules::archive::compresser(
@@ -1846,9 +1849,9 @@ fn test_rename_no_change() {
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_audio_extraire_depuis_mkv() {
-    setup();
+    let out_dir = setup("test_audio_extraire_depuis_mkv");
     let input = format!("{TEST_VIDEO}/mkv.mkv");
-    let output = format!("{OUT}/audio_extrait.mkv");
+    let output = format!("{out_dir}/audio_extrait.mkv");
     cleanup(&output);
     run_ffmpeg(
         || crate::modules::audio::extraire(Path::new(&input), Path::new(&output)),
@@ -1868,9 +1871,9 @@ fn test_audio_extraire_depuis_mkv() {
 
 #[test]
 fn test_audio_extraire_depuis_mp4() {
-    setup();
+    let out_dir = setup("test_audio_extraire_depuis_mp4");
     let input = format!("{TEST_VIDEO}/mp4.mp4");
-    let output = format!("{OUT}/audio_extrait_mp4.mkv");
+    let output = format!("{out_dir}/audio_extrait_mp4.mkv");
     cleanup(&output);
     run_ffmpeg(
         || crate::modules::audio::extraire(Path::new(&input), Path::new(&output)),
@@ -1892,10 +1895,10 @@ fn test_audio_extraire_depuis_mp4() {
 // ═══════════════════════════════════════════════════════════════
 #[test]
 fn test_video_mkv_vers_webm() {
-    setup();
+    let out_dir = setup("test_video_mkv_vers_webm");
     let input_str = format!("{TEST_VIDEO}/mkv.mkv");
     let input = std::path::PathBuf::from(&input_str);
-    let output = format!("{OUT}/vid_mkv2webm.webm");
+    let output = format!("{out_dir}/vid_mkv2webm.webm");
     cleanup(&output);
     run_ffmpeg(
         || {
@@ -1919,10 +1922,10 @@ fn test_video_mkv_vers_webm() {
 
 #[test]
 fn test_video_mkv_vers_mp4() {
-    setup();
+    let out_dir = setup("test_video_mkv_vers_mp4");
     let input_str = format!("{TEST_VIDEO}/mkv.mkv");
     let input = std::path::PathBuf::from(&input_str);
-    let output = format!("{OUT}/vid_mkv2mp4.mp4");
+    let output = format!("{out_dir}/vid_mkv2mp4.mp4");
     cleanup(&output);
     run_ffmpeg(
         || {
@@ -1946,10 +1949,10 @@ fn test_video_mkv_vers_mp4() {
 
 #[test]
 fn test_video_mp4_vers_mkv() {
-    setup();
+    let out_dir = setup("test_video_mp4_vers_mkv");
     let input_str = format!("{TEST_VIDEO}/mp4.mp4");
     let input = std::path::PathBuf::from(&input_str);
-    let output = format!("{OUT}/vid_mp42mkv.mkv");
+    let output = format!("{out_dir}/vid_mp42mkv.mkv");
     cleanup(&output);
     run_ffmpeg(
         || {
@@ -1973,10 +1976,10 @@ fn test_video_mp4_vers_mkv() {
 
 #[test]
 fn test_video_webm_vers_mp4() {
-    setup();
+    let out_dir = setup("test_video_webm_vers_mp4");
     let input_str = format!("{TEST_VIDEO}/webm.webm");
     let input = std::path::PathBuf::from(&input_str);
-    let output = format!("{OUT}/vid_webm2mp4.mp4");
+    let output = format!("{out_dir}/vid_webm2mp4.mp4");
     cleanup(&output);
     run_ffmpeg(
         || {
@@ -2000,10 +2003,10 @@ fn test_video_webm_vers_mp4() {
 
 #[test]
 fn test_video_copie_flux() {
-    setup();
+    let out_dir = setup("test_video_copie_flux");
     let input_str = format!("{TEST_VIDEO}/mkv.mkv");
     let input = std::path::PathBuf::from(&input_str);
-    let output = format!("{OUT}/vid_copy.mp4");
+    let output = format!("{out_dir}/vid_copy.mp4");
     cleanup(&output);
     run_ffmpeg(
         || {
@@ -2033,7 +2036,7 @@ fn test_video_copie_flux() {
 
 #[test]
 fn test_video_codecs_disponibles() {
-    setup();
+    setup_tools();
     let liste = crate::modules::video::codecs_et_accelerations_disponibles();
     assert_eq!(
         liste.len(),
@@ -2053,10 +2056,10 @@ fn test_video_codecs_disponibles() {
 
 #[test]
 fn test_video_codec_hevc_explicite() {
-    setup();
+    let out_dir = setup("test_video_codec_hevc_explicite");
     let input_str = format!("{TEST_VIDEO}/mkv.mkv");
     let input = std::path::PathBuf::from(&input_str);
-    let output = format!("{OUT}/vid_hevc.mp4");
+    let output = format!("{out_dir}/vid_hevc.mp4");
     cleanup(&output);
     // Codec explicitly chosen by the user (software, for a result that is
     // reproducible regardless of the GPU of the machine running the test).

@@ -70,7 +70,7 @@ jobs:
       shell: pwsh
 
     - name: Run tests (full)
-      run: cargo test -- --test-threads=1
+      run: cargo test
 
     - name: Add bundled tools to PATH (Linux)
       if: runner.os == 'Linux'
@@ -82,7 +82,7 @@ jobs:
       shell: pwsh
 
     - name: Run tests (Pro)
-      run: cargo test --no-default-features -- --test-threads=1
+      run: cargo test --no-default-features
 
   build:
     needs: test
