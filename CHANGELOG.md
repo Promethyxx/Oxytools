@@ -1,3 +1,20 @@
+## [1.2.0] - 2026-12-15
+
+### 🚀 Features
+
+- *(i18n)* Load translations from TOML files
+
+### 🐛 Bug Fixes
+
+- Remove panicking unwraps
+
+### 🚜 Refactor
+
+- *(ui)* Split ui.rs into one module per tab
+
+### 🧪 Testing
+
+- Isolate output directory per test and run in parallel
 ## [1.1.0] - 2026-12-14
 
 ### 🚀 Features
