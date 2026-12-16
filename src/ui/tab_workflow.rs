@@ -72,7 +72,7 @@ fn step_label(lang: &Lang, step: &Step) -> String {
     };
     let action = step.action();
     let has_format = match module {
-        ModuleType::Archive => matches!(action, "compress" | "convert"),
+        ModuleType::Archive => matches!(action, "compress" | "convert" | "multi"),
         ModuleType::Doc => action == "Convert",
         ModuleType::Image => matches!(action, "Convert" | "resize"),
         #[cfg(feature = "full")]
@@ -181,7 +181,7 @@ impl OxytoolsApp {
                     self.save_preset();
                 }
             });
-            if self.current_files.is_empty() {
+            if self.needs_files() {
                 ui.small(self.lang.wf_need_files);
             } else if ui
                 .add_enabled(!self.batch_running(), egui::Button::new(self.lang.wf_run))

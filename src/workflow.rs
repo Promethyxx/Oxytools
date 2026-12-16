@@ -121,6 +121,10 @@ step_params!(
     ratio_img,
     archive_action,
     archive_niveau,
+    archive_backup_source,
+    archive_backup_dest,
+    archive_backup_exclusions,
+    archive_multi_source,
     #[cfg(feature = "full")]
     audio_action,
     #[cfg(feature = "full")]
@@ -220,6 +224,10 @@ pub fn job_outputs(
             let ext = if ext.is_empty() { "mka" } else { &ext };
             vec![parent.join(format!("{stem}_oxytools.{ext}"))]
         }
+        (ModuleType::Archive, "multi") => {
+            let name = input.file_name().unwrap_or_default().to_string_lossy();
+            vec![parent.join(format!("{name}.{format}"))]
+        }
         (ModuleType::Doc, "pdf_split") => files_in(&parent.join(format!("{stem}_pages"))),
         (ModuleType::Doc, "pdf_merge") => vec![parent.join("merged_oxytools.pdf")],
         (ModuleType::Image, "html_to_image") => vec![parent.join(format!("{stem}_oxytools.png"))],
@@ -260,10 +268,7 @@ impl OxytoolsApp {
     /// The current tab and its settings as a step, or `None` if it cannot be chained.
     pub(crate) fn current_step(&self) -> Option<Step> {
         let module = match self.module_actif {
-            // Backup and multi-compress work on their own folders, not on the file list.
-            ModuleType::Archive if !matches!(self.archive_action.as_str(), "backup" | "multi") => {
-                "archive"
-            }
+            ModuleType::Archive => "archive",
             #[cfg(feature = "full")]
             ModuleType::Audio => "audio",
             ModuleType::Doc => "doc",
@@ -349,8 +354,68 @@ impl OxytoolsApp {
         done < *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// True when the first step reads the file list and nothing has been dropped.
+    pub(crate) fn needs_files(&self) -> bool {
+        self.current_files.is_empty()
+            && !self
+                .workflow
+                .steps
+                .first()
+                .is_some_and(|s| matches!(s.action(), "backup" | "multi"))
+    }
+
+    fn run_backup(&mut self) {
+        let exclusions: Vec<&str> = self
+            .archive_backup_exclusions
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        let result = crate::modules::archive::backup_zip(
+            Path::new(&self.archive_backup_source),
+            Path::new(&self.archive_backup_dest),
+            &exclusions,
+        );
+        let (outputs, failures, status) = match result {
+            Ok(path) => {
+                let status = self.lang.arc_backup_ok.replace("{}", &path.to_string());
+                (vec![PathBuf::from(path.to_string())], 0, status)
+            }
+            Err(e) => {
+                log_error(&format!("Workflow: backup: {e}"));
+                let status = self.lang.arc_backup_error.replace("{}", &e.to_string());
+                (Vec::new(), 1, status)
+            }
+        };
+        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = status;
+        *self
+            .batch_failures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = failures;
+        *self.batch_outputs.lock().unwrap_or_else(|e| e.into_inner()) = outputs;
+    }
+
+    fn subfolders(&self) -> Vec<PathBuf> {
+        let parent = Path::new(&self.archive_multi_source);
+        match std::fs::read_dir(parent) {
+            Ok(entries) => {
+                let mut folders: Vec<PathBuf> = entries
+                    .filter_map(Result::ok)
+                    .map(|e| e.path())
+                    .filter(|p| p.is_dir())
+                    .collect();
+                folders.sort();
+                folders
+            }
+            Err(e) => {
+                log_error(&format!("Workflow: cannot read {parent:?}: {e}"));
+                Vec::new()
+            }
+        }
+    }
+
     pub(crate) fn start_workflow(&mut self, ctx: &egui::Context) {
-        if self.workflow.steps.is_empty() || self.current_files.is_empty() || self.batch_running() {
+        if self.workflow.steps.is_empty() || self.needs_files() || self.batch_running() {
             return;
         }
         #[cfg(feature = "full")]
@@ -419,6 +484,14 @@ impl OxytoolsApp {
             }
             #[cfg(feature = "full")]
             ModuleType::Scrapper => self.start_scrap_step(step.action(), ctx.clone()),
+            ModuleType::Archive if step.action() == "backup" => {
+                self.run_backup();
+                ctx.request_repaint();
+            }
+            ModuleType::Archive if step.action() == "multi" => {
+                self.current_files = self.subfolders();
+                self.lancer_batch(ctx.clone());
+            }
             _ => self.lancer_batch(ctx.clone()),
         }
         self.apply_params(&saved_params);

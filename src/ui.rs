@@ -197,7 +197,11 @@ impl eframe::App for OxytoolsApp {
                 || self.module_actif == ModuleType::Rename
                 || self.module_actif == ModuleType::Scrapper
                 || self.module_actif == ModuleType::Tag;
-            if !self.current_files.is_empty() && !hide_exec && self.workflow.run.is_none() {
+            if !self.current_files.is_empty()
+                && !hide_exec
+                && !self.workflow.recording
+                && self.workflow.run.is_none()
+            {
                 ui.separator();
                 if ui.button(self.lang.run_all).clicked() {
                     self.lancer_batch(ctx.clone());

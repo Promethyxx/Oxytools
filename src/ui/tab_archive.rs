@@ -108,8 +108,9 @@ impl OxytoolsApp {
                 });
                 ui.small(self.lang.arc_exclusions_hint);
                 ui.add_space(5.0);
-                let can_backup =
-                    !self.archive_backup_source.is_empty() && !self.archive_backup_dest.is_empty();
+                let can_backup = !self.workflow.recording
+                    && !self.archive_backup_source.is_empty()
+                    && !self.archive_backup_dest.is_empty();
                 if ui
                     .add_enabled(can_backup, egui::Button::new(self.lang.arc_run_backup))
                     .clicked()
@@ -169,7 +170,7 @@ impl OxytoolsApp {
                 }
                 ui.small(self.lang.arc_multi_hint);
                 ui.add_space(5.0);
-                let can_multi = !self.archive_multi_source.is_empty();
+                let can_multi = !self.workflow.recording && !self.archive_multi_source.is_empty();
                 if ui
                     .add_enabled(can_multi, egui::Button::new(self.lang.arc_multi_run))
                     .clicked()
