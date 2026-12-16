@@ -1,3 +1,8 @@
+## [1.3.2] - 2026-12-16
+
+### 🐛 Bug Fixes
+
+- *(rename)* Leave the cleaning options unchecked by default
 ## [1.3.1] - 2026-12-16
 
 ### 🐛 Bug Fixes
