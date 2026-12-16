@@ -1,3 +1,15 @@
+## [1.7.0] - 2026-12-16
+
+### 🚀 Features
+
+- *(workflow)* Record Tag actions as steps instead of running them
+- *(workflow)* Record scraper steps and pick TMDB results at run time
+- *(workflow)* Record every file module, including backup and multi-compress
+- *(workflow)* Record rename rules as a workflow step
+
+### 📚 Documentation
+
+- Update ROADMAP
 ## [1.6.0] - 2026-12-16
 
 ### 🚀 Features
