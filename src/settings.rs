@@ -66,12 +66,12 @@ impl OxytoolsApp {
             {
                 self.max_parallel_jobs = max_jobs as usize;
             }
-            if let Some(seen) = parsed
+            if let Some(hidden) = parsed
                 .get("app")
-                .and_then(|a| a.get("tutorial_seen"))
+                .and_then(|a| a.get("tutorial_hidden"))
                 .and_then(|v| v.as_bool())
             {
-                self.tutorial_seen = seen;
+                self.tutorial_hidden = hidden;
             }
             if let Some(lang_str) = parsed
                 .get("app")
@@ -229,8 +229,8 @@ impl OxytoolsApp {
                 toml::Value::String(self.lang_id.to_string()),
             );
             app_table.insert(
-                "tutorial_seen".to_string(),
-                toml::Value::Boolean(self.tutorial_seen),
+                "tutorial_hidden".to_string(),
+                toml::Value::Boolean(self.tutorial_hidden),
             );
         }
         // Persist the custom path of the keys .env file

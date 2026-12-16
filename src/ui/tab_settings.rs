@@ -4,6 +4,9 @@ impl OxytoolsApp {
     pub(super) fn ui_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.vertical(|ui| {
             ui.heading(self.lang.settings_heading);
+            if ui.button(self.lang.tut_open).clicked() {
+                self.tutorial_page = Some(0);
+            }
             let old_theme = self.current_theme.clone();
             ui.horizontal(|ui| {
                 ui.label(self.lang.settings_theme);
@@ -145,10 +148,6 @@ impl OxytoolsApp {
                         .small()
                         .weak(),
                 );
-            }
-            ui.separator();
-            if ui.button(self.lang.tut_open).clicked() {
-                self.tutorial_page = Some(0);
             }
             ui.separator();
             ui.heading(self.lang.settings_logs);

@@ -313,6 +313,7 @@ lang_keys! {
         tut_actions,
         tut_output,
         tut_workflow,
+        tut_hide,
 }
 
 pub struct Language {

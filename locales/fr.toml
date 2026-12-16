@@ -295,3 +295,4 @@ tut_files = "Dépose tes fichiers sur la fenêtre, ou utilise le bouton parcouri
 tut_actions = "Choisis un onglet, puis une action et ses options, et lance-la."
 tut_output = "Les conversions écrivent leur résultat à côté de l'original, en général avec « _oxytools » dans le nom. Le renommage et les tags modifient les fichiers eux-mêmes."
 tut_workflow = "Dans l'onglet Workflow, clique sur Initier, ajoute des actions comme étapes, enregistre-les, puis lance-les toutes d'un coup."
+tut_hide = "Ne plus afficher"

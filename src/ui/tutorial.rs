@@ -15,6 +15,7 @@ impl OxytoolsApp {
         let page = page.min(pages.len() - 1);
         let mut open = true;
         let mut target = Some(page);
+        let mut hidden = self.tutorial_hidden;
         egui::Window::new(self.lang.tut_title)
             .id(egui::Id::unique("tutorial"))
             .open(&mut open)
@@ -25,6 +26,7 @@ impl OxytoolsApp {
                 ui.set_width(320.0);
                 ui.label(pages[page]);
                 ui.add_space(12.0);
+                ui.checkbox(&mut hidden, self.lang.tut_hide);
                 ui.horizontal(|ui| {
                     if ui
                         .add_enabled(page > 0, egui::Button::new(self.lang.tut_previous))
@@ -43,8 +45,8 @@ impl OxytoolsApp {
                 });
             });
         self.tutorial_page = target.filter(|_| open);
-        if self.tutorial_page.is_none() {
-            self.tutorial_seen = true;
+        if hidden != self.tutorial_hidden {
+            self.tutorial_hidden = hidden;
             self.save_config();
         }
     }

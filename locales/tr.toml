@@ -293,3 +293,4 @@ tut_files = "Dosyalarınızı pencereye bırakın veya gözat düğmesini kullan
 tut_actions = "Bir sekme, ardından bir işlem ve seçeneklerini seçip çalıştırın."
 tut_output = "Dönüştürmeler sonucu özgün dosyanın yanına, genellikle adında \"_oxytools\" ile yazar. Yeniden adlandırma ve etiketleme dosyaların kendisini değiştirir."
 tut_workflow = "İş akışı sekmesinde Başlat'a tıklayın, işlemleri adım olarak ekleyin, kaydedin ve hepsini birden çalıştırın."
+tut_hide = "Bir daha gösterme"

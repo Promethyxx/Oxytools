@@ -293,3 +293,4 @@ tut_files = "Lege deine Dateien im Fenster ab oder nutze die Schaltfläche zum D
 tut_actions = "Wähle einen Tab, dann eine Aktion mit ihren Optionen, und starte sie."
 tut_output = "Konvertierungen speichern das Ergebnis neben dem Original, meist mit „_oxytools“ im Namen. Umbenennen und Taggen ändern die Dateien selbst."
 tut_workflow = "Klicke im Tab Workflow auf Beginnen, füge Aktionen als Schritte hinzu, speichere sie und starte dann alle auf einmal."
+tut_hide = "Nicht mehr anzeigen"

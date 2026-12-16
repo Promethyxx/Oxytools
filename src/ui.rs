@@ -74,7 +74,7 @@ impl eframe::App for OxytoolsApp {
         if ctx.cumulative_pass_nr() == 0 {
             self.load_config();
             self.load_presets();
-            if !self.tutorial_seen {
+            if !self.tutorial_hidden {
                 self.tutorial_page = Some(0);
             }
             self.apply_theme(ctx);

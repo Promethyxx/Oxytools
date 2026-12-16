@@ -179,7 +179,7 @@ pub struct OxytoolsApp {
     pub(crate) batch_failures: Arc<Mutex<usize>>,
     pub(crate) workflow: crate::workflow::Workflow,
     pub(crate) tutorial_page: Option<usize>,
-    pub(crate) tutorial_seen: bool,
+    pub(crate) tutorial_hidden: bool,
 }
 impl Default for OxytoolsApp {
     fn default() -> Self {
@@ -321,7 +321,7 @@ impl Default for OxytoolsApp {
             batch_failures: Arc::new(Mutex::new(0)),
             workflow: crate::workflow::Workflow::default(),
             tutorial_page: None,
-            tutorial_seen: false,
+            tutorial_hidden: false,
             rename_cfg: modules::rename::RenameConfig::default(),
             rename_previews: Vec::new(),
             rename_results: Vec::new(),
