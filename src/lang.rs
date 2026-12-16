@@ -301,6 +301,18 @@ lang_keys! {
         wf_done,
         wf_failed,
         wf_save_error,
+
+        // Tutorial
+        tut_title,
+        tut_open,
+        tut_previous,
+        tut_next,
+        tut_close,
+        tut_welcome,
+        tut_files,
+        tut_actions,
+        tut_output,
+        tut_workflow,
 }
 
 pub struct Language {

@@ -147,6 +147,10 @@ impl OxytoolsApp {
                 );
             }
             ui.separator();
+            if ui.button(self.lang.tut_open).clicked() {
+                self.tutorial_page = Some(0);
+            }
+            ui.separator();
             ui.heading(self.lang.settings_logs);
             if ui.button(self.lang.settings_open_log).clicked() {
                 let log_path = self.config_dir().join("oxytools.log");

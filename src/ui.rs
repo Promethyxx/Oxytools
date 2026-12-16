@@ -24,6 +24,7 @@ mod tab_tag;
 #[cfg(feature = "full")]
 mod tab_video;
 mod tab_workflow;
+mod tutorial;
 impl OxytoolsApp {
     fn set_lang(&mut self, lang: &'static crate::lang::Lang, lang_id: &'static str) {
         self.lang = lang;
@@ -73,6 +74,9 @@ impl eframe::App for OxytoolsApp {
         if ctx.cumulative_pass_nr() == 0 {
             self.load_config();
             self.load_presets();
+            if !self.tutorial_seen {
+                self.tutorial_page = Some(0);
+            }
             self.apply_theme(ctx);
             self.verifier_deps();
         }
@@ -89,6 +93,7 @@ impl eframe::App for OxytoolsApp {
             self.current_files = nouveaux;
         }
         self.advance_workflow(ctx);
+        self.ui_tutorial(ctx);
         ctx.input(|i| {
             if !i.raw.dropped_files.is_empty() {
                 // Since egui 0.36, DroppedFile is a trait: path() returns a

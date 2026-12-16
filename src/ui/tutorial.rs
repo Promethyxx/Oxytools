@@ -1,0 +1,51 @@
+use super::*;
+
+impl OxytoolsApp {
+    pub(super) fn ui_tutorial(&mut self, ctx: &egui::Context) {
+        let Some(page) = self.tutorial_page else {
+            return;
+        };
+        let pages = [
+            self.lang.tut_welcome,
+            self.lang.tut_files,
+            self.lang.tut_actions,
+            self.lang.tut_output,
+            self.lang.tut_workflow,
+        ];
+        let page = page.min(pages.len() - 1);
+        let mut open = true;
+        let mut target = Some(page);
+        egui::Window::new(self.lang.tut_title)
+            .id(egui::Id::unique("tutorial"))
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.set_width(320.0);
+                ui.label(pages[page]);
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(page > 0, egui::Button::new(self.lang.tut_previous))
+                        .clicked()
+                    {
+                        target = Some(page - 1);
+                    }
+                    ui.label(format!("{} / {}", page + 1, pages.len()));
+                    if page + 1 < pages.len() {
+                        if ui.button(self.lang.tut_next).clicked() {
+                            target = Some(page + 1);
+                        }
+                    } else if ui.button(self.lang.tut_close).clicked() {
+                        target = None;
+                    }
+                });
+            });
+        self.tutorial_page = target.filter(|_| open);
+        if self.tutorial_page.is_none() {
+            self.tutorial_seen = true;
+            self.save_config();
+        }
+    }
+}
