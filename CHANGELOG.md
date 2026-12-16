@@ -1,3 +1,8 @@
+## [1.3.1] - 2026-12-16
+
+### 🐛 Bug Fixes
+
+- *(i18n)* Translate the interface strings left in English
 ## [1.3.0] - 2026-12-16
 
 ### 🚀 Features
