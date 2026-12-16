@@ -1,3 +1,8 @@
+## [1.6.0] - 2026-12-16
+
+### 🚀 Features
+
+- *(tutorial)* Add a don't show again checkbox and move the button to the top of the settings
 ## [1.5.0] - 2026-12-16
 
 ### 🚀 Features
