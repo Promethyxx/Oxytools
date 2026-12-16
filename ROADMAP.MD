@@ -3,9 +3,6 @@
 ## 🟢 IN PROGRESS
 - MS Store release
 - WinGet release
-### feat:
-- Demonstration mode
-- Tutorial
 ## 🟡 NEXT
 ### chore:
 - Add languages: Arabic, Egyptian Arabic, Iranian Persian, Urdu
