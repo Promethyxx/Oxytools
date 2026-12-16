@@ -1,3 +1,8 @@
+## [1.4.1] - 2026-12-16
+
+### 🐛 Bug Fixes
+
+- *(archive)* Write converted archives next to the source file
 ## [1.4.0] - 2026-12-16
 
 ### 🚀 Features
