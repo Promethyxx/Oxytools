@@ -19,7 +19,7 @@ Oxytools is a Rust portable GUI toolkit that brings together a collection of too
 Oxytools_Pro is a restricted version of Oxytools with fewer modules, and does not include an API or network connectivity. It is designed for professional use.
 
 - **Platforms:** `Linux x64` · `Windows x64`
-- **Languages:** English · French
+- **Languages:** Amharic · Bengali · Dutch · English · French · German · Hausa · Hindi · Indonesian · Italian · Japanese · Korean · Mandarin · Marathi · Nigerian Pidgin · Polish · Portuguese · Russian · Spanish · Swahili · Tagalog · Tamil · Telugu · Thai · Turkish · Ukrainian · Vietnamese
 
 Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
@@ -70,10 +70,7 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 ### fix:
 - PDF merge
 ### chore:
-- Add languages: Amharic, Arabic, Bengali, Dutch, Egyptian Arabic, German,
-  Hausa, Hindi, Indonesian, Iranian Persian, Italian, Japanese, Korean, 
-  Mandarin, Marathi, Nigerian Pidgin, Polish, Portuguese, Russian, Spanish,
-  Swahili, Tagalog, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Vietnamese
+- Add right-to-left languages: Arabic, Egyptian Arabic, Iranian Persian, Urdu
 ## 🟡 NEXT
 ### chore:
 - Investigate mkvmerge for MKV only

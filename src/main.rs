@@ -14,6 +14,7 @@ pub mod lang;
 pub mod logging;
 pub use logging::{log_error, log_info, log_warn};
 pub mod app_state;
+mod fonts;
 pub mod jobs;
 pub mod modules;
 pub mod settings;
@@ -84,6 +85,7 @@ fn main() -> eframe::Result {
                 app.open_scrap(files);
             }
             app.apply_theme(&cc.egui_ctx);
+            fonts::apply(&cc.egui_ctx, app.lang_id);
             Ok(Box::new(app))
         }),
     );

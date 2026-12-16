@@ -226,9 +226,134 @@ pub const LANGUAGES: &[Language] = &[
         source: include_str!("../locales/en.toml"),
     },
     Language {
+        id: "am",
+        name: "አማርኛ",
+        source: include_str!("../locales/am.toml"),
+    },
+    Language {
+        id: "bn",
+        name: "বাংলা",
+        source: include_str!("../locales/bn.toml"),
+    },
+    Language {
+        id: "zh",
+        name: "中文",
+        source: include_str!("../locales/zh.toml"),
+    },
+    Language {
+        id: "nl",
+        name: "Nederlands",
+        source: include_str!("../locales/nl.toml"),
+    },
+    Language {
         id: "fr",
         name: "Français",
         source: include_str!("../locales/fr.toml"),
+    },
+    Language {
+        id: "de",
+        name: "Deutsch",
+        source: include_str!("../locales/de.toml"),
+    },
+    Language {
+        id: "ha",
+        name: "Hausa",
+        source: include_str!("../locales/ha.toml"),
+    },
+    Language {
+        id: "hi",
+        name: "हिन्दी",
+        source: include_str!("../locales/hi.toml"),
+    },
+    Language {
+        id: "id",
+        name: "Bahasa Indonesia",
+        source: include_str!("../locales/id.toml"),
+    },
+    Language {
+        id: "it",
+        name: "Italiano",
+        source: include_str!("../locales/it.toml"),
+    },
+    Language {
+        id: "ja",
+        name: "日本語",
+        source: include_str!("../locales/ja.toml"),
+    },
+    Language {
+        id: "ko",
+        name: "한국어",
+        source: include_str!("../locales/ko.toml"),
+    },
+    Language {
+        id: "mr",
+        name: "मराठी",
+        source: include_str!("../locales/mr.toml"),
+    },
+    Language {
+        id: "pcm",
+        name: "Naijá",
+        source: include_str!("../locales/pcm.toml"),
+    },
+    Language {
+        id: "pl",
+        name: "Polski",
+        source: include_str!("../locales/pl.toml"),
+    },
+    Language {
+        id: "pt",
+        name: "Português",
+        source: include_str!("../locales/pt.toml"),
+    },
+    Language {
+        id: "ru",
+        name: "Русский",
+        source: include_str!("../locales/ru.toml"),
+    },
+    Language {
+        id: "es",
+        name: "Español",
+        source: include_str!("../locales/es.toml"),
+    },
+    Language {
+        id: "sw",
+        name: "Kiswahili",
+        source: include_str!("../locales/sw.toml"),
+    },
+    Language {
+        id: "tl",
+        name: "Tagalog",
+        source: include_str!("../locales/tl.toml"),
+    },
+    Language {
+        id: "ta",
+        name: "தமிழ்",
+        source: include_str!("../locales/ta.toml"),
+    },
+    Language {
+        id: "te",
+        name: "తెలుగు",
+        source: include_str!("../locales/te.toml"),
+    },
+    Language {
+        id: "th",
+        name: "ไทย",
+        source: include_str!("../locales/th.toml"),
+    },
+    Language {
+        id: "tr",
+        name: "Türkçe",
+        source: include_str!("../locales/tr.toml"),
+    },
+    Language {
+        id: "uk",
+        name: "Українська",
+        source: include_str!("../locales/uk.toml"),
+    },
+    Language {
+        id: "vi",
+        name: "Tiếng Việt",
+        source: include_str!("../locales/vi.toml"),
     },
 ];
 

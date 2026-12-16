@@ -35,6 +35,7 @@ impl OxytoolsApp {
                             {
                                 let (lang, lang_id) = crate::lang::get(language.id);
                                 self.set_lang(lang, lang_id);
+                                crate::fonts::apply(ctx, lang_id);
                             }
                         }
                     });
