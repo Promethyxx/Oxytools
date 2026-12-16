@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::{Seek, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 // ════════════════════════════════════════════════════════════════════════
 //  ZIP — via crate `zip`
@@ -420,18 +421,25 @@ pub fn compresser_multi(parent: &Path, format_archive: &str, niveau: u32) -> (us
 }
 
 /// Conversion: changes the format through a temporary folder
-pub fn convertir(input: &Path, format_cible: &str) -> bool {
-    let temp_dir = std::env::temp_dir().join("oxytools_archive_conv");
+pub fn convertir(input: &Path, output: &Path, format_cible: &str) -> bool {
+    // One folder per conversion: several run in parallel.
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+    let work_dir = std::env::temp_dir().join(format!(
+        "oxytools_archive_conv_{}_{}",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    // The tar format keeps this folder name as its root.
+    let content_dir = work_dir.join(input.file_stem().unwrap_or_default());
 
-    // 1. Extract
-    if !extraire(input, &temp_dir) {
-        return false;
-    }
-    // 2. Recompress
-    let nom_base = input.file_stem().unwrap_or_default().to_string_lossy();
-    let sortie = PathBuf::from(format!("{}.{}", nom_base, format_cible));
-    let success = compresser(&temp_dir, &sortie, format_cible, 6);
+    // 1. Extract, 2. Recompress
+    let success =
+        extraire(input, &content_dir) && compresser(&content_dir, output, format_cible, 6);
     // 3. Clean up
-    let _ = fs::remove_dir_all(&temp_dir);
+    if work_dir.exists()
+        && let Err(e) = fs::remove_dir_all(&work_dir)
+    {
+        crate::log_warn(&format!("archive::convertir cleanup | {work_dir:?}: {e}"));
+    }
     success
 }

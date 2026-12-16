@@ -250,7 +250,7 @@ impl OxytoolsApp {
                             },
                             "convert" => {
                                 log_info(&format!("Archive: convert fmt={} | {:?}", fmt, input));
-                                if modules::archive::convertir(&input, &fmt) {
+                                if modules::archive::convertir(&input, &output, &fmt) {
                                     Ok(())
                                 } else {
                                     Err(format!(

@@ -189,7 +189,6 @@ pub fn job_outputs(
     let format = format.to_lowercase();
     match (module, action) {
         (ModuleType::Archive, "extract") => files_in(&parent.join(stem.as_ref())),
-        (ModuleType::Archive, "convert") => vec![PathBuf::from(format!("{stem}.{format}"))],
         #[cfg(feature = "full")]
         (ModuleType::Audio, "extract") => {
             let ext = modules::audio::detecter_extension(input);

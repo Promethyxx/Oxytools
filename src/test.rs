@@ -2180,3 +2180,24 @@ fn test_workflow_chains_ico_png_pdf() {
     assert_eq!(pdf_page_count(pdf.to_str().expect("utf-8 path")), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_archive_convert_writes_next_to_source() {
+    let dir = std::env::temp_dir().join("oxytools_test_archive_convert");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let text = dir.join("note.txt");
+    std::fs::write(&text, "hello").expect("test file");
+    let zip = dir.join("note.zip");
+    assert!(crate::modules::archive::compresser(&text, &zip, "zip", 6));
+
+    let output = dir.join("note_oxytools.7z");
+    assert!(crate::modules::archive::convertir(&zip, &output, "7z"));
+    let extracted = dir.join("out");
+    assert!(crate::modules::archive::extraire(&output, &extracted));
+    assert_eq!(
+        std::fs::read_to_string(extracted.join("note.txt")).expect("extracted file"),
+        "hello"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
