@@ -83,10 +83,7 @@ fn current_lang() -> &'static lang::Lang {
             .and_then(|t| app_value(&t, "lang"))
             .or_else(|| app_value(&bootstrap, "lang"))
     });
-    match id.as_deref() {
-        Some("fr") => &lang::FR,
-        _ => &lang::EN,
-    }
+    id.map_or_else(lang::english, |id| lang::get(&id).0)
 }
 
 fn dup(text: &str) -> Result<PWSTR> {
