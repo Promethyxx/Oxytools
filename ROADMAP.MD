@@ -6,9 +6,6 @@
 ### feat:
 - Demonstration mode
 - Tutorial
-- Visual Workflow
-### fix:
-- PDF merge
 ## 🟡 NEXT
 ### chore:
 - Add languages: Arabic, Egyptian Arabic, Iranian Persian, Urdu
