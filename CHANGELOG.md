@@ -1,12 +1,14 @@
-## [1.2.0] - 2026-12-15
+## [1.3.0] - 2026-12-16
 
 ### 🚀 Features
 
 - *(i18n)* Load translations from TOML files
+- *(i18n)* Add 25 languages with embedded Noto fonts
 
 ### 🐛 Bug Fixes
 
 - Remove panicking unwraps
+- *(shellext)* Build again with the TOML translations
 
 ### 🚜 Refactor
 
@@ -35,6 +37,7 @@
 
 - Run workflows on push and pull_request, unify action versions
 - Keep release workflow manual
+- Bump version to 1.1.0
 ## [1.0.1] - 2026-12-12
 
 ### 📚 Documentation
