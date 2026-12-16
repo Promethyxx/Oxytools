@@ -1,3 +1,8 @@
+## [1.4.0] - 2026-12-16
+
+### 🚀 Features
+
+- *(workflow)* Chain actions and save them as presets
 ## [1.3.2] - 2026-12-16
 
 ### 🐛 Bug Fixes
