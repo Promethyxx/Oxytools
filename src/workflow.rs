@@ -1,0 +1,422 @@
+// ═══════════════════════════════════════════════════════════════
+//  OXYTOOLS — Workflows: chained actions saved as presets
+// ═══════════════════════════════════════════════════════════════
+
+use crate::app_state::{ModuleType, OxytoolsApp};
+#[cfg(feature = "full")]
+use crate::modules;
+use crate::{log_error, log_info};
+use eframe::egui;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+const PRESETS_FILE: &str = "workflows.toml";
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Step {
+    pub module: String,
+    pub params: toml::Table,
+}
+
+impl Step {
+    pub fn text(&self, key: &str) -> &str {
+        self.params.get(key).and_then(|v| v.as_str()).unwrap_or("")
+    }
+    pub fn module_type(&self) -> Option<ModuleType> {
+        match self.module.as_str() {
+            "archive" => Some(ModuleType::Archive),
+            #[cfg(feature = "full")]
+            "audio" => Some(ModuleType::Audio),
+            "doc" => Some(ModuleType::Doc),
+            "image" => Some(ModuleType::Image),
+            #[cfg(feature = "full")]
+            "video" => Some(ModuleType::Video),
+            _ => None,
+        }
+    }
+    pub fn action(&self) -> &str {
+        match self.module.as_str() {
+            "archive" => self.text("archive_action"),
+            "audio" => self.text("audio_action"),
+            "doc" => self.text("doc_action"),
+            "image" => self.text("image_action"),
+            _ => "",
+        }
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Preset {
+    pub name: String,
+    pub steps: Vec<Step>,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct PresetFile {
+    #[serde(default)]
+    preset: Vec<Preset>,
+}
+
+pub struct Run {
+    next: usize,
+    originals: Vec<PathBuf>,
+}
+
+#[derive(Default)]
+pub struct Workflow {
+    pub recording: bool,
+    pub steps: Vec<Step>,
+    pub name: String,
+    pub presets: Vec<Preset>,
+    pub run: Option<Run>,
+    pub message: String,
+}
+
+// Passwords are left out on purpose: a preset is a plain text file.
+macro_rules! step_params {
+    ($($(#[$cfg:meta])? $field:ident),* $(,)?) => {
+        impl OxytoolsApp {
+            fn capture_params(&self) -> toml::Table {
+                let mut table = toml::Table::new();
+                $(
+                    $(#[$cfg])?
+                    {
+                        if let Ok(value) = toml::Value::try_from(&self.$field) {
+                            table.insert(stringify!($field).into(), value);
+                        }
+                    }
+                )*
+                table
+            }
+            fn apply_params(&mut self, table: &toml::Table) {
+                $(
+                    $(#[$cfg])?
+                    {
+                        if let Some(value) = table
+                            .get(stringify!($field))
+                            .and_then(|v| v.clone().try_into().ok())
+                        {
+                            self.$field = value;
+                        }
+                    }
+                )*
+            }
+        }
+    };
+}
+
+step_params!(
+    format_choisi,
+    ratio_img,
+    archive_action,
+    archive_niveau,
+    #[cfg(feature = "full")]
+    audio_action,
+    #[cfg(feature = "full")]
+    audio_qualite,
+    #[cfg(feature = "full")]
+    copie_flux,
+    #[cfg(feature = "full")]
+    video_speed,
+    #[cfg(feature = "full")]
+    video_codec,
+    #[cfg(feature = "full")]
+    video_accel,
+    image_action,
+    jxl_mode,
+    rotation_angle,
+    crop_x,
+    crop_y,
+    crop_width,
+    crop_height,
+    resize_width,
+    resize_height,
+    resize_max_kb,
+    img_wm_texte,
+    img_wm_taille,
+    img_wm_opacite,
+    img_meme_top,
+    img_meme_bottom,
+    img_upscale_factor,
+    ico_size_16,
+    ico_size_32,
+    ico_size_64,
+    ico_size_128,
+    ico_size_256,
+    ico_size_512,
+    ico_size_custom,
+    ico_custom_w,
+    doc_action,
+    pdf_rotation_angle,
+    pdf_pages_spec,
+    pdf_crop_x,
+    pdf_crop_y,
+    pdf_crop_w,
+    pdf_crop_h,
+    pdf_num_debut,
+    pdf_num_position,
+    pdf_num_taille,
+    pdf_compress_niveau,
+    pdf_allow_print,
+    pdf_allow_copy,
+    pdf_wm_texte,
+    pdf_wm_taille,
+    pdf_wm_opacite,
+    pdf_nouvel_ordre,
+    pdf_annot_texte,
+    pdf_annot_x,
+    pdf_annot_y,
+    pdf_annot_w,
+    pdf_annot_h,
+    pdf_sign_nom,
+    pdf_sign_position,
+    pdf_sign_taille,
+);
+
+/// Files written by one successful job, so the next step can take them as input.
+/// The names mirror what `jobs.rs` and the modules write.
+pub fn job_outputs(
+    module: ModuleType,
+    action: &str,
+    format: &str,
+    jxl_mode: &str,
+    ico_sizes: &[u32],
+    input: &Path,
+    output: &Path,
+) -> Vec<PathBuf> {
+    let parent = input.parent().unwrap_or(Path::new(""));
+    let stem = input.file_stem().unwrap_or_default().to_string_lossy();
+    let format = format.to_lowercase();
+    match (module, action) {
+        (ModuleType::Archive, "extract") => files_in(&parent.join(stem.as_ref())),
+        (ModuleType::Archive, "convert") => vec![PathBuf::from(format!("{stem}.{format}"))],
+        #[cfg(feature = "full")]
+        (ModuleType::Audio, "extract") => {
+            let ext = modules::audio::detecter_extension(input);
+            let ext = if ext.is_empty() { "mka" } else { &ext };
+            vec![parent.join(format!("{stem}_oxytools.{ext}"))]
+        }
+        (ModuleType::Doc, "pdf_split") => files_in(&parent.join(format!("{stem}_pages"))),
+        (ModuleType::Doc, "pdf_merge") => vec![parent.join("merged_oxytools.pdf")],
+        (ModuleType::Image, "html_to_image") => vec![parent.join(format!("{stem}_oxytools.png"))],
+        (ModuleType::Image, "Convert") if format == "ico" => ico_sizes
+            .iter()
+            .map(|s| parent.join(format!("{stem}_{s}x{s}.ico")))
+            .collect(),
+        (ModuleType::Image, "Convert") if format == "jxl" => match jxl_mode {
+            "folder" => {
+                let dir = parent.file_name().unwrap_or_default().to_string_lossy();
+                let root = parent.parent().unwrap_or(parent);
+                vec![root.join(format!("{dir} jxl")).join(format!("{stem}.jxl"))]
+            }
+            "pivot" => vec![parent.join(format!("{stem}_pivot.jxl"))],
+            _ => vec![input.with_extension("jxl")],
+        },
+        _ => vec![output.to_path_buf()],
+    }
+}
+
+fn files_in(dir: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = match std::fs::read_dir(dir) {
+        Ok(entries) => entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.is_file())
+            .collect(),
+        Err(e) => {
+            log_error(&format!("Workflow: cannot read {dir:?}: {e}"));
+            Vec::new()
+        }
+    };
+    files.sort();
+    files
+}
+
+impl OxytoolsApp {
+    /// The current tab and its settings as a step, or `None` if it cannot be chained.
+    pub(crate) fn current_step(&self) -> Option<Step> {
+        let module = match self.module_actif {
+            // Backup and multi-compress work on their own folders, not on the file list.
+            ModuleType::Archive if !matches!(self.archive_action.as_str(), "backup" | "multi") => {
+                "archive"
+            }
+            #[cfg(feature = "full")]
+            ModuleType::Audio => "audio",
+            ModuleType::Doc => "doc",
+            ModuleType::Image => "image",
+            #[cfg(feature = "full")]
+            ModuleType::Video => "video",
+            _ => return None,
+        };
+        Some(Step {
+            module: module.into(),
+            params: self.capture_params(),
+        })
+    }
+
+    pub(crate) fn load_presets(&mut self) {
+        let path = self.config_dir().join(PRESETS_FILE);
+        if !path.exists() {
+            return;
+        }
+        let file = std::fs::read_to_string(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|c| toml::from_str::<PresetFile>(&c).map_err(|e| e.to_string()));
+        match file {
+            Ok(file) => self.workflow.presets = file.preset,
+            Err(e) => log_error(&format!("Workflow: cannot load {path:?}: {e}")),
+        }
+    }
+
+    fn write_presets(&self) -> Result<(), String> {
+        let file = PresetFile {
+            preset: self.workflow.presets.clone(),
+        };
+        let content = toml::to_string_pretty(&file).map_err(|e| e.to_string())?;
+        let dir = self.config_dir();
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join(PRESETS_FILE), content).map_err(|e| e.to_string())
+    }
+
+    fn persist_presets(&mut self) {
+        self.workflow.message = match self.write_presets() {
+            Ok(()) => String::new(),
+            Err(e) => {
+                log_error(&format!("Workflow: cannot save presets: {e}"));
+                self.lang.wf_save_error.replace("{}", &e)
+            }
+        };
+    }
+
+    /// Saves the current steps under the typed name, replacing a preset of the same name.
+    pub(crate) fn save_preset(&mut self) {
+        let name = self.workflow.name.trim().to_string();
+        if name.is_empty() || self.workflow.steps.is_empty() {
+            return;
+        }
+        let preset = Preset {
+            name,
+            steps: self.workflow.steps.clone(),
+        };
+        match self
+            .workflow
+            .presets
+            .iter_mut()
+            .find(|p| p.name == preset.name)
+        {
+            Some(existing) => *existing = preset,
+            None => self.workflow.presets.push(preset),
+        }
+        self.persist_presets();
+    }
+
+    pub(crate) fn delete_preset(&mut self, index: usize) {
+        if index < self.workflow.presets.len() {
+            self.workflow.presets.remove(index);
+            self.persist_presets();
+        }
+    }
+
+    pub(crate) fn batch_running(&self) -> bool {
+        let done = *self
+            .completed_jobs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        done < *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn start_workflow(&mut self, ctx: &egui::Context) {
+        if self.workflow.steps.is_empty() || self.current_files.is_empty() || self.batch_running() {
+            return;
+        }
+        self.workflow.recording = false;
+        self.workflow.run = Some(Run {
+            next: 0,
+            originals: self.current_files.clone(),
+        });
+        self.start_next_step(ctx);
+    }
+
+    fn start_next_step(&mut self, ctx: &egui::Context) {
+        let Some(index) = self.workflow.run.as_ref().map(|r| r.next) else {
+            return;
+        };
+        let Some((step, module)) = self
+            .workflow
+            .steps
+            .get(index)
+            .and_then(|s| s.module_type().map(|m| (s.clone(), m)))
+        else {
+            self.stop_workflow(index);
+            return;
+        };
+        log_info(&format!(
+            "Workflow: step {}/{} | module={} action={}",
+            index + 1,
+            self.workflow.steps.len(),
+            step.module,
+            step.action()
+        ));
+        self.workflow.message = crate::lang::fmt2(
+            self.lang.wf_running,
+            &(index + 1).to_string(),
+            &self.workflow.steps.len().to_string(),
+        );
+        if let Some(run) = self.workflow.run.as_mut() {
+            run.next += 1;
+        }
+
+        // The workers copy every setting when they are spawned, so the tabs can be restored
+        // right after the batch is started.
+        let saved_params = self.capture_params();
+        let saved_module = self.module_actif;
+        self.module_actif = module;
+        self.apply_params(&step.params);
+        // These image actions have no format picker: they keep the format they receive.
+        if module == ModuleType::Image
+            && !matches!(step.action(), "Convert" | "resize")
+            && let Some(ext) = self.current_files.first().and_then(|f| f.extension())
+        {
+            self.format_choisi = ext.to_string_lossy().to_lowercase();
+        }
+        self.lancer_batch(ctx.clone());
+        self.apply_params(&saved_params);
+        self.module_actif = saved_module;
+    }
+
+    /// Called on every frame: starts the next step once the running batch is over.
+    pub(crate) fn advance_workflow(&mut self, ctx: &egui::Context) {
+        if self.workflow.run.is_none() || self.batch_running() {
+            return;
+        }
+        let failures = *self
+            .batch_failures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let mut outputs =
+            std::mem::take(&mut *self.batch_outputs.lock().unwrap_or_else(|e| e.into_inner()));
+        outputs.retain(|p| p.exists());
+        outputs.sort();
+        outputs.dedup();
+        let done = self.workflow.run.as_ref().map_or(0, |r| r.next);
+        if failures > 0 || outputs.is_empty() {
+            self.stop_workflow(done.saturating_sub(1));
+        } else if done < self.workflow.steps.len() {
+            self.current_files = outputs;
+            self.start_next_step(ctx);
+        } else {
+            if let Some(run) = self.workflow.run.take() {
+                self.current_files = run.originals;
+            }
+            self.workflow.message = self.lang.wf_done.into();
+        }
+    }
+
+    fn stop_workflow(&mut self, index: usize) {
+        log_error(&format!("Workflow: stopped at step {}", index + 1));
+        if let Some(run) = self.workflow.run.take() {
+            self.current_files = run.originals;
+        }
+        self.workflow.message = self.lang.wf_failed.replace("{}", &(index + 1).to_string());
+    }
+}

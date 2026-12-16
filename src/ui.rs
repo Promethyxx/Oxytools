@@ -23,6 +23,7 @@ mod tab_settings;
 mod tab_tag;
 #[cfg(feature = "full")]
 mod tab_video;
+mod tab_workflow;
 impl OxytoolsApp {
     fn set_lang(&mut self, lang: &'static crate::lang::Lang, lang_id: &'static str) {
         self.lang = lang;
@@ -71,6 +72,7 @@ impl eframe::App for OxytoolsApp {
         let ctx = &ctx;
         if ctx.cumulative_pass_nr() == 0 {
             self.load_config();
+            self.load_presets();
             self.apply_theme(ctx);
             self.verifier_deps();
         }
@@ -86,6 +88,7 @@ impl eframe::App for OxytoolsApp {
         {
             self.current_files = nouveaux;
         }
+        self.advance_workflow(ctx);
         ctx.input(|i| {
             if !i.raw.dropped_files.is_empty() {
                 // Since egui 0.36, DroppedFile is a trait: path() returns a
@@ -152,6 +155,7 @@ impl eframe::App for OxytoolsApp {
                 mods.push((ModuleType::Tag, self.lang.tab_tag));
                 #[cfg(feature = "full")]
                 mods.push((ModuleType::Video, self.lang.tab_video));
+                mods.push((ModuleType::Workflow, self.lang.tab_workflow));
                 mods.push((ModuleType::Settings, self.lang.tab_settings));
                 for (m, txt) in mods {
                     if ui
@@ -176,17 +180,21 @@ impl eframe::App for OxytoolsApp {
                 #[cfg(feature = "full")]
                 ModuleType::Tag => self.ui_tag(ui),
                 ModuleType::Rename => self.ui_rename(ui),
+                ModuleType::Workflow => self.ui_workflow(ui, ctx),
                 ModuleType::Settings => self.ui_settings(ui, ctx),
             }
+            self.ui_add_step(ui);
             #[cfg(not(feature = "full"))]
             let hide_exec = self.module_actif == ModuleType::Settings
+                || self.module_actif == ModuleType::Workflow
                 || self.module_actif == ModuleType::Rename;
             #[cfg(feature = "full")]
             let hide_exec = self.module_actif == ModuleType::Settings
+                || self.module_actif == ModuleType::Workflow
                 || self.module_actif == ModuleType::Rename
                 || self.module_actif == ModuleType::Scrapper
                 || self.module_actif == ModuleType::Tag;
-            if !self.current_files.is_empty() && !hide_exec {
+            if !self.current_files.is_empty() && !hide_exec && self.workflow.run.is_none() {
                 ui.separator();
                 if ui.button(self.lang.run_all).clicked() {
                     self.lancer_batch(ctx.clone());

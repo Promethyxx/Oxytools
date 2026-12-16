@@ -5,13 +5,11 @@ impl OxytoolsApp {
         ui.horizontal(|ui| {
             ui.label(self.lang.action_label);
             egui::ComboBox::from_id_salt("archive_action")
-                .selected_text(match self.archive_action.as_str() {
-                    "extract" => self.lang.act_extract,
-                    "convert" => self.lang.doc_convert,
-                    "backup" => self.lang.act_backup,
-                    "multi" => self.lang.act_multi,
-                    _ => self.lang.act_compress,
-                })
+                .selected_text(super::tab_workflow::action_label(
+                    self.lang,
+                    ModuleType::Archive,
+                    &self.archive_action,
+                ))
                 .show_ui(ui, |ui| {
                     for (id, label) in [
                         ("compress", self.lang.act_compress),

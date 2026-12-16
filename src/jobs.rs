@@ -34,6 +34,14 @@ impl OxytoolsApp {
             .unwrap_or_else(|e| e.into_inner()) = 0;
         *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = self.current_files.len();
         *self.active_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 0;
+        self.batch_outputs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        *self
+            .batch_failures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = 0;
         let mut queue = self.job_queue.lock().unwrap_or_else(|e| e.into_inner());
         queue.clear();
         queue.extend(self.current_files.clone());
@@ -57,6 +65,8 @@ impl OxytoolsApp {
         #[cfg(feature = "full")]
         let active_pids = Arc::clone(&self.active_pids);
         let fichiers_produits = Arc::clone(&self.fichiers_produits);
+        let batch_outputs = Arc::clone(&self.batch_outputs);
+        let batch_failures = Arc::clone(&self.batch_failures);
         let lang = self.lang;
         let module = self.module_actif;
         let fmt = self.format_choisi.clone();
@@ -922,6 +932,20 @@ impl OxytoolsApp {
                 let elapsed = start.elapsed();
                 match &result {
                     Ok(()) => {
+                        let action = match module {
+                            ModuleType::Archive => archive_action.as_str(),
+                            #[cfg(feature = "full")]
+                            ModuleType::Audio => audio_action.as_str(),
+                            ModuleType::Doc => doc_action.as_str(),
+                            ModuleType::Image => img_action.as_str(),
+                            _ => "",
+                        };
+                        batch_outputs
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .extend(crate::workflow::job_outputs(
+                                module, action, &fmt, &jxl_mode, &ico_sizes, &input, &output,
+                            ));
                         if elapsed.as_secs() > 30 {
                             log_warn(&format!(
                                 "OK but SLOW ({:.1}s) | module={:?} | {:?}",
@@ -939,6 +963,7 @@ impl OxytoolsApp {
                         }
                     }
                     Err(raison) => {
+                        *batch_failures.lock().unwrap_or_else(|e| e.into_inner()) += 1;
                         log_error(&format!(
                             "FAILED ({:.2}s) | module={:?} | file={:?} | reason={}",
                             elapsed.as_secs_f32(),

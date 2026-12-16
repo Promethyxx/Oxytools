@@ -285,6 +285,22 @@ lang_keys! {
         settings_logs,
         settings_open_log,
         settings_no_log,
+
+        // Workflow
+        tab_workflow,
+        wf_start,
+        wf_stop,
+        wf_hint,
+        wf_add_step,
+        wf_step_added,
+        wf_name,
+        wf_need_files,
+        wf_run,
+        wf_presets,
+        wf_running,
+        wf_done,
+        wf_failed,
+        wf_save_error,
 }
 
 pub struct Language {

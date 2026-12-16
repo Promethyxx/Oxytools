@@ -29,6 +29,7 @@ pub enum ModuleType {
     #[cfg(feature = "full")]
     Video,
     Rename,
+    Workflow,
     Settings,
 }
 
@@ -174,6 +175,9 @@ pub struct OxytoolsApp {
     pub(crate) conv_progress: Arc<Mutex<f32>>,
     pub(crate) active_pids: Arc<Mutex<Vec<u32>>>,
     pub(crate) fichiers_produits: Arc<Mutex<Option<Vec<PathBuf>>>>,
+    pub(crate) batch_outputs: Arc<Mutex<Vec<PathBuf>>>,
+    pub(crate) batch_failures: Arc<Mutex<usize>>,
+    pub(crate) workflow: crate::workflow::Workflow,
 }
 impl Default for OxytoolsApp {
     fn default() -> Self {
@@ -311,6 +315,9 @@ impl Default for OxytoolsApp {
             conv_progress: Arc::new(Mutex::new(-1.0f32)),
             active_pids: Arc::new(Mutex::new(Vec::new())),
             fichiers_produits: Arc::new(Mutex::new(None)),
+            batch_outputs: Arc::new(Mutex::new(Vec::new())),
+            batch_failures: Arc::new(Mutex::new(0)),
+            workflow: crate::workflow::Workflow::default(),
             rename_cfg: modules::rename::RenameConfig::default(),
             rename_previews: Vec::new(),
             rename_results: Vec::new(),

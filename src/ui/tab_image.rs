@@ -5,16 +5,11 @@ impl OxytoolsApp {
         ui.horizontal(|ui| {
             ui.label(self.lang.action_label);
             egui::ComboBox::from_id_salt("img_action")
-                .selected_text(match self.image_action.as_str() {
-                    "crop" => self.lang.img_crop,
-                    "html_to_image" => self.lang.img_html_to_image,
-                    "meme" => self.lang.img_meme,
-                    "resize" => self.lang.img_resize,
-                    "rotate" => self.lang.img_rotate,
-                    "upscale" => self.lang.img_upscale,
-                    "watermark" => self.lang.img_watermark,
-                    _ => self.lang.doc_convert,
-                })
+                .selected_text(super::tab_workflow::action_label(
+                    self.lang,
+                    ModuleType::Image,
+                    &self.image_action,
+                ))
                 .show_ui(ui, |ui| {
                     ui.selectable_value(
                         &mut self.image_action,
@@ -58,7 +53,9 @@ impl OxytoolsApp {
                     egui::ComboBox::from_id_salt("ifmt")
                         .selected_text(&self.format_choisi)
                         .show_ui(ui, |ui| {
-                            for f in ["exr", "gif", "ico", "jpg", "jxl", "png", "tiff", "webp"] {
+                            for f in [
+                                "exr", "gif", "ico", "jpg", "jxl", "pdf", "png", "tiff", "webp",
+                            ] {
                                 ui.selectable_value(&mut self.format_choisi, f.into(), f);
                             }
                         });

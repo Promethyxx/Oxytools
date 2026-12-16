@@ -56,6 +56,22 @@ pub fn compresser(input: &Path, output: &Path, qualite: u32) -> bool {
         input,
         output.display()
     ));
+    if output
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+    {
+        return match ouvrir_par_contenu(input) {
+            Some(img) => match ecrire_pdf(&img, output) {
+                Ok(()) => true,
+                Err(e) => {
+                    crate::log_error(&format!("pic::ecrire_pdf failed | {:?}: {}", input, e));
+                    false
+                }
+            },
+            None => false,
+        };
+    }
+
     // Input format detection
     if let Some(ext) = input.extension().and_then(|e| e.to_str()) {
         match ext.to_lowercase().as_str() {
@@ -158,6 +174,80 @@ fn detecter_format_image(output: &Path) -> Option<image::ImageFormat> {
 }
 
 /// Saves JPEG with quality (1-10 → 10-100%)
+/// Writes a single page PDF holding the image, one point per pixel, transparency over white.
+fn ecrire_pdf(img: &image::DynamicImage, output: &Path) -> Result<(), String> {
+    use lopdf::content::{Content, Operation};
+    use lopdf::{Document, Object, Stream, dictionary};
+
+    let rgba = img.to_rgba8();
+    let (width, height) = rgba.dimensions();
+    let rgb = image::RgbImage::from_fn(width, height, |x, y| {
+        let p = rgba.get_pixel(x, y).0;
+        let alpha = u16::from(p[3]);
+        image::Rgb([0, 1, 2].map(|i| ((u16::from(p[i]) * alpha + 255 * (255 - alpha)) / 255) as u8))
+    });
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 95)
+        .encode_image(&rgb)
+        .map_err(|e| e.to_string())?;
+
+    let mut doc = Document::with_version("1.5");
+    let pages_id = doc.new_object_id();
+    let image_id = doc.add_object(Stream::new(
+        dictionary! {
+            "Type" => "XObject",
+            "Subtype" => "Image",
+            "Width" => i64::from(width),
+            "Height" => i64::from(height),
+            "ColorSpace" => "DeviceRGB",
+            "BitsPerComponent" => 8,
+            "Filter" => "DCTDecode",
+        },
+        jpeg,
+    ));
+    let content = Content {
+        operations: vec![
+            Operation::new("q", vec![]),
+            Operation::new(
+                "cm",
+                vec![
+                    i64::from(width).into(),
+                    0.into(),
+                    0.into(),
+                    i64::from(height).into(),
+                    0.into(),
+                    0.into(),
+                ],
+            ),
+            Operation::new("Do", vec!["Im0".into()]),
+            Operation::new("Q", vec![]),
+        ],
+    };
+    let content_id = doc.add_object(Stream::new(
+        dictionary! {},
+        content.encode().map_err(|e| e.to_string())?,
+    ));
+    let page_id = doc.add_object(dictionary! {
+        "Type" => "Page",
+        "Parent" => pages_id,
+        "Contents" => content_id,
+        "Resources" => dictionary! { "XObject" => dictionary! { "Im0" => image_id } },
+        "MediaBox" => vec![0.into(), 0.into(), i64::from(width).into(), i64::from(height).into()],
+    });
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => vec![page_id.into()],
+            "Count" => 1,
+        }),
+    );
+    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog_id);
+    doc.save(output).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 fn sauvegarder_jpeg(img: &image::DynamicImage, output: &Path, qualite: u32) -> bool {
     use image::codecs::jpeg::JpegEncoder;
     let q = (qualite.clamp(1, 10) * 10) as u8; // 1→10%, 10→100%

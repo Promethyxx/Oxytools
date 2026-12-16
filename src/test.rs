@@ -2129,3 +2129,54 @@ fn test_lang_traductions_coherentes() {
         }
     }
 }
+
+#[test]
+fn test_workflow_chains_ico_png_pdf() {
+    let dir = std::env::temp_dir().join("oxytools_test_workflow");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let ico = dir.join("icon.ico");
+    image::RgbaImage::from_pixel(32, 32, image::Rgba([200, 30, 30, 128]))
+        .save(&ico)
+        .expect("test icon");
+
+    let ctx = eframe::egui::Context::default();
+    let mut app = crate::app_state::OxytoolsApp {
+        custom_config_dir: Some(dir.clone()),
+        current_files: vec![ico.clone()],
+        format_choisi: "png".into(),
+        ..Default::default()
+    };
+    app.workflow
+        .steps
+        .push(app.current_step().expect("png step"));
+    app.format_choisi = "pdf".into();
+    app.pdf_owner_pass = "not-to-be-saved".into();
+    app.workflow
+        .steps
+        .push(app.current_step().expect("pdf step"));
+    app.format_choisi = "webp".into();
+
+    app.workflow.name = "ico to pdf".into();
+    app.save_preset();
+    let saved = std::fs::read_to_string(dir.join("workflows.toml")).expect("presets file");
+    assert!(!saved.contains("not-to-be-saved"));
+    app.workflow.presets.clear();
+    app.load_presets();
+    app.workflow.steps = app.workflow.presets[0].steps.clone();
+
+    app.start_workflow(&ctx);
+    let start = std::time::Instant::now();
+    while app.workflow.run.is_some() {
+        assert!(start.elapsed().as_secs() < 30, "workflow did not finish");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        app.advance_workflow(&ctx);
+    }
+
+    assert_eq!(app.workflow.message, app.lang.wf_done);
+    assert_eq!(app.current_files, vec![ico]);
+    assert_eq!(app.format_choisi, "webp");
+    let pdf = dir.join("icon_oxytools_oxytools.pdf");
+    assert_eq!(pdf_page_count(pdf.to_str().expect("utf-8 path")), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -5,23 +5,11 @@ impl OxytoolsApp {
         ui.horizontal(|ui| {
             ui.label(self.lang.action_label);
             egui::ComboBox::from_id_salt("doc_action")
-                .selected_text(match self.doc_action.as_str() {
-                    "pdf_annotate" => self.lang.doc_pdf_annotate,
-                    "pdf_compress" => self.lang.doc_pdf_compress,
-                    "pdf_crop" => self.lang.doc_pdf_crop,
-                    "pdf_delete_pages" => self.lang.doc_pdf_delete_pages,
-                    "pdf_merge" => self.lang.doc_pdf_merge,
-                    "pdf_numbers" => self.lang.doc_pdf_number_pages,
-                    "pdf_organize" => self.lang.doc_pdf_organize,
-                    "pdf_protect" => self.lang.doc_pdf_protect,
-                    "pdf_repair" => self.lang.doc_pdf_repair,
-                    "pdf_rotate" => self.lang.doc_pdf_rotate,
-                    "pdf_sign" => self.lang.doc_pdf_sign,
-                    "pdf_split" => self.lang.doc_pdf_split,
-                    "pdf_unlock" => self.lang.doc_pdf_unlock,
-                    "pdf_watermark" => self.lang.doc_pdf_watermark,
-                    _ => self.lang.doc_convert,
-                })
+                .selected_text(super::tab_workflow::action_label(
+                    self.lang,
+                    ModuleType::Doc,
+                    &self.doc_action,
+                ))
                 .show_ui(ui, |ui| {
                     ui.selectable_value(
                         &mut self.doc_action,

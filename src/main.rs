@@ -23,6 +23,7 @@ pub mod shell;
 pub mod ui;
 pub mod utils;
 pub mod window;
+pub mod workflow;
 use app_state::OxytoolsApp;
 #[cfg(test)]
 #[path = "test.rs"]

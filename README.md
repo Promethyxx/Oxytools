@@ -44,6 +44,7 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 | Scraper (Fanart, TMDB) | ✅ | ❌ |
 | Tagger (MKV tagging) | ✅ | ❌ |
 | Video (mkv, mp4, webm) | ✅ | ❌ |
+| Visual workflow (chained actions, saved presets) | ✅ | ✅ |
 | Bundled binaries (ffmpeg, ffprobe, mkvpropedit) | ✅ | ❌ |
 | Internet access | ✅ | ❌ |
 
