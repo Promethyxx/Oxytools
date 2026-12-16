@@ -10,6 +10,9 @@ use eframe::egui;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+#[cfg(feature = "full")]
+pub(crate) mod scrap_step;
+
 const PRESETS_FILE: &str = "workflows.toml";
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -33,6 +36,8 @@ impl Step {
             "video" => Some(ModuleType::Video),
             #[cfg(feature = "full")]
             "tag" => Some(ModuleType::Tag),
+            #[cfg(feature = "full")]
+            "scrap" => Some(ModuleType::Scrapper),
             _ => None,
         }
     }
@@ -43,6 +48,7 @@ impl Step {
             "doc" => self.text("doc_action"),
             "image" => self.text("image_action"),
             "tag" => self.text("tag_action"),
+            "scrap" => self.text("scrap_kind"),
             _ => "",
         }
     }
@@ -73,6 +79,8 @@ pub struct Workflow {
     pub presets: Vec<Preset>,
     pub run: Option<Run>,
     pub message: String,
+    #[cfg(feature = "full")]
+    pub pending: scrap_step::PendingChoice,
 }
 
 // Passwords are left out on purpose: a preset is a plain text file.
@@ -127,6 +135,10 @@ step_params!(
     video_accel,
     #[cfg(feature = "full")]
     tag_edit_val,
+    #[cfg(feature = "full")]
+    fetch_fanart,
+    #[cfg(feature = "full")]
+    fetch_clearlogo,
     #[cfg(feature = "full")]
     use_custom_nfo,
     #[cfg(feature = "full")]
@@ -341,6 +353,14 @@ impl OxytoolsApp {
         if self.workflow.steps.is_empty() || self.current_files.is_empty() || self.batch_running() {
             return;
         }
+        #[cfg(feature = "full")]
+        if self.workflow.steps.iter().any(|s| s.module == "scrap")
+            && self.tmdb_api_key.is_empty()
+            && std::env::var("TMDB_API_KEY").is_err()
+        {
+            self.workflow.message = self.lang.scrap_error_no_key.into();
+            return;
+        }
         self.workflow.recording = false;
         self.workflow.run = Some(Run {
             next: 0,
@@ -397,6 +417,8 @@ impl OxytoolsApp {
                 self.run_tag(step.action());
                 ctx.request_repaint();
             }
+            #[cfg(feature = "full")]
+            ModuleType::Scrapper => self.start_scrap_step(step.action(), ctx.clone()),
             _ => self.lancer_batch(ctx.clone()),
         }
         self.apply_params(&saved_params);
@@ -409,10 +431,15 @@ impl OxytoolsApp {
             self.run_tag(action);
             return;
         }
+        self.record_step("tag", "tag_action", action);
+    }
+
+    #[cfg(feature = "full")]
+    fn record_step(&mut self, module: &str, key: &str, value: &str) {
         let mut params = self.capture_params();
-        params.insert("tag_action".into(), action.into());
+        params.insert(key.into(), value.into());
         self.workflow.steps.push(Step {
-            module: "tag".into(),
+            module: module.into(),
             params,
         });
         self.workflow.message = self

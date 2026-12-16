@@ -2212,3 +2212,35 @@ fn test_workflow_records_tag_without_files() {
     let actions: Vec<&str> = app.workflow.steps.iter().map(|s| s.action()).collect();
     assert_eq!(actions, ["watched", "nfo_poster"]);
 }
+
+#[cfg(feature = "full")]
+#[test]
+fn test_workflow_records_scrap_without_files_or_key() {
+    let mut app = crate::app_state::OxytoolsApp::default();
+    assert!(!app.record_scrap("movie"));
+    app.workflow.recording = true;
+    assert!(app.record_scrap("series"));
+    assert_eq!(app.workflow.steps[0].module, "scrap");
+    assert_eq!(app.workflow.steps[0].action(), "series");
+}
+
+#[cfg(feature = "full")]
+#[test]
+fn test_workflow_scrap_auto_match() {
+    use crate::modules::scrap::ScrapeResult;
+    use crate::workflow::scrap_step::{confident_match, split_year};
+    assert_eq!(
+        split_year("Alien.1979.1080p.BluRay"),
+        ("Alien".to_string(), Some("1979".to_string()))
+    );
+    assert_eq!(split_year("1917"), ("1917".to_string(), None));
+    let film = |date: &str| ScrapeResult {
+        title: "Alien".into(),
+        release_date: date.into(),
+        ..Default::default()
+    };
+    let results = [film("1979-05-25"), film("2003-01-01")];
+    assert!(confident_match(&results, "alien", Some("1979")).is_some());
+    assert!(confident_match(&results, "alien", None).is_none());
+    assert!(confident_match(&results, "aliens", Some("1979")).is_none());
+}

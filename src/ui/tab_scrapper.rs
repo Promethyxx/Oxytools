@@ -186,7 +186,7 @@ impl OxytoolsApp {
                 });
             };
             let no_result_flag = Arc::clone(&self.no_result_flag);
-            if ui.button(self.lang.scrap_movie).clicked() {
+            if ui.button(self.lang.scrap_movie).clicked() && !self.record_scrap("movie") {
                 if tmdb_key.is_empty() {
                     *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
                         self.lang.scrap_error_no_key.into();
@@ -203,7 +203,7 @@ impl OxytoolsApp {
                     );
                 }
             }
-            if ui.button(self.lang.scrap_series).clicked() {
+            if ui.button(self.lang.scrap_series).clicked() && !self.record_scrap("series") {
                 if tmdb_key.is_empty() {
                     *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
                         self.lang.scrap_error_no_key.into();

@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::LazyLock;
+use std::thread::JoinHandle;
 
 static RE_SERIES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(.+?)[\s.\-_]+(?:S(\d{1,2})E\d{1,2}|(\d{1,2})x\d{1,2})")
@@ -218,7 +219,8 @@ pub fn save_metadata(
     fanart_key: &str,
     fetch_fanart: bool,
     fetch_clearlogo: bool,
-) {
+) -> Vec<JoinHandle<()>> {
+    let mut downloads = Vec::new();
     let _ = dotenvy::dotenv();
     let now = ZonedDateTime::now()
         .strftime("%Y-%m-%d %H:%M:%S")
@@ -442,35 +444,35 @@ pub fn save_metadata(
         let poster_url = format!("https://image.tmdb.org/t/p/original{}", path);
         let out_path = posters_dir.join(format!("{}_poster.jpg", base_name));
         let client_clone = client.clone();
-        std::thread::spawn(move || {
+        downloads.push(std::thread::spawn(move || {
             if let Ok(res) = client_clone.get(poster_url).send()
                 && let Ok(bytes) = res.bytes()
             {
                 let _ = fs::write(out_path, bytes);
             }
-        });
+        }));
     }
 
     if fetch_fanart && let Some(ref path) = data.backdrop_path {
         let fanart_url = format!("https://image.tmdb.org/t/p/original{}", path);
         let out_path = posters_dir.join(format!("{}_fanart.jpg", base_name));
         let client_clone = client.clone();
-        std::thread::spawn(move || {
+        downloads.push(std::thread::spawn(move || {
             if let Ok(res) = client_clone.get(fanart_url).send()
                 && let Ok(bytes) = res.bytes()
             {
                 let _ = fs::write(out_path, bytes);
             }
-        });
+        }));
     }
 
     if !fetch_clearlogo {
-        return;
+        return downloads;
     }
     let fanart_api_key = if fanart_key.is_empty() {
         match std::env::var("FANART_API_KEY") {
             Ok(k) => k,
-            Err(_) => return,
+            Err(_) => return downloads,
         }
     } else {
         fanart_key.to_string()
@@ -499,7 +501,7 @@ pub fn save_metadata(
     };
 
     let out_logo_path = posters_dir.join(format!("{}_clearlogo.png", base_name));
-    std::thread::spawn(move || {
+    downloads.push(std::thread::spawn(move || {
         if let Ok(res) = client.get(&logo_url).send()
             && let Ok(json) = res.json::<Value>()
         {
@@ -525,7 +527,8 @@ pub fn save_metadata(
                 let _ = fs::write(out_logo_path, bytes);
             }
         }
-    });
+    }));
+    downloads
 }
 
 /// Saves tvshow.nfo + one seasonXX.nfo per detected season + images.
@@ -539,7 +542,8 @@ pub fn save_series_metadata(
     fanart_key: &str,
     fetch_fanart: bool,
     fetch_clearlogo: bool,
-) {
+) -> Vec<JoinHandle<()>> {
+    let mut downloads = Vec::new();
     let now = ZonedDateTime::now()
         .strftime("%Y-%m-%d %H:%M:%S")
         .to_string();
@@ -796,25 +800,25 @@ pub fn save_series_metadata(
         let url = format!("https://image.tmdb.org/t/p/original{}", path);
         let out = extras_dir.join(format!("{}_poster.jpg", base_name));
         let c = client.clone();
-        std::thread::spawn(move || {
+        downloads.push(std::thread::spawn(move || {
             if let Ok(res) = c.get(url).send()
                 && let Ok(bytes) = res.bytes()
             {
                 let _ = fs::write(out, bytes);
             }
-        });
+        }));
     }
     if fetch_fanart && let Some(ref path) = data.backdrop_path {
         let url = format!("https://image.tmdb.org/t/p/original{}", path);
         let out = extras_dir.join(format!("{}_fanart.jpg", base_name));
         let c = client.clone();
-        std::thread::spawn(move || {
+        downloads.push(std::thread::spawn(move || {
             if let Ok(res) = c.get(url).send()
                 && let Ok(bytes) = res.bytes()
             {
                 let _ = fs::write(out, bytes);
             }
-        });
+        }));
     }
     for season in data
         .seasons
@@ -828,23 +832,23 @@ pub fn save_series_metadata(
                 base_name, season.number
             ));
             let c = client.clone();
-            std::thread::spawn(move || {
+            downloads.push(std::thread::spawn(move || {
                 if let Ok(res) = c.get(url).send()
                     && let Ok(bytes) = res.bytes()
                 {
                     let _ = fs::write(out, bytes);
                 }
-            });
+            }));
         }
     }
 
     if !fetch_clearlogo {
-        return;
+        return downloads;
     }
     let fanart_api_key = if fanart_key.is_empty() {
         match std::env::var("FANART_API_KEY") {
             Ok(k) => k,
-            Err(_) => return,
+            Err(_) => return downloads,
         }
     } else {
         fanart_key.to_string()
@@ -863,7 +867,7 @@ pub fn save_series_metadata(
         )
     };
     let out_logo = extras_dir.join(format!("{}_clearlogo.png", base_name));
-    std::thread::spawn(move || {
+    downloads.push(std::thread::spawn(move || {
         if let Ok(res) = client.get(&logo_url).send()
             && let Ok(json) = res.json::<Value>()
         {
@@ -879,7 +883,8 @@ pub fn save_series_metadata(
                 let _ = fs::write(out_logo, bytes);
             }
         }
-    });
+    }));
+    downloads
 }
 
 /// Parses a TMDB detail JSON object (movie or series) into a ScrapeResult.

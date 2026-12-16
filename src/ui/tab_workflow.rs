@@ -52,6 +52,15 @@ fn step_label(lang: &Lang, step: &Step) -> String {
         };
         return format!("{} · {action}", lang.tab_tag);
     }
+    #[cfg(feature = "full")]
+    if module == ModuleType::Scrapper {
+        let kind = if step.action() == "series" {
+            lang.scrap_series
+        } else {
+            lang.scrap_movie
+        };
+        return format!("{} · {kind}", lang.tab_scrapper);
+    }
     let tab = match module {
         ModuleType::Archive => lang.tab_archive,
         #[cfg(feature = "full")]
@@ -85,7 +94,7 @@ impl OxytoolsApp {
         }
         let Some(step) = self.current_step() else {
             #[cfg(feature = "full")]
-            if self.module_actif == ModuleType::Tag {
+            if matches!(self.module_actif, ModuleType::Tag | ModuleType::Scrapper) {
                 ui.small(&self.workflow.message);
             }
             return;
@@ -109,6 +118,8 @@ impl OxytoolsApp {
             .show(ui, |ui| {
                 let idle = self.workflow.run.is_none();
                 ui.add_enabled_ui(idle, |ui| self.ui_workflow_editor(ui, ctx));
+                #[cfg(feature = "full")]
+                self.ui_scrap_choice(ui);
                 if !self.workflow.message.is_empty() {
                     ui.separator();
                     ui.label(&self.workflow.message);
