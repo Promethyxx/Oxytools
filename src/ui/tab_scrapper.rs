@@ -374,6 +374,7 @@ impl OxytoolsApp {
                             ui.strong(format!("{} ({})", entry.data.title, year));
                             ui.label(egui::RichText::new(&entry.data.overview).small().weak());
                             if !self.current_files.is_empty()
+                                && !self.workflow.recording
                                 && ui.button(self.lang.scrap_choose).clicked()
                             {
                                 let fanart = self.fanart_api_key.clone();

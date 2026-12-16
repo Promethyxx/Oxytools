@@ -61,6 +61,9 @@ fn step_label(lang: &Lang, step: &Step) -> String {
         };
         return format!("{} · {kind}", lang.tab_scrapper);
     }
+    if module == ModuleType::Rename {
+        return lang.tab_rename.to_string();
+    }
     let tab = match module {
         ModuleType::Archive => lang.tab_archive,
         #[cfg(feature = "full")]
@@ -94,7 +97,13 @@ impl OxytoolsApp {
         }
         let Some(step) = self.current_step() else {
             #[cfg(feature = "full")]
-            if matches!(self.module_actif, ModuleType::Tag | ModuleType::Scrapper) {
+            let records_itself = matches!(
+                self.module_actif,
+                ModuleType::Rename | ModuleType::Tag | ModuleType::Scrapper
+            );
+            #[cfg(not(feature = "full"))]
+            let records_itself = self.module_actif == ModuleType::Rename;
+            if records_itself {
                 ui.small(&self.workflow.message);
             }
             return;

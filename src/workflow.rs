@@ -31,6 +31,7 @@ impl Step {
             #[cfg(feature = "full")]
             "audio" => Some(ModuleType::Audio),
             "doc" => Some(ModuleType::Doc),
+            "rename" => Some(ModuleType::Rename),
             "image" => Some(ModuleType::Image),
             #[cfg(feature = "full")]
             "video" => Some(ModuleType::Video),
@@ -151,6 +152,7 @@ step_params!(
     use_custom_poster,
     #[cfg(feature = "full")]
     custom_poster_path,
+    rename_cfg,
     image_action,
     jxl_mode,
     rotation_angle,
@@ -354,6 +356,60 @@ impl OxytoolsApp {
         done < *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    pub(crate) fn rename_clicked(&mut self) {
+        if self.workflow.recording {
+            self.record_step("rename", "rename_action", "apply");
+        } else {
+            self.apply_rename();
+        }
+    }
+
+    fn apply_rename(&mut self) {
+        let previews = crate::modules::rename::preview(&self.current_files, &self.rename_cfg);
+        self.rename_results = crate::modules::rename::apply_renames(&previews);
+        let mut applied = Vec::new();
+        for r in self.rename_results.iter().filter(|r| r.success) {
+            let parent = r.original.parent().unwrap_or(Path::new(""));
+            let renamed = parent.join(&r.new_name);
+            let originals = self
+                .workflow
+                .run
+                .iter_mut()
+                .flat_map(|run| run.originals.iter_mut());
+            for file in self.current_files.iter_mut().chain(originals) {
+                if *file == r.original {
+                    file.clone_from(&renamed);
+                }
+            }
+            applied.push(crate::modules::rename::RenameResult {
+                original: r.original.clone(),
+                new_name: r.new_name.clone(),
+                success: true,
+                error: None,
+            });
+        }
+        if !applied.is_empty() {
+            self.rename_undo_stack.push(applied);
+        }
+    }
+
+    fn run_rename(&mut self) {
+        self.apply_rename();
+        let failed: Vec<String> = self
+            .rename_results
+            .iter()
+            .filter_map(|r| r.error.clone())
+            .collect();
+        for e in &failed {
+            log_error(&format!("Workflow: rename: {e}"));
+        }
+        *self
+            .batch_failures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = failed.len();
+        *self.batch_outputs.lock().unwrap_or_else(|e| e.into_inner()) = self.current_files.clone();
+    }
+
     /// True when the first step reads the file list and nothing has been dropped.
     pub(crate) fn needs_files(&self) -> bool {
         self.current_files.is_empty()
@@ -484,6 +540,10 @@ impl OxytoolsApp {
             }
             #[cfg(feature = "full")]
             ModuleType::Scrapper => self.start_scrap_step(step.action(), ctx.clone()),
+            ModuleType::Rename => {
+                self.run_rename();
+                ctx.request_repaint();
+            }
             ModuleType::Archive if step.action() == "backup" => {
                 self.run_backup();
                 ctx.request_repaint();
@@ -507,7 +567,6 @@ impl OxytoolsApp {
         self.record_step("tag", "tag_action", action);
     }
 
-    #[cfg(feature = "full")]
     fn record_step(&mut self, module: &str, key: &str, value: &str) {
         let mut params = self.capture_params();
         params.insert(key.into(), value.into());

@@ -404,31 +404,13 @@ impl OxytoolsApp {
             ui.horizontal(|ui| {
                 let has_files = !self.current_files.is_empty();
                 if ui
-                    .add_enabled(has_files, egui::Button::new(self.lang.rename_apply))
+                    .add_enabled(
+                        has_files || self.workflow.recording,
+                        egui::Button::new(self.lang.rename_apply),
+                    )
                     .clicked()
                 {
-                    self.rename_results = modules::rename::apply_renames(&self.rename_previews);
-                    let mut applied: Vec<modules::rename::RenameResult> = Vec::new();
-                    for r in &self.rename_results {
-                        if r.success {
-                            if let Some(pos) =
-                                self.current_files.iter().position(|f| *f == r.original)
-                            {
-                                let parent =
-                                    r.original.parent().unwrap_or(std::path::Path::new(""));
-                                self.current_files[pos] = parent.join(&r.new_name);
-                            }
-                            applied.push(modules::rename::RenameResult {
-                                original: r.original.clone(),
-                                new_name: r.new_name.clone(),
-                                success: true,
-                                error: None,
-                            });
-                        }
-                    }
-                    if !applied.is_empty() {
-                        self.rename_undo_stack.push(applied);
-                    }
+                    self.rename_clicked();
                 }
                 if ui
                     .add_enabled(has_files, egui::Button::new(self.lang.clear_all))

@@ -2288,3 +2288,39 @@ fn test_workflow_runs_backup_and_multi_without_files() {
     assert!(app.current_files.is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_workflow_records_and_runs_rename() {
+    let dir = std::env::temp_dir().join("oxytools_test_workflow_rename");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+
+    let ctx = eframe::egui::Context::default();
+    let mut app = crate::app_state::OxytoolsApp {
+        custom_config_dir: Some(dir.clone()),
+        ..Default::default()
+    };
+    app.rename_cfg.replace_enabled = true;
+    app.rename_cfg.find = "old".into();
+    app.rename_cfg.replace_with = "new".into();
+    app.workflow.recording = true;
+    app.rename_clicked();
+    app.workflow.name = "rename".into();
+    app.save_preset();
+    app.workflow.presets.clear();
+    app.load_presets();
+    app.workflow.steps = app.workflow.presets[0].steps.clone();
+    app.rename_cfg = Default::default();
+
+    let file = dir.join("old.txt");
+    std::fs::write(&file, "x").expect("test file");
+    app.current_files = vec![file];
+    app.start_workflow(&ctx);
+    app.advance_workflow(&ctx);
+
+    assert_eq!(app.workflow.message, app.lang.wf_done);
+    assert_eq!(app.current_files, vec![dir.join("new.txt")]);
+    assert!(dir.join("new.txt").exists());
+    assert!(!app.rename_cfg.replace_enabled);
+    let _ = std::fs::remove_dir_all(&dir);
+}

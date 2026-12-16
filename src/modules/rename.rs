@@ -1,7 +1,8 @@
+use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum CaseMode {
     Unchanged,
     Lower,
@@ -20,12 +21,12 @@ impl CaseMode {
         }
     }
 }
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum NumPos {
     Prefix,
     Suffix,
 }
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ExtMode {
     Unchanged,
     Lower,
@@ -46,7 +47,7 @@ impl ExtMode {
 }
 
 // ── Position origin (start or end) ──────────────────────────────
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub enum PosOrigin {
     #[default]
     FromStart,
@@ -62,7 +63,7 @@ impl PosOrigin {
 }
 
 // ── Multiple replace ────────────────────────────────────────────
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReplaceRule {
     pub find: String,
     pub replace: String,
@@ -80,7 +81,7 @@ impl ReplaceRule {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ReplaceList {
     pub rules: Vec<ReplaceRule>,
 }
@@ -256,7 +257,7 @@ impl ReplaceList {
         Ok(Self { rules })
     }
 }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RenameConfig {
     pub find: String,
     pub replace_with: String,
