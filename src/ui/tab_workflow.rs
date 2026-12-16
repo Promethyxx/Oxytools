@@ -39,6 +39,19 @@ fn step_label(lang: &Lang, step: &Step) -> String {
     let Some(module) = step.module_type() else {
         return step.module.clone();
     };
+    #[cfg(feature = "full")]
+    if module == ModuleType::Tag {
+        let action = match step.action() {
+            "watched" => lang.tag_mark_watched,
+            "nfo" => lang.tag_inject_nfo,
+            "poster" => lang.tag_add_poster,
+            "nfo_poster" => lang.tag_inject_nfo_and_poster,
+            "reset" => lang.tag_reset_tags,
+            "title" => lang.tag_edit_title,
+            other => other,
+        };
+        return format!("{} · {action}", lang.tab_tag);
+    }
     let tab = match module {
         ModuleType::Archive => lang.tab_archive,
         #[cfg(feature = "full")]
@@ -71,6 +84,10 @@ impl OxytoolsApp {
             return;
         }
         let Some(step) = self.current_step() else {
+            #[cfg(feature = "full")]
+            if self.module_actif == ModuleType::Tag {
+                ui.small(&self.workflow.message);
+            }
             return;
         };
         ui.separator();

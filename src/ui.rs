@@ -4,8 +4,6 @@
 #[cfg(feature = "full")]
 use crate::app_state::ScrapeEntry;
 use crate::app_state::{ModuleType, OxytoolsApp};
-#[cfg(feature = "full")]
-use crate::utils;
 use crate::{VERSION, log_error, modules};
 use eframe::egui;
 #[cfg(feature = "full")]

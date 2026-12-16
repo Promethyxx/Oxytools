@@ -2201,3 +2201,14 @@ fn test_archive_convert_writes_next_to_source() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[cfg(feature = "full")]
+#[test]
+fn test_workflow_records_tag_without_files() {
+    let mut app = crate::app_state::OxytoolsApp::default();
+    app.workflow.recording = true;
+    app.tag_clicked("watched");
+    app.tag_clicked("nfo_poster");
+    let actions: Vec<&str> = app.workflow.steps.iter().map(|s| s.action()).collect();
+    assert_eq!(actions, ["watched", "nfo_poster"]);
+}

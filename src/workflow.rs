@@ -31,6 +31,8 @@ impl Step {
             "image" => Some(ModuleType::Image),
             #[cfg(feature = "full")]
             "video" => Some(ModuleType::Video),
+            #[cfg(feature = "full")]
+            "tag" => Some(ModuleType::Tag),
             _ => None,
         }
     }
@@ -40,6 +42,7 @@ impl Step {
             "audio" => self.text("audio_action"),
             "doc" => self.text("doc_action"),
             "image" => self.text("image_action"),
+            "tag" => self.text("tag_action"),
             _ => "",
         }
     }
@@ -122,6 +125,16 @@ step_params!(
     video_codec,
     #[cfg(feature = "full")]
     video_accel,
+    #[cfg(feature = "full")]
+    tag_edit_val,
+    #[cfg(feature = "full")]
+    use_custom_nfo,
+    #[cfg(feature = "full")]
+    custom_nfo_path,
+    #[cfg(feature = "full")]
+    use_custom_poster,
+    #[cfg(feature = "full")]
+    custom_poster_path,
     image_action,
     jxl_mode,
     rotation_angle,
@@ -378,9 +391,89 @@ impl OxytoolsApp {
         {
             self.format_choisi = ext.to_string_lossy().to_lowercase();
         }
-        self.lancer_batch(ctx.clone());
+        match module {
+            #[cfg(feature = "full")]
+            ModuleType::Tag => {
+                self.run_tag(step.action());
+                ctx.request_repaint();
+            }
+            _ => self.lancer_batch(ctx.clone()),
+        }
         self.apply_params(&saved_params);
         self.module_actif = saved_module;
+    }
+
+    #[cfg(feature = "full")]
+    pub(crate) fn tag_clicked(&mut self, action: &str) {
+        if !self.workflow.recording {
+            self.run_tag(action);
+            return;
+        }
+        let mut params = self.capture_params();
+        params.insert("tag_action".into(), action.into());
+        self.workflow.steps.push(Step {
+            module: "tag".into(),
+            params,
+        });
+        self.workflow.message = self
+            .lang
+            .wf_step_added
+            .replace("{}", &self.workflow.steps.len().to_string());
+    }
+
+    #[cfg(feature = "full")]
+    fn run_tag(&mut self, action: &str) {
+        use modules::tag;
+        let files = if action == "reset" {
+            crate::utils::expand_to_mkv(&self.current_files)
+        } else {
+            self.current_files.clone()
+        };
+        let custom_nfo = self.custom_nfo_path.clone().filter(|_| self.use_custom_nfo);
+        let custom_poster = self
+            .custom_poster_path
+            .clone()
+            .filter(|_| self.use_custom_poster);
+        let (mut ok, mut err) = (0usize, 0usize);
+        for path in &files {
+            let nfo = custom_nfo
+                .clone()
+                .unwrap_or_else(|| path.with_extension("nfo"));
+            let add_poster = || match &custom_poster {
+                Some(poster) => tag::injecter_poster_custom(path, poster),
+                None => tag::ajouter_images_mkv(path),
+            };
+            let result = match action {
+                "watched" => tag::marquer_vu(path, &path.with_extension("nfo"), self.lang_id),
+                "nfo" => tag::appliquer_tags(path, &nfo),
+                "poster" => add_poster(),
+                "nfo_poster" => {
+                    let tags = tag::appliquer_tags(path, &nfo);
+                    let poster = add_poster();
+                    tags.and(poster)
+                }
+                "reset" => tag::supprimer_tous_tags(path),
+                "title" => tag::modifier_tag(path, "title", &self.tag_edit_val),
+                other => Err(format!("unknown tag action: {other}")),
+            };
+            match result {
+                Ok(()) => ok += 1,
+                Err(e) => {
+                    log_error(&format!("tag {action} {path:?}: {e}"));
+                    err += 1;
+                }
+            }
+        }
+        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = format!("✅ {ok} | ⚠️ {err}");
+        *self
+            .batch_failures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = err;
+        *self.batch_outputs.lock().unwrap_or_else(|e| e.into_inner()) = if ok > 0 {
+            self.current_files.clone()
+        } else {
+            Vec::new()
+        };
     }
 
     /// Called on every frame: starts the next step once the running batch is over.
