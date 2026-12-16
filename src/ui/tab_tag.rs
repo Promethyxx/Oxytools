@@ -21,7 +21,7 @@ impl OxytoolsApp {
                         }
                     }
                     *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                        format!("✅ {ok} VU | ⚠️ {err}");
+                        format!("✅ {ok} | ⚠️ {err}");
                 }
                 if ui.button(self.lang.tag_inject_nfo).clicked() {
                     let (mut ok, mut err) = (0usize, 0usize);
@@ -42,7 +42,7 @@ impl OxytoolsApp {
                         }
                     }
                     *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                        format!("✅ {ok} NFO | ⚠️ {err}");
+                        format!("✅ {ok} | ⚠️ {err}");
                 }
                 if ui.button(self.lang.tag_add_poster).clicked() {
                     let (mut ok, mut err) = (0usize, 0usize);
@@ -65,7 +65,7 @@ impl OxytoolsApp {
                         }
                     }
                     *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                        format!("✅ {ok} images | ⚠️ {err}");
+                        format!("✅ {ok} | ⚠️ {err}");
                 }
                 // ── Inject NFO + Poster with custom checkboxes ───
                 ui.horizontal(|ui| {
@@ -98,7 +98,7 @@ impl OxytoolsApp {
                             }
                         }
                         *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                            format!("✅ {ok} NFO+poster | ⚠️ {err}");
+                            format!("✅ {ok} | ⚠️ {err}");
                     }
                     // Custom NFO checkbox
                     ui.checkbox(&mut self.use_custom_nfo, self.lang.tag_custom_nfo);
@@ -156,7 +156,7 @@ impl OxytoolsApp {
                         }
                     }
                     *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                        format!("✅ {ok} reset | ⚠️ {err}");
+                        format!("✅ {ok} | ⚠️ {err}");
                 }
                 ui.horizontal(|ui| {
                     ui.text_edit_singleline(&mut self.tag_edit_val);
@@ -173,7 +173,7 @@ impl OxytoolsApp {
                             }
                         }
                         *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                            format!("✅ {ok} title | ⚠️ {err}");
+                            format!("✅ {ok} | ⚠️ {err}");
                     }
                 });
             });

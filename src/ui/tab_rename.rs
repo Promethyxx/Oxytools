@@ -9,8 +9,16 @@ impl OxytoolsApp {
             // ── Find & Replace ──────────────────────────────────
             ui.collapsing(self.lang.rename_find_replace, |ui| {
                 ui.horizontal(|ui| {
-                    ui.selectable_value(&mut self.rename_cfg.multi_replace, false, "Simple"); // TODO lang
-                    ui.selectable_value(&mut self.rename_cfg.multi_replace, true, "Multiple"); // TODO lang
+                    ui.selectable_value(
+                        &mut self.rename_cfg.multi_replace,
+                        false,
+                        self.lang.rename_simple,
+                    );
+                    ui.selectable_value(
+                        &mut self.rename_cfg.multi_replace,
+                        true,
+                        self.lang.rename_multiple,
+                    );
                 });
                 if !self.rename_cfg.multi_replace {
                     // ── Simple mode ──
@@ -45,10 +53,12 @@ impl OxytoolsApp {
                             egui::TextEdit::singleline(&mut self.rename_multi_replace)
                                 .desired_width(150.0),
                         );
-                        if ui.button("➕").on_hover_text("Add rule").clicked()
+                        if ui
+                            .button("➕")
+                            .on_hover_text(self.lang.rename_add_rule)
+                            .clicked()
                             && !self.rename_multi_find.is_empty()
                         {
-                            // TODO lang
                             self.rename_cfg.replace_list.add(
                                 self.rename_multi_find.clone(),
                                 self.rename_multi_replace.clone(),
@@ -67,7 +77,7 @@ impl OxytoolsApp {
                             ));
                             if ui
                                 .small_button("✖")
-                                .on_hover_text("Forget profile")
+                                .on_hover_text(self.lang.rename_forget_profile)
                                 .clicked()
                             {
                                 self.rename_last_list_path = None;
@@ -75,74 +85,67 @@ impl OxytoolsApp {
                             }
                             ui.separator();
                         }
-                        if ui.button("💾 Save").clicked() {
-                            // TODO lang
-                            if let Some(path) = rfd::FileDialog::new()
+                        if ui.button(self.lang.rename_save).clicked()
+                            && let Some(path) = rfd::FileDialog::new()
                                 .add_filter("TSV", &["tsv"])
                                 .set_file_name("replace_rules.tsv")
                                 .save_file()
-                                && let Err(e) = self.rename_cfg.replace_list.save(&path)
-                            {
-                                log_error(&format!("Save replace list: {}", e));
-                            }
+                            && let Err(e) = self.rename_cfg.replace_list.save(&path)
+                        {
+                            log_error(&format!("Save replace list: {}", e));
                         }
-                        if ui.button("📂 Load").clicked() {
-                            // TODO lang
-                            if let Some(path) = rfd::FileDialog::new()
+                        if ui.button(self.lang.rename_load).clicked()
+                            && let Some(path) = rfd::FileDialog::new()
                                 .add_filter("TSV", &["tsv"])
                                 .pick_file()
-                            {
-                                match modules::rename::ReplaceList::load(&path) {
-                                    Ok(list) => {
-                                        self.rename_cfg.replace_list = list;
-                                        self.rename_last_list_path = Some(path);
-                                        self.save_config();
-                                    }
-                                    Err(e) => log_error(&format!("Load replace list: {}", e)),
+                        {
+                            match modules::rename::ReplaceList::load(&path) {
+                                Ok(list) => {
+                                    self.rename_cfg.replace_list = list;
+                                    self.rename_last_list_path = Some(path);
+                                    self.save_config();
                                 }
+                                Err(e) => log_error(&format!("Load replace list: {}", e)),
                             }
                         }
-                        if ui.button("📂 Ant Renamer").clicked() {
-                            // TODO lang
-                            if let Some(path) = rfd::FileDialog::new()
+                        if ui.button("📂 Ant Renamer").clicked()
+                            && let Some(path) = rfd::FileDialog::new()
                                 .add_filter("XML", &["xml"])
                                 .pick_file()
-                            {
-                                match modules::rename::ReplaceList::list_ant_renamer_sets(&path) {
-                                    Ok(sets) if sets.is_empty() => {
-                                        // No named sets, load CurrentList
-                                        match modules::rename::ReplaceList::load_ant_renamer_xml(
-                                            &path, None,
-                                        ) {
-                                            Ok(list) => self.rename_cfg.replace_list = list,
-                                            Err(e) => {
-                                                log_error(&format!("Import Ant Renamer: {}", e))
-                                            }
-                                        }
+                        {
+                            match modules::rename::ReplaceList::list_ant_renamer_sets(&path) {
+                                Ok(sets) if sets.is_empty() => {
+                                    // No named sets, load CurrentList
+                                    match modules::rename::ReplaceList::load_ant_renamer_xml(
+                                        &path, None,
+                                    ) {
+                                        Ok(list) => self.rename_cfg.replace_list = list,
+                                        Err(e) => log_error(&format!("Import Ant Renamer: {}", e)),
                                     }
-                                    Ok(sets) if sets.len() == 1 => {
-                                        // Single set, load it directly
-                                        match modules::rename::ReplaceList::load_ant_renamer_xml(
-                                            &path,
-                                            Some(&sets[0]),
-                                        ) {
-                                            Ok(list) => self.rename_cfg.replace_list = list,
-                                            Err(e) => {
-                                                log_error(&format!("Import Ant Renamer: {}", e))
-                                            }
-                                        }
-                                    }
-                                    Ok(sets) => {
-                                        // Several sets → show the selector
-                                        self.rename_ant_sets = sets;
-                                        self.rename_ant_path = Some(path);
-                                    }
-                                    Err(e) => log_error(&format!("Import Ant Renamer: {}", e)),
                                 }
+                                Ok(sets) if sets.len() == 1 => {
+                                    // Single set, load it directly
+                                    match modules::rename::ReplaceList::load_ant_renamer_xml(
+                                        &path,
+                                        Some(&sets[0]),
+                                    ) {
+                                        Ok(list) => self.rename_cfg.replace_list = list,
+                                        Err(e) => log_error(&format!("Import Ant Renamer: {}", e)),
+                                    }
+                                }
+                                Ok(sets) => {
+                                    // Several sets → show the selector
+                                    self.rename_ant_sets = sets;
+                                    self.rename_ant_path = Some(path);
+                                }
+                                Err(e) => log_error(&format!("Import Ant Renamer: {}", e)),
                             }
                         }
-                        if ui.button("🗑").on_hover_text("Clear all rules").clicked() {
-                            // TODO lang
+                        if ui
+                            .button("🗑")
+                            .on_hover_text(self.lang.rename_clear_rules)
+                            .clicked()
+                        {
                             self.rename_cfg.replace_list.rules.clear();
                             self.rename_last_list_path = None;
                             self.save_config();
@@ -151,7 +154,7 @@ impl OxytoolsApp {
                     // Ant Renamer Set selector (shown when several sets are available)
                     if !self.rename_ant_sets.is_empty() {
                         ui.horizontal(|ui| {
-                            ui.label("Set :"); // TODO lang
+                            ui.label(self.lang.rename_set);
                             for set_name in self.rename_ant_sets.clone() {
                                 if ui.button(&set_name).clicked() {
                                     if let Some(ref path) = self.rename_ant_path {
@@ -266,9 +269,13 @@ impl OxytoolsApp {
                     ui.selectable_value(
                         &mut self.rename_cfg.insert_from_end,
                         false,
-                        "↦ From start",
-                    ); // TODO lang
-                    ui.selectable_value(&mut self.rename_cfg.insert_from_end, true, "↤ From end"); // TODO lang
+                        self.lang.rename_from_start,
+                    );
+                    ui.selectable_value(
+                        &mut self.rename_cfg.insert_from_end,
+                        true,
+                        self.lang.rename_from_end,
+                    );
                 });
             });
             // ── Range deletion ──────────────────────────────────
@@ -282,9 +289,13 @@ impl OxytoolsApp {
                     ui.selectable_value(
                         &mut self.rename_cfg.delete_from_end,
                         false,
-                        "↦ From start",
-                    ); // TODO lang
-                    ui.selectable_value(&mut self.rename_cfg.delete_from_end, true, "↤ From end"); // TODO lang
+                        self.lang.rename_from_start,
+                    );
+                    ui.selectable_value(
+                        &mut self.rename_cfg.delete_from_end,
+                        true,
+                        self.lang.rename_from_end,
+                    );
                 });
             });
             // ── Numbering ───────────────────────────────────────
@@ -485,7 +496,11 @@ impl OxytoolsApp {
                     if err > 0 {
                         ui.colored_label(
                             egui::Color32::RED,
-                            format!("✅ {}  ⚠️ {} errors", ok, err),
+                            crate::lang::fmt2(
+                                self.lang.rename_errors,
+                                &ok.to_string(),
+                                &err.to_string(),
+                            ),
                         );
                         for r in self.rename_results.iter().filter(|r| !r.success) {
                             if let Some(e) = &r.error {

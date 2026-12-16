@@ -8,11 +8,27 @@ impl OxytoolsApp {
             ui.horizontal(|ui| {
                 ui.label(self.lang.settings_theme);
                 egui::ComboBox::from_id_salt("theme_sel")
-                    .selected_text(&self.current_theme)
+                    .selected_text(match self.current_theme.as_str() {
+                        "Light" => self.lang.settings_theme_light,
+                        "Dark" => self.lang.settings_theme_dark,
+                        _ => self.lang.settings_theme_auto,
+                    })
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut self.current_theme, "Auto".into(), "Auto");
-                        ui.selectable_value(&mut self.current_theme, "Light".into(), "Light");
-                        ui.selectable_value(&mut self.current_theme, "Dark".into(), "Dark");
+                        ui.selectable_value(
+                            &mut self.current_theme,
+                            "Auto".into(),
+                            self.lang.settings_theme_auto,
+                        );
+                        ui.selectable_value(
+                            &mut self.current_theme,
+                            "Light".into(),
+                            self.lang.settings_theme_light,
+                        );
+                        ui.selectable_value(
+                            &mut self.current_theme,
+                            "Dark".into(),
+                            self.lang.settings_theme_dark,
+                        );
                     });
             });
             if self.current_theme != old_theme {
@@ -20,7 +36,7 @@ impl OxytoolsApp {
                 self.save_config();
             }
             ui.horizontal(|ui| {
-                ui.label("Language:");
+                ui.label(self.lang.settings_language);
                 let lang_label = crate::lang::LANGUAGES
                     .iter()
                     .find(|l| l.id == self.lang_id)
@@ -45,7 +61,10 @@ impl OxytoolsApp {
             ui.horizontal(|ui| {
                 ui.label(self.lang.settings_max_jobs);
                 if ui
-                    .add(egui::Slider::new(&mut self.max_parallel_jobs, 1..=16).text("threads"))
+                    .add(
+                        egui::Slider::new(&mut self.max_parallel_jobs, 1..=16)
+                            .text(self.lang.settings_threads),
+                    )
                     .changed()
                 {
                     self.save_config();
@@ -63,7 +82,9 @@ impl OxytoolsApp {
                 );
             });
             ui.horizontal(|ui| {
-                if ui.button("📁 Browse…").clicked()
+                if ui
+                    .button(format!("📁 {}", self.lang.scrap_browse_keys))
+                    .clicked()
                     && let Some(p) = rfd::FileDialog::new().pick_folder()
                 {
                     self.custom_config_dir = Some(p);
@@ -126,14 +147,14 @@ impl OxytoolsApp {
                 );
             }
             ui.separator();
-            ui.heading("Logs");
-            if ui.button("📋 Open log file").clicked() {
+            ui.heading(self.lang.settings_logs);
+            if ui.button(self.lang.settings_open_log).clicked() {
                 let log_path = self.config_dir().join("oxytools.log");
                 if log_path.exists() {
                     let _ = open::that(&log_path);
                 } else {
                     *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                        "No log file found.".into();
+                        self.lang.settings_no_log.into();
                 }
             }
         });

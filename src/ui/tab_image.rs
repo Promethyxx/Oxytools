@@ -5,7 +5,16 @@ impl OxytoolsApp {
         ui.horizontal(|ui| {
             ui.label(self.lang.action_label);
             egui::ComboBox::from_id_salt("img_action")
-                .selected_text(&self.image_action)
+                .selected_text(match self.image_action.as_str() {
+                    "crop" => self.lang.img_crop,
+                    "html_to_image" => self.lang.img_html_to_image,
+                    "meme" => self.lang.img_meme,
+                    "resize" => self.lang.img_resize,
+                    "rotate" => self.lang.img_rotate,
+                    "upscale" => self.lang.img_upscale,
+                    "watermark" => self.lang.img_watermark,
+                    _ => self.lang.doc_convert,
+                })
                 .show_ui(ui, |ui| {
                     ui.selectable_value(
                         &mut self.image_action,
@@ -16,9 +25,9 @@ impl OxytoolsApp {
                     ui.selectable_value(
                         &mut self.image_action,
                         "html_to_image".into(),
-                        "HTML to Image",
+                        self.lang.img_html_to_image,
                     );
-                    ui.selectable_value(&mut self.image_action, "meme".into(), "Meme Generator");
+                    ui.selectable_value(&mut self.image_action, "meme".into(), self.lang.img_meme);
                     ui.selectable_value(
                         &mut self.image_action,
                         "resize".into(),
@@ -29,8 +38,16 @@ impl OxytoolsApp {
                         "rotate".into(),
                         self.lang.img_rotate,
                     );
-                    ui.selectable_value(&mut self.image_action, "upscale".into(), "Upscale");
-                    ui.selectable_value(&mut self.image_action, "watermark".into(), "Watermark");
+                    ui.selectable_value(
+                        &mut self.image_action,
+                        "upscale".into(),
+                        self.lang.img_upscale,
+                    );
+                    ui.selectable_value(
+                        &mut self.image_action,
+                        "watermark".into(),
+                        self.lang.img_watermark,
+                    );
                 });
         });
         ui.separator();
@@ -64,7 +81,7 @@ impl OxytoolsApp {
                 // Output size (optional, for all formats)
                 if self.format_choisi.to_uppercase() != "ICO" {
                     ui.separator();
-                    ui.label("Output size (optional, leave empty for original):");
+                    ui.label(self.lang.img_output_size);
                     ui.horizontal(|ui| {
                         ui.label("W:");
                         ui.add(
@@ -84,51 +101,47 @@ impl OxytoolsApp {
                 if self.format_choisi.to_uppercase() == "JXL" {
                     ui.separator();
                     ui.horizontal(|ui| {
-                        ui.label("JXL mode:");
+                        ui.label(self.lang.img_jxl_mode);
                         egui::ComboBox::from_id_salt("jxl_mode")
                             .selected_text(match self.jxl_mode.as_str() {
-                                "folder" => "Folder (separate dir)",
-                                "pivot" => "Pivot (via PNG)",
-                                _ => "Lossless (in-place)",
+                                "folder" => self.lang.img_jxl_folder,
+                                "pivot" => self.lang.img_jxl_pivot,
+                                _ => self.lang.img_jxl_lossless,
                             })
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(
                                     &mut self.jxl_mode,
                                     "lossless".into(),
-                                    "Lossless (in-place)",
+                                    self.lang.img_jxl_lossless,
                                 );
                                 ui.selectable_value(
                                     &mut self.jxl_mode,
                                     "folder".into(),
-                                    "Folder (separate dir)",
+                                    self.lang.img_jxl_folder,
                                 );
                                 ui.selectable_value(
                                     &mut self.jxl_mode,
                                     "pivot".into(),
-                                    "Pivot (via PNG)",
+                                    self.lang.img_jxl_pivot,
                                 );
                             });
                     });
                     match self.jxl_mode.as_str() {
                         "folder" => {
-                            ui.small(
-                                "Output in a \"{folder} jxl\" directory next to the source folder.",
-                            );
+                            ui.small(self.lang.img_jxl_folder_hint);
                         }
                         "pivot" => {
-                            ui.small("Re-decode via PNG pivot for problematic files, output: {name}_pivot.jxl.");
+                            ui.small(self.lang.img_jxl_pivot_hint);
                         }
                         _ => {
-                            ui.small(
-                                "Lossless JXL next to the original, skips if .jxl already exists.",
-                            );
+                            ui.small(self.lang.img_jxl_lossless_hint);
                         }
                     }
                 }
                 // ICO sub-options
                 if self.format_choisi.to_uppercase() == "ICO" {
                     ui.separator();
-                    ui.label("ICO sizes (multi-size icon):");
+                    ui.label(self.lang.img_ico_sizes);
                     ui.horizontal(|ui| {
                         ui.checkbox(&mut self.ico_size_16, "16×16");
                         ui.checkbox(&mut self.ico_size_32, "32×32");
@@ -140,7 +153,7 @@ impl OxytoolsApp {
                         ui.checkbox(&mut self.ico_size_512, "512×512");
                     });
                     ui.horizontal(|ui| {
-                        ui.checkbox(&mut self.ico_size_custom, "Custom:");
+                        ui.checkbox(&mut self.ico_size_custom, self.lang.img_ico_custom);
                         ui.add_enabled(
                             self.ico_size_custom,
                             egui::TextEdit::singleline(&mut self.ico_custom_w)
@@ -155,7 +168,7 @@ impl OxytoolsApp {
                                 .hint_text("H"),
                         );
                     });
-                    ui.small("Check multiple sizes to generate a multi-resolution .ico file.");
+                    ui.small(self.lang.img_ico_hint);
                 }
             }
             "resize" => {
@@ -217,39 +230,39 @@ impl OxytoolsApp {
                 });
             }
             "watermark" => {
-                ui.label("Add a text watermark over the image.");
+                ui.label(self.lang.img_watermark_hint);
                 ui.horizontal(|ui| {
-                    ui.label("Text:");
+                    ui.label(self.lang.doc_text);
                     ui.text_edit_singleline(&mut self.img_wm_texte);
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Size:");
+                    ui.label(self.lang.doc_size);
                     ui.add(
                         egui::Slider::new(&mut self.img_wm_taille, 12.0..=120.0).fixed_decimals(0),
                     );
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Opacity:");
+                    ui.label(self.lang.doc_opacity);
                     ui.add(
                         egui::Slider::new(&mut self.img_wm_opacite, 0.05..=1.0).fixed_decimals(2),
                     );
                 });
             }
             "meme" => {
-                ui.label("Add meme-style text (white on black bars).");
+                ui.label(self.lang.img_meme_hint);
                 ui.horizontal(|ui| {
-                    ui.label("Top text:");
+                    ui.label(self.lang.img_top_text);
                     ui.text_edit_singleline(&mut self.img_meme_top);
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Bottom text:");
+                    ui.label(self.lang.img_bottom_text);
                     ui.text_edit_singleline(&mut self.img_meme_bottom);
                 });
             }
             "upscale" => {
-                ui.label("Enlarge image using Lanczos interpolation.");
+                ui.label(self.lang.img_upscale_hint);
                 ui.horizontal(|ui| {
-                    ui.label("Factor:");
+                    ui.label(self.lang.img_factor);
                     egui::ComboBox::from_id_salt("upscale_factor")
                         .selected_text(format!("{}x", self.img_upscale_factor))
                         .show_ui(ui, |ui| {
@@ -261,8 +274,8 @@ impl OxytoolsApp {
                 });
             }
             "html_to_image" => {
-                ui.label("Render an HTML file as a PNG image.");
-                ui.small("Drop an .html file, output will be a PNG snapshot of the text content.");
+                ui.label(self.lang.img_html_hint1);
+                ui.small(self.lang.img_html_hint2);
             }
             _ => {}
         }

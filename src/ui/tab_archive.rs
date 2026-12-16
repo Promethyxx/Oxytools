@@ -6,19 +6,22 @@ impl OxytoolsApp {
             ui.label(self.lang.action_label);
             egui::ComboBox::from_id_salt("archive_action")
                 .selected_text(match self.archive_action.as_str() {
-                    "compress" => "Compress",
-                    "extract" => "Extract",
-                    "convert" => "Convert",
-                    "backup" => "Backup",
-                    "multi" => "Multi-compress",
-                    _ => "Compress",
+                    "extract" => self.lang.act_extract,
+                    "convert" => self.lang.doc_convert,
+                    "backup" => self.lang.act_backup,
+                    "multi" => self.lang.act_multi,
+                    _ => self.lang.act_compress,
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.archive_action, "compress".into(), "Compress");
-                    ui.selectable_value(&mut self.archive_action, "extract".into(), "Extract");
-                    ui.selectable_value(&mut self.archive_action, "convert".into(), "Convert");
-                    ui.selectable_value(&mut self.archive_action, "backup".into(), "Backup");
-                    ui.selectable_value(&mut self.archive_action, "multi".into(), "Multi-compress");
+                    for (id, label) in [
+                        ("compress", self.lang.act_compress),
+                        ("extract", self.lang.act_extract),
+                        ("convert", self.lang.doc_convert),
+                        ("backup", self.lang.act_backup),
+                        ("multi", self.lang.act_multi),
+                    ] {
+                        ui.selectable_value(&mut self.archive_action, id.into(), label);
+                    }
                 });
         });
         ui.separator();
@@ -51,10 +54,10 @@ impl OxytoolsApp {
                 }
             }
             "extract" => {
-                ui.label("Drop archive files above, they will be extracted next to the original.");
+                ui.label(self.lang.arc_extract_hint);
             }
             "convert" => {
-                ui.label("Drop archive files above to convert to another format.");
+                ui.label(self.lang.arc_convert_hint);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.format_label);
                     egui::ComboBox::from_id_salt("arfmt_conv")
@@ -68,7 +71,7 @@ impl OxytoolsApp {
             }
             "backup" => {
                 ui.horizontal(|ui| {
-                    ui.label("Source:");
+                    ui.label(self.lang.arc_source);
                     ui.add(
                         egui::TextEdit::singleline(&mut self.archive_backup_source)
                             .desired_width(250.0),
@@ -81,7 +84,7 @@ impl OxytoolsApp {
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Destination:");
+                    ui.label(self.lang.arc_destination);
                     ui.add(
                         egui::TextEdit::singleline(&mut self.archive_backup_dest)
                             .desired_width(250.0),
@@ -94,7 +97,7 @@ impl OxytoolsApp {
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Exclusions:");
+                    ui.label(self.lang.arc_exclusions);
                     if ui
                         .add(
                             egui::TextEdit::singleline(&mut self.archive_backup_exclusions)
@@ -105,14 +108,12 @@ impl OxytoolsApp {
                         self.save_config();
                     }
                 });
-                ui.small(
-                    "Comma-separated folder names to exclude (e.g. .git, target, node_modules)",
-                );
+                ui.small(self.lang.arc_exclusions_hint);
                 ui.add_space(5.0);
                 let can_backup =
                     !self.archive_backup_source.is_empty() && !self.archive_backup_dest.is_empty();
                 if ui
-                    .add_enabled(can_backup, egui::Button::new("▶ Run Backup"))
+                    .add_enabled(can_backup, egui::Button::new(self.lang.arc_run_backup))
                     .clicked()
                 {
                     let exclusions: Vec<&str> = self
@@ -126,18 +127,18 @@ impl OxytoolsApp {
                     match modules::archive::backup_zip(source, dest, &exclusions) {
                         Ok(path) => {
                             *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                                format!("✅ Backup: {}", path);
+                                self.lang.arc_backup_ok.replace("{}", &path.to_string());
                         }
                         Err(e) => {
                             *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                                format!("⚠️ Backup: {}", e);
+                                self.lang.arc_backup_error.replace("{}", &e.to_string());
                         }
                     }
                 }
             }
             "multi" => {
                 ui.horizontal(|ui| {
-                    ui.label("Parent folder:");
+                    ui.label(self.lang.arc_parent);
                     ui.add(
                         egui::TextEdit::singleline(&mut self.archive_multi_source)
                             .desired_width(250.0),
@@ -168,11 +169,11 @@ impl OxytoolsApp {
                 {
                     self.save_config();
                 }
-                ui.small("Each direct subfolder will be compressed as an individual archive.");
+                ui.small(self.lang.arc_multi_hint);
                 ui.add_space(5.0);
                 let can_multi = !self.archive_multi_source.is_empty();
                 if ui
-                    .add_enabled(can_multi, egui::Button::new("▶ Compress All Subfolders"))
+                    .add_enabled(can_multi, egui::Button::new(self.lang.arc_multi_run))
                     .clicked()
                 {
                     let parent = std::path::Path::new(&self.archive_multi_source);
@@ -185,7 +186,7 @@ impl OxytoolsApp {
                                 .collect();
                             if self.current_files.is_empty() {
                                 *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                                    "No subfolders found.".into();
+                                    self.lang.arc_no_subfolders.into();
                             } else {
                                 crate::log_info(&format!(
                                     "Archive multi: {} subfolders found in {:?}",

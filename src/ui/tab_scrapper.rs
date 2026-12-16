@@ -47,11 +47,7 @@ impl OxytoolsApp {
                         .set_description(format!(
                             "{} — {}",
                             target.to_string_lossy(),
-                            if self.lang_id == "fr" {
-                                "Ce fichier existe déjà. Écraser ?"
-                            } else {
-                                "This file already exists. Overwrite?"
-                            }
+                            self.lang.scrap_overwrite
                         ))
                         .set_buttons(rfd::MessageButtons::YesNo)
                         .show()
@@ -368,11 +364,7 @@ impl OxytoolsApp {
                             if resp.clicked() {
                                 self.scrap_fullscreen = Some(t.clone());
                             }
-                            resp.on_hover_text(if self.lang_id == "fr" {
-                                "Cliquer pour agrandir"
-                            } else {
-                                "Click to enlarge"
-                            });
+                            resp.on_hover_text(self.lang.scrap_enlarge);
                         } else {
                             ui.allocate_space(egui::vec2(90.0, 135.0));
                         }

@@ -5,7 +5,10 @@ impl OxytoolsApp {
         ui.horizontal(|ui| {
             ui.label(self.lang.action_label);
             egui::ComboBox::from_id_salt("audio_action")
-                .selected_text(&self.audio_action)
+                .selected_text(match self.audio_action.as_str() {
+                    "extract" => self.lang.audio_extract,
+                    _ => self.lang.doc_convert,
+                })
                 .show_ui(ui, |ui| {
                     ui.selectable_value(
                         &mut self.audio_action,

@@ -5,7 +5,23 @@ impl OxytoolsApp {
         ui.horizontal(|ui| {
             ui.label(self.lang.action_label);
             egui::ComboBox::from_id_salt("doc_action")
-                .selected_text(&self.doc_action)
+                .selected_text(match self.doc_action.as_str() {
+                    "pdf_annotate" => self.lang.doc_pdf_annotate,
+                    "pdf_compress" => self.lang.doc_pdf_compress,
+                    "pdf_crop" => self.lang.doc_pdf_crop,
+                    "pdf_delete_pages" => self.lang.doc_pdf_delete_pages,
+                    "pdf_merge" => self.lang.doc_pdf_merge,
+                    "pdf_numbers" => self.lang.doc_pdf_number_pages,
+                    "pdf_organize" => self.lang.doc_pdf_organize,
+                    "pdf_protect" => self.lang.doc_pdf_protect,
+                    "pdf_repair" => self.lang.doc_pdf_repair,
+                    "pdf_rotate" => self.lang.doc_pdf_rotate,
+                    "pdf_sign" => self.lang.doc_pdf_sign,
+                    "pdf_split" => self.lang.doc_pdf_split,
+                    "pdf_unlock" => self.lang.doc_pdf_unlock,
+                    "pdf_watermark" => self.lang.doc_pdf_watermark,
+                    _ => self.lang.doc_convert,
+                })
                 .show_ui(ui, |ui| {
                     ui.selectable_value(
                         &mut self.doc_action,
@@ -15,7 +31,7 @@ impl OxytoolsApp {
                     ui.selectable_value(
                         &mut self.doc_action,
                         "pdf_annotate".into(),
-                        "PDF Annotate",
+                        self.lang.doc_pdf_annotate,
                     );
                     ui.selectable_value(
                         &mut self.doc_action,
@@ -62,7 +78,11 @@ impl OxytoolsApp {
                         "pdf_rotate".into(),
                         self.lang.doc_pdf_rotate,
                     );
-                    ui.selectable_value(&mut self.doc_action, "pdf_sign".into(), "PDF Sign");
+                    ui.selectable_value(
+                        &mut self.doc_action,
+                        "pdf_sign".into(),
+                        self.lang.doc_pdf_sign,
+                    );
                     ui.selectable_value(
                         &mut self.doc_action,
                         "pdf_split".into(),
@@ -186,7 +206,7 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_position);
                     egui::ComboBox::from_id_salt("pdf_numpos")
-                        .selected_text(&self.pdf_num_position)
+                        .selected_text(position_label(self.lang, &self.pdf_num_position))
                         .show_ui(ui, |ui| {
                             for pos in [
                                 "BasCentre",
@@ -196,7 +216,8 @@ impl OxytoolsApp {
                                 "HautGauche",
                                 "HautDroite",
                             ] {
-                                ui.selectable_value(&mut self.pdf_num_position, pos.into(), pos);
+                                let label = position_label(self.lang, pos);
+                                ui.selectable_value(&mut self.pdf_num_position, pos.into(), label);
                             }
                         });
                 });
@@ -256,12 +277,12 @@ impl OxytoolsApp {
                 });
             }
             "pdf_annotate" => {
-                ui.label("Add a text annotation (FreeText) to PDF pages.");
+                ui.label(self.lang.doc_annotate_hint);
                 ui.horizontal(|ui| {
-                    ui.label("Text:");
+                    ui.label(self.lang.doc_text);
                     ui.text_edit_singleline(&mut self.pdf_annot_texte);
                 });
-                ui.label("Position & size (% of page):");
+                ui.label(self.lang.doc_position_size);
                 ui.horizontal(|ui| {
                     ui.label("X:");
                     ui.add(egui::Slider::new(&mut self.pdf_annot_x, 0.0..=100.0).fixed_decimals(1));
@@ -281,15 +302,15 @@ impl OxytoolsApp {
                 });
             }
             "pdf_sign" => {
-                ui.label("Add a visual signature line with name and date.");
+                ui.label(self.lang.doc_sign_hint);
                 ui.horizontal(|ui| {
-                    ui.label("Name:");
+                    ui.label(self.lang.doc_name);
                     ui.text_edit_singleline(&mut self.pdf_sign_nom);
                 });
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_position);
                     egui::ComboBox::from_id_salt("pdf_signpos")
-                        .selected_text(&self.pdf_sign_position)
+                        .selected_text(position_label(self.lang, &self.pdf_sign_position))
                         .show_ui(ui, |ui| {
                             for pos in [
                                 "BasCentre",
@@ -299,7 +320,8 @@ impl OxytoolsApp {
                                 "HautGauche",
                                 "HautDroite",
                             ] {
-                                ui.selectable_value(&mut self.pdf_sign_position, pos.into(), pos);
+                                let label = position_label(self.lang, pos);
+                                ui.selectable_value(&mut self.pdf_sign_position, pos.into(), label);
                             }
                         });
                 });
@@ -317,5 +339,17 @@ impl OxytoolsApp {
             }
             _ => {}
         }
+    }
+}
+
+/// The stored position ids are French; this is what the interface shows for them.
+fn position_label(lang: &crate::lang::Lang, id: &str) -> &'static str {
+    match id {
+        "BasGauche" => lang.pos_bottom_left,
+        "BasDroite" => lang.pos_bottom_right,
+        "HautCentre" => lang.pos_top_center,
+        "HautGauche" => lang.pos_top_left,
+        "HautDroite" => lang.pos_top_right,
+        _ => lang.pos_bottom_center,
     }
 }
