@@ -1,3 +1,8 @@
+## [1.5.0] - 2026-12-16
+
+### 🚀 Features
+
+- *(tutorial)* Add a first launch tutorial, reopenable from the settings
 ## [1.4.1] - 2026-12-16
 
 ### 🐛 Bug Fixes
