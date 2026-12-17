@@ -2,6 +2,8 @@
 name = "Oxytools"
 version = "1.7.0"
 edition = "2024"
+rust-version = "1.100"
+description = "Portable GUI toolkit for conversion, renaming, tagging and scraping"
 license = "GPL-3.0-or-later"
 default-run = "Oxytools"
 
