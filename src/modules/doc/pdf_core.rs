@@ -111,34 +111,97 @@ pub(super) fn obtenir_pages_ordonnees(doc: &Document) -> Vec<ObjectId> {
     page_list.into_iter().map(|(_, id)| id).collect()
 }
 
-pub(super) fn obtenir_mediabox(doc: &Document, page_id: ObjectId) -> Option<[f64; 4]> {
-    let page_dict = doc.get_dictionary(page_id).ok()?;
+fn nombre_pdf(doc: &Document, objet: &Object) -> Option<f64> {
+    match objet {
+        Object::Integer(i) => Some(*i as f64),
+        Object::Real(r) => Some(*r),
+        Object::Reference(id) => doc
+            .get_object(*id)
+            .ok()
+            .filter(|o| !matches!(o, Object::Reference(_)))
+            .and_then(|o| nombre_pdf(doc, o)),
+        _ => None,
+    }
+}
 
-    let mediabox_obj = if let Ok(mb) = page_dict.get(b"MediaBox") {
-        mb.clone()
-    } else if let Ok(Object::Reference(parent_id)) = page_dict.get(b"Parent") {
-        let parent_dict = doc.get_dictionary(*parent_id).ok()?;
-        parent_dict.get(b"MediaBox").ok()?.clone()
-    } else {
+fn boite_pdf(doc: &Document, page_id: ObjectId, cle: &[u8]) -> Option<[f64; 4]> {
+    let objet = attribut_herite(doc, page_id, cle)?;
+    let objet = match objet {
+        Object::Reference(id) => doc.get_object(id).ok()?.clone(),
+        autre => autre,
+    };
+    let Object::Array(arr) = objet else {
         return None;
     };
-
-    if let Object::Array(ref arr) = mediabox_obj
-        && arr.len() == 4
-    {
-        let vals: Vec<f64> = arr
-            .iter()
-            .filter_map(|o| match o {
-                Object::Integer(i) => Some(*i as f64),
-                Object::Real(r) => Some(*r),
-                _ => None,
-            })
-            .collect();
-        if vals.len() == 4 {
-            return Some([vals[0], vals[1], vals[2], vals[3]]);
-        }
+    if arr.len() != 4 {
+        return None;
     }
-    None
+    let vals: Vec<f64> = arr.iter().filter_map(|o| nombre_pdf(doc, o)).collect();
+    if vals.len() != 4 {
+        return None;
+    }
+    Some([
+        vals[0].min(vals[2]),
+        vals[1].min(vals[3]),
+        vals[0].max(vals[2]),
+        vals[1].max(vals[3]),
+    ])
+}
+
+pub(super) fn obtenir_mediabox(doc: &Document, page_id: ObjectId) -> Option<[f64; 4]> {
+    boite_pdf(doc, page_id, b"MediaBox")
+}
+
+/// Visible page size and the matrix mapping displayed coordinates
+/// (origin at the bottom-left of the displayed page) to user space
+pub(super) struct GeometriePage {
+    pub largeur: f64,
+    pub hauteur: f64,
+    pub matrice: [f64; 6],
+}
+
+pub(super) fn geometrie_page(doc: &Document, page_id: ObjectId) -> GeometriePage {
+    let media = obtenir_mediabox(doc, page_id).unwrap_or([0.0, 0.0, 595.0, 842.0]);
+    let [x0, y0, x1, y1] = match boite_pdf(doc, page_id, b"CropBox") {
+        Some(c) => {
+            let r = [
+                c[0].max(media[0]),
+                c[1].max(media[1]),
+                c[2].min(media[2]),
+                c[3].min(media[3]),
+            ];
+            if r[2] > r[0] && r[3] > r[1] { r } else { media }
+        }
+        None => media,
+    };
+    let w = x1 - x0;
+    let h = y1 - y0;
+    let rotation = match attribut_herite(doc, page_id, b"Rotate") {
+        Some(Object::Integer(r)) => r.rem_euclid(360) / 90 * 90,
+        _ => 0,
+    };
+    match rotation {
+        90 => GeometriePage {
+            largeur: h,
+            hauteur: w,
+            matrice: [0.0, 1.0, -1.0, 0.0, x0 + w, y0],
+        },
+        180 => GeometriePage {
+            largeur: w,
+            hauteur: h,
+            matrice: [-1.0, 0.0, 0.0, -1.0, x1, y1],
+        },
+        270 => GeometriePage {
+            largeur: h,
+            hauteur: w,
+            matrice: [0.0, -1.0, 1.0, 0.0, x0, y1],
+        },
+        _ => GeometriePage {
+            largeur: w,
+            hauteur: h,
+            matrice: [1.0, 0.0, 0.0, 1.0, x0, y0],
+        },
+    }
 }
 
 /// Looks a page attribute up in the page tree, from the page up to the root
@@ -217,7 +280,9 @@ pub(super) fn remapper_references(objet: &mut Object, table: &BTreeMap<ObjectId,
     }
 }
 
-/// Helper: adds an overlay (content + font + optional graphic state) to a page
+/// Helper: adds an overlay (content + font + optional graphic state) to a page.
+/// The overlay is drawn in displayed-page coordinates; the original content is
+/// isolated in q/Q so that it cannot alter the overlay's graphics state.
 pub(super) fn ajouter_overlay_page(
     doc: &mut Document,
     page_id: ObjectId,
@@ -225,8 +290,18 @@ pub(super) fn ajouter_overlay_page(
     font_name: &str,
     font_id: ObjectId,
     extra_gs: Option<(&str, ObjectId)>,
+    matrice: [f64; 6],
 ) -> Result<(), String> {
-    let stream_id = doc.add_object(Stream::new(dictionary! {}, content_bytes));
+    let mut overlay = format!(
+        "q\n{:.4} {:.4} {:.4} {:.4} {:.4} {:.4} cm\n",
+        matrice[0], matrice[1], matrice[2], matrice[3], matrice[4], matrice[5]
+    )
+    .into_bytes();
+    overlay.extend_from_slice(&content_bytes);
+    overlay.extend_from_slice(b"\nQ\n");
+    let stream_id = doc.add_object(Stream::new(dictionary! {}, overlay));
+    let ouvrir_id = doc.add_object(Stream::new(dictionary! {}, b"q\n".to_vec()));
+    let fermer_id = doc.add_object(Stream::new(dictionary! {}, b"\nQ\n".to_vec()));
 
     // Phase 1: read resources and contents (immutable borrow via get_object)
     let (res_dict, font_ref_id, existing_contents) = {
@@ -252,20 +327,19 @@ pub(super) fn ajouter_overlay_page(
             _ => None,
         };
 
-        let contents = match dict.get(b"Contents") {
-            Ok(Object::Array(arr)) => {
-                let mut arr = arr.clone();
-                arr.push(Object::Reference(stream_id));
-                Object::Array(arr)
-            }
-            Ok(Object::Reference(ref_id)) => Object::Array(vec![
-                Object::Reference(*ref_id),
-                Object::Reference(stream_id),
-            ]),
-            _ => Object::Reference(stream_id),
-        };
+        let mut contents = vec![Object::Reference(ouvrir_id)];
+        match dict.get(b"Contents") {
+            Ok(Object::Array(arr)) => contents.extend(arr.iter().cloned()),
+            Ok(Object::Reference(ref_id)) => match doc.get_object(*ref_id) {
+                Ok(Object::Array(arr)) => contents.extend(arr.iter().cloned()),
+                _ => contents.push(Object::Reference(*ref_id)),
+            },
+            _ => {}
+        }
+        contents.push(Object::Reference(fermer_id));
+        contents.push(Object::Reference(stream_id));
 
-        (res, res_ref, contents)
+        (res, res_ref, Object::Array(contents))
     };
 
     // Resolve Resources if it was a reference

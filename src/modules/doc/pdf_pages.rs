@@ -642,9 +642,9 @@ pub(super) fn pdf_numeroter_interne(
 
     for (i, &page_id) in pages.iter().enumerate() {
         let numero = format!("{}", debut + i as u32);
-        let mediabox = obtenir_mediabox(&doc, page_id).unwrap_or([0.0, 0.0, 595.0, 842.0]);
-        let largeur = mediabox[2] - mediabox[0];
-        let hauteur = mediabox[3] - mediabox[1];
+        let geo = geometrie_page(&doc, page_id);
+        let largeur = geo.largeur;
+        let hauteur = geo.hauteur;
 
         let (x, y) = match position {
             PositionNumero::BasCentre => (largeur / 2.0 - 10.0, 30.0),
@@ -668,7 +668,15 @@ pub(super) fn pdf_numeroter_interne(
             .encode()
             .map_err(|e| format!("Content encoding error: {}", e))?;
 
-        ajouter_overlay_page(&mut doc, page_id, content_bytes, "Fnum", font_id, None)?;
+        ajouter_overlay_page(
+            &mut doc,
+            page_id,
+            content_bytes,
+            "Fnum",
+            font_id,
+            None,
+            geo.matrice,
+        )?;
     }
 
     sauvegarder(&mut doc, output)

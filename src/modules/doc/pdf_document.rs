@@ -152,9 +152,9 @@ pub(super) fn pdf_watermark_interne(
             continue;
         }
 
-        let mediabox = obtenir_mediabox(&doc, page_id).unwrap_or([0.0, 0.0, 595.0, 842.0]);
-        let cx = (mediabox[2] - mediabox[0]) / 2.0;
-        let cy = (mediabox[3] - mediabox[1]) / 2.0;
+        let geo = geometrie_page(&doc, page_id);
+        let cx = geo.largeur / 2.0;
+        let cy = geo.hauteur / 2.0;
 
         let angle: f64 = 45.0_f64.to_radians();
         let cos_a = angle.cos();
@@ -194,6 +194,7 @@ pub(super) fn pdf_watermark_interne(
             "Fwm",
             font_id,
             Some(("GSwm", gs_id)),
+            geo.matrice,
         )?;
     }
 
@@ -348,9 +349,9 @@ pub(super) fn pdf_signer_interne(
             continue;
         }
 
-        let mediabox = obtenir_mediabox(&doc, page_id).unwrap_or([0.0, 0.0, 595.0, 842.0]);
-        let largeur = mediabox[2] - mediabox[0];
-        let hauteur = mediabox[3] - mediabox[1];
+        let geo = geometrie_page(&doc, page_id);
+        let largeur = geo.largeur;
+        let hauteur = geo.hauteur;
 
         let (x, y) = match position {
             PositionNumero::BasCentre => (largeur / 2.0 - 80.0, 40.0),
@@ -393,7 +394,15 @@ pub(super) fn pdf_signer_interne(
             .encode()
             .map_err(|e| format!("Signature encoding error: {}", e))?;
 
-        ajouter_overlay_page(&mut doc, page_id, content_bytes, "Fsig", font_id, None)?;
+        ajouter_overlay_page(
+            &mut doc,
+            page_id,
+            content_bytes,
+            "Fsig",
+            font_id,
+            None,
+            geo.matrice,
+        )?;
     }
 
     sauvegarder(&mut doc, output)
