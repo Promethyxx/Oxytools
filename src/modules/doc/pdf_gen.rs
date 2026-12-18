@@ -1,137 +1,106 @@
+use super::helvetica_metrics::HELVETICA;
 use super::*;
 
 // ════════════════════════════════════════════════════════════════════════
 //  PDF GENERATOR (pure lopdf — builtin fonts)
 // ════════════════════════════════════════════════════════════════════════
 
+const PAGE_W: f64 = 595.0;
+const PAGE_H: f64 = 842.0;
+const MARGE: f64 = 50.0;
+const TAILLE_POLICE: f64 = 11.0;
+const INTERLIGNE: f64 = TAILLE_POLICE * 1.4;
+
 /// Generates a PDF from plain text, with line wrapping and pagination
 pub(super) fn texte_vers_pdf(texte: &str, output: &Path) -> Result<(), String> {
-    let mut doc = Document::with_version("1.5");
+    let texte: String = texte
+        .chars()
+        .filter(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t' | '\u{c}'))
+        .collect::<String>()
+        .replace('\t', "    ");
 
+    let perdus = texte
+        .chars()
+        .filter(|&c| c != '?' && !matches!(c, '\n' | '\r' | '\u{c}') && encoder_winansi(c.encode_utf8(&mut [0u8; 4])) == [b'?'])
+        .count();
+    if perdus > 0 {
+        crate::log_warn(&format!(
+            "texte_vers_pdf | {} character(s) outside WinAnsi written as '?'",
+            perdus
+        ));
+    }
+
+    let largeur_utile = PAGE_W - 2.0 * MARGE;
+    let lignes_par_page = (((PAGE_H - 2.0 * MARGE) / INTERLIGNE) as usize).max(1);
+
+    let segments: Vec<&str> = texte.split('\u{c}').collect();
+    let mut pages_contenu: Vec<Vec<String>> = Vec::new();
+    for (i, segment) in segments.iter().enumerate() {
+        if i > 0 && i + 1 == segments.len() && segment.is_empty() {
+            continue;
+        }
+        let lignes = decouper_texte(segment, TAILLE_POLICE, largeur_utile);
+        for bloc in lignes.chunks(lignes_par_page) {
+            pages_contenu.push(bloc.to_vec());
+        }
+    }
+    if pages_contenu.is_empty() {
+        pages_contenu.push(Vec::new());
+    }
+
+    let mut doc = Document::with_version("1.5");
     let font_id = doc.add_object(dictionary! {
         "Type" => "Font",
         "Subtype" => "Type1",
         "BaseFont" => "Helvetica",
         "Encoding" => "WinAnsiEncoding",
     });
+    let pages_id = doc.new_object_id();
 
-    let font_bold_id = doc.add_object(dictionary! {
-        "Type" => "Font",
-        "Subtype" => "Type1",
-        "BaseFont" => "Helvetica-Bold",
-        "Encoding" => "WinAnsiEncoding",
-    });
-
-    // A4 dimensions in points
-    let page_w = 595.0_f64;
-    let page_h = 842.0_f64;
-    let marge_gauche = 50.0_f64;
-    let marge_droite = 50.0_f64;
-    let marge_haut = 50.0_f64;
-    let marge_bas = 50.0_f64;
-    let taille_police = 11.0_f64;
-    let interligne = taille_police * 1.4;
-    let largeur_utile = page_w - marge_gauche - marge_droite;
-    // Approximation: ~0.5 * font_size per character in Helvetica
-    let chars_par_ligne = (largeur_utile / (taille_police * 0.5)) as usize;
-
-    let lignes = decouper_texte(texte, chars_par_ligne);
-    let lignes_par_page = ((page_h - marge_haut - marge_bas) / interligne) as usize;
-
-    let pages_contenu: Vec<Vec<&str>> = lignes
-        .chunks(lignes_par_page)
-        .map(|c| c.iter().map(|s| s.as_str()).collect())
-        .collect();
-
-    if pages_contenu.is_empty() {
-        // Empty document: one blank page
-        let content = Content { operations: vec![] };
-        let content_bytes = content
-            .encode()
-            .map_err(|e| format!("Encoding error: {}", e))?;
-        let stream_id = doc.add_object(Stream::new(dictionary! {}, content_bytes));
-        let resources = dictionary! {
-            "Font" => dictionary! {
-                "F1" => Object::Reference(font_id),
-            },
-        };
-        let page_id = doc.add_object(dictionary! {
-            "Type" => "Page",
-            "MediaBox" => vec![0.into(), 0.into(), page_w.into(), page_h.into()],
-            "Resources" => resources,
-            "Contents" => Object::Reference(stream_id),
-        });
-        let pages_id = doc.add_object(dictionary! {
-            "Type" => "Pages",
-            "Kids" => vec![Object::Reference(page_id)],
-            "Count" => Object::Integer(1),
-        });
-        if let Ok(Object::Dictionary(dict)) = doc.get_object_mut(page_id) {
-            dict.set("Parent", Object::Reference(pages_id));
-        }
-        let catalog_id = doc.add_object(dictionary! {
-            "Type" => "Catalog",
-            "Pages" => Object::Reference(pages_id),
-        });
-        doc.trailer.set("Root", catalog_id);
-        return sauvegarder(&mut doc, output);
-    }
-
-    let mut page_ids = Vec::new();
+    let mut page_ids = Vec::with_capacity(pages_contenu.len());
     for page_lignes in &pages_contenu {
         let mut ops = vec![
             Operation::new("BT", vec![]),
-            Operation::new("Tf", vec!["F1".into(), taille_police.into()]),
-            Operation::new("TL", vec![interligne.into()]),
+            Operation::new("Tf", vec!["F1".into(), TAILLE_POLICE.into()]),
+            Operation::new("TL", vec![INTERLIGNE.into()]),
             Operation::new(
                 "Td",
-                vec![marge_gauche.into(), (page_h - marge_haut).into()],
+                vec![MARGE.into(), (PAGE_H - MARGE - TAILLE_POLICE).into()],
             ),
         ];
-
         for ligne in page_lignes {
-            // Encode to WinAnsi (replace unsupported characters)
-            let encoded = encoder_winansi(ligne);
-            ops.push(Operation::new("Tj", vec![Object::string_literal(encoded)]));
+            ops.push(Operation::new(
+                "Tj",
+                vec![Object::string_literal(encoder_winansi(ligne))],
+            ));
             ops.push(Operation::new("T*", vec![]));
         }
-
         ops.push(Operation::new("ET", vec![]));
 
-        let content = Content { operations: ops };
-        let content_bytes = content
+        let content_bytes = Content { operations: ops }
             .encode()
             .map_err(|e| format!("Encoding error: {}", e))?;
         let stream_id = doc.add_object(Stream::new(dictionary! {}, content_bytes));
-
-        let resources = dictionary! {
-            "Font" => dictionary! {
-                "F1" => Object::Reference(font_id),
-                "F2" => Object::Reference(font_bold_id),
-            },
-        };
-
         let page_id = doc.add_object(dictionary! {
             "Type" => "Page",
-            "MediaBox" => vec![0.into(), 0.into(), page_w.into(), page_h.into()],
-            "Resources" => resources,
+            "Parent" => Object::Reference(pages_id),
+            "MediaBox" => vec![0.into(), 0.into(), PAGE_W.into(), PAGE_H.into()],
+            "Resources" => dictionary! {
+                "Font" => dictionary! { "F1" => Object::Reference(font_id) },
+            },
             "Contents" => Object::Reference(stream_id),
         });
         page_ids.push(page_id);
     }
 
-    let pages_id = doc.add_object(dictionary! {
-        "Type" => "Pages",
-        "Kids" => page_ids.iter().map(|id| Object::Reference(*id)).collect::<Vec<_>>(),
-        "Count" => Object::Integer(page_ids.len() as i64),
-    });
-
-    for &pid in &page_ids {
-        if let Ok(Object::Dictionary(dict)) = doc.get_object_mut(pid) {
-            dict.set("Parent", Object::Reference(pages_id));
-        }
-    }
-
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => page_ids.iter().map(|id| Object::Reference(*id)).collect::<Vec<_>>(),
+            "Count" => Object::Integer(page_ids.len() as i64),
+        }),
+    );
     let catalog_id = doc.add_object(dictionary! {
         "Type" => "Catalog",
         "Pages" => Object::Reference(pages_id),
@@ -142,25 +111,57 @@ pub(super) fn texte_vers_pdf(texte: &str, output: &Path) -> Result<(), String> {
     sauvegarder(&mut doc, output)
 }
 
-/// Splits text into lines respecting a max width in characters
-pub(super) fn decouper_texte(texte: &str, max_chars: usize) -> Vec<String> {
+/// Advance of `texte` in Helvetica at `taille` points, from the standard metrics
+pub(super) fn largeur_texte(texte: &str, taille: f64) -> f64 {
+    let somme: u32 = encoder_winansi(texte)
+        .iter()
+        .map(|&b| u32::from(HELVETICA[usize::from(b)]))
+        .sum();
+    f64::from(somme) * taille / 1000.0
+}
+
+/// Greedy line breaking within `largeur` points; words wider than a line are broken by character
+pub(super) fn decouper_texte(texte: &str, taille: f64, largeur: f64) -> Vec<String> {
     let mut lignes = Vec::new();
-    for ligne_brute in texte.lines() {
-        if ligne_brute.is_empty() {
-            lignes.push(String::new());
-            continue;
-        }
-        let mut restant = ligne_brute;
-        while !restant.is_empty() {
-            if restant.len() <= max_chars {
-                lignes.push(restant.to_string());
-                break;
+    let espace = largeur_texte(" ", taille);
+    for paragraphe in texte.replace("\r\n", "\n").split(['\n', '\r']) {
+        let mut ligne = String::new();
+        let mut largeur_ligne = 0.0;
+        let mut debut = true;
+        for mot in paragraphe.split(' ') {
+            let largeur_mot = largeur_texte(mot, taille);
+            let candidat = if debut {
+                largeur_mot
+            } else {
+                largeur_ligne + espace + largeur_mot
+            };
+            if candidat <= largeur {
+                if !debut {
+                    ligne.push(' ');
+                }
+                ligne.push_str(mot);
+                largeur_ligne = candidat;
+                debut = false;
+                continue;
             }
-            // Look for the last space before the limit
-            let point_coupe = restant[..max_chars].rfind(' ').unwrap_or(max_chars);
-            lignes.push(restant[..point_coupe].to_string());
-            restant = restant[point_coupe..].trim_start();
+            if ligne.trim().is_empty() {
+                ligne.clear();
+            } else {
+                lignes.push(std::mem::take(&mut ligne));
+            }
+            largeur_ligne = 0.0;
+            for c in mot.chars() {
+                let largeur_c = largeur_texte(c.encode_utf8(&mut [0u8; 4]), taille);
+                if !ligne.is_empty() && largeur_ligne + largeur_c > largeur {
+                    lignes.push(std::mem::take(&mut ligne));
+                    largeur_ligne = 0.0;
+                }
+                ligne.push(c);
+                largeur_ligne += largeur_c;
+            }
+            debut = ligne.is_empty();
         }
+        lignes.push(ligne);
     }
     lignes
 }

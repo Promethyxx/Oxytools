@@ -9,6 +9,7 @@ use lopdf::encryption::{EncryptionState, EncryptionVersion, Permissions};
 use lopdf::{Document, Object, ObjectId, SaveOptions, Stream, dictionary};
 
 mod convert;
+mod helvetica_metrics;
 mod pdf_core;
 mod pdf_document;
 mod pdf_gen;
