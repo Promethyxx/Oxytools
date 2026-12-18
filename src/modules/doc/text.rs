@@ -387,8 +387,32 @@ pub(super) fn lire_odt_texte(path: &Path) -> Result<String, String> {
 pub(super) fn lire_pdf_texte(path: &Path) -> Result<String, String> {
     let doc = Document::load(path).map_err(|e| format!("PDF load error: {}", e))?;
     let pages: Vec<u32> = doc.get_pages().keys().copied().collect();
-    doc.extract_text(&pages)
-        .map_err(|e| format!("PDF text extraction error: {}", e))
+    if pages.is_empty() {
+        return Err("PDF has no pages".into());
+    }
+    let mut texte = String::new();
+    let mut echecs = 0usize;
+    let mut derniere_erreur = String::new();
+    for num in &pages {
+        match doc.extract_text(&[*num]) {
+            Ok(t) => {
+                if !texte.is_empty() && !texte.ends_with('\n') {
+                    texte.push('\n');
+                }
+                texte.push_str(t.trim_end());
+                texte.push('\n');
+            }
+            Err(e) => {
+                echecs += 1;
+                derniere_erreur = e.to_string();
+                crate::log_warn(&format!("lire_pdf_texte | page {} skipped: {}", num, e));
+            }
+        }
+    }
+    if echecs == pages.len() {
+        return Err(format!("PDF text extraction error: {}", derniere_erreur));
+    }
+    Ok(texte)
 }
 
 /// Extracts text from XML by looking for the given tags
