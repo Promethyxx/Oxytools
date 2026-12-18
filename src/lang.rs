@@ -77,6 +77,7 @@ lang_keys! {
         doc_merge_hint2,
         doc_compress_hint,
         doc_compress_niveau,
+        doc_compress_images,
         doc_repair_hint1,
         doc_repair_hint2,
         doc_repair_hint3,

@@ -157,6 +157,7 @@ impl OxytoolsApp {
                     ui.label(self.lang.doc_compress_niveau);
                     ui.add(egui::Slider::new(&mut self.pdf_compress_niveau, 0..=9));
                 });
+                ui.checkbox(&mut self.pdf_compress_images, self.lang.doc_compress_images);
             }
             "pdf_crop" => {
                 ui.label(self.lang.doc_margins);

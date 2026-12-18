@@ -188,6 +188,7 @@ step_params!(
     pdf_num_position,
     pdf_num_taille,
     pdf_compress_niveau,
+    pdf_compress_images,
     pdf_allow_print,
     pdf_allow_copy,
     pdf_wm_texte,

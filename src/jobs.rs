@@ -107,6 +107,7 @@ impl OxytoolsApp {
         let pdf_num_position = self.pdf_num_position.clone();
         let pdf_num_taille = self.pdf_num_taille;
         let pdf_compress_niveau = self.pdf_compress_niveau;
+        let pdf_compress_images = self.pdf_compress_images;
         let pdf_owner_pass = self.pdf_owner_pass.clone();
         let pdf_user_pass = self.pdf_user_pass.clone();
         let pdf_allow_print = self.pdf_allow_print;
@@ -486,12 +487,24 @@ impl OxytoolsApp {
                             }
                             "pdf_compress" => {
                                 log_info(&format!(
-                                    "Doc pdf_compress: level={} | {:?}",
-                                    pdf_compress_niveau, input
+                                    "Doc pdf_compress: level={} images={} | {:?}",
+                                    pdf_compress_niveau, pdf_compress_images, input
                                 ));
-                                modules::doc::pdf_compresser(&input, &output, pdf_compress_niveau)
-                                    .map(|_| ())
-                                    .map_err(|e| format!("pdf_compress failed: {}", e))
+                                if pdf_compress_images {
+                                    modules::doc::pdf_compresser_images(
+                                        &input,
+                                        &output,
+                                        pdf_compress_niveau,
+                                    )
+                                } else {
+                                    modules::doc::pdf_compresser(
+                                        &input,
+                                        &output,
+                                        pdf_compress_niveau,
+                                    )
+                                }
+                                .map(|_| ())
+                                .map_err(|e| format!("pdf_compress failed: {}", e))
                             }
                             "pdf_crop" => {
                                 let pages_opt = utils::parse_pages_spec(&pdf_pages);

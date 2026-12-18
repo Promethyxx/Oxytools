@@ -28,8 +28,8 @@ pub(super) fn pdf_split_interne(input: &Path, output_dir: &Path) -> Result<Vec<S
     let mut fichiers = Vec::new();
 
     for (i, &page_id) in pages.iter().enumerate() {
-        let mut page = page_aplatie(&doc, page_id)
-            .ok_or_else(|| format!("Page {} not found", i + 1))?;
+        let mut page =
+            page_aplatie(&doc, page_id).ok_or_else(|| format!("Page {} not found", i + 1))?;
         page.remove(b"Parent");
 
         let objets = objets_accessibles(&doc, &page, &toutes_les_pages);
@@ -156,18 +156,13 @@ fn construire_signets(merged: &mut Document, sources: &[SourceFusion]) -> Option
                 courant = match merged.objects.get_mut(&id) {
                     Some(Object::Dictionary(enfant)) => {
                         enfant.set("Parent", Object::Reference(entrees[i]));
-                        enfant
-                            .get(b"Next")
-                            .ok()
-                            .and_then(|o| o.as_reference().ok())
+                        enfant.get(b"Next").ok().and_then(|o| o.as_reference().ok())
                     }
                     _ => None,
                 };
             }
         }
-        merged
-            .objects
-            .insert(entrees[i], Object::Dictionary(dict));
+        merged.objects.insert(entrees[i], Object::Dictionary(dict));
     }
 
     merged.objects.insert(
@@ -197,8 +192,8 @@ fn fusionner(inputs: &[&Path], output: &Path, temps: &mut Vec<PathBuf>) -> Resul
             temps.push(tmp.clone());
             tmp
         };
-        let doc = Document::load(&source)
-            .map_err(|e| format!("Load error {}: {}", path.display(), e))?;
+        let doc =
+            Document::load(&source).map_err(|e| format!("Load error {}: {}", path.display(), e))?;
         documents.push((nom, doc));
     }
 
@@ -230,10 +225,7 @@ fn fusionner(inputs: &[&Path], output: &Path, temps: &mut Vec<PathBuf>) -> Resul
             if let Ok(racine_id) = catalogue.get(b"Outlines").and_then(Object::as_reference)
                 && let Ok(racine) = doc.get_dictionary(racine_id)
             {
-                source.premier = racine
-                    .get(b"First")
-                    .and_then(Object::as_reference)
-                    .ok();
+                source.premier = racine.get(b"First").and_then(Object::as_reference).ok();
                 source.dernier = racine.get(b"Last").and_then(Object::as_reference).ok();
                 source.compte = racine.get(b"Count").and_then(Object::as_i64).unwrap_or(0);
             }
@@ -269,10 +261,7 @@ fn fusionner(inputs: &[&Path], output: &Path, temps: &mut Vec<PathBuf>) -> Resul
     let pages_id = merged.new_object_id();
     let signets = construire_signets(&mut merged, &sources);
 
-    let kids: Vec<Object> = pages
-        .iter()
-        .map(|(id, _)| Object::Reference(*id))
-        .collect();
+    let kids: Vec<Object> = pages.iter().map(|(id, _)| Object::Reference(*id)).collect();
     let total_pages = pages.len() as i64;
     for (id, mut dict) in pages {
         dict.set("Parent", Object::Reference(pages_id));
@@ -292,7 +281,13 @@ fn fusionner(inputs: &[&Path], output: &Path, temps: &mut Vec<PathBuf>) -> Resul
         "Pages" => Object::Reference(pages_id),
     };
     if let Some(base) = &catalogue_base {
-        for cle in ["Lang", "ViewerPreferences", "PageLayout", "PageMode", "AcroForm"] {
+        for cle in [
+            "Lang",
+            "ViewerPreferences",
+            "PageLayout",
+            "PageMode",
+            "AcroForm",
+        ] {
             if let Ok(valeur) = base.get(cle.as_bytes()) {
                 catalogue.set(cle, valeur.clone());
             }
@@ -396,10 +391,19 @@ pub(super) fn pdf_compresser_interne(
     input: &Path,
     output: &Path,
     niveau: u32,
+    images: bool,
 ) -> Result<u64, String> {
     let taille_avant = std::fs::metadata(input).map(|m| m.len()).unwrap_or(0);
 
     let mut doc = Document::load(input).map_err(|e| format!("PDF load error: {}", e))?;
+
+    if images {
+        let remplacees = reduire_images(&mut doc);
+        crate::log_info(&format!(
+            "pdf_compresser_interne | {} image(s) downsampled",
+            remplacees
+        ));
+    }
 
     doc.delete_zero_length_streams();
     doc.prune_objects();
@@ -421,24 +425,38 @@ pub(super) fn pdf_compresser_interne(
     Ok(taille_avant.saturating_sub(taille_apres))
 }
 
-pub fn pdf_compresser(input: &Path, output: &Path, niveau: u32) -> Result<u64, String> {
+fn pdf_compresser_selon(
+    input: &Path,
+    output: &Path,
+    niveau: u32,
+    images: bool,
+) -> Result<u64, String> {
     crate::log_info(&format!(
-        "pdf_compresser | level={} | {:?} -> {}",
+        "pdf_compresser | level={} images={} | {:?} -> {}",
         niveau,
+        images,
         input,
         output.display()
     ));
     if est_pdf(input) {
-        let result = pdf_compresser_interne(input, output, niveau);
+        let result = pdf_compresser_interne(input, output, niveau, images);
         if let Ok(bytes_gagnés) = &result {
             crate::log_info(&format!("pdf_compresser OK | {} bytes saved", bytes_gagnés));
         }
         return result;
     }
     let pdf_tmp = vers_pdf_temp(input)?;
-    let result = pdf_compresser_interne(&pdf_tmp, output, niveau);
+    let result = pdf_compresser_interne(&pdf_tmp, output, niveau, images);
     nettoyer_temp(&pdf_tmp);
     result
+}
+
+pub fn pdf_compresser(input: &Path, output: &Path, niveau: u32) -> Result<u64, String> {
+    pdf_compresser_selon(input, output, niveau, false)
+}
+
+pub fn pdf_compresser_images(input: &Path, output: &Path, niveau: u32) -> Result<u64, String> {
+    pdf_compresser_selon(input, output, niveau, true)
 }
 
 // ════════════════════════════════════════════════════════════════════════
