@@ -1,7 +1,7 @@
 # Building from source
 
 You need those binaries to build:
-- FFmpeg, FFprobe : https://www.gyan.dev/ffmpeg/builds/ (full build, source: https://ffmpeg.org) — GPLv3
+- FFmpeg, FFprobe : https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/latest (GPL builds, source: https://ffmpeg.org) — GPLv3
 - mkvpropedit (MKVToolNix) : https://mkvtoolnix.download — GPLv2
 
 You can also find them in the assets of the releases.
