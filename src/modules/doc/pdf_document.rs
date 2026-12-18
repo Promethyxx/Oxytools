@@ -141,6 +141,7 @@ pub(super) fn pdf_watermark_interne(
         "Type" => "Font",
         "Subtype" => "Type1",
         "BaseFont" => "Helvetica-Bold",
+        "Encoding" => "WinAnsiEncoding",
     };
     let font_id = doc.add_object(font_dict);
 
@@ -178,7 +179,13 @@ pub(super) fn pdf_watermark_interne(
                         cy.into(),
                     ],
                 ),
-                Operation::new("Tj", vec![Object::string_literal(texte.to_string())]),
+                Operation::new(
+                    "Tj",
+                    vec![Object::String(
+                        encoder_winansi(texte),
+                        lopdf::StringFormat::Literal,
+                    )],
+                ),
                 Operation::new("ET", vec![]),
                 Operation::new("Q", vec![]),
             ],
@@ -231,6 +238,17 @@ pub struct RectPct {
     pub hauteur: f64,
 }
 
+fn texte_pdf(texte: &str) -> Object {
+    if texte.is_ascii() {
+        return Object::string_literal(texte.to_string());
+    }
+    let mut octets = vec![0xFE, 0xFF];
+    for unite in texte.encode_utf16() {
+        octets.extend_from_slice(&unite.to_be_bytes());
+    }
+    Object::String(octets, lopdf::StringFormat::Hexadecimal)
+}
+
 pub(super) fn pdf_annoter_interne(
     input: &Path,
     output: &Path,
@@ -267,7 +285,7 @@ pub(super) fn pdf_annoter_interne(
                 Object::Real(abs_x + abs_w),
                 Object::Real(abs_y + abs_h),
             ],
-            "Contents" => Object::string_literal(texte.to_string()),
+            "Contents" => texte_pdf(texte),
             "DA" => Object::string_literal("/Helv 12 Tf 0 0 0 rg".to_string()),
             "C" => vec![Object::Real(1.0), Object::Real(1.0), Object::Real(0.8)],
             "Border" => vec![0.into(), 0.into(), 1.into()],
