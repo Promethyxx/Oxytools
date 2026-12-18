@@ -18,6 +18,7 @@ path = "src/main.rs"
 dotenvy = "0.15"
 eframe = "0.38"
 flate2 = "1"
+getrandom = "0.4"
 html2md = "0.2"
 jiff = "1"
 image = { version = "0.25", features = ["avif", "exr", "gif", "hdr", "ico", "jpeg", "png", "tiff", "webp"] }

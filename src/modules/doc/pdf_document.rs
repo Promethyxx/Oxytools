@@ -1,7 +1,7 @@
 use super::*;
 
 // ════════════════════════════════════════════════════════════════════════
-//  PDF PROTECT — AES-128, V4
+//  PDF PROTECT — AES-256, V5
 // ════════════════════════════════════════════════════════════════════════
 
 pub(super) fn pdf_proteger_interne(
@@ -24,11 +24,22 @@ pub(super) fn pdf_proteger_interne(
         perms |= Permissions::COPYABLE_FOR_ACCESSIBILITY;
     }
 
-    let crypt_filter: Arc<dyn CryptFilter> = Arc::new(Aes128CryptFilter);
-    let version = EncryptionVersion::V4 {
-        document: &doc,
+    let mut cle = [0u8; 32];
+    getrandom::fill(&mut cle).map_err(|e| format!("Random generator error: {}", e))?;
+
+    if doc.trailer.get(b"ID").is_err() {
+        let mut identifiant = [0u8; 16];
+        getrandom::fill(&mut identifiant).map_err(|e| format!("Random generator error: {}", e))?;
+        let chaine = Object::String(identifiant.to_vec(), lopdf::StringFormat::Hexadecimal);
+        doc.trailer
+            .set("ID", Object::Array(vec![chaine.clone(), chaine]));
+    }
+
+    let crypt_filter: Arc<dyn CryptFilter> = Arc::new(Aes256CryptFilter);
+    let version = EncryptionVersion::V5 {
         encrypt_metadata: true,
         crypt_filters: BTreeMap::from([(b"StdCF".to_vec(), crypt_filter)]),
+        file_encryption_key: &cle,
         stream_filter: b"StdCF".to_vec(),
         string_filter: b"StdCF".to_vec(),
         owner_password: mot_de_passe_owner,
