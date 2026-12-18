@@ -1520,6 +1520,134 @@ fn test_doc_pdf_protect_unlock() {
 }
 
 // ═══════════════════════════════════════════════════════════════
+//  DOC — PDF regressions (content checked, not only page counts)
+// ═══════════════════════════════════════════════════════════════
+fn pdf_page_text(path: &str, page: u32) -> String {
+    lopdf::Document::load(path)
+        .unwrap_or_else(|e| panic!("PDF unreadable {path} : {e}"))
+        .extract_text(&[page])
+        .unwrap_or_else(|e| panic!("text extraction failed {path} page {page} : {e}"))
+}
+
+fn text_to_pdf(dir: &str, name: &str, content: &str) -> String {
+    fs::create_dir_all(dir).expect("cannot create directory");
+    let txt = format!("{dir}/{name}.txt");
+    let pdf = format!("{dir}/{name}.pdf");
+    fs::write(&txt, content).expect("cannot write text file");
+    assert!(
+        crate::modules::doc::convertir(Path::new(&txt), Path::new(&pdf)),
+        "FAIL txt to pdf conversion for {txt}"
+    );
+    pdf
+}
+
+#[test]
+fn test_doc_txt_to_pdf_accents_and_page_breaks() {
+    let out_dir = setup("test_doc_txt_to_pdf_accents_and_page_breaks");
+    let long_word = "é".repeat(300);
+    let content = format!("Première page {long_word}\x0cDeuxième page\x0cTroisième page");
+    let pdf = text_to_pdf(&out_dir, "accents", &content);
+    assert!(
+        pdf_page_count(&pdf) >= 3,
+        "FAIL form feeds must start new pages"
+    );
+    assert!(
+        pdf_page_text(&pdf, 1).contains("Premi"),
+        "FAIL first page text missing"
+    );
+}
+
+#[test]
+fn test_doc_pdf_split_pages_keep_their_own_text() {
+    let out_dir = setup("test_doc_pdf_split_pages_keep_their_own_text");
+    let pdf = text_to_pdf(&out_dir, "three", "alpha\x0cbravo\x0ccharlie");
+    let split_dir = format!("{out_dir}/split");
+    let _ = fs::create_dir_all(&split_dir);
+    let files = crate::modules::doc::pdf_split(Path::new(&pdf), Path::new(&split_dir))
+        .expect("pdf_split failed");
+    assert_eq!(files.len(), 3, "FAIL one file per page expected");
+    let mut sorted = fs::read_dir(&split_dir)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .collect::<Vec<_>>();
+    sorted.sort();
+    for (path, mot) in sorted.iter().zip(["alpha", "bravo", "charlie"]) {
+        let p = path.to_str().unwrap();
+        assert_eq!(pdf_page_count(p), 1, "FAIL split file must hold one page");
+        assert!(
+            pdf_page_text(p, 1).contains(mot),
+            "FAIL split page {p} does not contain {mot}"
+        );
+    }
+}
+
+#[test]
+fn test_doc_pdf_merge_keeps_order_and_same_stem_inputs() {
+    let out_dir = setup("test_doc_pdf_merge_keeps_order_and_same_stem_inputs");
+    let a = text_to_pdf(&format!("{out_dir}/a"), "same", "first\x0csecond");
+    let b = text_to_pdf(&format!("{out_dir}/b"), "same", "third");
+    let output = format!("{out_dir}/merged.pdf");
+    crate::modules::doc::pdf_merge(&[Path::new(&a), Path::new(&b)], Path::new(&output))
+        .expect("pdf_merge failed");
+    assert_pdf_pages(&output, 3, "merge page count");
+    for (page, mot) in [(1, "first"), (2, "second"), (3, "third")] {
+        assert!(
+            pdf_page_text(&output, page).contains(mot),
+            "FAIL merged page {page} must contain {mot}"
+        );
+    }
+}
+
+#[test]
+fn test_doc_pdf_protect_uses_aes256() {
+    let out_dir = setup("test_doc_pdf_protect_uses_aes256");
+    let pdf = text_to_pdf(&out_dir, "secret", "confidential");
+    let protected = format!("{out_dir}/protected.pdf");
+    crate::modules::doc::pdf_proteger(
+        Path::new(&pdf),
+        Path::new(&protected),
+        "owner123",
+        "user123",
+        true,
+        false,
+    )
+    .expect("pdf_proteger failed");
+    let octets = fs::read(&protected).unwrap();
+    let contient = |motif: &[u8]| octets.windows(motif.len()).any(|w| w == motif);
+    assert!(
+        contient(b"/V 5") && contient(b"/R 6"),
+        "FAIL expected AES-256 (V5, R6)"
+    );
+    assert!(!contient(b"confidential"), "FAIL content must be encrypted");
+}
+
+#[test]
+fn test_doc_pdf_overlay_wraps_original_content() {
+    let out_dir = setup("test_doc_pdf_overlay_wraps_original_content");
+    let pdf = text_to_pdf(&out_dir, "plain", "body");
+    let output = format!("{out_dir}/numbered.pdf");
+    crate::modules::doc::pdf_numeroter(
+        Path::new(&pdf),
+        Path::new(&output),
+        1,
+        crate::modules::doc::PositionNumero::BasCentre,
+        12.0,
+    )
+    .expect("pdf_numeroter failed");
+    let doc = lopdf::Document::load(&output).unwrap();
+    let page_id = *doc.get_pages().get(&1).unwrap();
+    let contenu = doc.get_page_content(page_id);
+    let texte = String::from_utf8_lossy(&contenu);
+    let q = texte.matches("\nq\n").count() + usize::from(texte.starts_with("q\n"));
+    let big_q = texte.matches("\nQ\n").count();
+    assert!(
+        q >= 2 && q == big_q,
+        "FAIL q/Q must be balanced and isolate the page content"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════
 //  ARCHIVE — zip, 7z, tar + extraction (content actually verified)
 // ═══════════════════════════════════════════════════════════════
 #[test]
