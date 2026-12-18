@@ -1,5 +1,8 @@
 use super::*;
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static COMPTEUR_TEMP: AtomicU64 = AtomicU64::new(0);
 
 // ════════════════════════════════════════════════════════════════════════
 //  HELPERS — intermediate conversion for PDF operations
@@ -15,7 +18,9 @@ pub(super) fn est_pdf(path: &Path) -> bool {
 /// Converts a non-PDF file to a temporary PDF (pure Rust)
 pub(super) fn vers_pdf_temp(input: &Path) -> Result<PathBuf, String> {
     let tmp = std::env::temp_dir().join(format!(
-        "oxytools_tmp_{}.pdf",
+        "oxytools_tmp_{}_{}_{}.pdf",
+        std::process::id(),
+        COMPTEUR_TEMP.fetch_add(1, Ordering::Relaxed),
         input.file_stem().unwrap_or_default().to_string_lossy()
     ));
     crate::log_info(&format!("vers_pdf_temp | {:?} -> {}", input, tmp.display()));
