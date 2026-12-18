@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::HashSet;
 
 // ════════════════════════════════════════════════════════════════════════
 //  HELPERS — intermediate conversion for PDF operations
@@ -135,31 +136,78 @@ pub(super) fn obtenir_mediabox(doc: &Document, page_id: ObjectId) -> Option<[f64
     None
 }
 
-pub(super) fn collecter_references(doc: &Document, obj: &Object, ids: &mut Vec<ObjectId>) {
-    match obj {
-        Object::Reference(id) => {
-            if !ids.contains(id) {
-                ids.push(*id);
-                if let Ok(referenced) = doc.get_object(*id) {
-                    collecter_references(doc, referenced, ids);
+/// Looks a page attribute up in the page tree, from the page up to the root
+pub(super) fn attribut_herite(doc: &Document, page_id: ObjectId, cle: &[u8]) -> Option<Object> {
+    let mut courant = page_id;
+    for _ in 0..64 {
+        let dict = doc.get_dictionary(courant).ok()?;
+        if let Ok(valeur) = dict.get(cle) {
+            return Some(valeur.clone());
+        }
+        courant = dict.get(b"Parent").ok()?.as_reference().ok()?;
+    }
+    None
+}
+
+/// The page dictionary with its inheritable attributes written on it
+pub(super) fn page_aplatie(doc: &Document, page_id: ObjectId) -> Option<lopdf::Dictionary> {
+    let mut dict = doc.get_dictionary(page_id).ok()?.clone();
+    for cle in [&b"MediaBox"[..], b"CropBox", b"Rotate", b"Resources"] {
+        if !dict.has(cle)
+            && let Some(valeur) = attribut_herite(doc, page_id, cle)
+        {
+            dict.set(cle, valeur);
+        }
+    }
+    Some(dict)
+}
+
+/// Objects reachable from `racine`, never following a reference listed in `exclus`
+pub(super) fn objets_accessibles<'a>(
+    doc: &'a Document,
+    racine: &'a lopdf::Dictionary,
+    exclus: &HashSet<ObjectId>,
+) -> Vec<ObjectId> {
+    let mut vus: HashSet<ObjectId> = HashSet::new();
+    let mut ordre = Vec::new();
+    let mut pile: Vec<&'a Object> = racine.iter().map(|(_, v)| v).collect();
+    while let Some(objet) = pile.pop() {
+        match objet {
+            Object::Reference(id) => {
+                if exclus.contains(id) || !vus.insert(*id) {
+                    continue;
+                }
+                if let Ok(cible) = doc.get_object(*id) {
+                    ordre.push(*id);
+                    pile.push(cible);
                 }
             }
+            Object::Array(a) => pile.extend(a.iter()),
+            Object::Dictionary(d) => pile.extend(d.iter().map(|(_, v)| v)),
+            Object::Stream(s) => pile.extend(s.dict.iter().map(|(_, v)| v)),
+            _ => {}
         }
-        Object::Array(arr) => {
-            for item in arr {
-                collecter_references(doc, item, ids);
-            }
+    }
+    ordre
+}
+
+/// Rewrites every reference through `table`; a reference with no entry becomes null
+pub(super) fn remapper_references(objet: &mut Object, table: &BTreeMap<ObjectId, ObjectId>) {
+    match objet {
+        Object::Reference(id) => {
+            let nouveau = table
+                .get(id)
+                .map_or(Object::Null, |n| Object::Reference(*n));
+            *objet = nouveau;
         }
-        Object::Dictionary(dict) => {
-            for (_, val) in dict.iter() {
-                collecter_references(doc, val, ids);
-            }
-        }
-        Object::Stream(stream) => {
-            for (_, val) in stream.dict.iter() {
-                collecter_references(doc, val, ids);
-            }
-        }
+        Object::Array(a) => a.iter_mut().for_each(|o| remapper_references(o, table)),
+        Object::Dictionary(d) => d
+            .iter_mut()
+            .for_each(|(_, v)| remapper_references(v, table)),
+        Object::Stream(s) => s
+            .dict
+            .iter_mut()
+            .for_each(|(_, v)| remapper_references(v, table)),
         _ => {}
     }
 }
@@ -185,13 +233,17 @@ pub(super) fn ajouter_overlay_page(
             _ => return Err("The page object is not a dictionary".into()),
         };
 
-        let res = match dict.get(b"Resources") {
-            Ok(Object::Dictionary(r)) => r.clone(),
-            Ok(Object::Reference(_id)) => lopdf::Dictionary::default(), // placeholder: resolved later
+        let source_res = dict
+            .get(b"Resources")
+            .ok()
+            .cloned()
+            .or_else(|| attribut_herite(doc, page_id, b"Resources"));
+        let res = match &source_res {
+            Some(Object::Dictionary(r)) => r.clone(),
             _ => lopdf::Dictionary::default(),
         };
-        let res_ref = match dict.get(b"Resources") {
-            Ok(Object::Reference(id)) => Some(*id),
+        let res_ref = match &source_res {
+            Some(Object::Reference(id)) => Some(*id),
             _ => None,
         };
 

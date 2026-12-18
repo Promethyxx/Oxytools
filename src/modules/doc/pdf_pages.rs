@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::HashSet;
 
 // ════════════════════════════════════════════════════════════════════════
 //  PDF SPLIT
@@ -23,41 +24,47 @@ pub(super) fn pdf_split_interne(input: &Path, output_dir: &Path) -> Result<Vec<S
     ));
 
     let base_name = input.file_stem().unwrap_or_default().to_string_lossy();
+    let toutes_les_pages: HashSet<ObjectId> = pages.iter().copied().collect();
     let mut fichiers = Vec::new();
 
     for (i, &page_id) in pages.iter().enumerate() {
-        let mut new_doc = Document::with_version(&doc.version);
+        let mut page = page_aplatie(&doc, page_id)
+            .ok_or_else(|| format!("Page {} not found", i + 1))?;
+        page.remove(b"Parent");
 
-        let mut objets = vec![page_id];
-        if let Ok(page_obj) = doc.get_object(page_id) {
-            collecter_references(&doc, page_obj, &mut objets);
+        let objets = objets_accessibles(&doc, &page, &toutes_les_pages);
+
+        let mut new_doc = Document::with_version(&doc.version);
+        let pages_id = new_doc.new_object_id();
+        let new_page_id = new_doc.new_object_id();
+        let mut table: BTreeMap<ObjectId, ObjectId> = BTreeMap::new();
+        for &old_id in &objets {
+            table.insert(old_id, new_doc.new_object_id());
         }
 
-        let mut id_map: BTreeMap<ObjectId, ObjectId> = BTreeMap::new();
         for &old_id in &objets {
-            if !id_map.contains_key(&old_id)
-                && let Ok(obj) = doc.get_object(old_id)
-            {
-                let new_id = new_doc.add_object(obj.clone());
-                id_map.insert(old_id, new_id);
+            if let (Ok(obj), Some(&new_id)) = (doc.get_object(old_id), table.get(&old_id)) {
+                let mut copie = obj.clone();
+                remapper_references(&mut copie, &table);
+                new_doc.objects.insert(new_id, copie);
             }
         }
 
-        let new_page_id = id_map.get(&page_id).copied().unwrap_or(page_id);
-        let pages_id = new_doc.new_object_id();
-
-        if let Ok(Object::Dictionary(dict)) = new_doc.get_object_mut(new_page_id) {
+        let mut page_objet = Object::Dictionary(page);
+        remapper_references(&mut page_objet, &table);
+        if let Object::Dictionary(dict) = &mut page_objet {
             dict.set("Parent", Object::Reference(pages_id));
         }
+        new_doc.objects.insert(new_page_id, page_objet);
 
-        let pages_dict = dictionary! {
-            "Type" => "Pages",
-            "Kids" => vec![Object::Reference(new_page_id)],
-            "Count" => Object::Integer(1),
-        };
-        new_doc
-            .objects
-            .insert(pages_id, Object::Dictionary(pages_dict));
+        new_doc.objects.insert(
+            pages_id,
+            Object::Dictionary(dictionary! {
+                "Type" => "Pages",
+                "Kids" => vec![Object::Reference(new_page_id)],
+                "Count" => Object::Integer(1),
+            }),
+        );
 
         let catalog_id = new_doc.add_object(dictionary! {
             "Type" => "Catalog",
@@ -90,6 +97,220 @@ pub fn pdf_split(input: &Path, output_dir: &Path) -> Result<Vec<String>, String>
 //  PDF MERGE
 // ════════════════════════════════════════════════════════════════════════
 
+struct SourceFusion {
+    nom: String,
+    premiere_page: Option<ObjectId>,
+    premier: Option<ObjectId>,
+    dernier: Option<ObjectId>,
+    compte: i64,
+}
+
+fn titre_pdf(nom: &str) -> Object {
+    let mut octets = vec![0xFE, 0xFF];
+    for unite in nom.encode_utf16() {
+        octets.extend_from_slice(&unite.to_be_bytes());
+    }
+    Object::String(octets, lopdf::StringFormat::Hexadecimal)
+}
+
+fn construire_signets(merged: &mut Document, sources: &[SourceFusion]) -> Option<ObjectId> {
+    if sources.iter().all(|s| s.premier.is_none()) {
+        return None;
+    }
+    let racine_id = merged.new_object_id();
+    let entrees: Vec<ObjectId> = sources.iter().map(|_| merged.new_object_id()).collect();
+    let mut total = entrees.len() as i64;
+
+    for (i, source) in sources.iter().enumerate() {
+        let mut dict = dictionary! {
+            "Title" => titre_pdf(&source.nom),
+            "Parent" => Object::Reference(racine_id),
+        };
+        if let Some(page) = source.premiere_page {
+            dict.set(
+                "Dest",
+                vec![Object::Reference(page), Object::Name(b"Fit".to_vec())],
+            );
+        }
+        if i > 0 {
+            dict.set("Prev", Object::Reference(entrees[i - 1]));
+        }
+        if i + 1 < entrees.len() {
+            dict.set("Next", Object::Reference(entrees[i + 1]));
+        }
+        if let (Some(premier), Some(dernier)) = (source.premier, source.dernier) {
+            dict.set("First", Object::Reference(premier));
+            dict.set("Last", Object::Reference(dernier));
+            if source.compte != 0 {
+                dict.set("Count", source.compte);
+            }
+            total += source.compte.max(0);
+
+            let mut courant = Some(premier);
+            let mut garde = 0u32;
+            while let Some(id) = courant {
+                garde += 1;
+                if garde > 1_000_000 {
+                    break;
+                }
+                courant = match merged.objects.get_mut(&id) {
+                    Some(Object::Dictionary(enfant)) => {
+                        enfant.set("Parent", Object::Reference(entrees[i]));
+                        enfant
+                            .get(b"Next")
+                            .ok()
+                            .and_then(|o| o.as_reference().ok())
+                    }
+                    _ => None,
+                };
+            }
+        }
+        merged
+            .objects
+            .insert(entrees[i], Object::Dictionary(dict));
+    }
+
+    merged.objects.insert(
+        racine_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Outlines",
+            "First" => Object::Reference(entrees[0]),
+            "Last" => Object::Reference(entrees[entrees.len() - 1]),
+            "Count" => total,
+        }),
+    );
+    Some(racine_id)
+}
+
+fn fusionner(inputs: &[&Path], output: &Path, temps: &mut Vec<PathBuf>) -> Result<(), String> {
+    let mut documents: Vec<(String, Document)> = Vec::new();
+    for path in inputs {
+        let nom = path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        let source = if est_pdf(path) {
+            path.to_path_buf()
+        } else {
+            let tmp = vers_pdf_temp(path)?;
+            temps.push(tmp.clone());
+            tmp
+        };
+        let doc = Document::load(&source)
+            .map_err(|e| format!("Load error {}: {}", path.display(), e))?;
+        documents.push((nom, doc));
+    }
+
+    let mut merged = Document::with_version("1.5");
+    let mut max_id = 1;
+    let mut pages: Vec<(ObjectId, lopdf::Dictionary)> = Vec::new();
+    let mut sources: Vec<SourceFusion> = Vec::new();
+    let mut catalogue_base: Option<lopdf::Dictionary> = None;
+
+    for (nom, mut doc) in documents {
+        doc.renumber_objects_with(max_id);
+        max_id = doc.max_id + 1;
+
+        let ids_pages = obtenir_pages_ordonnees(&doc);
+        for &id in &ids_pages {
+            let dict = page_aplatie(&doc, id)
+                .ok_or_else(|| format!("Page object error: {} {}", id.0, id.1))?;
+            pages.push((id, dict));
+        }
+
+        let mut source = SourceFusion {
+            nom,
+            premiere_page: ids_pages.first().copied(),
+            premier: None,
+            dernier: None,
+            compte: 0,
+        };
+        if let Ok(catalogue) = doc.catalog() {
+            if let Ok(racine_id) = catalogue.get(b"Outlines").and_then(Object::as_reference)
+                && let Ok(racine) = doc.get_dictionary(racine_id)
+            {
+                source.premier = racine
+                    .get(b"First")
+                    .and_then(Object::as_reference)
+                    .ok();
+                source.dernier = racine.get(b"Last").and_then(Object::as_reference).ok();
+                source.compte = racine.get(b"Count").and_then(Object::as_i64).unwrap_or(0);
+            }
+            if catalogue_base.is_none() {
+                catalogue_base = Some(catalogue.clone());
+            }
+        }
+        sources.push(source);
+
+        for (id, objet) in doc.objects {
+            if matches!(
+                objet.type_name().unwrap_or(b""),
+                b"Catalog" | b"Pages" | b"Page" | b"Outlines"
+            ) {
+                continue;
+            }
+            merged.objects.insert(id, objet);
+        }
+    }
+
+    if pages.is_empty() {
+        return Err("No pages to merge".into());
+    }
+
+    merged.max_id = merged
+        .objects
+        .keys()
+        .map(|k| k.0)
+        .chain(pages.iter().map(|(id, _)| id.0))
+        .max()
+        .unwrap_or(0);
+
+    let pages_id = merged.new_object_id();
+    let signets = construire_signets(&mut merged, &sources);
+
+    let kids: Vec<Object> = pages
+        .iter()
+        .map(|(id, _)| Object::Reference(*id))
+        .collect();
+    let total_pages = pages.len() as i64;
+    for (id, mut dict) in pages {
+        dict.set("Parent", Object::Reference(pages_id));
+        merged.objects.insert(id, Object::Dictionary(dict));
+    }
+    merged.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => kids,
+            "Count" => total_pages,
+        }),
+    );
+
+    let mut catalogue = dictionary! {
+        "Type" => "Catalog",
+        "Pages" => Object::Reference(pages_id),
+    };
+    if let Some(base) = &catalogue_base {
+        for cle in ["Lang", "ViewerPreferences", "PageLayout", "PageMode", "AcroForm"] {
+            if let Ok(valeur) = base.get(cle.as_bytes()) {
+                catalogue.set(cle, valeur.clone());
+            }
+        }
+    }
+    if let Some(racine) = signets {
+        catalogue.set("Outlines", Object::Reference(racine));
+    }
+    let catalog_id = merged.add_object(catalogue);
+    merged.trailer.set("Root", catalog_id);
+
+    merged.prune_objects();
+    merged.renumber_objects();
+    merged.compress();
+
+    sauvegarder(&mut merged, output)
+}
+
 pub fn pdf_merge(inputs: &[&Path], output: &Path) -> Result<(), String> {
     if inputs.is_empty() {
         return Err("No files to merge".into());
@@ -103,121 +324,8 @@ pub fn pdf_merge(inputs: &[&Path], output: &Path) -> Result<(), String> {
         crate::log_info(&format!("  [{}] {:?}", i + 1, p));
     }
 
-    // Convert non-PDF files to temporary PDF
-    let mut documents: Vec<Document> = Vec::new();
     let mut temps: Vec<PathBuf> = Vec::new();
-    for path in inputs {
-        if est_pdf(path) {
-            documents.push(
-                Document::load(path)
-                    .map_err(|e| format!("Load error {}: {}", path.display(), e))?,
-            );
-        } else {
-            let tmp = vers_pdf_temp(path)?;
-            documents.push(
-                Document::load(&tmp)
-                    .map_err(|e| format!("Temp load error {}: {}", tmp.display(), e))?,
-            );
-            temps.push(tmp);
-        }
-    }
-
-    let mut max_id = 1;
-    let mut documents_pages = BTreeMap::new();
-    let mut documents_objects = BTreeMap::new();
-    let mut merged = Document::with_version("1.5");
-
-    for mut doc in documents {
-        doc.renumber_objects_with(max_id);
-        max_id = doc.max_id + 1;
-
-        for object_id in doc.get_pages().into_values() {
-            match doc.get_object(object_id) {
-                Ok(object) => {
-                    documents_pages.insert(object_id, object.to_owned());
-                }
-                Err(e) => {
-                    for t in &temps {
-                        nettoyer_temp(t);
-                    }
-                    return Err(format!("Page object error: {}", e));
-                }
-            }
-        }
-        documents_objects.extend(doc.objects);
-    }
-
-    let mut catalog_object: Option<(ObjectId, Object)> = None;
-    let mut pages_object: Option<(ObjectId, Object)> = None;
-
-    for (object_id, object) in documents_objects.iter() {
-        match object.type_name().unwrap_or(b"") {
-            b"Catalog" => {
-                catalog_object = Some((
-                    catalog_object.map_or(*object_id, |(id, _)| id),
-                    object.clone(),
-                ));
-            }
-            b"Pages" => {
-                if let Ok(dict) = object.as_dict() {
-                    let mut dict = dict.clone();
-                    if let Some((_, ref old)) = pages_object
-                        && let Ok(old_dict) = old.as_dict()
-                    {
-                        dict.extend(old_dict);
-                    }
-                    pages_object = Some((
-                        pages_object.map_or(*object_id, |(id, _)| id),
-                        Object::Dictionary(dict),
-                    ));
-                }
-            }
-            b"Page" | b"Outlines" | b"Outline" => {}
-            _ => {
-                merged.objects.insert(*object_id, object.clone());
-            }
-        }
-    }
-
-    let pages_obj = pages_object.ok_or("Pages node not found")?;
-    let catalog_obj = catalog_object.ok_or("Catalog not found")?;
-
-    for (object_id, object) in documents_pages.iter() {
-        if let Ok(dict) = object.as_dict() {
-            let mut dict = dict.clone();
-            dict.set("Parent", pages_obj.0);
-            merged.objects.insert(*object_id, Object::Dictionary(dict));
-        }
-    }
-
-    if let Ok(dict) = pages_obj.1.as_dict() {
-        let mut dict = dict.clone();
-        dict.set("Count", documents_pages.len() as u32);
-        dict.set(
-            "Kids",
-            documents_pages
-                .keys()
-                .map(|id| Object::Reference(*id))
-                .collect::<Vec<_>>(),
-        );
-        merged.objects.insert(pages_obj.0, Object::Dictionary(dict));
-    }
-
-    if let Ok(dict) = catalog_obj.1.as_dict() {
-        let mut dict = dict.clone();
-        dict.set("Pages", pages_obj.0);
-        dict.remove(b"Outlines");
-        merged
-            .objects
-            .insert(catalog_obj.0, Object::Dictionary(dict));
-    }
-
-    merged.trailer.set("Root", catalog_obj.0);
-    merged.max_id = merged.objects.len() as u32;
-    merged.renumber_objects();
-    merged.compress();
-
-    let result = sauvegarder(&mut merged, output);
+    let result = fusionner(inputs, output, &mut temps);
     for t in &temps {
         nettoyer_temp(t);
     }
