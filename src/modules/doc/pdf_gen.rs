@@ -21,7 +21,11 @@ pub(super) fn texte_vers_pdf(texte: &str, output: &Path) -> Result<(), String> {
 
     let perdus = texte
         .chars()
-        .filter(|&c| c != '?' && !matches!(c, '\n' | '\r' | '\u{c}') && encoder_winansi(c.encode_utf8(&mut [0u8; 4])) == [b'?'])
+        .filter(|&c| {
+            c != '?'
+                && !matches!(c, '\n' | '\r' | '\u{c}')
+                && encoder_winansi(c.encode_utf8(&mut [0u8; 4])) == *b"?"
+        })
         .count();
     if perdus > 0 {
         crate::log_warn(&format!(
