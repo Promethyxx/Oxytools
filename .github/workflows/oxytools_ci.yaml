@@ -12,7 +12,7 @@ env:
 jobs:
   checks:
     name: Checks
-    uses: ./.github/workflows/check.yml
+    uses: ./.github/workflows/oxytools_check.yml
 
   build:
     needs: checks
