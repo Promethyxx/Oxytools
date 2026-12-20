@@ -1,71 +1,76 @@
-## [1.7.0] - 2026-12-16
+## [1.7.1] - 2026-12-20
 
 ### 🚀 Features
 
-- *(workflow)* Record Tag actions as steps instead of running them
-- *(workflow)* Record scraper steps and pick TMDB results at run time
-- *(workflow)* Record every file module, including backup and multi-compress
-- *(workflow)* Record rename rules as a workflow step
+- *(ui)* Sort languages by English name like Oxycash
 
 ### 📚 Documentation
 
 - Update ROADMAP
-## [1.6.0] - 2026-12-16
-
-### 🚀 Features
-
-- *(tutorial)* Add a don't show again checkbox and move the button to the top of the settings
-## [1.5.0] - 2026-12-16
-
-### 🚀 Features
-
-- *(tutorial)* Add a first launch tutorial, reopenable from the settings
-## [1.4.1] - 2026-12-16
-
-### 🐛 Bug Fixes
-
-- *(archive)* Write converted archives next to the source file
-## [1.4.0] - 2026-12-16
-
-### 🚀 Features
-
-- *(workflow)* Chain actions and save them as presets
-## [1.3.2] - 2026-12-16
-
-### 🐛 Bug Fixes
-
-- *(rename)* Leave the cleaning options unchecked by default
-## [1.3.1] - 2026-12-16
-
-### 🐛 Bug Fixes
-
-- *(i18n)* Translate the interface strings left in English
-## [1.3.0] - 2026-12-16
-
-### 🚀 Features
-
-- *(i18n)* Add 25 languages with embedded Noto fonts
-
-### 🐛 Bug Fixes
-
-- *(shellext)* Build again with the TOML translations
-## [1.2.0] - 2026-12-15
+- Update ROADMAP
+- *(readme)* Rename screenshots
+## [1.7.0] - 2026-12-18
 
 ### 🚀 Features
 
 - *(i18n)* Load translations from TOML files
+- *(i18n)* Add 25 languages with embedded Noto fonts
+- *(workflow)* Chain actions and save them as presets
+- *(tutorial)* Add a first launch tutorial, reopenable from the settings
+- *(tutorial)* Add a don't show again checkbox and move the button to the top of the settings
+- *(workflow)* Record Tag actions as steps instead of running them
+- *(workflow)* Record scraper steps and pick TMDB results at run time
+- *(workflow)* Record every file module, including backup and multi-compress
+- *(workflow)* Record rename rules as a workflow step
+- *(doc)* Add optional image downsampling to PDF compression
+- *(doc)* Protect PDFs with AES-256 (V5, R6)
 
 ### 🐛 Bug Fixes
 
 - Remove panicking unwraps
+- *(shellext)* Build again with the TOML translations
+- *(i18n)* Translate the interface strings left in English
+- *(rename)* Leave the cleaning options unchecked by default
+- *(archive)* Write converted archives next to the source file
+- *(doc)* Wrap text by Helvetica metrics and stop panicking on accented words
+- *(doc)* Rebuild split and merge on a correct page-tree copy
+- *(doc)* Use unique temp file names for intermediate PDFs
+- *(doc)* Isolate overlays from page content and honor rotation and crop box
+- *(doc)* Encode watermark and annotation text correctly
+- *(doc)* Keep extracting PDF text when a page fails
+- *(ui)* Label the PDF signature feature as a stamp
+
+### 📚 Documentation
+
+- *(changelog)* Restore the 1.2.0 section
+- Extract roadmap from README and add ROADMAP.MD
+- Update ROADMAP
+- Update ROADMAP
+- Update ROADMAP
 
 ### 🚜 Refactor
 
 - *(ui)* Split ui.rs into one module per tab
 
+### 🎨 Styling
+
+- *(doc)* Apply rustfmt and fix clippy byte_char_slices
+
 ### 🧪 Testing
 
 - Isolate output directory per test and run in parallel
+- *(doc)* Add PDF regression tests for text, split, merge, protect and overlays
+
+### ⚙️ Miscellaneous Tasks
+
+- Update auto to manual
+- Replace wrong name
+
+### 💼 Other
+
+- Raise the minimum Rust version to 1.100
+- Add getrandom to Cargo.lock
+- Add getrandom to Cargo.lock
 ## [1.1.0] - 2026-12-14
 
 ### 🚀 Features
@@ -86,6 +91,7 @@
 
 - Run workflows on push and pull_request, unify action versions
 - Keep release workflow manual
+- Bump version to 1.1.0
 ## [1.0.1] - 2026-12-12
 
 ### 📚 Documentation
