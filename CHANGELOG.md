@@ -1,4 +1,4 @@
-## [1.8.0] - 2026-12-20
+## [1.9.0] - 2026-12-20
 
 ### 🚀 Features
 
@@ -8,6 +8,7 @@
 - *(ui)* Add the action row to the video tab
 - *(ui)* Add a keep original quality option to archive, audio, image and video
 - *(video)* Remux MKV with mkvmerge and keep all tracks with ffmpeg
+- *(video)* Add quality control, resize, HDR tone-mapping, audio filter, trim, merge, mux, subtitles, thumbnail and command preview
 
 ### 🐛 Bug Fixes
 
