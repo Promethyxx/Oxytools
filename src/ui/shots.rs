@@ -5,7 +5,21 @@ use std::sync::{Arc, Mutex};
 
 const SETTLE_FRAMES: u32 = 8;
 
+const MODULES: [ModuleType; 10] = [
+    ModuleType::Archive,
+    ModuleType::Audio,
+    ModuleType::Doc,
+    ModuleType::Image,
+    ModuleType::Rename,
+    ModuleType::Scrapper,
+    ModuleType::Tag,
+    ModuleType::Video,
+    ModuleType::Workflow,
+    ModuleType::Settings,
+];
+
 pub(crate) struct Shots {
+    pub(crate) open_action: bool,
     step: usize,
     frames: u32,
     requested: bool,
@@ -19,6 +33,7 @@ impl Shots {
             .map_or_else(|| PathBuf::from("screenshots"), PathBuf::from);
         let _ = std::fs::create_dir_all(&dir);
         Self {
+            open_action: false,
             step: 0,
             frames: 0,
             requested: false,
@@ -29,28 +44,36 @@ impl Shots {
 }
 
 impl OxytoolsApp {
+    pub(super) fn open_shot_combo(&self, ctx: &egui::Context, response: &egui::Response) {
+        if self.shots.open_action {
+            egui::Popup::open_id(ctx, response.id.with("popup"));
+        }
+    }
+
     pub(super) fn drive_screenshots(&mut self, ctx: &egui::Context) {
         ctx.request_repaint();
         self.tutorial_page = None;
         let languages = crate::lang::sorted();
         let step = self.shots.step;
-        if step >= languages.len() * 2 {
+        if step >= languages.len() * MODULES.len() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
-        let language = languages[step / 2];
-        let second = step % 2 == 1;
+        let language = languages[step / MODULES.len()];
+        let index = step % MODULES.len();
+        let module = MODULES[index];
+        let light = index % 2 == 1;
 
         if self.shots.frames == 0 {
             let (lang, lang_id) = crate::lang::get(language.id);
             self.lang = lang;
             self.lang_id = lang_id;
-            self.current_theme = if second { "Light" } else { "Dark" }.into();
-            self.module_actif = if second {
-                ModuleType::Image
-            } else {
-                ModuleType::Rename
-            };
+            self.current_theme = if light { "Light" } else { "Dark" }.into();
+            self.module_actif = module;
+            self.shots.open_action = matches!(
+                module,
+                ModuleType::Archive | ModuleType::Audio | ModuleType::Doc | ModuleType::Image
+            );
             self.apply_theme(ctx);
             crate::fonts::apply(ctx, lang_id);
         }
@@ -68,7 +91,7 @@ impl OxytoolsApp {
 
         let taken = self.shots.pending.lock().ok().and_then(|mut s| s.take());
         if let Some(image) = taken {
-            let name = format!("Oxytools_{}_{}.png", language.id, u8::from(second) + 1);
+            let name = format!("Oxytools_{}_{}.png", language.id, index + 1);
             let raw: Vec<u8> = image.pixels().iter().flat_map(|p| p.to_array()).collect();
             let [w, h] = image.resolution();
             let saved = image::save_buffer(

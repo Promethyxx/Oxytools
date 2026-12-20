@@ -4,7 +4,8 @@ impl OxytoolsApp {
     pub(super) fn ui_archive(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal(|ui| {
             ui.label(self.lang.action_label);
-            egui::ComboBox::from_id_salt("archive_action")
+            #[cfg_attr(not(feature = "screenshots"), allow(unused_variables))]
+            let action = egui::ComboBox::from_id_salt("archive_action")
                 .selected_text(super::tab_workflow::action_label(
                     self.lang,
                     ModuleType::Archive,
@@ -21,6 +22,8 @@ impl OxytoolsApp {
                         ui.selectable_value(&mut self.archive_action, id.into(), label);
                     }
                 });
+            #[cfg(feature = "screenshots")]
+            self.open_shot_combo(ui.ctx(), &action.response);
         });
         ui.separator();
         match self.archive_action.as_str() {

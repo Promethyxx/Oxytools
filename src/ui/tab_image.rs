@@ -4,7 +4,8 @@ impl OxytoolsApp {
     pub(super) fn ui_image(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label(self.lang.action_label);
-            egui::ComboBox::from_id_salt("img_action")
+            #[cfg_attr(not(feature = "screenshots"), allow(unused_variables))]
+            let action = egui::ComboBox::from_id_salt("img_action")
                 .selected_text(super::tab_workflow::action_label(
                     self.lang,
                     ModuleType::Image,
@@ -44,6 +45,8 @@ impl OxytoolsApp {
                         self.lang.img_watermark,
                     );
                 });
+            #[cfg(feature = "screenshots")]
+            self.open_shot_combo(ui.ctx(), &action.response);
         });
         ui.separator();
         match self.image_action.as_str() {

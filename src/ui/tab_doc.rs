@@ -4,7 +4,8 @@ impl OxytoolsApp {
     pub(super) fn ui_doc(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label(self.lang.action_label);
-            egui::ComboBox::from_id_salt("doc_action")
+            #[cfg_attr(not(feature = "screenshots"), allow(unused_variables))]
+            let action = egui::ComboBox::from_id_salt("doc_action")
                 .selected_text(super::tab_workflow::action_label(
                     self.lang,
                     ModuleType::Doc,
@@ -87,6 +88,8 @@ impl OxytoolsApp {
                         self.lang.doc_pdf_watermark,
                     );
                 });
+            #[cfg(feature = "screenshots")]
+            self.open_shot_combo(ui.ctx(), &action.response);
         });
         ui.separator();
         match self.doc_action.as_str() {

@@ -4,7 +4,8 @@ impl OxytoolsApp {
     pub(super) fn ui_audio(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label(self.lang.action_label);
-            egui::ComboBox::from_id_salt("audio_action")
+            #[cfg_attr(not(feature = "screenshots"), allow(unused_variables))]
+            let action = egui::ComboBox::from_id_salt("audio_action")
                 .selected_text(match self.audio_action.as_str() {
                     "extract" => self.lang.audio_extract,
                     _ => self.lang.doc_convert,
@@ -21,6 +22,8 @@ impl OxytoolsApp {
                         self.lang.doc_convert,
                     );
                 });
+            #[cfg(feature = "screenshots")]
+            self.open_shot_combo(ui.ctx(), &action.response);
         });
         ui.separator();
         match self.audio_action.as_str() {
