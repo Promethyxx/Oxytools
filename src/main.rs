@@ -73,7 +73,14 @@ fn main() -> eframe::Result {
         }));
     }
     let geometry = window::load();
-    options.viewport = window::restore(options.viewport, geometry);
+    #[cfg(not(feature = "screenshots"))]
+    {
+        options.viewport = window::restore(options.viewport, geometry);
+    }
+    #[cfg(feature = "screenshots")]
+    {
+        options.viewport = options.viewport.with_inner_size([1000.0, 800.0]);
+    }
     let result = eframe::run_native(
         APP_NAME,
         options,

@@ -60,3 +60,4 @@ strip = true
 [features]
 default = ["full"]
 full = []
+screenshots = []

@@ -8,6 +8,8 @@ use crate::{VERSION, log_error, modules};
 use eframe::egui;
 #[cfg(feature = "full")]
 use std::sync::{Arc, Mutex};
+#[cfg(feature = "screenshots")]
+pub(crate) mod shots;
 mod tab_archive;
 #[cfg(feature = "full")]
 mod tab_audio;
@@ -40,6 +42,7 @@ impl eframe::App for OxytoolsApp {
         crate::window::track(ctx, &mut self.window_geometry);
     }
     fn on_exit(&mut self) {
+        #[cfg(not(feature = "screenshots"))]
         crate::window::save(self.window_geometry);
         // Kill all running ffmpeg processes on exit
         let pids = self
@@ -78,6 +81,8 @@ impl eframe::App for OxytoolsApp {
             self.apply_theme(ctx);
             self.verifier_deps();
         }
+        #[cfg(feature = "screenshots")]
+        self.drive_screenshots(ctx);
         // If a background job produced a result that replaces the queue
         // (e.g. a merge combining several PDFs into one), switch to it
         // here, otherwise the next operation would wrongly run on the
