@@ -90,15 +90,24 @@ impl OxytoolsApp {
                     });
             });
         });
-        if ui
-            .add(
-                egui::Slider::new(&mut self.video_speed, 0..=8)
-                    .text(self.lang.video_quality_slider),
-            )
-            .changed()
-        {
-            self.save_config();
-        }
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(
+                    !self.keep_quality_video,
+                    egui::Slider::new(&mut self.video_speed, 0..=8)
+                        .text(self.lang.video_quality_slider),
+                )
+                .changed()
+            {
+                self.save_config();
+            }
+            if ui
+                .checkbox(&mut self.keep_quality_video, self.lang.keep_quality)
+                .changed()
+            {
+                self.save_config();
+            }
+        });
         if ui
             .checkbox(&mut self.save_video_format, self.lang.save_format)
             .changed()

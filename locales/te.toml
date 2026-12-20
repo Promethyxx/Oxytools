@@ -35,6 +35,7 @@ drop_here = "📥 మీ ఫైళ్లను ఇక్కడ వదలండ�
 
 # Archive
 compression_slider = "కుదింపు (1=వేగం, 9=నాణ్యత)"
+keep_quality = "అసలు నాణ్యతను ఉంచు"
 
 # Doc actions
 doc_convert = "మార్చు"

@@ -69,15 +69,24 @@ impl OxytoolsApp {
                 {
                     self.save_config();
                 }
-                if ui
-                    .add(
-                        egui::Slider::new(&mut self.ratio_img, 1..=10)
-                            .text(self.lang.img_quality_slider),
-                    )
-                    .changed()
-                {
-                    self.save_config();
-                }
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            !self.keep_quality_image,
+                            egui::Slider::new(&mut self.ratio_img, 1..=10)
+                                .text(self.lang.img_quality_slider),
+                        )
+                        .changed()
+                    {
+                        self.save_config();
+                    }
+                    if ui
+                        .checkbox(&mut self.keep_quality_image, self.lang.keep_quality)
+                        .changed()
+                    {
+                        self.save_config();
+                    }
+                });
                 // Output size (optional, for all formats)
                 if self.format_choisi.to_uppercase() != "ICO" {
                     ui.separator();

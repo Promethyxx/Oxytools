@@ -35,6 +35,7 @@ drop_here = "📥 I-drop ang iyong mga file dito"
 
 # Archive
 compression_slider = "Compression (1=mabilis, 9=kalidad)"
+keep_quality = "Panatilihin ang orihinal na kalidad"
 
 # Doc actions
 doc_convert = "I-convert"

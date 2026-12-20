@@ -35,6 +35,7 @@ drop_here = "📥 Dondosha faili zako hapa"
 
 # Archive
 compression_slider = "Ubanaji (1=haraka, 9=ubora)"
+keep_quality = "Hifadhi ubora asilia"
 
 # Doc actions
 doc_convert = "Geuza"

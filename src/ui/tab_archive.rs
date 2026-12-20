@@ -38,15 +38,24 @@ impl OxytoolsApp {
                             }
                         });
                 });
-                if ui
-                    .add(
-                        egui::Slider::new(&mut self.archive_niveau, 1..=9)
-                            .text(self.lang.compression_slider),
-                    )
-                    .changed()
-                {
-                    self.save_config();
-                }
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            !self.keep_quality_archive,
+                            egui::Slider::new(&mut self.archive_niveau, 1..=9)
+                                .text(self.lang.compression_slider),
+                        )
+                        .changed()
+                    {
+                        self.save_config();
+                    }
+                    if ui
+                        .checkbox(&mut self.keep_quality_archive, self.lang.keep_quality)
+                        .changed()
+                    {
+                        self.save_config();
+                    }
+                });
                 if ui
                     .checkbox(&mut self.save_archive_format, self.lang.save_format)
                     .changed()
@@ -162,15 +171,24 @@ impl OxytoolsApp {
                             }
                         });
                 });
-                if ui
-                    .add(
-                        egui::Slider::new(&mut self.archive_niveau, 1..=9)
-                            .text(self.lang.compression_slider),
-                    )
-                    .changed()
-                {
-                    self.save_config();
-                }
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            !self.keep_quality_archive,
+                            egui::Slider::new(&mut self.archive_niveau, 1..=9)
+                                .text(self.lang.compression_slider),
+                        )
+                        .changed()
+                    {
+                        self.save_config();
+                    }
+                    if ui
+                        .checkbox(&mut self.keep_quality_archive, self.lang.keep_quality)
+                        .changed()
+                    {
+                        self.save_config();
+                    }
+                });
                 ui.small(self.lang.arc_multi_hint);
                 ui.add_space(5.0);
                 let can_multi = !self.workflow.recording && !self.archive_multi_source.is_empty();

@@ -35,6 +35,7 @@ drop_here = "📥 Sleep je bestanden hierheen"
 
 # Archive
 compression_slider = "Compressie (1=snel, 9=kwaliteit)"
+keep_quality = "Originele kwaliteit behouden"
 
 # Doc actions
 doc_convert = "Converteren"

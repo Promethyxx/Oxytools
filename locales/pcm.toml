@@ -35,6 +35,7 @@ drop_here = "📥 Drop your files here"
 
 # Archive
 compression_slider = "Compression (1=fast, 9=quality)"
+keep_quality = "Keep di original quality"
 
 # Doc actions
 doc_convert = "Convert"

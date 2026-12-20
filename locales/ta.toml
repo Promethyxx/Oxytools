@@ -35,6 +35,7 @@ drop_here = "📥 உங்கள் கோப்புகளை இங்கே
 
 # Archive
 compression_slider = "சுருக்கம் (1=வேகம், 9=தரம்)"
+keep_quality = "அசல் தரத்தை வைத்திரு"
 
 # Doc actions
 doc_convert = "மாற்று"

@@ -35,6 +35,7 @@ drop_here = "📥 Dosyalarınızı buraya bırakın"
 
 # Archive
 compression_slider = "Sıkıştırma (1=hızlı, 9=kalite)"
+keep_quality = "Orijinal kaliteyi koru"
 
 # Doc actions
 doc_convert = "Dönüştür"

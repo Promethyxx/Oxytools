@@ -120,8 +120,10 @@ macro_rules! step_params {
 step_params!(
     format_choisi,
     ratio_img,
+    keep_quality_image,
     archive_action,
     archive_niveau,
+    keep_quality_archive,
     archive_backup_source,
     archive_backup_dest,
     archive_backup_exclusions,
@@ -131,9 +133,13 @@ step_params!(
     #[cfg(feature = "full")]
     audio_qualite,
     #[cfg(feature = "full")]
+    keep_quality_audio,
+    #[cfg(feature = "full")]
     copie_flux,
     #[cfg(feature = "full")]
     video_speed,
+    #[cfg(feature = "full")]
+    keep_quality_video,
     #[cfg(feature = "full")]
     video_codec,
     #[cfg(feature = "full")]

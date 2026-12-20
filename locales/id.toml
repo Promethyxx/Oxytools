@@ -35,6 +35,7 @@ drop_here = "📥 Letakkan berkas Anda di sini"
 
 # Archive
 compression_slider = "Kompresi (1=cepat, 9=kualitas)"
+keep_quality = "Pertahankan kualitas asli"
 
 # Doc actions
 doc_convert = "Konversi"

@@ -70,9 +70,15 @@ impl OxytoolsApp {
         let lang = self.lang;
         let module = self.module_actif;
         let fmt = self.format_choisi.clone();
-        let ratio = self.ratio_img;
+        let ratio = if self.keep_quality_image {
+            10
+        } else {
+            self.ratio_img
+        };
         #[cfg(feature = "full")]
         let copie = self.copie_flux;
+        #[cfg(feature = "full")]
+        let keep_video = self.keep_quality_video;
         #[cfg(feature = "full")]
         let video_speed = self.video_speed;
         #[cfg(feature = "full")]
@@ -82,8 +88,16 @@ impl OxytoolsApp {
         #[cfg(feature = "full")]
         let audio_action = self.audio_action.clone();
         #[cfg(feature = "full")]
-        let audio_qualite = self.audio_qualite;
-        let archive_niveau = self.archive_niveau;
+        let audio_qualite = if self.keep_quality_audio {
+            0
+        } else {
+            self.audio_qualite
+        };
+        let archive_niveau = if self.keep_quality_archive {
+            0
+        } else {
+            self.archive_niveau
+        };
         let archive_action = self.archive_action.clone();
         let img_action = self.image_action.clone();
         let jxl_mode = self.jxl_mode.clone();
@@ -374,7 +388,7 @@ impl OxytoolsApp {
                             "Video: copie_flux={} speed={} codec={} accel={} | {:?}",
                             copie, video_speed, video_codec, video_accel, input
                         ));
-                        match modules::video::traiter_video(
+                        match modules::video::traiter_video_qualite(
                             &input,
                             &output,
                             copie,
@@ -382,6 +396,7 @@ impl OxytoolsApp {
                             video_speed,
                             &video_codec,
                             &video_accel,
+                            keep_video,
                         ) {
                             Ok(child) => {
                                 let dur = utils::get_duration_secs(&input);

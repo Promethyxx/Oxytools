@@ -35,6 +35,7 @@ drop_here = "📥 আপনার ফাইল এখানে ছাড়ু�
 
 # Archive
 compression_slider = "সংকোচন (1=দ্রুত, 9=মান)"
+keep_quality = "মূল মান বজায় রাখুন"
 
 # Doc actions
 doc_convert = "রূপান্তর"

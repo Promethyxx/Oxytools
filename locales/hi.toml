@@ -35,6 +35,7 @@ drop_here = "📥 अपनी फ़ाइलें यहाँ छोड़�
 
 # Archive
 compression_slider = "संपीड़न (1=तेज़, 9=गुणवत्ता)"
+keep_quality = "मूल गुणवत्ता बनाए रखें"
 
 # Doc actions
 doc_convert = "बदलें"

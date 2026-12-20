@@ -99,6 +99,8 @@ pub struct OxytoolsApp {
     pub(crate) save_image_format: bool,
     pub(crate) save_archive_format: bool,
     pub(crate) archive_niveau: u32,
+    pub(crate) keep_quality_archive: bool,
+    pub(crate) keep_quality_image: bool,
     pub(crate) archive_action: String,
     pub(crate) archive_backup_source: String,
     pub(crate) archive_backup_dest: String,
@@ -109,9 +111,13 @@ pub struct OxytoolsApp {
     #[cfg(feature = "full")]
     pub(crate) audio_qualite: u32,
     #[cfg(feature = "full")]
+    pub(crate) keep_quality_audio: bool,
+    #[cfg(feature = "full")]
     pub(crate) save_video_format: bool,
     #[cfg(feature = "full")]
     pub(crate) video_speed: u32,
+    #[cfg(feature = "full")]
+    pub(crate) keep_quality_video: bool,
     #[cfg(feature = "full")]
     pub(crate) video_codec: String,
     #[cfg(feature = "full")]
@@ -244,6 +250,8 @@ impl Default for OxytoolsApp {
             save_image_format: false,
             save_archive_format: false,
             archive_niveau: 6,
+            keep_quality_archive: false,
+            keep_quality_image: false,
             archive_action: "compress".into(),
             archive_backup_source: String::new(),
             archive_backup_dest: String::new(),
@@ -254,9 +262,13 @@ impl Default for OxytoolsApp {
             #[cfg(feature = "full")]
             audio_qualite: 2,
             #[cfg(feature = "full")]
+            keep_quality_audio: false,
+            #[cfg(feature = "full")]
             save_video_format: false,
             #[cfg(feature = "full")]
             video_speed: 4,
+            #[cfg(feature = "full")]
+            keep_quality_video: false,
             #[cfg(feature = "full")]
             video_codec: "auto".to_string(),
             #[cfg(feature = "full")]

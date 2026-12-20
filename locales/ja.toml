@@ -35,6 +35,7 @@ drop_here = "📥 ここにファイルをドロップ"
 
 # Archive
 compression_slider = "圧縮率 (1=高速, 9=品質)"
+keep_quality = "元の品質を維持"
 
 # Doc actions
 doc_convert = "変換"

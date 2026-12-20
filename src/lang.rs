@@ -55,6 +55,7 @@ lang_keys! {
 
         // Archive
         compression_slider,
+        keep_quality,
 
         // Doc actions
         doc_convert,

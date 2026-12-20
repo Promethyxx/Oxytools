@@ -185,6 +185,30 @@ pub fn traiter_video(
     codec: &str,
     accel: &str,
 ) -> Result<Child, std::io::Error> {
+    traiter_video_qualite(
+        input,
+        output,
+        copie_flux,
+        est_audio_uniquement,
+        speed,
+        codec,
+        accel,
+        false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn traiter_video_qualite(
+    input: &PathBuf,
+    output: &Path,
+    copie_flux: bool,
+    est_audio_uniquement: bool,
+    speed: u32,
+    codec: &str,
+    accel: &str,
+    garder_qualite: bool,
+) -> Result<Child, std::io::Error> {
+    let speed = if garder_qualite { 0 } else { speed };
     let ffmpeg = binaries::get_ffmpeg();
     crate::log_info(&format!(
         "video::traiter_video | ffmpeg={:?} | stream_copy={} | audio_only={} | speed={} | codec={} | accel={} | {:?} -> {:?}",
@@ -244,6 +268,9 @@ pub fn traiter_video(
                     args.extend(["-row-mt", "1", "-deadline", "realtime"].map(OsString::from));
                     args.extend(["-threads".into(), OsString::from(threads.to_string())]);
                     args.extend(["-speed".into(), OsString::from(speed.to_string())]);
+                    if garder_qualite {
+                        args.extend(["-crf", "15", "-b:v", "0"].map(OsString::from));
+                    }
                 }
                 "hevc" => {
                     let preset = match speed {
@@ -253,6 +280,9 @@ pub fn traiter_video(
                         _ => "ultrafast",
                     };
                     args.extend(["-preset", preset].map(OsString::from));
+                    if garder_qualite {
+                        args.extend(["-crf", "18"].map(OsString::from));
+                    }
                 }
                 "av1" => {
                     // libsvtav1: numeric preset 0 (slowest/best) to 13 (fastest)
@@ -263,6 +293,9 @@ pub fn traiter_video(
                         _ => 12,
                     };
                     args.extend(["-preset".into(), OsString::from(preset_svt.to_string())]);
+                    if garder_qualite {
+                        args.extend(["-crf", "20"].map(OsString::from));
+                    }
                 }
                 _ => {
                     // h264 (and default fallback)
@@ -273,6 +306,9 @@ pub fn traiter_video(
                         _ => "ultrafast",
                     };
                     args.extend(["-preset", preset].map(OsString::from));
+                    if garder_qualite {
+                        args.extend(["-crf", "16"].map(OsString::from));
+                    }
                 }
             }
         }

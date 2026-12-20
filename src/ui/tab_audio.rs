@@ -50,15 +50,24 @@ impl OxytoolsApp {
                             }
                         });
                 });
-                if ui
-                    .add(
-                        egui::Slider::new(&mut self.audio_qualite, 0..=9)
-                            .text(self.lang.audio_vbr_slider),
-                    )
-                    .changed()
-                {
-                    self.save_config();
-                }
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            !self.keep_quality_audio,
+                            egui::Slider::new(&mut self.audio_qualite, 0..=9)
+                                .text(self.lang.audio_vbr_slider),
+                        )
+                        .changed()
+                    {
+                        self.save_config();
+                    }
+                    if ui
+                        .checkbox(&mut self.keep_quality_audio, self.lang.keep_quality)
+                        .changed()
+                    {
+                        self.save_config();
+                    }
+                });
                 if ui
                     .checkbox(&mut self.save_audio_format, self.lang.save_format)
                     .changed()

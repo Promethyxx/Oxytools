@@ -35,6 +35,7 @@ drop_here = "📥 Thả tệp của bạn vào đây"
 
 # Archive
 compression_slider = "Nén (1=nhanh, 9=chất lượng)"
+keep_quality = "Giữ nguyên chất lượng gốc"
 
 # Doc actions
 doc_convert = "Chuyển đổi"

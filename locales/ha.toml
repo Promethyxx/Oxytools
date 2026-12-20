@@ -35,6 +35,7 @@ drop_here = "📥 Ajiye fayilolinka a nan"
 
 # Archive
 compression_slider = "Matsewa (1=sauri, 9=inganci)"
+keep_quality = "Kiyaye ainihin inganci"
 
 # Doc actions
 doc_convert = "Sauya"

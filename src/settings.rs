@@ -107,6 +107,9 @@ impl OxytoolsApp {
                 if let Some(n) = arc.get("niveau").and_then(|v| v.as_integer()) {
                     self.archive_niveau = n as u32;
                 }
+                if let Some(k) = arc.get("keep_quality").and_then(|v| v.as_bool()) {
+                    self.keep_quality_archive = k;
+                }
                 if let Some(s) = arc.get("backup_source").and_then(|v| v.as_str()) {
                     self.archive_backup_source = s.to_string();
                 }
@@ -130,6 +133,9 @@ impl OxytoolsApp {
                 if let Some(q) = aud.get("qualite").and_then(|v| v.as_integer()) {
                     self.audio_qualite = q as u32;
                 }
+                if let Some(k) = aud.get("keep_quality").and_then(|v| v.as_bool()) {
+                    self.keep_quality_audio = k;
+                }
             }
             #[cfg(feature = "full")]
             if let Some(vid) = parsed.get("video") {
@@ -143,6 +149,9 @@ impl OxytoolsApp {
                 }
                 if let Some(speed) = vid.get("speed").and_then(|s| s.as_integer()) {
                     self.video_speed = speed as u32;
+                }
+                if let Some(k) = vid.get("keep_quality").and_then(|v| v.as_bool()) {
+                    self.keep_quality_video = k;
                 }
                 if let Some(codec) = vid.get("codec").and_then(|c| c.as_str()) {
                     self.video_codec = codec.to_string();
@@ -329,6 +338,10 @@ impl OxytoolsApp {
                     toml::Value::Integer(self.archive_niveau as i64),
                 );
                 arc_table.insert(
+                    "keep_quality".to_string(),
+                    toml::Value::Boolean(self.keep_quality_archive),
+                );
+                arc_table.insert(
                     "backup_source".to_string(),
                     toml::Value::String(self.archive_backup_source.clone()),
                 );
@@ -376,6 +389,10 @@ impl OxytoolsApp {
                         "qualite".to_string(),
                         toml::Value::Integer(self.audio_qualite as i64),
                     );
+                    aud_table.insert(
+                        "keep_quality".to_string(),
+                        toml::Value::Boolean(self.keep_quality_audio),
+                    );
                 }
             }
             if self.save_video_format
@@ -409,6 +426,10 @@ impl OxytoolsApp {
                     vid_table.insert(
                         "speed".to_string(),
                         toml::Value::Integer(self.video_speed as i64),
+                    );
+                    vid_table.insert(
+                        "keep_quality".to_string(),
+                        toml::Value::Boolean(self.keep_quality_video),
                     );
                     vid_table.insert(
                         "codec".to_string(),

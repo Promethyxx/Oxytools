@@ -35,6 +35,7 @@ drop_here = "📥 ፋይሎችዎን እዚህ ይጣሉ"
 
 # Archive
 compression_slider = "መጭመቅ (1=ፈጣን, 9=ጥራት)"
+keep_quality = "የመጀመሪያውን ጥራት ጠብቅ"
 
 # Doc actions
 doc_convert = "ቀይር"
