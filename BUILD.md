@@ -2,7 +2,7 @@
 
 You need those binaries to build:
 - FFmpeg, FFprobe : https://ffmpeg.org — LGPLv2.1+
-- mkvpropedit (MKVToolNix) : https://mkvtoolnix.download — GPLv2
+- mkvmerge, mkvpropedit (MKVToolNix) : https://mkvtoolnix.download — GPLv2
 
 You can also find them in the assets of the releases.
 

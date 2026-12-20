@@ -17,12 +17,14 @@ mod embedded {
     pub const FFMPEG: &[u8] = include_bytes!("../../bin/ffmpeg.exe");
     pub const FFPROBE: &[u8] = include_bytes!("../../bin/ffprobe.exe");
     pub const MKVPROPEDIT: &[u8] = include_bytes!("../../bin/mkvpropedit.exe");
+    pub const MKVMERGE: &[u8] = include_bytes!("../../bin/mkvmerge.exe");
 }
 #[cfg(all(feature = "full", target_os = "linux", target_arch = "x86_64"))]
 mod embedded {
     pub const FFMPEG: &[u8] = include_bytes!("../../bin-linux-x64/ffmpeg");
     pub const FFPROBE: &[u8] = include_bytes!("../../bin-linux-x64/ffprobe");
     pub const MKVPROPEDIT: &[u8] = include_bytes!("../../bin-linux-x64/mkvpropedit");
+    pub const MKVMERGE: &[u8] = include_bytes!("../../bin-linux-x64/mkvmerge");
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -104,6 +106,7 @@ pub fn extraire_deps() -> Result<(), String> {
         f(&format!("ffmpeg{EXT}"), embedded::FFMPEG)?;
         f(&format!("ffprobe{EXT}"), embedded::FFPROBE)?;
         f(&format!("mkvpropedit{EXT}"), embedded::MKVPROPEDIT)?;
+        f(&format!("mkvmerge{EXT}"), embedded::MKVMERGE)?;
         TOOLS_DIR.set(Some(temp_dir)).ok();
         return Ok(());
     }
@@ -149,6 +152,9 @@ pub fn get_ffprobe() -> PathBuf {
 }
 pub fn get_mkvpropedit() -> PathBuf {
     get_tool("mkvpropedit")
+}
+pub fn get_mkvmerge() -> PathBuf {
+    get_tool("mkvmerge")
 }
 
 pub fn cleanup() {

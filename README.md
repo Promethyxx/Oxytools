@@ -14,7 +14,7 @@
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-2024%20edition-orange.svg" alt="Rust"></a>
 </p>
 
-Oxytools is a Rust portable GUI toolkit that brings together a collection of tools such as conversion, renaming, tagging, and scraping, with bundled binaries (ffmpeg, ffprobe, mkvpropedit).
+Oxytools is a Rust portable GUI toolkit that brings together a collection of tools such as conversion, renaming, tagging, and scraping, with bundled binaries (ffmpeg, ffprobe, mkvmerge, mkvpropedit).
 
 Oxytools_Pro is a restricted version of Oxytools with fewer modules, and does not include an API or network connectivity. It is designed for professional use.
 
@@ -45,7 +45,7 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 | Tagger (MKV tagging) | ✅ | ❌ |
 | Video (mkv, mp4, webm) | ✅ | ❌ |
 | Visual workflow (chained actions, saved presets) | ✅ | ✅ |
-| Bundled binaries (ffmpeg, ffprobe, mkvpropedit) | ✅ | ❌ |
+| Bundled binaries (ffmpeg, ffprobe, mkvmerge, mkvpropedit) | ✅ | ❌ |
 | Internet access | ✅ | ❌ |
 
 ## Quick Start

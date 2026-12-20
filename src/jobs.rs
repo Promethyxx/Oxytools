@@ -399,15 +399,24 @@ impl OxytoolsApp {
                             keep_video,
                         ) {
                             Ok(child) => {
-                                let dur = utils::get_duration_secs(&input);
-                                utils::wait_ffmpeg_with_progress(
-                                    child,
-                                    dur,
-                                    &conv_progress,
-                                    &active_pids,
-                                )
+                                if modules::video::utilise_mkvmerge(&input, &output, copie, false)
+                                {
+                                    utils::wait_mkvmerge_with_progress(
+                                        child,
+                                        &conv_progress,
+                                        &active_pids,
+                                    )
+                                } else {
+                                    let dur = utils::get_duration_secs(&input);
+                                    utils::wait_ffmpeg_with_progress(
+                                        child,
+                                        dur,
+                                        &conv_progress,
+                                        &active_pids,
+                                    )
+                                }
                             }
-                            Err(e) => Err(format!("failed to start ffmpeg video: {}", e)),
+                            Err(e) => Err(format!("failed to start video process: {}", e)),
                         }
                     }
                     ModuleType::Doc => {

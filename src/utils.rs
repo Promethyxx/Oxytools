@@ -185,6 +185,49 @@ pub fn wait_ffmpeg_with_progress(
     }
 }
 
+/// Runs an mkvmerge Child started with `--gui-mode` and reads its stdout in real
+/// time (`#GUI#progress 45%`) to update conv_progress. Blocks until the process
+/// ends. Exit code 1 means "finished with warnings" and is treated as success.
+pub fn wait_mkvmerge_with_progress(
+    mut child: std::process::Child,
+    conv_progress: &Arc<Mutex<f32>>,
+    active_pids: &Arc<Mutex<Vec<u32>>>,
+) -> Result<(), String> {
+    use std::io::{BufRead, BufReader};
+
+    let pid = child.id();
+    active_pids
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(pid);
+
+    *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = 0.0;
+
+    if let Some(stdout) = child.stdout.take() {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if let Some(rest) = line.strip_prefix("#GUI#progress ")
+                && let Ok(pct) = rest.trim().trim_end_matches('%').parse::<f32>()
+            {
+                *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) =
+                    (pct / 100.0).clamp(0.0, 1.0);
+            }
+        }
+    }
+
+    let result = child.wait();
+    *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = -1.0;
+    active_pids
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|&p| p != pid);
+
+    match result {
+        Ok(status) if matches!(status.code(), Some(0) | Some(1)) => Ok(()),
+        Ok(status) => Err(format!("mkvmerge exited with code {:?}", status.code())),
+        Err(e) => Err(format!("wait error: {}", e)),
+    }
+}
+
 pub fn parse_pages_spec(spec: &str) -> Option<Vec<u32>> {
     let trimmed = spec.trim();
     if trimmed.is_empty() || trimmed == "1-end" {

@@ -2162,6 +2162,105 @@ fn test_video_copie_flux() {
     cleanup(&output);
 }
 
+/// Builds a 1 s MKV with 1 video and 2 audio tracks to check track preservation.
+fn creer_mkv_multi_audio(chemin: &str) {
+    let status = crate::modules::binaries::silent_cmd(crate::modules::binaries::get_ffmpeg())
+        .args([
+            "-nostdin",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=duration=1:size=160x120:rate=10",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=1",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=880:duration=1",
+            "-map",
+            "0:v",
+            "-map",
+            "1:a",
+            "-map",
+            "2:a",
+            "-c:v",
+            "libx264",
+            "-y",
+            chemin,
+        ])
+        .status()
+        .expect("ffmpeg fixture spawn failed");
+    assert!(status.success(), "FAIL fixture multi-audio mkv");
+}
+
+#[test]
+fn test_video_copie_mkv_mkvmerge_garde_toutes_les_pistes() {
+    let out_dir = setup("test_video_copie_mkv_mkvmerge");
+    let input_str = format!("{out_dir}/src_multi.mkv");
+    creer_mkv_multi_audio(&input_str);
+    let input = std::path::PathBuf::from(&input_str);
+    let output = format!("{out_dir}/vid_copy.mkv");
+    assert!(
+        crate::modules::video::utilise_mkvmerge(&input, Path::new(&output), true, false),
+        "FAIL mkvmerge should handle mkv→mkv stream copy"
+    );
+    run_ffmpeg(
+        || {
+            crate::modules::video::traiter_video(
+                &input,
+                Path::new(&output),
+                true,
+                false,
+                1,
+                "auto",
+                "auto",
+            )
+        },
+        "mkvmerge copy",
+    );
+    assert_output(&output, "mkvmerge copy");
+    assert!(
+        probe_stream_field(&output, "a:1", "codec_name").is_some(),
+        "FAIL mkvmerge copy — second audio track lost"
+    );
+}
+
+#[test]
+fn test_video_copie_mp4_garde_toutes_les_pistes_audio() {
+    let out_dir = setup("test_video_copie_mp4_pistes");
+    let input_str = format!("{out_dir}/src_multi.mkv");
+    creer_mkv_multi_audio(&input_str);
+    let input = std::path::PathBuf::from(&input_str);
+    let output = format!("{out_dir}/vid_copy.mp4");
+    assert!(
+        !crate::modules::video::utilise_mkvmerge(&input, Path::new(&output), true, false),
+        "FAIL mkvmerge must not handle mp4 output"
+    );
+    run_ffmpeg(
+        || {
+            crate::modules::video::traiter_video(
+                &input,
+                Path::new(&output),
+                true,
+                false,
+                1,
+                "auto",
+                "auto",
+            )
+        },
+        "ffmpeg copy mp4",
+    );
+    assert_output(&output, "ffmpeg copy mp4");
+    assert!(
+        probe_stream_field(&output, "a:1", "codec_name").is_some(),
+        "FAIL ffmpeg copy mp4 — second audio track lost"
+    );
+}
+
 #[test]
 fn test_video_codecs_disponibles() {
     setup_tools();

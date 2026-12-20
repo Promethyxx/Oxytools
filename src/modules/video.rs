@@ -208,6 +208,9 @@ pub fn traiter_video_qualite(
     accel: &str,
     garder_qualite: bool,
 ) -> Result<Child, std::io::Error> {
+    if utilise_mkvmerge(input, output, copie_flux, est_audio_uniquement) {
+        return remuxer_mkv(input, output);
+    }
     let speed = if garder_qualite { 0 } else { speed };
     let ffmpeg = binaries::get_ffmpeg();
     crate::log_info(&format!(
@@ -222,20 +225,23 @@ pub fn traiter_video_qualite(
         input.as_os_str().to_os_string(),
     ];
 
+    let ext = output
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+
     if copie_flux {
         if est_audio_uniquement {
             args.extend(["-vn", "-c:a", "copy"].map(OsString::from));
         } else {
+            args.extend(mapping_pistes(&ext));
             args.extend(["-c", "copy"].map(OsString::from));
         }
     } else if est_audio_uniquement {
         args.push("-vn".into());
     } else {
-        let ext = output
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_lowercase();
+        args.extend(mapping_pistes(&ext));
 
         // "auto" keeps the historical per-container behavior; an explicit user
         // choice (h264/hevc/av1/vp9) always takes precedence.
@@ -327,6 +333,69 @@ pub fn traiter_video_qualite(
     if let Err(ref e) = child {
         crate::log_error(&format!(
             "video::traiter_video failed to start ffmpeg: {}",
+            e
+        ));
+    }
+    child
+}
+
+/// Input extensions mkvmerge can read; anything else falls back to ffmpeg.
+const ENTREES_MKVMERGE: &[&str] = &[
+    "mkv", "mka", "mks", "webm", "mp4", "m4v", "mov", "avi", "ts", "m2ts", "mts", "mpg", "mpeg",
+    "ogv", "ogm",
+];
+
+fn extension_minuscule(path: &Path) -> String {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase()
+}
+
+/// True when a stream copy to MKV can be done by mkvmerge instead of ffmpeg.
+pub fn utilise_mkvmerge(
+    input: &Path,
+    output: &Path,
+    copie_flux: bool,
+    est_audio_uniquement: bool,
+) -> bool {
+    copie_flux
+        && !est_audio_uniquement
+        && extension_minuscule(output) == "mkv"
+        && ENTREES_MKVMERGE.contains(&extension_minuscule(input).as_str())
+}
+
+/// Streams kept by ffmpeg: everything MKV can hold, only video and audio for
+/// containers that reject subtitle, attachment and data streams.
+fn mapping_pistes(ext: &str) -> Vec<OsString> {
+    let args: &[&str] = if ext == "mkv" {
+        &["-map", "0", "-map", "-0:d", "-c:s", "copy"]
+    } else {
+        &["-map", "0:v?", "-map", "0:a?"]
+    };
+    args.iter().map(OsString::from).collect()
+}
+
+/// Remuxes into MKV with mkvmerge, keeping every track, chapter and attachment.
+/// Progress is printed on stdout as `#GUI#progress 45%`.
+fn remuxer_mkv(input: &Path, output: &Path) -> Result<Child, std::io::Error> {
+    crate::log_info(&format!(
+        "video::remuxer_mkv | mkvmerge | {:?} -> {:?}",
+        input, output
+    ));
+    let child = binaries::silent_cmd(binaries::get_mkvmerge())
+        .arg("--gui-mode")
+        .arg("-o")
+        .arg(output)
+        .arg(input)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn();
+
+    if let Err(ref e) = child {
+        crate::log_error(&format!(
+            "video::remuxer_mkv failed to start mkvmerge: {}",
             e
         ));
     }

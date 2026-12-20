@@ -6,7 +6,6 @@
 
 ## 🟡 NEXT
 ### chore:
-- Investigate mkvmerge for MKV only
 - Investigate an Android version for pro version
 ### feat:
 - Better shell integration with the new shell menu
