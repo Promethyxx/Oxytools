@@ -1,8 +1,17 @@
-## [1.7.1] - 2026-12-20
+## [1.8.0] - 2026-12-20
 
 ### 🚀 Features
 
 - *(ui)* Sort languages by English name like Oxycash
+- *(dev)* Add screenshots feature to capture every language
+- *(dev)* Capture one screenshot per module and open the action menu
+- *(ui)* Add the action row to the video tab
+- *(ui)* Add a keep original quality option to archive, audio, image and video
+- *(video)* Remux MKV with mkvmerge and keep all tracks with ffmpeg
+
+### 🐛 Bug Fixes
+
+- *(ui)* Silence the unused result in the video action menu
 
 ### 📚 Documentation
 
