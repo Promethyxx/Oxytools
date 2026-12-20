@@ -1,0 +1,89 @@
+name: Oxytools checks
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    name: Format, Clippy, tests
+    steps:
+    - uses: actions/checkout@v7
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: check-cargo-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: check-cargo-
+    - name: Install system libraries
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc g++ cmake pkg-config libfontconfig1-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libwayland-dev libxkbcommon-dev libssl-dev
+    - name: Download assets
+      run: |
+        mkdir -p bin-linux-x64
+        gh release download Assets_Linux_x64 --dir bin-linux-x64 --repo ${{ github.repository }}
+        chmod +x bin-linux-x64/*
+        ln -s bin-linux-x64 bin
+        echo "$GITHUB_WORKSPACE/bin-linux-x64" >> "$GITHUB_PATH"
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - name: Debug mkvmerge
+      run: |
+        ls -l bin-linux-x64
+        file bin-linux-x64/mkvmerge
+        ldd bin-linux-x64/mkvmerge || true
+        bin-linux-x64/mkvmerge --version || true
+    - run: cargo fmt --check
+    - run: cargo clippy --all-targets --locked -- -D warnings
+    - run: cargo clippy --all-targets --no-default-features --locked -- -D warnings
+    - run: cargo test --locked
+    - run: cargo test --no-default-features --locked
+
+  windows:
+    runs-on: windows-latest
+    name: Clippy, tests Windows
+    steps:
+    - uses: actions/checkout@v7
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: check-windows-cargo-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: check-windows-cargo-
+    - name: Download assets
+      run: |
+        New-Item -ItemType Directory -Force -Path bin
+        gh release download Assets_Windows_x64 --pattern "*.exe" --dir bin --repo ${{ github.repository }}
+        Add-Content -Path $env:GITHUB_PATH -Value "$env:GITHUB_WORKSPACE\bin"
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      shell: pwsh
+    - run: cargo clippy --all-targets --locked -- -D warnings
+    - run: cargo clippy --all-targets --no-default-features --locked -- -D warnings
+    - run: cargo test --locked
+    - run: cargo test --no-default-features --locked
+
+  deny:
+    runs-on: ubuntu-latest
+    name: Dependencies
+    steps:
+    - uses: actions/checkout@v7
+    - uses: EmbarkStudios/cargo-deny-action@v2
