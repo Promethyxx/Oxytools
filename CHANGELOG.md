@@ -1,4 +1,4 @@
-## [1.9.0] - 2026-12-20
+## [1.9.1] - 2026-12-20
 
 ### 🚀 Features
 
@@ -13,6 +13,7 @@
 ### 🐛 Bug Fixes
 
 - *(ui)* Silence the unused result in the video action menu
+- *(lang)* Translate the new video strings in the 25 other languages
 
 ### 📚 Documentation
 
