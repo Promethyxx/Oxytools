@@ -3,6 +3,16 @@ use super::*;
 impl OxytoolsApp {
     pub(super) fn ui_video(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
+            ui.label(self.lang.action_label);
+            egui::ComboBox::from_id_salt("video_action")
+                .selected_text(self.lang.doc_convert)
+                .show_ui(ui, |ui| {
+                    ui.selectable_label(true, self.lang.doc_convert);
+                });
+        });
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.label(self.lang.format_label);
             egui::ComboBox::from_id_salt("vfmt")
                 .selected_text(&self.format_choisi)
                 .show_ui(ui, |ui| {
