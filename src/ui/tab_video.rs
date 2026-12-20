@@ -7,7 +7,7 @@ impl OxytoolsApp {
             egui::ComboBox::from_id_salt("video_action")
                 .selected_text(self.lang.doc_convert)
                 .show_ui(ui, |ui| {
-                    ui.selectable_label(true, self.lang.doc_convert);
+                    let _ = ui.selectable_label(true, self.lang.doc_convert);
                 });
         });
         ui.separator();
