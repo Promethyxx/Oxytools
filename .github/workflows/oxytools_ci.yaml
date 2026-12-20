@@ -69,9 +69,6 @@ jobs:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       shell: pwsh
 
-    - name: Run tests (full)
-      run: cargo test
-
     - name: Add bundled tools to PATH (Linux)
       if: runner.os == 'Linux'
       run: echo "$GITHUB_WORKSPACE/${{ matrix.bin_dir }}" >> "$GITHUB_PATH"
@@ -80,6 +77,9 @@ jobs:
       if: runner.os == 'Windows'
       run: Add-Content -Path $env:GITHUB_PATH -Value "$env:GITHUB_WORKSPACE\${{ matrix.bin_dir }}"
       shell: pwsh
+
+    - name: Run tests (full)
+      run: cargo test
 
     - name: Run tests (Pro)
       run: cargo test --no-default-features
