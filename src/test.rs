@@ -2205,7 +2205,13 @@ fn test_video_copie_mkv_mkvmerge_garde_toutes_les_pistes() {
     let input = std::path::PathBuf::from(&input_str);
     let output = format!("{out_dir}/vid_copy.mkv");
     assert!(
-        crate::modules::video::utilise_mkvmerge(&input, Path::new(&output), true, false),
+        crate::modules::video::utilise_mkvmerge(
+            &input,
+            Path::new(&output),
+            true,
+            false,
+            &crate::modules::video::ConvertOpts::default(),
+        ),
         "FAIL mkvmerge should handle mkv→mkv stream copy"
     );
     run_ffmpeg(
@@ -2237,7 +2243,13 @@ fn test_video_copie_mp4_garde_toutes_les_pistes_audio() {
     let input = std::path::PathBuf::from(&input_str);
     let output = format!("{out_dir}/vid_copy.mp4");
     assert!(
-        !crate::modules::video::utilise_mkvmerge(&input, Path::new(&output), true, false),
+        !crate::modules::video::utilise_mkvmerge(
+            &input,
+            Path::new(&output),
+            true,
+            false,
+            &crate::modules::video::ConvertOpts::default(),
+        ),
         "FAIL mkvmerge must not handle mp4 output"
     );
     run_ffmpeg(
@@ -2259,6 +2271,211 @@ fn test_video_copie_mp4_garde_toutes_les_pistes_audio() {
         probe_stream_field(&output, "a:1", "codec_name").is_some(),
         "FAIL ffmpeg copy mp4 — second audio track lost"
     );
+}
+
+fn lancer_et_attendre(child: std::process::Child, context: &str) {
+    let mut child = child;
+    let status = child
+        .wait()
+        .unwrap_or_else(|e| panic!("{context} wait failed : {e:?}"));
+    assert!(status.success(), "{context} code={:?}", status.code());
+}
+
+#[test]
+fn test_video_crf_resize_et_filtre_langues() {
+    let out_dir = setup("test_video_crf_resize");
+    let source = format!("{out_dir}/src_multi.mkv");
+    creer_mkv_multi_audio(&source);
+    let input = std::path::PathBuf::from(&source);
+    let output = format!("{out_dir}/vid_crf.mp4");
+    let opts = crate::modules::video::ConvertOpts {
+        rate_mode: "crf".into(),
+        crf: 28,
+        height: 60,
+        ..Default::default()
+    };
+    run_ffmpeg(
+        || {
+            crate::modules::video::traiter_video_opts(
+                &input,
+                Path::new(&output),
+                false,
+                false,
+                7,
+                "h264",
+                "software",
+                false,
+                &opts,
+            )
+        },
+        "crf + resize",
+    );
+    assert_output(&output, "crf + resize");
+    assert_eq!(
+        probe_stream_field(&output, "v:0", "height").as_deref(),
+        Some("60"),
+        "FAIL resize — height not applied"
+    );
+}
+
+#[test]
+fn test_video_bitrate_et_gif() {
+    let out_dir = setup("test_video_bitrate_gif");
+    let source = format!("{out_dir}/src_multi.mkv");
+    creer_mkv_multi_audio(&source);
+    let input = std::path::PathBuf::from(&source);
+    let opts = crate::modules::video::ConvertOpts {
+        rate_mode: "bitrate".into(),
+        bitrate_kbps: 300,
+        ..Default::default()
+    };
+    let mov = format!("{out_dir}/vid.mov");
+    run_ffmpeg(
+        || {
+            crate::modules::video::traiter_video_opts(
+                &input,
+                Path::new(&mov),
+                false,
+                false,
+                7,
+                "h264",
+                "software",
+                false,
+                &opts,
+            )
+        },
+        "bitrate mov",
+    );
+    assert_output(&mov, "bitrate mov");
+    let gif = format!("{out_dir}/vid.gif");
+    run_ffmpeg(
+        || {
+            crate::modules::video::traiter_video(
+                &input,
+                Path::new(&gif),
+                false,
+                false,
+                7,
+                "auto",
+                "auto",
+            )
+        },
+        "gif",
+    );
+    assert_output(&gif, "gif");
+    assert_video_codec(&gif, "gif", "gif");
+}
+
+#[test]
+fn test_video_langues_audio_filtrees() {
+    let out_dir = setup("test_video_langues");
+    let source = format!("{out_dir}/src_multi.mkv");
+    creer_mkv_multi_audio(&source);
+    let input = std::path::PathBuf::from(&source);
+    let output = format!("{out_dir}/vid_one_audio.mkv");
+    let opts = crate::modules::video::ConvertOpts {
+        audio_langs: "und".into(),
+        ..Default::default()
+    };
+    assert!(
+        !crate::modules::video::utilise_mkvmerge(&input, Path::new(&output), true, false, &opts),
+        "FAIL language filter must bypass mkvmerge"
+    );
+    run_ffmpeg(
+        || {
+            crate::modules::video::traiter_video_opts(
+                &input,
+                Path::new(&output),
+                true,
+                false,
+                4,
+                "auto",
+                "auto",
+                false,
+                &opts,
+            )
+        },
+        "langues",
+    );
+    assert_output(&output, "langues");
+}
+
+#[test]
+fn test_video_decoupe_miniature_et_fusion() {
+    let out_dir = setup("test_video_decoupe");
+    let source = format!("{out_dir}/src_multi.mkv");
+    creer_mkv_multi_audio(&source);
+    let input = std::path::PathBuf::from(&source);
+
+    let coupe = format!("{out_dir}/cut.mkv");
+    lancer_et_attendre(
+        crate::modules::video::decouper(&input, Path::new(&coupe), "0", "0.5").expect("trim spawn"),
+        "trim",
+    );
+    assert_output(&coupe, "trim");
+
+    let jpg = format!("{out_dir}/thumb.jpg");
+    lancer_et_attendre(
+        crate::modules::video::miniature(&input, Path::new(&jpg), "0.5").expect("thumb spawn"),
+        "thumbnail",
+    );
+    assert_output(&jpg, "thumbnail");
+
+    let fusion = format!("{out_dir}/merged.mkv");
+    let (child, liste) =
+        crate::modules::video::fusionner(&[input.clone(), input.clone()], Path::new(&fusion))
+            .expect("merge spawn");
+    lancer_et_attendre(child, "merge");
+    let _ = fs::remove_file(liste);
+    assert_output(&fusion, "merge");
+    let d_src = crate::utils::get_duration_secs(&input).unwrap_or(0.0);
+    let d_out = crate::utils::get_duration_secs(Path::new(&fusion)).unwrap_or(0.0);
+    assert!(
+        d_out > d_src * 1.8,
+        "FAIL merge — duration {d_out} vs {d_src}"
+    );
+}
+
+#[test]
+fn test_video_sous_titres_et_mux() {
+    let out_dir = setup("test_video_sous_titres");
+    let source = format!("{out_dir}/film.mkv");
+    creer_mkv_multi_audio(&source);
+    let input = std::path::PathBuf::from(&source);
+    fs::write(
+        format!("{out_dir}/film.fr.srt"),
+        "1\n00:00:00,000 --> 00:00:00,800\nBonjour\n",
+    )
+    .expect("write srt");
+
+    let externes = crate::modules::video::trouver_pistes_externes(&input);
+    assert_eq!(externes.len(), 1, "FAIL mux — external srt not found");
+    let muxe = format!("{out_dir}/film_oxytools.mkv");
+    lancer_et_attendre(
+        crate::modules::video::ajouter_pistes(&input, &externes, Path::new(&muxe))
+            .expect("mux spawn"),
+        "mux",
+    );
+    assert!(
+        probe_stream_field(&muxe, "s:0", "codec_name").is_some(),
+        "FAIL mux — subtitle track missing"
+    );
+
+    let srt = format!("{out_dir}/extracted.srt");
+    lancer_et_attendre(
+        crate::modules::video::extraire_sous_titres(Path::new(&muxe), Path::new(&srt))
+            .expect("extract spawn"),
+        "sub extract",
+    );
+    assert_output(&srt, "sub extract");
+
+    let brule = format!("{out_dir}/burned.mp4");
+    lancer_et_attendre(
+        crate::modules::video::incruster_sous_titres(Path::new(&muxe), Path::new(&brule))
+            .expect("burn spawn"),
+        "sub burn",
+    );
+    assert_output(&brule, "sub burn");
 }
 
 #[test]

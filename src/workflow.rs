@@ -46,6 +46,7 @@ impl Step {
         match self.module.as_str() {
             "archive" => self.text("archive_action"),
             "audio" => self.text("audio_action"),
+            "video" => self.text("video_action"),
             "doc" => self.text("doc_action"),
             "image" => self.text("image_action"),
             "tag" => self.text("tag_action"),
@@ -144,6 +145,28 @@ step_params!(
     video_codec,
     #[cfg(feature = "full")]
     video_accel,
+    #[cfg(feature = "full")]
+    video_action,
+    #[cfg(feature = "full")]
+    video_rate_mode,
+    #[cfg(feature = "full")]
+    video_crf,
+    #[cfg(feature = "full")]
+    video_bitrate,
+    #[cfg(feature = "full")]
+    video_height,
+    #[cfg(feature = "full")]
+    video_tonemap,
+    #[cfg(feature = "full")]
+    video_audio_langs,
+    #[cfg(feature = "full")]
+    video_no_subs,
+    #[cfg(feature = "full")]
+    video_trim_start,
+    #[cfg(feature = "full")]
+    video_trim_end,
+    #[cfg(feature = "full")]
+    video_thumb_time,
     #[cfg(feature = "full")]
     tag_edit_val,
     #[cfg(feature = "full")]

@@ -122,6 +122,28 @@ pub struct OxytoolsApp {
     pub(crate) video_codec: String,
     #[cfg(feature = "full")]
     pub(crate) video_accel: String,
+    #[cfg(feature = "full")]
+    pub(crate) video_action: String,
+    #[cfg(feature = "full")]
+    pub(crate) video_rate_mode: String,
+    #[cfg(feature = "full")]
+    pub(crate) video_crf: u32,
+    #[cfg(feature = "full")]
+    pub(crate) video_bitrate: u32,
+    #[cfg(feature = "full")]
+    pub(crate) video_height: u32,
+    #[cfg(feature = "full")]
+    pub(crate) video_tonemap: bool,
+    #[cfg(feature = "full")]
+    pub(crate) video_audio_langs: String,
+    #[cfg(feature = "full")]
+    pub(crate) video_no_subs: bool,
+    #[cfg(feature = "full")]
+    pub(crate) video_trim_start: String,
+    #[cfg(feature = "full")]
+    pub(crate) video_trim_end: String,
+    #[cfg(feature = "full")]
+    pub(crate) video_thumb_time: String,
     pub(crate) image_action: String,
     pub(crate) jxl_mode: String,
     pub(crate) rotation_angle: u32,
@@ -273,6 +295,28 @@ impl Default for OxytoolsApp {
             video_codec: "auto".to_string(),
             #[cfg(feature = "full")]
             video_accel: "auto".to_string(),
+            #[cfg(feature = "full")]
+            video_action: "Convert".into(),
+            #[cfg(feature = "full")]
+            video_rate_mode: "preset".into(),
+            #[cfg(feature = "full")]
+            video_crf: 20,
+            #[cfg(feature = "full")]
+            video_bitrate: 4000,
+            #[cfg(feature = "full")]
+            video_height: 0,
+            #[cfg(feature = "full")]
+            video_tonemap: false,
+            #[cfg(feature = "full")]
+            video_audio_langs: String::new(),
+            #[cfg(feature = "full")]
+            video_no_subs: false,
+            #[cfg(feature = "full")]
+            video_trim_start: String::new(),
+            #[cfg(feature = "full")]
+            video_trim_end: String::new(),
+            #[cfg(feature = "full")]
+            video_thumb_time: "5".into(),
             image_action: "Convert".into(),
             jxl_mode: "lossless".into(),
             rotation_angle: 90,

@@ -86,6 +86,24 @@ impl OxytoolsApp {
         #[cfg(feature = "full")]
         let video_accel = self.video_accel.clone();
         #[cfg(feature = "full")]
+        let video_action = self.video_action.clone();
+        #[cfg(feature = "full")]
+        let video_opts = modules::video::ConvertOpts {
+            rate_mode: self.video_rate_mode.clone(),
+            crf: self.video_crf,
+            bitrate_kbps: self.video_bitrate,
+            height: self.video_height,
+            tonemap: self.video_tonemap,
+            audio_langs: self.video_audio_langs.clone(),
+            no_subs: self.video_no_subs,
+        };
+        #[cfg(feature = "full")]
+        let video_trim_start = self.video_trim_start.clone();
+        #[cfg(feature = "full")]
+        let video_trim_end = self.video_trim_end.clone();
+        #[cfg(feature = "full")]
+        let video_thumb_time = self.video_thumb_time.clone();
+        #[cfg(feature = "full")]
         let audio_action = self.audio_action.clone();
         #[cfg(feature = "full")]
         let audio_qualite = if self.keep_quality_audio {
@@ -193,6 +211,17 @@ impl OxytoolsApp {
                     "pdf".to_string()
                 } else {
                     fmt.to_lowercase()
+                };
+                #[cfg(feature = "full")]
+                let effective_fmt = if module == ModuleType::Video {
+                    match video_action.as_str() {
+                        "thumbnail" => "jpg".to_string(),
+                        "mux" => "mkv".to_string(),
+                        "sub_extract" => "srt".to_string(),
+                        _ => effective_fmt,
+                    }
+                } else {
+                    effective_fmt
                 };
                 let output = match input.parent() {
                     Some(parent) => parent.join(format!(
@@ -384,39 +413,134 @@ impl OxytoolsApp {
                     },
                     #[cfg(feature = "full")]
                     ModuleType::Video => {
-                        log_info(&format!(
-                            "Video: copie_flux={} speed={} codec={} accel={} | {:?}",
-                            copie, video_speed, video_codec, video_accel, input
-                        ));
-                        match modules::video::traiter_video_qualite(
-                            &input,
-                            &output,
-                            copie,
-                            false,
-                            video_speed,
-                            &video_codec,
-                            &video_accel,
-                            keep_video,
-                        ) {
-                            Ok(child) => {
-                                if modules::video::utilise_mkvmerge(&input, &output, copie, false)
-                                {
-                                    utils::wait_mkvmerge_with_progress(
-                                        child,
-                                        &conv_progress,
-                                        &active_pids,
-                                    )
-                                } else {
-                                    let dur = utils::get_duration_secs(&input);
-                                    utils::wait_ffmpeg_with_progress(
-                                        child,
-                                        dur,
-                                        &conv_progress,
-                                        &active_pids,
-                                    )
+                        let attendre = |child: std::process::Child, dur: Option<f64>| {
+                            utils::wait_ffmpeg_with_progress(
+                                child,
+                                dur,
+                                &conv_progress,
+                                &active_pids,
+                            )
+                        };
+                        match video_action.as_str() {
+                            "trim" => {
+                                let total = utils::get_duration_secs(&input);
+                                let (_, longueur) = modules::video::plage_decoupe(
+                                    &video_trim_start,
+                                    &video_trim_end,
+                                    total,
+                                );
+                                match modules::video::decouper(
+                                    &input,
+                                    &output,
+                                    &video_trim_start,
+                                    &video_trim_end,
+                                ) {
+                                    Ok(child) => attendre(child, longueur),
+                                    Err(e) => Err(format!("failed to start ffmpeg trim: {}", e)),
                                 }
                             }
-                            Err(e) => Err(format!("failed to start video process: {}", e)),
+                            "merge" => {
+                                if pdf_merge_list.first() != Some(&input) {
+                                    Ok(())
+                                } else {
+                                    let sortie = input
+                                        .parent()
+                                        .unwrap_or(Path::new("."))
+                                        .join(format!("merged_oxytools.{}", fmt.to_lowercase()));
+                                    let dur: f64 = pdf_merge_list
+                                        .iter()
+                                        .filter_map(|p| utils::get_duration_secs(p))
+                                        .sum();
+                                    match modules::video::fusionner(&pdf_merge_list, &sortie) {
+                                        Ok((child, liste)) => {
+                                            let resultat = attendre(child, Some(dur));
+                                            let _ = std::fs::remove_file(liste);
+                                            if resultat.is_ok() {
+                                                *fichiers_produits
+                                                    .lock()
+                                                    .unwrap_or_else(|e| e.into_inner()) =
+                                                    Some(vec![sortie.clone()]);
+                                            }
+                                            resultat
+                                        }
+                                        Err(e) => Err(format!("failed to start merge: {}", e)),
+                                    }
+                                }
+                            }
+                            "mux" => {
+                                let externes = modules::video::trouver_pistes_externes(&input);
+                                if externes.is_empty() {
+                                    Err(format!(
+                                        "no external audio or subtitle file found next to {:?}",
+                                        input
+                                    ))
+                                } else {
+                                    match modules::video::ajouter_pistes(&input, &externes, &output)
+                                    {
+                                        Ok(child) => utils::wait_mkvmerge_with_progress(
+                                            child,
+                                            &conv_progress,
+                                            &active_pids,
+                                        ),
+                                        Err(e) => Err(format!("failed to start mkvmerge: {}", e)),
+                                    }
+                                }
+                            }
+                            "sub_extract" => {
+                                match modules::video::extraire_sous_titres(&input, &output) {
+                                    Ok(child) => attendre(child, None),
+                                    Err(e) => Err(format!("failed to start ffmpeg: {}", e)),
+                                }
+                            }
+                            "sub_burn" => {
+                                match modules::video::incruster_sous_titres(&input, &output) {
+                                    Ok(child) => attendre(child, utils::get_duration_secs(&input)),
+                                    Err(e) => Err(format!("failed to start ffmpeg: {}", e)),
+                                }
+                            }
+                            "thumbnail" => {
+                                match modules::video::miniature(&input, &output, &video_thumb_time)
+                                {
+                                    Ok(child) => attendre(child, None),
+                                    Err(e) => Err(format!("failed to start ffmpeg: {}", e)),
+                                }
+                            }
+                            _ => {
+                                log_info(&format!(
+                                    "Video: copie_flux={} speed={} codec={} accel={} | {:?}",
+                                    copie, video_speed, video_codec, video_accel, input
+                                ));
+                                match modules::video::traiter_video_opts(
+                                    &input,
+                                    &output,
+                                    copie,
+                                    false,
+                                    video_speed,
+                                    &video_codec,
+                                    &video_accel,
+                                    keep_video,
+                                    &video_opts,
+                                ) {
+                                    Ok(child) => {
+                                        if modules::video::utilise_mkvmerge(
+                                            &input,
+                                            &output,
+                                            copie,
+                                            false,
+                                            &video_opts,
+                                        ) {
+                                            utils::wait_mkvmerge_with_progress(
+                                                child,
+                                                &conv_progress,
+                                                &active_pids,
+                                            )
+                                        } else {
+                                            attendre(child, utils::get_duration_secs(&input))
+                                        }
+                                    }
+                                    Err(e) => Err(format!("failed to start video process: {}", e)),
+                                }
+                            }
                         }
                     }
                     ModuleType::Doc => {

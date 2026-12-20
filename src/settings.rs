@@ -159,6 +159,27 @@ impl OxytoolsApp {
                 if let Some(accel) = vid.get("accel").and_then(|a| a.as_str()) {
                     self.video_accel = accel.to_string();
                 }
+                if let Some(v) = vid.get("rate_mode").and_then(|v| v.as_str()) {
+                    self.video_rate_mode = v.to_string();
+                }
+                if let Some(v) = vid.get("crf").and_then(|v| v.as_integer()) {
+                    self.video_crf = v as u32;
+                }
+                if let Some(v) = vid.get("bitrate").and_then(|v| v.as_integer()) {
+                    self.video_bitrate = v as u32;
+                }
+                if let Some(v) = vid.get("height").and_then(|v| v.as_integer()) {
+                    self.video_height = v as u32;
+                }
+                if let Some(v) = vid.get("tonemap").and_then(|v| v.as_bool()) {
+                    self.video_tonemap = v;
+                }
+                if let Some(v) = vid.get("audio_langs").and_then(|v| v.as_str()) {
+                    self.video_audio_langs = v.to_string();
+                }
+                if let Some(v) = vid.get("no_subs").and_then(|v| v.as_bool()) {
+                    self.video_no_subs = v;
+                }
             }
         }
         // ── Load the last multi-replace profile ──────────────────
@@ -438,6 +459,34 @@ impl OxytoolsApp {
                     vid_table.insert(
                         "accel".to_string(),
                         toml::Value::String(self.video_accel.clone()),
+                    );
+                    vid_table.insert(
+                        "rate_mode".to_string(),
+                        toml::Value::String(self.video_rate_mode.clone()),
+                    );
+                    vid_table.insert(
+                        "crf".to_string(),
+                        toml::Value::Integer(self.video_crf as i64),
+                    );
+                    vid_table.insert(
+                        "bitrate".to_string(),
+                        toml::Value::Integer(self.video_bitrate as i64),
+                    );
+                    vid_table.insert(
+                        "height".to_string(),
+                        toml::Value::Integer(self.video_height as i64),
+                    );
+                    vid_table.insert(
+                        "tonemap".to_string(),
+                        toml::Value::Boolean(self.video_tonemap),
+                    );
+                    vid_table.insert(
+                        "audio_langs".to_string(),
+                        toml::Value::String(self.video_audio_langs.clone()),
+                    );
+                    vid_table.insert(
+                        "no_subs".to_string(),
+                        toml::Value::Boolean(self.video_no_subs),
                     );
                 }
             }
