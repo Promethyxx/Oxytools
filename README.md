@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/oxytools_dark.png">
-    <img src="assets/oxytools_light.png" alt="Oxytools" width="320">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/oxytools_1.png">
+    <img src="assets/oxytools_2.png" alt="Oxytools" width="320">
   </picture>
 </p>
 
