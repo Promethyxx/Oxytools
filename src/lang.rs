@@ -319,6 +319,7 @@ lang_keys! {
 
 pub struct Language {
     pub id: &'static str,
+    pub english: &'static str,
     pub name: &'static str,
     pub source: &'static str,
 }
@@ -327,140 +328,183 @@ pub struct Language {
 pub const LANGUAGES: &[Language] = &[
     Language {
         id: "en",
+        english: "English",
         name: "English",
         source: include_str!("../locales/en.toml"),
     },
     Language {
         id: "am",
+        english: "Amharic",
         name: "አማርኛ",
         source: include_str!("../locales/am.toml"),
     },
     Language {
         id: "bn",
+        english: "Bengali",
         name: "বাংলা",
         source: include_str!("../locales/bn.toml"),
     },
     Language {
         id: "zh",
+        english: "Chinese, Simplified",
         name: "中文",
         source: include_str!("../locales/zh.toml"),
     },
     Language {
         id: "nl",
+        english: "Dutch",
         name: "Nederlands",
         source: include_str!("../locales/nl.toml"),
     },
     Language {
         id: "fr",
+        english: "French",
         name: "Français",
         source: include_str!("../locales/fr.toml"),
     },
     Language {
         id: "de",
+        english: "German",
         name: "Deutsch",
         source: include_str!("../locales/de.toml"),
     },
     Language {
         id: "ha",
+        english: "Hausa",
         name: "Hausa",
         source: include_str!("../locales/ha.toml"),
     },
     Language {
         id: "hi",
+        english: "Hindi",
         name: "हिन्दी",
         source: include_str!("../locales/hi.toml"),
     },
     Language {
         id: "id",
+        english: "Indonesian",
         name: "Bahasa Indonesia",
         source: include_str!("../locales/id.toml"),
     },
     Language {
         id: "it",
+        english: "Italian",
         name: "Italiano",
         source: include_str!("../locales/it.toml"),
     },
     Language {
         id: "ja",
+        english: "Japanese",
         name: "日本語",
         source: include_str!("../locales/ja.toml"),
     },
     Language {
         id: "ko",
+        english: "Korean",
         name: "한국어",
         source: include_str!("../locales/ko.toml"),
     },
     Language {
         id: "mr",
+        english: "Marathi",
         name: "मराठी",
         source: include_str!("../locales/mr.toml"),
     },
     Language {
         id: "pcm",
+        english: "Nigerian Pidgin",
         name: "Naijá",
         source: include_str!("../locales/pcm.toml"),
     },
     Language {
         id: "pl",
+        english: "Polish",
         name: "Polski",
         source: include_str!("../locales/pl.toml"),
     },
     Language {
         id: "pt",
+        english: "Portuguese, Brazil",
         name: "Português",
         source: include_str!("../locales/pt.toml"),
     },
     Language {
         id: "ru",
+        english: "Russian",
         name: "Русский",
         source: include_str!("../locales/ru.toml"),
     },
     Language {
         id: "es",
+        english: "Spanish",
         name: "Español",
         source: include_str!("../locales/es.toml"),
     },
     Language {
         id: "sw",
+        english: "Swahili",
         name: "Kiswahili",
         source: include_str!("../locales/sw.toml"),
     },
     Language {
         id: "tl",
+        english: "Tagalog",
         name: "Tagalog",
         source: include_str!("../locales/tl.toml"),
     },
     Language {
         id: "ta",
+        english: "Tamil",
         name: "தமிழ்",
         source: include_str!("../locales/ta.toml"),
     },
     Language {
         id: "te",
+        english: "Telugu",
         name: "తెలుగు",
         source: include_str!("../locales/te.toml"),
     },
     Language {
         id: "th",
+        english: "Thai",
         name: "ไทย",
         source: include_str!("../locales/th.toml"),
     },
     Language {
         id: "tr",
+        english: "Turkish",
         name: "Türkçe",
         source: include_str!("../locales/tr.toml"),
     },
     Language {
         id: "uk",
+        english: "Ukrainian",
         name: "Українська",
         source: include_str!("../locales/uk.toml"),
     },
     Language {
         id: "vi",
+        english: "Vietnamese",
         name: "Tiếng Việt",
         source: include_str!("../locales/vi.toml"),
     },
 ];
+
+impl Language {
+    pub fn label(&self) -> String {
+        if self.name == self.english {
+            self.english.to_string()
+        } else {
+            format!("{} ({})", self.english, self.name)
+        }
+    }
+}
+
+pub fn sorted() -> Vec<&'static Language> {
+    let mut all: Vec<&'static Language> = LANGUAGES.iter().collect();
+    all.sort_by_key(|l| l.english);
+    all
+}
 
 static LOADED: OnceLock<Vec<Lang>> = OnceLock::new();
 

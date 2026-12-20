@@ -43,13 +43,13 @@ impl OxytoolsApp {
                 let lang_label = crate::lang::LANGUAGES
                     .iter()
                     .find(|l| l.id == self.lang_id)
-                    .map_or("English", |l| l.name);
+                    .map_or_else(|| "English".to_string(), crate::lang::Language::label);
                 egui::ComboBox::from_id_salt("lang_sel")
-                    .selected_text(lang_label)
+                    .selected_text(&lang_label)
                     .show_ui(ui, |ui| {
-                        for language in crate::lang::LANGUAGES {
+                        for language in crate::lang::sorted() {
                             if ui
-                                .selectable_label(self.lang_id == language.id, language.name)
+                                .selectable_label(self.lang_id == language.id, language.label())
                                 .clicked()
                             {
                                 let (lang, lang_id) = crate::lang::get(language.id);
