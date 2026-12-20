@@ -20,12 +20,12 @@
 ### feat:
 - Chapters: edit, import/export, auto-generate by interval
 - Persistent conversion queue: pause/resume, parallel jobs, size and time estimate, crash recovery
-- Hardware encoders (NVENC, QSV, VAAPI) and HEVC/AV1 presets with HDR and all-track preservation
+- Hardware encoders (NVENC, QSV, VAAPI): quality options and presets
 - Audio normalization (loudnorm) and file integrity check
 - Media info panel (ffprobe) with CSV report export
 - CLI mode (`oxytools tag ...`)
 - Linux file manager context menu (KDE Dolphin service menu)
-- Subtitles: extract, convert SRT/ASS, timing shift
+- Subtitles: convert SRT/ASS, timing shift
 ### ci:
 - Automate WinGet, MS Store updates through CI
 ### chore:
