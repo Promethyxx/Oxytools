@@ -484,6 +484,22 @@ impl Screen {
     fn click(&mut self, app: &mut OxytoolsApp, label: &str) -> Result<(), String> {
         self.click_nth(app, label, 0)
     }
+
+    /// Opens a drop-down, counted from the top, and picks one of its entries.
+    fn pick(&mut self, app: &mut OxytoolsApp, nth: usize, entry: &str) -> Result<(), String> {
+        let mut combos: Vec<egui::Rect> = self
+            .nodes
+            .iter()
+            .filter(|(role, _, _)| *role == egui::accesskit::Role::ComboBox)
+            .map(|(_, _, rect)| *rect)
+            .collect();
+        combos.sort_by(|a, b| a.min.y.total_cmp(&b.min.y));
+        let rect = *combos
+            .get(nth)
+            .ok_or_else(|| format!("no drop-down #{nth}"))?;
+        self.press(app, rect.center());
+        self.click(app, entry)
+    }
 }
 
 #[test]
@@ -1285,5 +1301,243 @@ fn every_job_action_succeeds_on_a_good_file_and_fails_on_a_broken_one() -> Outco
             assert!(!good, "{module:?} {action} {format} accepted a broken file");
         }
     }
+    Ok(())
+}
+
+fn finish_workflow(app: &mut OxytoolsApp) -> Outcome {
+    let ctx = egui::Context::default();
+    app.start_workflow(&ctx);
+    let start = Instant::now();
+    while app.workflow.run.is_some() {
+        app.advance_workflow(&ctx);
+        if start.elapsed() > Duration::from_secs(120) {
+            return Err("workflow did not finish".into());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
+    let dir = folder("workflow_chain")?;
+    let clip = copy("video/mkv.mkv", &dir, "clip.mkv")?;
+    let mut app = app(&dir);
+    let lang = app.lang;
+    app.current_files = vec![clip.clone()];
+    app.workflow.recording = true;
+    app.tag_edit_val = "A title".into();
+    for action in ["title", "reset", "watched", "nfo", "poster", "nfo_poster"] {
+        app.tag_clicked(action);
+    }
+    app.rename_cfg.insert_text = "done_".into();
+    app.rename_cfg.insert_enabled = true;
+    app.rename_clicked();
+    app.module_actif = ModuleType::Archive;
+    app.archive_action = "compress".into();
+    app.format_choisi = "zip".into();
+    let step = app.current_step().ok_or("no archive step")?;
+    app.workflow.steps.push(step);
+    assert_eq!(app.workflow.steps.len(), 8);
+
+    app.module_actif = ModuleType::Workflow;
+    let mut screen = Screen::new(&mut app);
+    screen.click(&mut app, lang.wf_stop)?;
+    screen.click_nth(&mut app, "⬇", 0)?;
+    screen.click_nth(&mut app, "⬆", 1)?;
+    app.workflow.name = "tags".into();
+    screen.click(&mut app, lang.rename_save)?;
+    screen.click_nth(&mut app, "✖", 0)?;
+    assert_eq!(app.workflow.steps.len(), 7);
+    screen.click(&mut app, lang.rename_load)?;
+    assert_eq!(app.workflow.steps.len(), 8);
+    assert_eq!(app.workflow.steps[0].action(), "title");
+
+    let mut reloaded = OxytoolsApp {
+        custom_config_dir: Some(dir.clone()),
+        ..OxytoolsApp::default()
+    };
+    reloaded.load_presets();
+    assert_eq!(reloaded.workflow.presets.len(), 1);
+
+    app.workflow.steps.retain(|s| {
+        matches!(s.action(), "title" | "reset") || s.module == "rename" || s.module == "archive"
+    });
+    finish_workflow(&mut app)?;
+    assert_eq!(app.workflow.message, lang.wf_done);
+    assert!(dir.join("done_clip.mkv").exists());
+    assert!(dir.join("done_clip_oxytools.zip").exists());
+    screen.step(&mut app, Vec::new());
+    screen.click_nth(&mut app, "✖", 4)?;
+    assert!(app.workflow.presets.is_empty());
+    screen.click(&mut app, lang.wf_start)?;
+    assert!(app.workflow.recording && app.workflow.steps.is_empty());
+
+    app.module_actif = ModuleType::Archive;
+    screen.step(&mut app, Vec::new());
+    screen.click(&mut app, &lang.wf_add_step.replace("{}", "1"))?;
+    assert_eq!(app.workflow.steps.len(), 1);
+    for module in [ModuleType::Rename, ModuleType::Tag, ModuleType::Scrapper] {
+        app.module_actif = module;
+        screen.step(&mut app, Vec::new());
+    }
+    Ok(())
+}
+
+#[test]
+fn a_workflow_stops_at_the_step_that_fails_and_runs_folder_steps() -> Outcome {
+    let dir = folder("workflow_fail")?;
+    let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
+    let source = dir.join("source");
+    std::fs::create_dir_all(source.join("one"))?;
+    std::fs::write(source.join("one/a.txt"), "a")?;
+    let dest = dir.join("backups");
+    std::fs::create_dir_all(&dest)?;
+    let mut app = app(&dir);
+    let lang = app.lang;
+    app.workflow.recording = true;
+
+    let add = |app: &mut OxytoolsApp, module: ModuleType| -> Outcome {
+        app.module_actif = module;
+        let step = app.current_step().ok_or("no step")?;
+        app.workflow.steps.push(step);
+        Ok(())
+    };
+    app.archive_action = "backup".into();
+    app.archive_backup_source = source.to_string_lossy().into();
+    app.archive_backup_dest = dest.to_string_lossy().into();
+    add(&mut app, ModuleType::Archive)?;
+    assert!(!app.needs_files());
+    finish_workflow(&mut app)?;
+    assert_eq!(app.workflow.message, lang.wf_done);
+
+    app.workflow.steps.clear();
+    app.archive_action = "multi".into();
+    app.archive_multi_source = source.to_string_lossy().into();
+    app.format_choisi = "zip".into();
+    add(&mut app, ModuleType::Archive)?;
+    finish_workflow(&mut app)?;
+    assert!(source.join("one.zip").exists());
+    app.archive_multi_source = dir.join("missing").to_string_lossy().into();
+    app.workflow.steps.clear();
+    add(&mut app, ModuleType::Archive)?;
+    finish_workflow(&mut app)?;
+    assert_eq!(app.workflow.message, lang.wf_failed.replace("{}", "1"));
+
+    app.workflow.steps.clear();
+    app.current_files = vec![photo.clone()];
+    app.image_action = "rotate".into();
+    app.rotation_angle = 90;
+    add(&mut app, ModuleType::Image)?;
+    app.image_action = "Convert".into();
+    app.format_choisi = "png".into();
+    add(&mut app, ModuleType::Image)?;
+    app.doc_action = "pdf_repair".into();
+    add(&mut app, ModuleType::Doc)?;
+    app.audio_action = "extract".into();
+    add(&mut app, ModuleType::Audio)?;
+    app.video_action = "thumbnail".into();
+    add(&mut app, ModuleType::Video)?;
+    app.module_actif = ModuleType::Workflow;
+    Screen::new(&mut app);
+    finish_workflow(&mut app)?;
+    assert_eq!(app.workflow.message, lang.wf_failed.replace("{}", "3"));
+    assert_eq!(app.current_files, [photo]);
+    Ok(())
+}
+
+#[test]
+fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
+    let dir = folder("tab_clicks")?;
+    let sound = copy("audio/mp3.mp3", &dir, "sound.mp3")?;
+    let parent = dir.join("parent");
+    std::fs::create_dir_all(&parent)?;
+    let mut app = app(&dir);
+    let lang = app.lang;
+
+    app.module_actif = ModuleType::Archive;
+    app.archive_action = "compress".into();
+    app.format_choisi = "zip".into();
+    let mut screen = Screen::new(&mut app);
+    screen.click(&mut app, lang.keep_quality)?;
+    screen.click(&mut app, lang.save_format)?;
+    assert!(app.keep_quality_archive && app.save_archive_format);
+    screen.pick(&mut app, 1, "7z")?;
+    assert_eq!(app.format_choisi, "7z");
+    screen.pick(&mut app, 0, lang.act_multi)?;
+    assert_eq!(app.archive_action, "multi");
+    app.archive_multi_source = parent.to_string_lossy().into();
+    screen.step(&mut app, Vec::new());
+    screen.click(&mut app, lang.arc_multi_run)?;
+    assert_eq!(
+        *app.status.lock().map_err(|e| e.to_string())?,
+        lang.arc_no_subfolders
+    );
+    app.archive_multi_source = dir.join("missing").to_string_lossy().into();
+    screen.step(&mut app, Vec::new());
+    screen.click(&mut app, lang.arc_multi_run)?;
+    app.archive_action = "backup".into();
+    app.archive_backup_source = parent.to_string_lossy().into();
+    app.archive_backup_dest = dir.to_string_lossy().into();
+    screen.step(&mut app, Vec::new());
+    screen.click(&mut app, lang.arc_run_backup)?;
+    app.archive_backup_source = dir.join("missing").to_string_lossy().into();
+    screen.step(&mut app, Vec::new());
+    screen.click(&mut app, lang.arc_run_backup)?;
+
+    app.module_actif = ModuleType::Audio;
+    app.audio_action = "Convert".into();
+    app.current_files = vec![sound];
+    app.format_choisi = "flac".into();
+    screen.step(&mut app, Vec::new());
+    screen.click(&mut app, lang.audio_detect_codec)?;
+    assert!(!app.audio_formats_dispo.is_empty());
+    screen.click(&mut app, lang.keep_quality)?;
+    screen.click(&mut app, lang.save_format)?;
+    assert!(app.save_audio_format);
+    screen.pick(&mut app, 0, lang.audio_extract)?;
+    assert_eq!(app.audio_action, "extract");
+
+    app.module_actif = ModuleType::Video;
+    app.video_action = "Convert".into();
+    app.format_choisi = "mkv".into();
+    app.video_codec = "auto".into();
+    app.video_accel = "auto".into();
+    app.copie_flux = false;
+    screen.step(&mut app, Vec::new());
+    for label in [
+        lang.video_stream_copy,
+        lang.video_stream_copy,
+        lang.keep_quality,
+        lang.video_tonemap,
+        lang.video_no_subs,
+        lang.save_format,
+        lang.video_cmd_preview,
+    ] {
+        screen.click(&mut app, label)?;
+    }
+    assert!(app.video_tonemap && app.video_no_subs && app.save_video_format);
+    screen.pick(&mut app, 4, lang.video_rate_crf)?;
+    assert_eq!(app.video_rate_mode, "crf");
+    screen.pick(&mut app, 4, lang.video_rate_bitrate)?;
+    assert_eq!(app.video_rate_mode, "bitrate");
+    screen.pick(&mut app, 5, "720p")?;
+    assert_eq!(app.video_height, 720);
+    screen.pick(&mut app, 2, "h264")?;
+    assert_eq!(app.video_codec, "h264");
+    screen.pick(&mut app, 3, "software")?;
+    assert_eq!(app.video_accel, "software");
+    screen.pick(&mut app, 1, "mp4")?;
+    assert_eq!(app.format_choisi, "mp4");
+
+    app.module_actif = ModuleType::Settings;
+    app.max_parallel_jobs = 2;
+    screen.step(&mut app, Vec::new());
+    screen.pick(&mut app, 0, lang.settings_theme_light)?;
+    assert_eq!(app.current_theme, "Light");
+    screen.click(&mut app, lang.tut_open)?;
+    assert_eq!(app.tutorial_page, Some(0));
+    app.tutorial_page = None;
+    screen.step(&mut app, Vec::new());
     Ok(())
 }
