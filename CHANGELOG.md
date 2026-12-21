@@ -1,3 +1,37 @@
+## [1.9.2] - 2026-12-21
+
+### 🐛 Bug Fixes
+
+- *(rename)* Prevent overflow on extreme numbering and delete values
+- Report a successful MKV tag reset despite mkvpropedit warnings
+
+### 📚 Documentation
+
+- Update README badges, languages and image paths
+- Require tests for new functionality
+- Add usage documentation
+- State the GPL licence of the bundled FFmpeg build
+- Add OpenSSF Best Practices badge
+
+### 🧪 Testing
+
+- Add on-demand fuzz targets for documents, names and renaming
+- Cover interface, job queue, settings, MKV tags and scraper output
+- Cover rename rules and the rename tab
+- Cover image conversions, errors and the image tab
+- Cover document conversions and PDF tools
+- Cover every job action on good and broken files
+- Cover workflows and tab controls
+- Cover the tag and scraper tabs, archives, widgets and the main window
+
+### ⚙️ Miscellaneous Tasks
+
+- Add manual OpenSSF Scorecard workflow and badge
+- Pin actions by SHA and limit write permissions
+- Update deps
+- Split checks and CI by platform
+- Add test coverage and badge
+- Exclude test files from coverage
 ## [1.9.1] - 2026-12-20
 
 ### 🚀 Features
@@ -20,6 +54,13 @@
 - Update ROADMAP
 - Update ROADMAP
 - *(readme)* Rename screenshots
+- *(roadmap)* Drop the video items that are done
+
+### ⚙️ Miscellaneous Tasks
+
+- Add bundled tools to PATH before full tests
+- Fix called checks workflow path
+- Run checks on Windows only
 ## [1.7.0] - 2026-12-18
 
 ### 🚀 Features
