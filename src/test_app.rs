@@ -712,3 +712,205 @@ fn renaming_reports_conflicts_and_undo_reports_what_it_cannot_restore() -> Outco
     assert!(!undo_renames(&done).iter().any(|r| r.success));
     Ok(())
 }
+
+#[test]
+fn image_functions_report_every_kind_of_bad_input_and_output() -> Outcome {
+    use crate::modules::pic;
+    let dir = folder("pic_errors")?;
+    let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
+    let junk = dir.join("junk.jpg");
+    std::fs::write(&junk, b"not an image")?;
+    let missing = dir.join("missing.png");
+    let nowhere = dir.join("no/such/out.png");
+    let out = dir.join("out.png");
+    for bad in [&junk, &missing] {
+        assert!(!pic::compresser(bad, &out, 5));
+        assert!(!pic::compresser(bad, &dir.join("out.pdf"), 5));
+        assert!(!pic::convertir(bad, &out));
+        assert!(!pic::supprimer_exif(bad, &out));
+        assert!(!pic::pivoter(bad, &out, 90));
+        assert!(!pic::recadrer(bad, &out, 0, 0, 50, 50));
+        assert!(!pic::redimensionner_pixels(bad, &out, 8, 8));
+        assert!(!pic::redimensionner_poids(bad, &out, 100));
+        assert!(!pic::watermark(bad, &out, "x", 12.0, 0.5));
+        assert!(!pic::meme(bad, &out, "a", "b"));
+        assert!(!pic::upscale(bad, &out, 2));
+    }
+    for name in ["x.svg", "x.psd", "x.jxl", "x.dng"] {
+        let broken = dir.join(name);
+        for _ in 0..2 {
+            assert!(!pic::convertir(&broken, &out), "{name}");
+            assert!(!pic::compresser(&broken, &out, 5), "{name}");
+            assert!(!pic::generer_ico_multi(&broken, &dir.join("x.ico"), &[16]));
+            std::fs::write(&broken, b"broken")?;
+        }
+    }
+    assert!(!pic::html_to_image(&dir.join("none.html"), &out, 200));
+    assert!(!pic::compresser(&photo, &dir.join("no/such/out.pdf"), 5));
+    for ext in ["png", "jpg", "webp", "ico", "jxl"] {
+        let target = dir.join(format!("no/such/out.{ext}"));
+        assert!(!pic::compresser(&photo, &target, 5), "{ext}");
+        assert!(!pic::convertir(&photo, &target), "{ext}");
+    }
+    assert!(!pic::pivoter(&photo, &nowhere, 90));
+    assert!(!pic::recadrer(&photo, &nowhere, 0, 0, 50, 50));
+    assert!(!pic::recadrer(&photo, &out, 60, 0, 60, 50));
+    assert!(!pic::redimensionner_pixels(&photo, &nowhere, 8, 8));
+    assert!(!pic::upscale(&photo, &nowhere, 2));
+    assert!(pic::pivoter(&photo, &out, 45));
+    assert!(pic::lire_exif(&missing).is_empty());
+    Ok(())
+}
+
+#[test]
+fn image_conversions_cover_the_less_common_formats() -> Outcome {
+    use crate::modules::pic::{self, ImageFormat};
+    let dir = folder("pic_formats")?;
+    let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
+    let jxl = dir.join("photo.jxl");
+    assert!(pic::convertir(&photo, &jxl));
+    let size = image::image_dimensions(&photo)?;
+    for ext in ["png", "jxl"] {
+        let a = dir.join(format!("from_jxl_a.{ext}"));
+        let b = dir.join(format!("from_jxl_b.{ext}"));
+        assert!(pic::convertir(&jxl, &a));
+        assert!(pic::compresser(&jxl, &b, 5));
+    }
+    assert_eq!(image::image_dimensions(dir.join("from_jxl_a.png"))?, size);
+    for ext in ["jpg", "webp", "gif", "tiff", "bmp", "ico", "pdf", "jxl"] {
+        assert!(
+            pic::compresser(&photo, &dir.join(format!("c.{ext}")), 7),
+            "{ext}"
+        );
+    }
+    for source in [&photo, &jxl] {
+        assert!(pic::generer_ico_multi(
+            source,
+            &dir.join("m.ico"),
+            &[16, 300]
+        ));
+    }
+    let svg = dir.join("shape.svg");
+    std::fs::write(
+        &svg,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="red"/></svg>"#,
+    )?;
+    assert!(pic::generer_ico_multi(&svg, &dir.join("s.ico"), &[32]));
+    assert!(!pic::generer_ico_multi(
+        &photo,
+        &dir.join("no/such.ico"),
+        &[16]
+    ));
+    for format in [
+        ImageFormat::Gif,
+        ImageFormat::Jpg,
+        ImageFormat::Png,
+        ImageFormat::WebP,
+        ImageFormat::Exr,
+        ImageFormat::Jxl,
+        ImageFormat::Tiff,
+        ImageFormat::Ico,
+        ImageFormat::Svg,
+        ImageFormat::Raw,
+        ImageFormat::Dng,
+        ImageFormat::Psd,
+    ] {
+        assert!(!format.extension().is_empty());
+    }
+    Ok(())
+}
+
+#[test]
+fn image_batch_conversions_skip_what_is_already_done() -> Outcome {
+    use crate::modules::pic;
+    let dir = folder("pic_batch")?;
+    let album = dir.join("album");
+    std::fs::create_dir_all(album.join("sub"))?;
+    std::fs::create_dir_all(album.join("old jxl"))?;
+    let photo = copy("pic/jpg.jpg", &album, "photo.jpg")?;
+    copy("pic/jpg.jpg", &album.join("sub"), "inner.JPG")?;
+    copy("pic/jpg.jpg", &album.join("old jxl"), "skipped.jpg")?;
+    assert_eq!(pic::collecter_sources_jxl(&album).len(), 2);
+    for _ in 0..2 {
+        pic::convertir_jxl_lossless(&photo)?;
+        pic::convertir_jxl_dossier(&photo)?;
+        pic::convertir_jxl_pivot(&photo)?;
+    }
+    assert!(album.join("photo.jxl").exists());
+    assert!(dir.join("album jxl/photo.jxl").exists());
+    assert!(album.join("photo_pivot.jxl").exists());
+    pic::convertir_jxl_dossier(&album.join("old jxl/skipped.jpg"))?;
+    let missing = album.join("missing.jpg");
+    assert!(pic::convertir_jxl_lossless(&missing).is_err());
+    assert!(pic::convertir_jxl_dossier(&missing).is_err());
+    assert!(pic::convertir_jxl_pivot(&missing).is_err());
+    Ok(())
+}
+
+#[test]
+fn text_drawn_on_images_changes_the_pixels() -> Outcome {
+    use crate::modules::pic;
+    let dir = folder("pic_text")?;
+    let base = dir.join("base.png");
+    image::RgbImage::new(200, 120).save(&base)?;
+    let out = dir.join("out.png");
+    assert!(pic::watermark(&base, &out, "<A&B>", 30.0, 1.0));
+    assert!(image::open(&out)?.to_rgb8().pixels().any(|p| p.0 != [0; 3]));
+    for (top, bottom, height) in [("up", "", 160), ("", "down", 160), ("up", "down", 200)] {
+        assert!(pic::meme(&base, &out, top, bottom));
+        assert_eq!(image::image_dimensions(&out)?, (200, height));
+    }
+    let html = dir.join("page.html");
+    let long = "word ".repeat(80);
+    std::fs::write(&html, format!("<h1>T &amp; U</h1><p>{long}</p>"))?;
+    assert!(pic::html_to_image(&html, &out, 240));
+    let (width, height) = image::image_dimensions(&out)?;
+    assert_eq!(width, 240);
+    assert!(height > 100);
+    Ok(())
+}
+
+#[test]
+fn the_image_tab_keeps_its_options() -> Outcome {
+    let dir = folder("image_tab")?;
+    let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
+    let mut app = app(&dir);
+    app.module_actif = ModuleType::Image;
+    app.image_action = "Convert".into();
+    app.format_choisi = "jpg".into();
+    app.current_files = vec![photo];
+    let lang = app.lang;
+    let mut screen = Screen::new(&mut app);
+    for label in [lang.save_format, lang.keep_quality] {
+        screen.click(&mut app, label)?;
+    }
+    assert!(app.save_image_format);
+    assert!(app.keep_quality_image);
+    for (format, mode) in [("jxl", "lossless"), ("jxl", "folder"), ("jxl", "pivot")] {
+        app.format_choisi = format.into();
+        app.jxl_mode = mode.into();
+        screen.step(&mut app, Vec::new());
+    }
+    app.format_choisi = "ico".into();
+    screen.step(&mut app, Vec::new());
+    let before = app.ico_size_16;
+    screen.click(&mut app, "16×16")?;
+    assert_ne!(app.ico_size_16, before);
+    for label in [
+        "32×32",
+        "64×64",
+        "128×128",
+        "256×256",
+        "512×512",
+        lang.img_ico_custom,
+    ] {
+        screen.click(&mut app, label)?;
+    }
+    assert!(app.ico_size_custom);
+    app.image_action = "resize".into();
+    screen.step(&mut app, Vec::new());
+    let before = app.save_image_format;
+    screen.click(&mut app, lang.save_format)?;
+    assert_ne!(app.save_image_format, before);
+    Ok(())
+}
