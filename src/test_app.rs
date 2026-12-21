@@ -1541,3 +1541,337 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     screen.step(&mut app, Vec::new());
     Ok(())
 }
+
+#[test]
+fn the_tag_tab_buttons_tag_the_queued_file() -> Outcome {
+    let dir = folder("tag_tab")?;
+    let clip = copy("video/mkv.mkv", &dir, "clip.mkv")?;
+    let mut app = app(&dir);
+    app.module_actif = ModuleType::Tag;
+    app.current_files = vec![clip];
+    app.tag_edit_val = "Title".into();
+    let lang = app.lang;
+    let mut screen = Screen::new(&mut app);
+    for label in [
+        lang.tag_edit_title,
+        lang.tag_mark_watched,
+        lang.tag_inject_nfo,
+        lang.tag_add_poster,
+        lang.tag_inject_nfo_and_poster,
+        lang.tag_reset_tags,
+    ] {
+        screen.click(&mut app, label)?;
+    }
+    screen.click(&mut app, lang.tag_custom_nfo)?;
+    screen.click(&mut app, lang.tag_custom_poster)?;
+    assert!(app.use_custom_nfo && app.use_custom_poster);
+    app.custom_nfo_path = Some(dir.join("other.nfo"));
+    app.custom_poster_path = Some(dir.join("other.jpg"));
+    screen.step(&mut app, Vec::new());
+    assert!(!screen.found("📄 other.nfo").is_empty());
+    assert!(!screen.found("🖼 other.jpg").is_empty());
+    Ok(())
+}
+
+#[test]
+fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome {
+    use crate::app_state::ScrapeEntry;
+    let dir = folder("scrap_tab")?;
+    let movie = dir.join("Film (2001).mkv");
+    std::fs::write(&movie, b"x")?;
+    let season = dir.join("Show");
+    std::fs::create_dir_all(&season)?;
+    let episode = season.join("Show.S01E01.mkv");
+    std::fs::write(&episode, b"x")?;
+    let mut app = app(&dir);
+    app.module_actif = ModuleType::Scrapper;
+    app.tmdb_api_key.clear();
+    app.fanart_api_key.clear();
+    app.fetch_fanart = false;
+    app.fetch_clearlogo = false;
+    app.keys_env_path = Some(dir.join("keys.env"));
+    let lang = app.lang;
+    let mut screen = Screen::new(&mut app);
+
+    screen.click(&mut app, lang.scrap_save_keys)?;
+    assert!(std::fs::read_to_string(dir.join("keys.env"))?.contains("TMDB_API_KEY="));
+    app.keys_env_path = Some(dir.join("no/such/keys.env"));
+    screen.step(&mut app, Vec::new());
+    screen.click(&mut app, lang.scrap_save_keys)?;
+    assert!(app.scrap_status.starts_with("⚠️"));
+    screen.click(&mut app, lang.scrap_fetch_fanart)?;
+    screen.click(&mut app, lang.scrap_fetch_fanart)?;
+    screen.click(&mut app, lang.scrap_fetch_clearlogo)?;
+    screen.click(&mut app, lang.scrap_fetch_clearlogo)?;
+    for label in [lang.scrap_movie, lang.scrap_series] {
+        screen.click(&mut app, label)?;
+        assert_eq!(
+            *app.status.lock().map_err(|e| e.to_string())?,
+            lang.scrap_error_no_key
+        );
+    }
+    screen.click(&mut app, lang.scrap_manual_search)?;
+    assert!(app.scrap_popup_query.is_some());
+    screen.click(&mut app, lang.scrap_manual_search)?;
+    assert!(app.scrap_popup_query.is_none());
+    *app.no_result_flag.lock().map_err(|e| e.to_string())? = true;
+    screen.step(&mut app, Vec::new());
+    assert!(app.scrap_popup_query.is_some());
+    app.scrap_popup_query = None;
+
+    let texture = screen.ctx.load_texture(
+        "poster",
+        egui::ColorImage::filled([9, 13], egui::Color32::RED),
+        Default::default(),
+    );
+    let show = |app: &OxytoolsApp, is_series: bool| -> Outcome {
+        let data = scrap::ScrapeResult {
+            id: 1,
+            title: if is_series { "Show" } else { "Film" }.into(),
+            release_date: "2001-02-03".into(),
+            is_series,
+            ..Default::default()
+        };
+        let mut results = app.results_ui.lock().map_err(|e| e.to_string())?;
+        *results = vec![ScrapeEntry {
+            data,
+            texture: (!is_series).then(|| texture.clone()),
+        }];
+        Ok(())
+    };
+    app.current_files = vec![movie];
+    show(&app, false)?;
+    screen.step(&mut app, Vec::new());
+    screen.click(&mut app, lang.scrap_choose)?;
+    assert!(dir.join("Extras/Film (2001).nfo").exists());
+    for target in [episode, season.clone()] {
+        app.current_files = vec![target];
+        show(&app, true)?;
+        screen.step(&mut app, Vec::new());
+        screen.click(&mut app, lang.scrap_choose)?;
+    }
+    assert!(std::fs::read_dir(&season)?.count() > 1);
+
+    app.scrap_fullscreen = Some(texture.clone());
+    screen.step(&mut app, Vec::new());
+    screen.step(&mut app, Vec::new());
+    app.scrap_fullscreen = None;
+
+    app.workflow.recording = true;
+    screen.step(&mut app, Vec::new());
+    screen.click(&mut app, lang.scrap_movie)?;
+    screen.click(&mut app, lang.scrap_series)?;
+    assert_eq!(app.workflow.steps.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn archives_keep_their_folder_tree_in_every_format() -> Outcome {
+    use crate::modules::archive;
+    let dir = folder("archive_tree")?;
+    let tree = dir.join("tree");
+    std::fs::create_dir_all(tree.join("a/b"))?;
+    std::fs::write(tree.join("top.txt"), "top")?;
+    std::fs::write(tree.join("a/b/deep.txt"), "deep")?;
+    for format in ["zip", "7z", "tar.gz", "tgz"] {
+        let packed = dir.join(format!("packed.{format}"));
+        assert!(archive::compresser(&tree, &packed, format, 5), "{format}");
+        let out = dir.join(format!("out_{}", format.replace('.', "_")));
+        assert!(archive::extraire(&packed, &out), "{format}");
+        let target = dir.join(format!("again_{}.zip", format.replace('.', "_")));
+        assert!(archive::convertir(&packed, &target, "zip"), "{format}");
+        assert!(!archive::compresser(
+            &dir.join("missing"),
+            &packed,
+            format,
+            5
+        ));
+        std::fs::write(&packed, b"broken")?;
+        assert!(!archive::extraire(&packed, &out), "{format}");
+        assert!(!archive::convertir(&packed, &target, "zip"), "{format}");
+    }
+    let plain = dir.join("plain.tar");
+    let mut builder = tar::Builder::new(std::fs::File::create(&plain)?);
+    builder.append_dir_all("tree", &tree)?;
+    builder.finish()?;
+    assert!(archive::extraire(&plain, &dir.join("out_plain")));
+    assert!(dir.join("out_plain/tree/a/b/deep.txt").exists());
+    assert!(archive::compresser(
+        &tree.join("top.txt"),
+        &dir.join("one.tar"),
+        "tar",
+        5
+    ));
+    assert!(!archive::compresser(
+        &dir.join("missing"),
+        &dir.join("no.tar"),
+        "tar",
+        5
+    ));
+    std::fs::write(&plain, b"broken")?;
+    assert!(!archive::extraire(&plain, &dir.join("out_broken")));
+    let unknown = dir.join("x.rar");
+    std::fs::write(&unknown, b"x")?;
+    assert!(!archive::compresser(&tree, &unknown, "rar", 5));
+    assert!(!archive::extraire(&unknown, &dir.join("none")));
+    let odd = dir.join("noext");
+    std::fs::write(&odd, b"x")?;
+    assert!(!archive::extraire(&odd, &dir.join("none")));
+    Ok(())
+}
+
+#[test]
+fn drop_downs_and_check_boxes_work_on_every_action() -> Outcome {
+    use egui::accesskit::Role;
+    let dir = folder("widgets")?;
+    let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
+    let mut app = app(&dir);
+    app.current_files = vec![photo];
+    let mut screen = Screen::new(&mut app);
+    let actions: &[(ModuleType, &[&str])] = &[
+        (
+            ModuleType::Archive,
+            &["compress", "extract", "convert", "multi", "backup"],
+        ),
+        (ModuleType::Audio, &["Convert", "extract"]),
+        (
+            ModuleType::Doc,
+            &[
+                "Convert",
+                "pdf_annotate",
+                "pdf_compress",
+                "pdf_crop",
+                "pdf_delete_pages",
+                "pdf_merge",
+                "pdf_numbers",
+                "pdf_organize",
+                "pdf_protect",
+                "pdf_repair",
+                "pdf_rotate",
+                "pdf_sign",
+                "pdf_split",
+                "pdf_unlock",
+                "pdf_watermark",
+            ],
+        ),
+        (
+            ModuleType::Image,
+            &[
+                "Convert",
+                "resize",
+                "rotate",
+                "crop",
+                "watermark",
+                "meme",
+                "upscale",
+                "html_to_image",
+            ],
+        ),
+        (
+            ModuleType::Video,
+            &["Convert", "trim", "merge", "sub_burn", "thumbnail"],
+        ),
+        (ModuleType::Settings, &["settings"]),
+    ];
+    for (module, names) in actions {
+        for action in *names {
+            app.module_actif = *module;
+            match module {
+                ModuleType::Archive => app.archive_action = (*action).into(),
+                ModuleType::Audio => app.audio_action = (*action).into(),
+                ModuleType::Doc => app.doc_action = (*action).into(),
+                ModuleType::Image => app.image_action = (*action).into(),
+                ModuleType::Video => app.video_action = (*action).into(),
+                _ => {}
+            }
+            screen.step(&mut app, Vec::new());
+            screen.step(&mut app, Vec::new());
+            let of = |screen: &Screen, wanted: Role| -> Vec<egui::Pos2> {
+                screen
+                    .nodes
+                    .iter()
+                    .filter(|(role, _, _)| *role == wanted)
+                    .map(|(_, _, rect)| rect.center())
+                    .collect()
+            };
+            for pos in of(&screen, Role::CheckBox) {
+                screen.press(&mut app, pos);
+                screen.press(&mut app, pos);
+            }
+            for pos in of(&screen, Role::ComboBox) {
+                screen.press(&mut app, pos);
+                screen.press(&mut app, egui::pos2(1590.0, 3990.0));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn the_main_window_shows_progress_and_clears_the_queue() -> Outcome {
+    let dir = folder("main_window")?;
+    let notes = copy("doc/txt.txt", &dir, "notes.txt")?;
+    let mut app = app(&dir);
+    let lang = app.lang;
+    app.module_actif = ModuleType::Archive;
+    app.archive_action = "compress".into();
+    let mut screen = Screen::new(&mut app);
+    for tab in [lang.tab_doc, lang.tab_image, lang.tab_archive] {
+        screen.click(&mut app, tab)?;
+    }
+    *app.fichiers_produits.lock().map_err(|e| e.to_string())? = Some(vec![notes.clone()]);
+    app.deps_manquantes = vec!["ffmpeg".into()];
+    screen.step(&mut app, Vec::new());
+    assert_eq!(app.current_files, [notes]);
+    app.format_choisi = "zip".into();
+    screen.step(&mut app, Vec::new());
+    screen.click(&mut app, lang.run_all)?;
+    let start = Instant::now();
+    while *app.completed_jobs.lock().map_err(|e| e.to_string())? < 1 {
+        if start.elapsed() > Duration::from_secs(30) {
+            return Err("job did not finish".into());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    screen.step(&mut app, Vec::new());
+    *app.total_jobs.lock().map_err(|e| e.to_string())? = 3;
+    screen.step(&mut app, Vec::new());
+    *app.conv_progress.lock().map_err(|e| e.to_string())? = 0.5;
+    screen.step(&mut app, Vec::new());
+    app.process = Some(std::process::Command::new("cargo").arg("-V").spawn()?);
+    let start = Instant::now();
+    while app.process.is_some() && start.elapsed() < Duration::from_secs(30) {
+        screen.step(&mut app, Vec::new());
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(app.process.is_none());
+    screen.click(&mut app, lang.clear_all)?;
+    assert!(app.current_files.is_empty());
+    Ok(())
+}
+
+#[test]
+fn time_page_and_folder_helpers_read_what_users_type() -> Outcome {
+    use crate::utils;
+    assert_eq!(utils::parse_time_to_secs("01:02:03"), Some(3723.0));
+    assert_eq!(utils::parse_time_to_secs("02:03.5"), Some(123.5));
+    assert_eq!(utils::parse_time_to_secs("12"), None);
+    assert_eq!(utils::parse_time_to_secs("a:b"), None);
+    assert_eq!(utils::parse_pages_spec(" 1, 3,x "), Some(vec![1, 3]));
+    assert_eq!(utils::parse_pages_spec("1-end"), None);
+    assert_eq!(utils::parse_pages_spec("x"), None);
+    let dir = folder("helpers")?;
+    std::fs::create_dir_all(dir.join("season/extra"))?;
+    for name in [
+        "season/a.mkv",
+        "season/extra/b.MKV",
+        "season/c.txt",
+        "d.mkv",
+    ] {
+        std::fs::write(dir.join(name), b"x")?;
+    }
+    let found = utils::expand_to_mkv(&[dir.join("season"), dir.join("d.mkv")]);
+    assert_eq!(found.len(), 3);
+    assert_eq!(utils::get_duration_secs(&dir.join("d.mkv")), None);
+    Ok(())
+}
