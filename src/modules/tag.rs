@@ -400,7 +400,7 @@ pub fn supprimer_tous_tags(mkv_path: &Path) -> Result<(), String> {
         .status()
         .map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(temp_xml);
-    if status.success() {
+    if matches!(status.code(), Some(0 | 1)) {
         Ok(())
     } else {
         Err("Reset failed".into())
