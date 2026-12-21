@@ -1,0 +1,93 @@
+use std::collections::BTreeSet;
+
+use serde_json::json;
+
+use super::*;
+
+type Outcome = Result<(), Box<dyn std::error::Error>>;
+
+fn folder(name: &str) -> std::io::Result<std::path::PathBuf> {
+    let dir = std::env::temp_dir().join(format!("oxytools_scrap_{}_{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
+fn details(extra: Value) -> Value {
+    let mut base = json!({
+        "title": "Film & Co", "original_title": "Original", "name": "Series",
+        "original_name": "Original series", "overview": "Story", "tagline": "Line",
+        "release_date": "2001-02-03", "first_air_date": "2002-03-04",
+        "vote_average": 7.46, "vote_count": 12, "runtime": 100, "episode_run_time": [42],
+        "genres": [{"name": "Action"}],
+        "production_companies": [{"name": "Studio"}], "networks": [{"name": "Network"}],
+        "production_countries": [{"iso_3166_1": "FR"}],
+        "spoken_languages": [{"english_name": "French"}],
+        "external_ids": {"imdb_id": "tt1", "wikidata_id": "Q1", "tvdb_id": 5},
+        "credits": {
+            "cast": [{"name": "Actor", "character": "Role", "id": 1}],
+            "crew": [
+                {"job": "Director", "name": "Director", "id": 2},
+                {"job": "Writer", "name": "Writer", "id": 3},
+                {"job": "Producer", "name": "Producer", "id": 4}
+            ]
+        },
+        "created_by": [{"name": "Creator", "id": 6}],
+        "release_dates": {"results": [{"iso_3166_1": "FR", "release_dates": [{"certification": "12"}]}]},
+        "content_ratings": {"results": [{"iso_3166_1": "FR", "rating": "16"}]},
+        "videos": {"results": [{"site": "YouTube", "type": "Trailer", "key": "abc"}]},
+        "seasons": [{"season_number": 1, "name": "One", "episode_count": 8}]
+    });
+    if let (Some(base), Some(extra)) = (base.as_object_mut(), extra.as_object()) {
+        base.extend(extra.clone());
+    }
+    base
+}
+
+#[test]
+fn a_movie_is_read_and_written_as_nfo() -> Outcome {
+    let d = details(json!({"keywords": {"keywords": [{"name": "tag"}]}}));
+    let movie = parse_detail(&d, 9, false).ok_or("no result")?;
+    assert_eq!(movie.title, "Film & Co");
+    assert_eq!(movie.director.as_deref(), Some("Director"));
+    assert_eq!(movie.certification.as_deref(), Some("FR:12"));
+    assert_eq!((movie.writers.len(), movie.producers.len()), (1, 1));
+
+    let dir = folder("movie")?;
+    for handle in save_metadata(dir.join("Film (2001).mkv"), movie, "", false, false) {
+        let _ = handle.join();
+    }
+    let nfo = std::fs::read_to_string(dir.join("Extras/Film (2001).nfo"))?;
+    for expected in [
+        "Film &amp; Co",
+        "<year>2001</year>",
+        "tt1",
+        "Actor",
+        "Studio",
+    ] {
+        assert!(nfo.contains(expected), "{expected}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_series_is_read_and_written_as_nfo() -> Outcome {
+    let d = details(json!({"keywords": {"results": [{"name": "tag"}]}}));
+    let series = parse_detail(&d, 9, true).ok_or("no result")?;
+    assert_eq!(series.title, "Series");
+    assert_eq!(series.director.as_deref(), Some("Creator"));
+    assert_eq!((series.runtime, series.seasons.len()), (42, 1));
+
+    let dir = folder("series")?;
+    let seasons = BTreeSet::from([1]);
+    for handle in save_series_metadata(dir.clone(), "Series", series, &seasons, "", false, false) {
+        let _ = handle.join();
+    }
+    let written: Vec<_> = walk_dir(&dir);
+    assert!(
+        written
+            .iter()
+            .any(|p| p.extension().is_some_and(|e| e == "nfo"))
+    );
+    Ok(())
+}

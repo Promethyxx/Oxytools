@@ -21,7 +21,7 @@ const OUT: &str = "tests/_output";
 
 static INIT: Once = Once::new();
 
-fn setup_tools() {
+pub(crate) fn setup_tools() {
     INIT.call_once(|| {
         let _ = crate::modules::binaries::extraire_deps();
     });

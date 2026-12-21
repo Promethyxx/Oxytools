@@ -28,6 +28,8 @@ use app_state::OxytoolsApp;
 #[cfg(test)]
 #[path = "test.rs"]
 mod test;
+#[cfg(all(test, feature = "full"))]
+mod test_app;
 use eframe::egui;
 
 impl OxytoolsApp {

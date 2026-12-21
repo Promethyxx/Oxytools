@@ -1254,3 +1254,7 @@ pub fn search_tmdb(
     }
     Ok(list)
 }
+
+#[cfg(test)]
+#[path = "scrap_tests.rs"]
+mod tests;
