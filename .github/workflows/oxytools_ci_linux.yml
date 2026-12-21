@@ -1,4 +1,4 @@
-name: Oxytools Linux
+name: Oxytools CI Linux
 
 on:
   workflow_dispatch:
@@ -10,7 +10,12 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/oxytools_check_linux.yml
+
   build:
+    needs: checks
     permissions:
       contents: write
     runs-on: ubuntu-latest

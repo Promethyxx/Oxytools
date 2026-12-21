@@ -1,4 +1,4 @@
-name: Oxytools CI/CD
+name: Oxytools CI Windows
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ env:
 jobs:
   checks:
     name: Checks
-    uses: ./.github/workflows/oxytools_check.yml
+    uses: ./.github/workflows/oxytools_check_windows.yml
 
   build:
     needs: checks
