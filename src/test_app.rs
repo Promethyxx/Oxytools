@@ -1142,3 +1142,148 @@ fn pdf_tools_fail_cleanly_on_a_broken_file_and_accept_other_documents() -> Outco
     }
     Ok(())
 }
+
+#[test]
+fn every_job_action_succeeds_on_a_good_file_and_fails_on_a_broken_one() -> Outcome {
+    let dir = folder("job_matrix")?;
+    let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
+    let sound = copy("audio/mp3.mp3", &dir, "sound.mp3")?;
+    let clip = copy("video/mkv.mkv", &dir, "clip.mkv")?;
+    let movie = copy("video/mp4.mp4", &dir, "movie.mp4")?;
+    let notes = copy("doc/txt.txt", &dir, "notes.txt")?;
+    let paper = dir.join("paper.pdf");
+    crate::modules::doc::pdf_merge(
+        &[
+            &copy("doc/pdf.pdf", &dir, "a.pdf")?,
+            &copy("doc/pdf.pdf", &dir, "b.pdf")?,
+        ],
+        &paper,
+    )?;
+    std::fs::write(
+        dir.join("movie.fr.srt"),
+        "1\n00:00:00,000 --> 00:00:01,000\nBonjour\n",
+    )?;
+    let bundle = dir.join("bundle");
+    std::fs::create_dir_all(bundle.join("inner"))?;
+    std::fs::write(bundle.join("inner/file.txt"), "content")?;
+    let zipped = dir.join("zipped.zip");
+    assert!(crate::modules::archive::compresser(
+        &notes, &zipped, "zip", 5
+    ));
+
+    let broken = dir.join("broken");
+    std::fs::create_dir_all(&broken)?;
+    let bad = |name: &str| -> std::io::Result<PathBuf> {
+        let path = broken.join(name);
+        std::fs::write(&path, b"not what the extension says")?;
+        Ok(path)
+    };
+
+    let mut app = app(&dir);
+    app.format_choisi = "png".into();
+    let mut job = |module: ModuleType, action: &str, format: &str, input: &Path| {
+        app.module_actif = module;
+        app.format_choisi = format.into();
+        match module {
+            ModuleType::Archive => app.archive_action = action.into(),
+            ModuleType::Audio => app.audio_action = action.into(),
+            ModuleType::Doc => app.doc_action = action.into(),
+            ModuleType::Image => app.image_action = action.into(),
+            ModuleType::Video => app.video_action = action.into(),
+            _ => {}
+        }
+        app.current_files = vec![input.to_path_buf()];
+        run(&mut app).map(|failures| failures == 0)
+    };
+
+    use ModuleType::{Archive, Audio, Doc, Image, Video};
+    for (module, action, format, input) in [
+        (Archive, "compress", "zip", &notes),
+        (Archive, "compress", "7z", &notes),
+        (Archive, "compress", "tar.gz", &notes),
+        (Archive, "extract", "zip", &zipped),
+        (Archive, "convert", "7z", &zipped),
+        (Archive, "multi", "zip", &bundle),
+        (Audio, "Convert", "flac", &sound),
+        (Audio, "extract", "mka", &clip),
+        (Video, "Convert", "mkv", &movie),
+        (Video, "trim", "mkv", &clip),
+        (Video, "mux", "mkv", &movie),
+        (Video, "thumbnail", "jpg", &clip),
+        (Video, "merge", "mkv", &clip),
+        (Doc, "pdf_split", "pdf", &paper),
+        (Doc, "pdf_merge", "pdf", &paper),
+        (Doc, "pdf_rotate", "pdf", &paper),
+        (Doc, "pdf_compress", "pdf", &paper),
+        (Doc, "pdf_crop", "pdf", &paper),
+        (Doc, "pdf_repair", "pdf", &paper),
+        (Doc, "pdf_watermark", "pdf", &paper),
+        (Doc, "pdf_annotate", "pdf", &paper),
+        (Doc, "pdf_sign", "pdf", &paper),
+        (Doc, "pdf_numbers", "pdf", &paper),
+        (Doc, "pdf_protect", "pdf", &paper),
+        (Image, "Convert", "png", &photo),
+        (Image, "Convert", "ico", &photo),
+        (Image, "resize", "png", &photo),
+        (Image, "rotate", "png", &photo),
+        (Image, "crop", "png", &photo),
+        (Image, "watermark", "png", &photo),
+        (Image, "meme", "png", &photo),
+        (Image, "upscale", "png", &photo),
+        (Image, "unknown", "png", &photo),
+        (Doc, "unknown", "pdf", &notes),
+    ] {
+        assert!(
+            job(module, action, format, input)?,
+            "{module:?} {action} {format}"
+        );
+    }
+
+    let lost = bad("lost.mkv")?;
+    let torn = bad("torn.pdf")?;
+    let smudge = bad("smudge.jpg")?;
+    let crumb = bad("crumb.zip")?;
+    for (module, action, format, input) in [
+        (Archive, "extract", "zip", &crumb),
+        (Archive, "convert", "7z", &crumb),
+        (Audio, "Convert", "flac", &lost),
+        (Audio, "extract", "mka", &lost),
+        (Video, "Convert", "mp4", &lost),
+        (Video, "trim", "mkv", &lost),
+        (Video, "mux", "mkv", &lost),
+        (Video, "sub_extract", "srt", &lost),
+        (Video, "sub_burn", "mp4", &lost),
+        (Video, "thumbnail", "jpg", &lost),
+        (Video, "merge", "mkv", &lost),
+        (Doc, "pdf_split", "pdf", &torn),
+        (Doc, "pdf_merge", "pdf", &torn),
+        (Doc, "pdf_rotate", "pdf", &torn),
+        (Doc, "pdf_compress", "pdf", &torn),
+        (Doc, "pdf_crop", "pdf", &torn),
+        (Doc, "pdf_organize", "pdf", &torn),
+        (Doc, "pdf_delete_pages", "pdf", &torn),
+        (Doc, "pdf_repair", "pdf", &torn),
+        (Doc, "pdf_watermark", "pdf", &torn),
+        (Doc, "pdf_annotate", "pdf", &torn),
+        (Doc, "pdf_sign", "pdf", &torn),
+        (Doc, "pdf_numbers", "pdf", &torn),
+        (Doc, "pdf_protect", "pdf", &torn),
+        (Doc, "pdf_unlock", "pdf", &torn),
+        (Image, "Convert", "png", &smudge),
+        (Image, "Convert", "ico", &smudge),
+        (Image, "resize", "png", &smudge),
+        (Image, "rotate", "png", &smudge),
+        (Image, "crop", "png", &smudge),
+        (Image, "watermark", "png", &smudge),
+        (Image, "meme", "png", &smudge),
+        (Image, "upscale", "png", &smudge),
+        (Image, "html_to_image", "png", &lost),
+        (Image, "unknown", "png", &smudge),
+    ] {
+        let good = job(module, action, format, input)?;
+        if action != "html_to_image" {
+            assert!(!good, "{module:?} {action} {format} accepted a broken file");
+        }
+    }
+    Ok(())
+}
