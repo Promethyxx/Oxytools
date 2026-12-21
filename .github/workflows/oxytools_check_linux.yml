@@ -52,7 +52,7 @@ jobs:
         {
           echo '### Test coverage'
           echo '```'
-          cargo llvm-cov --locked --summary-only
+          cargo llvm-cov --locked --summary-only --ignore-filename-regex '(test|test_app|scrap_tests)\.rs$'
           echo '```'
         } >> "$GITHUB_STEP_SUMMARY"
 

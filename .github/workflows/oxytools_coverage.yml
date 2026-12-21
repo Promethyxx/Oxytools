@@ -41,11 +41,11 @@ jobs:
     - name: Coverage
       id: coverage
       run: |
-        cargo llvm-cov --locked --json --summary-only --output-path coverage.json
+        cargo llvm-cov --locked --json --summary-only --ignore-filename-regex '(test|test_app|scrap_tests)\.rs$' --output-path coverage.json
         {
           echo '### Test coverage'
           echo '```'
-          cargo llvm-cov report --summary-only
+          cargo llvm-cov report --summary-only --ignore-filename-regex '(test|test_app|scrap_tests)\.rs$'
           echo '```'
         } | tee -a "$GITHUB_STEP_SUMMARY"
         echo "percent=$(jq '.data[0].totals.lines.percent | floor' coverage.json)" >> "$GITHUB_OUTPUT"
