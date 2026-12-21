@@ -378,11 +378,11 @@ fn compute_new_name(path: &Path, index: usize, cfg: &RenameConfig) -> String {
         let chars: Vec<char> = name.chars().collect();
         let len = chars.len();
         let from = if cfg.delete_from_end {
-            len.saturating_sub(cfg.delete_from + cfg.delete_count)
+            len.saturating_sub(cfg.delete_from.saturating_add(cfg.delete_count))
         } else {
             cfg.delete_from.min(len)
         };
-        let to = (from + cfg.delete_count).min(len);
+        let to = from.saturating_add(cfg.delete_count).min(len);
         name = chars[..from].iter().chain(chars[to..].iter()).collect();
     }
 
@@ -432,9 +432,11 @@ fn compute_new_name(path: &Path, index: usize, cfg: &RenameConfig) -> String {
         }
     };
     if cfg.num_enabled {
-        let n = cfg.num_start + index * cfg.num_step;
+        let n = cfg
+            .num_start
+            .saturating_add(index.saturating_mul(cfg.num_step));
         let num_str = if cfg.num_padding > 0 {
-            format!("{:0>width$}", n, width = cfg.num_padding)
+            format!("{:0>width$}", n, width = cfg.num_padding.min(255))
         } else {
             n.to_string()
         };
