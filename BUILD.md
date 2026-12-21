@@ -1,7 +1,7 @@
 # Building from source
 
 You need those binaries to build:
-- FFmpeg, FFprobe : https://ffmpeg.org — LGPLv2.1+
+- FFmpeg, FFprobe : https://ffmpeg.org — GPLv3+ (GPL build, for x264 and x265)
 - mkvmerge, mkvpropedit (MKVToolNix) : https://mkvtoolnix.download — GPLv2
 
 You can also find them in the assets of the releases.
