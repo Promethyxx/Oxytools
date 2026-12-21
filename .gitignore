@@ -31,3 +31,6 @@ flatpak-cargo-generator.py
 cargo-sources.json
 test_output.txt
 flatpak_local.sh
+
+fuzz/artifacts/
+fuzz/corpus/

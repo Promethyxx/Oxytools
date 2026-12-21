@@ -1,0 +1,53 @@
+[package]
+name = "oxytools-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[features]
+default = ["full"]
+full = []
+
+[dependencies]
+libfuzzer-sys = "0.4"
+dotenvy = "0.15"
+getrandom = "0.4"
+html2md = "0.2"
+jiff = "1"
+image = { version = "0.25", features = ["avif", "exr", "gif", "hdr", "ico", "jpeg", "png", "tiff", "webp"] }
+lopdf = "0.48"
+pulldown-cmark = "0.13"
+quick-xml = "0.42"
+regex = "1.13"
+reqwest = { version = "0.13", features = ["blocking", "json", "query"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+which = "8"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[[bin]]
+name = "convert"
+path = "fuzz_targets/convert.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "renamer"
+path = "fuzz_targets/renamer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "names"
+path = "fuzz_targets/names.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
