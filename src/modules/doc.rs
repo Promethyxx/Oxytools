@@ -44,6 +44,7 @@ pub enum FormatEntree {
     Tex,
     Rst,
     Pdf,
+    Pptx,
     Txt,
 }
 
@@ -77,6 +78,7 @@ pub fn detecter_format_entree(path: &Path) -> Option<FormatEntree> {
             "tex" => Some(FormatEntree::Tex),
             "rst" => Some(FormatEntree::Rst),
             "pdf" => Some(FormatEntree::Pdf),
+            "pptx" => Some(FormatEntree::Pptx),
             "txt" | "text" | "nfo" => Some(FormatEntree::Txt),
             _ => None,
         })
