@@ -1036,6 +1036,15 @@ fn unsupported_documents_fail_instead_of_being_copied() -> Outcome {
         assert!(!out.exists(), "pptx -> {ext}");
     }
 
+    let deck = dir.join("deck.pptx");
+    minimal_pptx(&deck)?;
+    let deck_pdf = dir.join("deck.pdf");
+    assert!(doc::convertir(&deck, &deck_pdf));
+    assert!(std::fs::read(&deck_pdf)?.starts_with(b"%PDF"));
+    let deck_txt = dir.join("deck.txt");
+    assert!(!doc::convertir(&deck, &deck_txt));
+    assert!(!deck_txt.exists());
+
     let tex = dir.join("source.tex");
     std::fs::write(&tex, "Title")?;
     let pdf = dir.join("tex.pdf");
@@ -1047,6 +1056,44 @@ fn unsupported_documents_fail_instead_of_being_copied() -> Outcome {
     let md = dir.join("odt.md");
     assert!(doc::convertir(&odt, &md));
     assert!(std::fs::read_to_string(&md)?.contains("Title"));
+    Ok(())
+}
+
+/// A presentation with one empty slide.
+fn minimal_pptx(path: &std::path::Path) -> Outcome {
+    use std::io::Write;
+    const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const NS: &str = "xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"";
+    let rels = |kind: &str, target: &str| {
+        format!(
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/{kind}\" Target=\"{target}\"/></Relationships>"
+        )
+    };
+    let parts = [
+        (
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/></Types>".to_string(),
+        ),
+        ("_rels/.rels", rels("officeDocument", "ppt/presentation.xml")),
+        (
+            "ppt/presentation.xml",
+            format!("<p:presentation {NS} xmlns:r=\"{REL}\"><p:sldIdLst><p:sldId id=\"256\" r:id=\"rId1\"/></p:sldIdLst><p:sldSz cx=\"9144000\" cy=\"6858000\"/></p:presentation>"),
+        ),
+        (
+            "ppt/_rels/presentation.xml.rels",
+            rels("slide", "slides/slide1.xml"),
+        ),
+        (
+            "ppt/slides/slide1.xml",
+            format!("<p:sld {NS}><p:cSld><p:spTree/></p:cSld></p:sld>"),
+        ),
+    ];
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(path)?);
+    for (name, content) in parts {
+        zip.start_file(name, zip::write::SimpleFileOptions::default())?;
+        zip.write_all(content.as_bytes())?;
+    }
+    zip.finish()?;
     Ok(())
 }
 

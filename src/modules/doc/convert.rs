@@ -41,6 +41,7 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
         (Some(FormatEntree::Odt), Some(FormatSortie::Pdf)) => {
             lire_odt_texte(input).and_then(|t| texte_vers_pdf(&t, output))
         }
+        (Some(FormatEntree::Pptx), Some(FormatSortie::Pdf)) => pptx_vers_pdf(input, output),
 
         // ── To HTML ────
         (Some(FormatEntree::Md), Some(FormatSortie::Html)) => {
@@ -137,6 +138,8 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             lire_texte(input).map(|t| md_vers_blocs(&t)).and_then(|b| ecrire_rtf_riche(&b, output))
         }
 
+        (Some(FormatEntree::Pptx), _) => Err(format!("PPTX can only be converted to PDF: {:?}", input)),
+
         // ── To DOCX (basic: text in a minimal docx) ───────────
         (_, Some(FormatSortie::Docx)) => {
             let texte = match fmt_in {
@@ -224,6 +227,25 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             false
         }
     }
+}
+
+/// PPTX → PDF with layout, images, tables and charts (office2pdf)
+fn pptx_vers_pdf(input: &Path, output: &Path) -> Result<(), String> {
+    let data = std::fs::read(input).map_err(|e| format!("Read error {:?}: {}", input, e))?;
+    // A malformed file must not take the job thread down with it
+    let converted = std::panic::catch_unwind(|| {
+        office2pdf::convert_bytes(
+            &data,
+            office2pdf::config::Format::Pptx,
+            &office2pdf::config::ConvertOptions::default(),
+        )
+    })
+    .map_err(|_| format!("PPTX conversion crashed: {:?}", input))?
+    .map_err(|e| format!("PPTX conversion failed: {}", e))?;
+    for warning in &converted.warnings {
+        crate::log_warn(&format!("doc::pptx_vers_pdf | {:?}", warning));
+    }
+    std::fs::write(output, converted.pdf).map_err(|e| format!("Write error: {}", e))
 }
 
 /// Conversion with explicit formats
