@@ -76,6 +76,8 @@ Oxytools is a Rust portable GUI toolkit that brings together a collection of too
 
 Oxytools_Pro is a restricted version of Oxytools with fewer modules, and does not include an API or network connectivity. It is designed for professional use.
 
+Roadmap: [ROADMAP.MD](ROADMAP.MD)
+
 Usage: [USAGE.md](USAGE.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
 ## Screenshots
