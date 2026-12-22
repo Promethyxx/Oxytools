@@ -31,7 +31,8 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             })
         }
         (Some(FormatEntree::Txt) | Some(FormatEntree::Log) | Some(FormatEntree::Csv) |
-         Some(FormatEntree::Json) | Some(FormatEntree::Yaml), Some(FormatSortie::Pdf)) => {
+         Some(FormatEntree::Json) | Some(FormatEntree::Yaml) | Some(FormatEntree::Tex) |
+         Some(FormatEntree::Rst) | Some(FormatEntree::Typst), Some(FormatSortie::Pdf)) => {
             lire_texte(input).and_then(|t| texte_vers_pdf(&t, output))
         }
         (Some(FormatEntree::Docx) | Some(FormatEntree::Dotx), Some(FormatSortie::Pdf)) => {
@@ -51,7 +52,8 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             }).and_then(|r| r)
         }
         (Some(FormatEntree::Txt) | Some(FormatEntree::Log) | Some(FormatEntree::Csv) |
-         Some(FormatEntree::Json) | Some(FormatEntree::Yaml), Some(FormatSortie::Html)) => {
+         Some(FormatEntree::Json) | Some(FormatEntree::Yaml) | Some(FormatEntree::Tex) |
+         Some(FormatEntree::Rst) | Some(FormatEntree::Typst), Some(FormatSortie::Html)) => {
             lire_texte(input).and_then(|t| {
                 let html = texte_vers_html(&t);
                 std::fs::write(output, html).map_err(|e| format!("Write error: {}", e))
@@ -108,17 +110,17 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
                 std::fs::write(output, texte).map_err(|e| format!("Write error: {}", e))
             })
         }
-        (Some(FormatEntree::Docx) | Some(FormatEntree::Dotx), Some(FormatSortie::Plain)) => {
+        (Some(FormatEntree::Docx) | Some(FormatEntree::Dotx), Some(FormatSortie::Plain | FormatSortie::Tex)) => {
             lire_docx_texte(input).and_then(|t| {
                 std::fs::write(output, t).map_err(|e| format!("Write error: {}", e))
             })
         }
-        (Some(FormatEntree::Odt), Some(FormatSortie::Plain)) => {
+        (Some(FormatEntree::Odt), Some(FormatSortie::Md | FormatSortie::Plain | FormatSortie::Tex)) => {
             lire_odt_texte(input).and_then(|t| {
                 std::fs::write(output, t).map_err(|e| format!("Write error: {}", e))
             })
         }
-        (Some(FormatEntree::Pdf), Some(FormatSortie::Plain)) => {
+        (Some(FormatEntree::Pdf), Some(FormatSortie::Plain | FormatSortie::Tex)) => {
             lire_pdf_texte(input).and_then(|t| {
                 std::fs::write(output, t).map_err(|e| format!("Write error: {}", e))
             })
@@ -184,13 +186,28 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             texte.and_then(|t| ecrire_epub_simple(&t, output))
         }
 
-        // ── Direct copy if same or unknown format ────
-        _ => {
-            crate::log_warn(&format!("doc::convertir | unsupported conversion {:?} -> {:?}, direct copy", fmt_in, fmt_out));
-            std::fs::copy(input, output)
-                .map(|_| ())
-                .map_err(|e| format!("Copy error: {}", e))
-        }
+        // ── Direct copy: same format, or text to a text format ────
+        (Some(FormatEntree::Pdf), Some(FormatSortie::Pdf))
+        | (Some(FormatEntree::Html), Some(FormatSortie::Html))
+        | (
+            Some(
+                FormatEntree::Txt
+                | FormatEntree::Log
+                | FormatEntree::Csv
+                | FormatEntree::Json
+                | FormatEntree::Yaml
+                | FormatEntree::Md
+                | FormatEntree::Html
+                | FormatEntree::Tex
+                | FormatEntree::Rst
+                | FormatEntree::Typst,
+            ),
+            Some(FormatSortie::Md | FormatSortie::Plain | FormatSortie::Tex),
+        ) => std::fs::copy(input, output)
+            .map(|_| ())
+            .map_err(|e| format!("Copy error: {}", e)),
+
+        _ => Err(format!("Unsupported conversion: {:?} -> {}", input, output.display())),
     };
 
     match result {

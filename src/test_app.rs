@@ -1022,6 +1022,34 @@ fn documents_convert_between_every_pair_of_formats() -> Outcome {
     Ok(())
 }
 
+#[test]
+fn unsupported_documents_fail_instead_of_being_copied() -> Outcome {
+    use crate::modules::doc;
+    let dir = folder("doc_unsupported")?;
+    let pptx = dir.join("slides.pptx");
+    std::fs::write(&pptx, b"PK\x03\x04\xff\xfe")?;
+    for ext in [
+        "docx", "epub", "html", "md", "odt", "pdf", "rtf", "txt", "tex",
+    ] {
+        let out = dir.join(format!("slides.{ext}"));
+        assert!(!doc::convertir(&pptx, &out), "pptx -> {ext}");
+        assert!(!out.exists(), "pptx -> {ext}");
+    }
+
+    let tex = dir.join("source.tex");
+    std::fs::write(&tex, "Title")?;
+    let pdf = dir.join("tex.pdf");
+    assert!(doc::convertir(&tex, &pdf));
+    assert!(std::fs::read(&pdf)?.starts_with(b"%PDF"));
+
+    let odt = dir.join("source.odt");
+    assert!(doc::convertir(&tex, &odt));
+    let md = dir.join("odt.md");
+    assert!(doc::convertir(&odt, &md));
+    assert!(std::fs::read_to_string(&md)?.contains("Title"));
+    Ok(())
+}
+
 /// A one page PDF that draws one image, `side` pixels wide, on 72 points.
 fn pdf_with_image(path: &Path, side: u32, color: &str, components: usize, jpeg: bool) -> Outcome {
     use lopdf::content::{Content, Operation};
