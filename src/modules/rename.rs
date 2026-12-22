@@ -489,6 +489,25 @@ pub struct RenameResult {
     pub success: bool,
     pub error: Option<String>,
 }
+fn is_taken(source: &Path, dest: &Path) -> bool {
+    if !dest.exists() {
+        return false;
+    }
+    let (Some(from), Some(to)) = (source.file_name(), dest.file_name()) else {
+        return true;
+    };
+    if from.to_string_lossy().to_lowercase() != to.to_string_lossy().to_lowercase() {
+        return true;
+    }
+    let parent = dest
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    std::fs::read_dir(parent).map_or(true, |entries| {
+        entries.flatten().any(|entry| entry.file_name() == to)
+    })
+}
+
 pub fn apply_renames(previews: &[(PathBuf, String)]) -> Vec<RenameResult> {
     previews
         .iter()
@@ -503,7 +522,7 @@ pub fn apply_renames(previews: &[(PathBuf, String)]) -> Vec<RenameResult> {
                     error: None,
                 };
             }
-            if dest.exists() {
+            if is_taken(original, &dest) {
                 return RenameResult {
                     original: original.clone(),
                     new_name: new_name.clone(),
@@ -553,7 +572,7 @@ pub fn undo_renames(results: &[RenameResult]) -> Vec<RenameResult> {
                     error: Some("File not found".into()),
                 };
             }
-            if dest.exists() {
+            if is_taken(&current, &dest) {
                 return RenameResult {
                     original: current,
                     new_name: dest_name,

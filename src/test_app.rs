@@ -574,11 +574,11 @@ fn the_rename_tab_edits_the_rules_and_renames_the_files() -> Outcome {
     };
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.rename_apply)?;
-    assert!(dir.join("HOLIDAY.JPG").exists());
+    assert_eq!(entries(&dir, "holiday.jpg")?, ["HOLIDAY.JPG"]);
 
     let undo = lang.rename_undo.replace("{}", "1");
     screen.click(&mut app, &undo)?;
-    assert!(original.exists());
+    assert_eq!(entries(&dir, "holiday.jpg")?, ["holiday.JPG"]);
 
     screen.click(&mut app, lang.rename_reset)?;
     assert!(!app.rename_cfg.case_enabled);
@@ -726,6 +726,41 @@ fn renaming_reports_conflicts_and_undo_reports_what_it_cannot_restore() -> Outco
     assert!(!undo_renames(&done).iter().any(|r| r.success));
     std::fs::remove_file(dir.join("moved"))?;
     assert!(!undo_renames(&done).iter().any(|r| r.success));
+    Ok(())
+}
+
+fn entries(dir: &Path, name: &str) -> std::io::Result<Vec<String>> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let file = entry?.file_name().to_string_lossy().into_owned();
+        if file.eq_ignore_ascii_case(name) {
+            found.push(file);
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+#[test]
+fn renaming_can_change_only_the_case_of_a_name() -> Outcome {
+    use crate::modules::rename::{apply_renames, undo_renames};
+    let dir = folder("rename_case_only")?;
+    let file = dir.join("photo.jpg");
+    std::fs::write(&file, b"1")?;
+    let done = apply_renames(&[(file.clone(), "PHOTO.jpg".into())]);
+    assert!(done.iter().all(|r| r.success));
+    assert_eq!(entries(&dir, "photo.jpg")?, ["PHOTO.jpg"]);
+    assert!(undo_renames(&done).iter().all(|r| r.success));
+    assert_eq!(entries(&dir, "photo.jpg")?, ["photo.jpg"]);
+
+    #[cfg(target_os = "linux")]
+    {
+        let other = dir.join("PHOTO.jpg");
+        std::fs::write(&other, b"2")?;
+        let refused = apply_renames(&[(file.clone(), "PHOTO.jpg".into())]);
+        assert!(!refused.iter().any(|r| r.success));
+        assert_eq!(std::fs::read(&other)?, b"2");
+    }
     Ok(())
 }
 
