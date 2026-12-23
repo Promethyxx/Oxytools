@@ -76,8 +76,12 @@ fn app_value(table: &toml::Table, key: &str) -> Option<String> {
 }
 
 fn current_lang() -> &'static lang::Lang {
-    let id = module_dir().and_then(|d| {
-        let bootstrap = read_settings(&d.join("oxytools_config"))?;
+    let beside = module_dir().and_then(|d| read_settings(&d.join("oxytools_config")));
+    let user = || {
+        let base = std::env::var_os("LOCALAPPDATA")?;
+        read_settings(&PathBuf::from(base).join("Oxytools"))
+    };
+    let id = beside.or_else(user).and_then(|bootstrap| {
         app_value(&bootstrap, "config_dir")
             .and_then(|custom| read_settings(std::path::Path::new(&custom)))
             .and_then(|t| app_value(&t, "lang"))

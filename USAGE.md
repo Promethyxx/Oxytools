@@ -45,7 +45,7 @@ Metadata and artwork are saved next to the media files or in an `Extras/` subfol
 
 ## Explorer context menu (Windows)
 
-**Settings → Explorer context menu** adds Oxytools to the right-click menu of `.mkv` files and folders. Update the entries after moving the executable.
+**Settings → Explorer context menu** adds Oxytools to the right-click menu of `.mkv` files and folders. Update the entries after moving the executable. The Microsoft Store version adds the menu automatically when installed, so it has no such setting.
 
 ## Settings and logs
 

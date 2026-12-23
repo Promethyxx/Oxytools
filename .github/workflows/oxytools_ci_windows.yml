@@ -55,6 +55,11 @@ jobs:
       run: Copy-Item target/x86_64-pc-windows-msvc/release/Oxytools.exe Oxytools_Win_x64.exe
       shell: pwsh
 
+    - name: Build context menu
+      run: cargo build --release -p oxytools_shell --target x86_64-pc-windows-msvc
+      env:
+        RUSTFLAGS: -C target-feature=+crt-static
+
     - name: Build MSIX
       shell: pwsh
       run: |
@@ -65,6 +70,7 @@ jobs:
 
         New-Item -ItemType Directory -Force msix/Assets | Out-Null
         Copy-Item Oxytools_Win_x64.exe msix/Oxytools.exe
+        Copy-Item target/x86_64-pc-windows-msvc/release/oxytools_shell.dll msix/oxytools_shell.dll
 
         Add-Type -AssemblyName System.Drawing
         $source = [System.Drawing.Image]::FromFile((Resolve-Path assets/Oxytools_icon.png).Path)
@@ -93,9 +99,11 @@ jobs:
                  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
                  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
                  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-                 xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+                 xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+                 xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+                 xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
                  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-                 IgnorableNamespaces="uap uap3 desktop desktop6 rescap">
+                 IgnorableNamespaces="uap uap3 desktop desktop4 desktop5 com rescap">
           <Identity Name="Promethyxx.Oxytools"
                     Publisher="CN=967E447C-33B3-4B80-9CCF-F7C3964C0FB7"
                     Version="$version.0"
@@ -104,7 +112,6 @@ jobs:
             <DisplayName>Oxytools</DisplayName>
             <PublisherDisplayName>Promethyxx</PublisherDisplayName>
             <Logo>Assets\StoreLogo.png</Logo>
-            <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
           </Properties>
           <Dependencies>
             <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
@@ -126,12 +133,28 @@ jobs:
                     <desktop:ExecutionAlias Alias="Oxytools.exe" />
                   </uap3:AppExecutionAlias>
                 </uap3:Extension>
+                <desktop4:Extension Category="windows.fileExplorerContextMenus">
+                  <desktop4:FileExplorerContextMenus>
+                    <desktop5:ItemType Type=".mkv">
+                      <desktop5:Verb Id="Oxytools" Clsid="7CEA5172-A877-4721-9FB3-843F46E59E14" />
+                    </desktop5:ItemType>
+                    <desktop5:ItemType Type="Directory">
+                      <desktop5:Verb Id="Oxytools" Clsid="7CEA5172-A877-4721-9FB3-843F46E59E14" />
+                    </desktop5:ItemType>
+                  </desktop4:FileExplorerContextMenus>
+                </desktop4:Extension>
+                <com:Extension Category="windows.comServer">
+                  <com:ComServer>
+                    <com:SurrogateServer DisplayName="Oxytools">
+                      <com:Class Id="7CEA5172-A877-4721-9FB3-843F46E59E14" Path="oxytools_shell.dll" ThreadingModel="STA" />
+                    </com:SurrogateServer>
+                  </com:ComServer>
+                </com:Extension>
               </Extensions>
             </Application>
           </Applications>
           <Capabilities>
             <rescap:Capability Name="runFullTrust" />
-            <rescap:Capability Name="unvirtualizedResources" />
           </Capabilities>
         </Package>
         "@ | Set-Content -Path msix/AppxManifest.xml -Encoding utf8

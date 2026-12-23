@@ -119,35 +119,37 @@ impl OxytoolsApp {
             );
             #[cfg(all(feature = "full", windows))]
             {
-                ui.separator();
-                ui.heading(self.lang.settings_shell_heading);
-                let installed = crate::shell::is_installed();
-                ui.horizontal(|ui| {
-                    let label = if installed {
-                        self.lang.settings_shell_update
-                    } else {
-                        self.lang.settings_shell_install
-                    };
-                    if ui.button(label).clicked() {
-                        let msg = match crate::shell::install(self.lang) {
-                            Ok(_) => self.lang.settings_shell_done_installed.to_string(),
-                            Err(e) => format!("⚠️ {}", e),
+                if !crate::shell::is_store_install() {
+                    ui.separator();
+                    ui.heading(self.lang.settings_shell_heading);
+                    let installed = crate::shell::is_installed();
+                    ui.horizontal(|ui| {
+                        let label = if installed {
+                            self.lang.settings_shell_update
+                        } else {
+                            self.lang.settings_shell_install
                         };
-                        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = msg;
-                    }
-                    if installed && ui.button(self.lang.settings_shell_remove).clicked() {
-                        let msg = match crate::shell::uninstall() {
-                            Ok(_) => self.lang.settings_shell_done_removed.to_string(),
-                            Err(e) => format!("⚠️ {}", e),
-                        };
-                        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = msg;
-                    }
-                });
-                ui.label(
-                    egui::RichText::new(self.lang.settings_shell_hint)
-                        .small()
-                        .weak(),
-                );
+                        if ui.button(label).clicked() {
+                            let msg = match crate::shell::install(self.lang) {
+                                Ok(_) => self.lang.settings_shell_done_installed.to_string(),
+                                Err(e) => format!("⚠️ {}", e),
+                            };
+                            *self.status.lock().unwrap_or_else(|e| e.into_inner()) = msg;
+                        }
+                        if installed && ui.button(self.lang.settings_shell_remove).clicked() {
+                            let msg = match crate::shell::uninstall() {
+                                Ok(_) => self.lang.settings_shell_done_removed.to_string(),
+                                Err(e) => format!("⚠️ {}", e),
+                            };
+                            *self.status.lock().unwrap_or_else(|e| e.into_inner()) = msg;
+                        }
+                    });
+                    ui.label(
+                        egui::RichText::new(self.lang.settings_shell_hint)
+                            .small()
+                            .weak(),
+                    );
+                }
             }
             ui.separator();
             ui.heading(self.lang.settings_logs);
