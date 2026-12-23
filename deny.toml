@@ -15,6 +15,8 @@ ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste (macro helper) is unmaintained, pulled transitively by exr/image. No known vulnerability, just no more updates. No fix available; consider an alternative (pastey) if it becomes necessary." },
     { id = "RUSTSEC-2026-0206", reason = "rustybuzz (font shaping) is unmaintained, pulled by resvg for SVG text rendering. No known vulnerability. No fix available; a possible alternative (harfrust) to evaluate later." },
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser is unmaintained, pulled by resvg/fontdb for font rendering. No known vulnerability. No fix available; a possible alternative (skrifa) to evaluate later." },
+    { id = "RUSTSEC-2026-0194", reason = "quick-xml 0.38, pulled only by citationberg (typst bibliography styles, via office2pdf). Denial of service on crafted XML; Oxytools does not feed user XML to it. No fix until citationberg moves to quick-xml 0.41 or later." },
+    { id = "RUSTSEC-2026-0195", reason = "quick-xml 0.38, pulled only by citationberg (typst bibliography styles, via office2pdf). Denial of service on crafted XML; Oxytools does not feed user XML to it. No fix until citationberg moves to quick-xml 0.41 or later." },
 ]
 
 # ════════════════════════════════════════════════════════════════════════
@@ -44,6 +46,7 @@ allow = [
     "bzip2-1.0.6",
     "NCSA",
     "CDLA-Permissive-2.0",
+    "0BSD",
 ]
 confidence-threshold = 0.8
 
