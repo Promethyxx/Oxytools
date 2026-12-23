@@ -5,7 +5,19 @@ use quick_xml::events::Event;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::BufReader;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static TEMP_XML_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+fn temp_xml_path() -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "oxytools_tags_{}_{}.xml",
+        std::process::id(),
+        TEMP_XML_COUNT.fetch_add(1, Ordering::Relaxed)
+    ))
+}
+
 /// Reads an NFO file and returns a HashMap.
 /// Duplicate tags (genre, tag, studio...) are joined with " / ".
 pub fn lire_nfo(nfo_path: &Path) -> Result<HashMap<String, String>, String> {
@@ -138,14 +150,14 @@ pub fn marquer_vu(mkv_path: &Path, _nfo_path: &Path, lang_id: &str) -> Result<()
 
     // Reinject all tags (existing + watched) into the MKV
     let xml_content = creer_xml_tags(&tags);
-    let temp_xml = "temp_vu.xml";
-    std::fs::write(temp_xml, xml_content).map_err(|e| e.to_string())?;
+    let temp_xml = temp_xml_path();
+    std::fs::write(&temp_xml, xml_content).map_err(|e| e.to_string())?;
     let status = binaries::silent_cmd(binaries::get_mkvpropedit())
         .arg(mkv_path)
-        .args(["--tags", &format!("global:{}", temp_xml)])
+        .args(["--tags", &format!("global:{}", temp_xml.display())])
         .status()
         .map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_file(temp_xml);
+    let _ = std::fs::remove_file(&temp_xml);
     if status.success() {
         Ok(())
     } else {
@@ -202,14 +214,14 @@ pub fn appliquer_tags(mkv_path: &Path, nfo_path: &Path) -> Result<(), String> {
         tags.insert("DATE_RELEASED".to_string(), annee);
     }
     let xml_content = creer_xml_tags(&tags);
-    let temp_xml = "temp_meta.xml";
-    std::fs::write(temp_xml, xml_content).map_err(|e| e.to_string())?;
+    let temp_xml = temp_xml_path();
+    std::fs::write(&temp_xml, xml_content).map_err(|e| e.to_string())?;
     let status = binaries::silent_cmd(binaries::get_mkvpropedit())
         .arg(mkv_path)
-        .args(["--tags", &format!("global:{}", temp_xml)])
+        .args(["--tags", &format!("global:{}", temp_xml.display())])
         .status()
         .map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_file(temp_xml);
+    let _ = std::fs::remove_file(&temp_xml);
     if status.success() {
         Ok(())
     } else {
@@ -381,13 +393,13 @@ pub fn injecter_nfo_et_poster(mkv_path: &Path) -> Result<(), String> {
 /// 5b. Remove ALL tags and ALL attachments (full reset)
 pub fn supprimer_tous_tags(mkv_path: &Path) -> Result<(), String> {
     let xml_vide = "<?xml version=\"1.0\"?>\n<Tags>\n</Tags>";
-    let temp_xml = "temp_reset.xml";
-    std::fs::write(temp_xml, xml_vide).map_err(|e| e.to_string())?;
+    let temp_xml = temp_xml_path();
+    std::fs::write(&temp_xml, xml_vide).map_err(|e| e.to_string())?;
     let status = binaries::silent_cmd(binaries::get_mkvpropedit())
         .arg(mkv_path)
         .args([
             "--tags",
-            &format!("global:{}", temp_xml),
+            &format!("global:{}", temp_xml.display()),
             "--edit",
             "info",
             "--set",
@@ -399,7 +411,7 @@ pub fn supprimer_tous_tags(mkv_path: &Path) -> Result<(), String> {
         ])
         .status()
         .map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_file(temp_xml);
+    let _ = std::fs::remove_file(&temp_xml);
     if matches!(status.code(), Some(0 | 1)) {
         Ok(())
     } else {
