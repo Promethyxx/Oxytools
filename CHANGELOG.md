@@ -1,9 +1,25 @@
-## [1.9.2] - 2026-12-21
+## [1.10.0] - 2026-12-23
+
+### 🚀 Features
+
+- *(doc)* Convert PPTX to PDF
+- *(doc)* Convert PPTX to PDF
+
+### 🐛 Bug Fixes
+
+- *(doc)* Fail on unsupported conversions instead of copying the file
+- *(msix)* Declare the context menu in the Store package
+
+### 📚 Documentation
+
+- Add roadmap link to README
+## [1.9.2] - 2026-12-22
 
 ### 🐛 Bug Fixes
 
 - *(rename)* Prevent overflow on extreme numbering and delete values
 - Report a successful MKV tag reset despite mkvpropedit warnings
+- *(rename)* Allow case-only renames on case-insensitive file systems
 
 ### 📚 Documentation
 
