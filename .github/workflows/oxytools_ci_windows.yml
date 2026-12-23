@@ -222,3 +222,25 @@ jobs:
           Oxytools_*
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish-store:
+    needs: release
+    if: vars.MSSTORE_PRODUCT_ID != ''
+    runs-on: windows-latest
+    name: Publish to Microsoft Store
+    steps:
+    - name: Download MSIX
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      with:
+        name: binaries-Win_x64
+    - name: Setup Microsoft Store CLI
+      uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+    - name: Configure credentials
+      run: >
+        msstore reconfigure
+        --tenantId ${{ secrets.AZURE_AD_TENANT_ID }}
+        --sellerId ${{ secrets.SELLER_ID }}
+        --clientId ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+        --clientSecret ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+    - name: Submit update
+      run: msstore publish Oxytools_Win_x64.msix -id ${{ vars.MSSTORE_PRODUCT_ID }}
