@@ -1,3 +1,12 @@
+## [1.10.1] - 2026-12-23
+
+### 🐛 Bug Fixes
+
+- *(tag)* Write temporary tag files to the temp directory
+
+### ⚙️ Miscellaneous Tasks
+
+- Publish updates to the Microsoft Store
 ## [1.10.0] - 2026-12-23
 
 ### 🚀 Features
