@@ -123,38 +123,21 @@ pub fn compresser(input: &Path, output: &Path, qualite: u32) -> bool {
 }
 
 /// Opens an image, detecting the format by content (ignores the extension)
+fn ouvrir_image(input: &Path) -> image::ImageResult<image::DynamicImage> {
+    image::ImageReader::open(input)?
+        .with_guessed_format()?
+        .decode()
+}
+
 fn ouvrir_par_contenu(input: &Path) -> Option<image::DynamicImage> {
-    use image::ImageReader;
-    let reader = match ImageReader::open(input) {
-        Ok(r) => r,
-        Err(e) => {
+    ouvrir_image(input)
+        .map_err(|e| {
             crate::log_error(&format!(
                 "pic::ouvrir_par_contenu could not open {:?} : {}",
                 input, e
             ));
-            return None;
-        }
-    };
-    let reader = match reader.with_guessed_format() {
-        Ok(r) => r,
-        Err(e) => {
-            crate::log_error(&format!(
-                "pic::ouvrir_par_contenu format detection failed {:?} : {}",
-                input, e
-            ));
-            return None;
-        }
-    };
-    match reader.decode() {
-        Ok(img) => Some(img),
-        Err(e) => {
-            crate::log_error(&format!(
-                "pic::ouvrir_par_contenu decoding failed {:?} : {}",
-                input, e
-            ));
-            None
-        }
-    }
+        })
+        .ok()
 }
 
 /// Detects the output image format from the output path extension
@@ -473,13 +456,13 @@ pub fn generer_ico_multi(input: &Path, output: &Path, sizes: &[u32]) -> bool {
                 Some(img) => img,
                 None => return false,
             },
-            _ => match image::open(input) {
+            _ => match ouvrir_image(input) {
                 Ok(img) => img,
                 Err(_) => return false,
             },
         }
     } else {
-        match image::open(input) {
+        match ouvrir_image(input) {
             Ok(img) => img,
             Err(_) => return false,
         }
@@ -559,7 +542,7 @@ pub fn lire_exif(input: &Path) -> Vec<String> {
 
 /// Removes EXIF by re-saving the bare pixels
 pub fn supprimer_exif(input: &Path, output: &Path) -> bool {
-    if let Ok(img) = image::open(input) {
+    if let Ok(img) = ouvrir_image(input) {
         // Saves only the pixel data, ignoring source metadata
         img.save(output).is_ok()
     } else {
@@ -575,7 +558,7 @@ pub fn pivoter(input: &Path, output: &Path, angle: u32) -> bool {
         input,
         output.display()
     ));
-    match image::open(input) {
+    match ouvrir_image(input) {
         Ok(img) => {
             let rotated = match angle {
                 90 => img.rotate90(),
@@ -622,7 +605,7 @@ pub fn recadrer(
         input,
         output.display()
     ));
-    match image::open(input) {
+    match ouvrir_image(input) {
         Ok(img) => {
             let (img_w, img_h) = (img.width(), img.height());
 
@@ -669,7 +652,7 @@ pub fn redimensionner_pixels(
         input,
         output.display()
     ));
-    match image::open(input) {
+    match ouvrir_image(input) {
         Ok(img) => {
             let resized = img.resize_exact(target_width, target_height, FilterType::Lanczos3);
             let ok = resized.save(output).is_ok();
@@ -700,7 +683,7 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
         input,
         output.display()
     ));
-    let img = match image::open(input) {
+    let img = match ouvrir_image(input) {
         Ok(i) => i,
         Err(e) => {
             crate::log_error(&format!(
@@ -1094,7 +1077,7 @@ pub fn convertir_jxl_lossless(input: &Path) -> Result<(), String> {
         input, out
     ));
 
-    let img = image::open(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
+    let img = ouvrir_image(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
 
     if encoder_jxl(&img, &out) {
         Ok(())
@@ -1144,7 +1127,7 @@ pub fn convertir_jxl_dossier(input: &Path) -> Result<(), String> {
         input, out
     ));
 
-    let img = image::open(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
+    let img = ouvrir_image(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
 
     if encoder_jxl(&img, &out) {
         Ok(())
@@ -1175,7 +1158,7 @@ pub fn convertir_jxl_pivot(input: &Path) -> Result<(), String> {
     ));
 
     // Load with the image crate (equivalent of System.Drawing.Bitmap)
-    let img = image::open(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
+    let img = ouvrir_image(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
 
     // Save as temporary PNG (clean pivot format)
     let temp_png = std::env::temp_dir().join(format!("oxytools_pivot_{}.png", stem));
@@ -1325,7 +1308,7 @@ pub fn watermark(input: &Path, output: &Path, texte: &str, taille: f32, opacite:
         input,
         output.display()
     ));
-    let img = match image::open(input) {
+    let img = match ouvrir_image(input) {
         Ok(i) => i,
         Err(e) => {
             crate::log_error(&format!(
@@ -1390,7 +1373,7 @@ pub fn meme(input: &Path, output: &Path, top_text: &str, bottom_text: &str) -> b
         input,
         output.display()
     ));
-    let img = match image::open(input) {
+    let img = match ouvrir_image(input) {
         Ok(i) => i,
         Err(e) => {
             crate::log_error(&format!("pic::meme could not open {:?} : {}", input, e));
@@ -1457,7 +1440,7 @@ pub fn upscale(input: &Path, output: &Path, factor: u32) -> bool {
         input,
         output.display()
     ));
-    match image::open(input) {
+    match ouvrir_image(input) {
         Ok(img) => {
             let new_w = img.width() * factor;
             let new_h = img.height() * factor;

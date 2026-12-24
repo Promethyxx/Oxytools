@@ -841,6 +841,21 @@ fn test_pic_convertir_png_vers_jxl() {
 }
 
 #[test]
+fn test_pic_jxl_png_nomme_jpg() {
+    let out_dir = setup("test_pic_jxl_png_nomme_jpg");
+    let input = format!("{out_dir}/disguised.jpg");
+    let output = format!("{out_dir}/disguised.jxl");
+    cleanup(&output);
+    image::RgbImage::new(4, 4)
+        .save_with_format(&input, image::ImageFormat::Png)
+        .unwrap();
+    crate::modules::pic::convertir_jxl_lossless(Path::new(&input)).unwrap();
+    assert_output(&output, "PNG named .jpg→JXL");
+    cleanup(&input);
+    cleanup(&output);
+}
+
+#[test]
 fn test_pic_convertir_jxl_vers_jpg() {
     let out_dir = setup("test_pic_convertir_jxl_vers_jpg");
     let input = format!("{TEST_PIC}/jxl.jxl");
