@@ -237,9 +237,7 @@ impl OxytoolsApp {
                         .into_owned()
                 });
                 let output = match input.parent() {
-                    Some(parent) => parent.join(format!(
-                        "{stem}_oxytools.{effective_fmt}"
-                    )),
+                    Some(parent) => parent.join(format!("{stem}_oxytools.{effective_fmt}")),
                     None => {
                         log_error(&format!(
                             "FAILED | file={:?} | reason=file has no parent folder",
@@ -832,7 +830,9 @@ impl OxytoolsApp {
                                 // If JXL format, dispatch according to jxl_mode
                                 if fmt.to_uppercase() == "JXL" {
                                     match jxl_mode.as_str() {
-                                        "folder" => modules::pic::convertir_jxl_dossier(&input, &stem),
+                                        "folder" => {
+                                            modules::pic::convertir_jxl_dossier(&input, &stem)
+                                        }
                                         "pivot" => modules::pic::convertir_jxl_pivot(&input, &stem),
                                         _ => modules::pic::convertir_jxl_lossless(&input, &stem),
                                     }
