@@ -1,3 +1,8 @@
+## [1.13.1] - 2026-12-24
+
+### 🐛 Bug Fixes
+
+- Give files sharing a name distinct outputs
 ## [1.13.0] - 2026-12-24
 
 ### 🚀 Features
