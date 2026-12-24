@@ -2591,10 +2591,10 @@ fn test_workflow_chains_ico_png_pdf() {
         format_choisi: "png".into(),
         ..Default::default()
     };
-    add_step(&mut app, "image", "Convert");
+    app.add_step("image", "Convert");
     app.format_choisi = "pdf".into();
     app.pdf_owner_pass = "not-to-be-saved".into();
-    add_step(&mut app, "image", "Convert");
+    app.add_step("image", "Convert");
     app.format_choisi = "webp".into();
 
     app.workflow.name = "ico to pdf".into();
@@ -2642,11 +2642,6 @@ fn test_archive_convert_writes_next_to_source() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-fn add_step(app: &mut crate::app_state::OxytoolsApp, module: &str, action: &str) {
-    app.workflow.steps.push(crate::workflow::Step::empty());
-    app.pick_operation(app.workflow.steps.len() - 1, module, action);
-}
-
 #[cfg(feature = "full")]
 #[test]
 fn test_workflow_tag_button_sets_the_edited_step() {
@@ -2658,7 +2653,7 @@ fn test_workflow_tag_button_sets_the_edited_step() {
         tag_edit_val: "kept".into(),
         ..Default::default()
     };
-    add_step(&mut app, "tag", "watched");
+    app.add_step("tag", "watched");
     app.edit_step(0);
     assert!(app.module_actif == ModuleType::Tag);
     app.tag_edit_val = "for the step".into();
@@ -2683,7 +2678,7 @@ fn test_workflow_scrap_button_sets_the_edited_step() {
         ..Default::default()
     };
     assert!(!app.record_scrap("movie"));
-    add_step(&mut app, "scrap", "movie");
+    app.add_step("scrap", "movie");
     app.edit_step(0);
     assert!(app.record_scrap("series"));
     assert_eq!(app.workflow.steps[0].module, "scrap");
@@ -2733,9 +2728,9 @@ fn test_workflow_runs_backup_and_multi_without_files() {
         format_choisi: "zip".into(),
         ..Default::default()
     };
-    add_step(&mut app, "archive", "backup");
+    app.add_step("archive", "backup");
     app.archive_multi_source = parent.to_string_lossy().into_owned();
-    add_step(&mut app, "archive", "multi");
+    app.add_step("archive", "multi");
 
     app.start_workflow(&ctx);
     let start = std::time::Instant::now();
@@ -2765,7 +2760,7 @@ fn test_workflow_records_and_runs_rename() {
     app.rename_cfg.replace_enabled = true;
     app.rename_cfg.find = "old".into();
     app.rename_cfg.replace_with = "new".into();
-    add_step(&mut app, "rename", "apply");
+    app.add_step("rename", "apply");
     app.workflow.name = "rename".into();
     app.save_preset();
     app.workflow.presets.clear();

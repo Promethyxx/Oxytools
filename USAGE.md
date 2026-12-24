@@ -38,8 +38,8 @@ Metadata and artwork are saved next to the media files or in an `Extras/` subfol
 
 ## Workflows
 
-1. In the Workflow tab, choose the operation of step 1. **➕** adds the next step.
-2. Click **⚙** to adjust a step in its tab, then confirm.
+1. In the Workflow tab, choose the tab of step 1: it opens so you can pick the operation and its options, then confirm. **➕** adds the next step.
+2. Click **⚙** to change a step.
 3. Name the workflow and save it to reuse it later.
 4. Drop files and click **Run workflow**.
 

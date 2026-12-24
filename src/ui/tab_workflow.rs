@@ -47,70 +47,21 @@ pub(super) fn action_label(lang: &Lang, module: ModuleType, action: &str) -> &'s
     }
 }
 
-/// Every operation a step can run, grouped by tab.
-fn operations() -> Vec<(&'static str, &'static [&'static str])> {
-    let mut list: Vec<(&str, &[&str])> = vec![(
-        "archive",
-        &["compress", "extract", "convert", "backup", "multi"],
-    )];
+/// The tabs a step can open.
+const TABS: &[&str] = &[
+    "archive",
     #[cfg(feature = "full")]
-    list.push(("audio", &["Convert", "extract"]));
-    list.push((
-        "doc",
-        &[
-            "Convert",
-            "pdf_annotate",
-            "pdf_compress",
-            "pdf_crop",
-            "pdf_delete_pages",
-            "pdf_merge",
-            "pdf_numbers",
-            "pdf_organize",
-            "pdf_protect",
-            "pdf_repair",
-            "pdf_rotate",
-            "pdf_sign",
-            "pdf_split",
-            "pdf_unlock",
-            "pdf_watermark",
-        ],
-    ));
-    list.push((
-        "image",
-        &[
-            "Convert",
-            "crop",
-            "html_to_image",
-            "meme",
-            "resize",
-            "rotate",
-            "upscale",
-            "watermark",
-        ],
-    ));
-    list.push(("rename", &["apply"]));
+    "audio",
+    "doc",
+    "image",
+    "rename",
     #[cfg(feature = "full")]
-    {
-        list.push(("scrap", &["movie", "series"]));
-        list.push((
-            "tag",
-            &["watched", "nfo", "poster", "nfo_poster", "reset", "title"],
-        ));
-        list.push((
-            "video",
-            &[
-                "Convert",
-                "trim",
-                "merge",
-                "mux",
-                "sub_extract",
-                "sub_burn",
-                "thumbnail",
-            ],
-        ));
-    }
-    list
-}
+    "scrap",
+    #[cfg(feature = "full")]
+    "tag",
+    #[cfg(feature = "full")]
+    "video",
+];
 
 fn tab_name(lang: &Lang, module: ModuleType) -> &'static str {
     match module {
@@ -188,8 +139,9 @@ impl OxytoolsApp {
             return;
         };
         let title = self.lang.wf_editing.replace("{}", &(index + 1).to_string());
-        if let Some(step) = self.workflow.steps.get(index) {
-            ui.strong(format!("{title} · {}", step_label(self.lang, step)));
+        let module = self.workflow.steps.get(index).and_then(Step::module_type);
+        if let Some(module) = module {
+            ui.strong(format!("{title} · {}", tab_name(self.lang, module)));
         }
     }
 
@@ -203,7 +155,11 @@ impl OxytoolsApp {
                 .lang
                 .wf_validate
                 .replace("{}", &(index + 1).to_string());
-            if ui.button(validate).clicked() {
+            // Tags and scraping get their action from a button of the tab.
+            let chosen = self.workflow.steps.get(index).is_some_and(|s| {
+                !matches!(s.module.as_str(), "tag" | "scrap") || !s.action().is_empty()
+            });
+            if chosen && ui.button(validate).clicked() {
                 self.finish_edit(None);
             }
             if ui.button(self.lang.wf_cancel).clicked() {
@@ -212,34 +168,24 @@ impl OxytoolsApp {
         });
     }
 
-    fn ui_operation_list(
-        &self,
-        ui: &mut egui::Ui,
-        index: usize,
-        step: &Step,
-    ) -> Option<(&'static str, &'static str)> {
+    fn ui_tab_list(&self, ui: &mut egui::Ui, index: usize, step: &Step) -> Option<&'static str> {
         let mut picked = None;
         egui::ComboBox::from_id_salt(("wf_step", index))
             .width(320.0)
             .height(400.0)
             .selected_text(step_label(self.lang, step))
             .show_ui(ui, |ui| {
-                for (key, actions) in operations() {
+                for &key in TABS {
                     let entry = Step {
                         module: key.into(),
                         params: Default::default(),
                     };
-                    let Some(module) = entry.module_type() else {
-                        continue;
-                    };
-                    ui.weak(tab_name(self.lang, module));
-                    for action in actions {
-                        let selected = step.module == key
-                            && (module == ModuleType::Rename || step.action() == *action);
-                        let name = operation_name(self.lang, module, action);
-                        if ui.selectable_label(selected, name).clicked() && !selected {
-                            picked = Some((key, *action));
-                        }
+                    if let Some(module) = entry.module_type()
+                        && ui
+                            .selectable_label(step.module == key, tab_name(self.lang, module))
+                            .clicked()
+                    {
+                        picked = Some(key);
                     }
                 }
             });
@@ -276,7 +222,7 @@ impl OxytoolsApp {
         for (i, step) in self.workflow.steps.iter().enumerate() {
             ui.horizontal(|ui| {
                 ui.strong(format!("{}.", i + 1));
-                if let Some(picked) = self.ui_operation_list(ui, i, step) {
+                if let Some(picked) = self.ui_tab_list(ui, i, step) {
                     pick = Some((i, picked));
                 }
                 if ui
@@ -303,8 +249,8 @@ impl OxytoolsApp {
         if ui.add_enabled(filled, egui::Button::new("➕")).clicked() {
             self.workflow.steps.push(Step::empty());
         }
-        if let Some((i, (module, action))) = pick {
-            self.pick_operation(i, module, action);
+        if let Some((i, module)) = pick {
+            self.choose_tab(i, module);
         }
         if let Some((a, b)) = swap {
             self.workflow.steps.swap(a, b);

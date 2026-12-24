@@ -87,6 +87,8 @@ pub struct Run {
 pub struct Editing {
     pub index: usize,
     saved: toml::Table,
+    /// What the row held before its tab was opened, restored on cancel.
+    previous: Step,
 }
 
 #[derive(Default)]
@@ -281,6 +283,16 @@ fn formats(module: &str, action: &str) -> &'static [&'static str] {
     }
 }
 
+fn default_format(params: &mut toml::Table, module: &str, action: &str) {
+    let formats = formats(module, action);
+    let current = params.get("format_choisi").and_then(|v| v.as_str());
+    if let Some(default) = formats.first()
+        && !current.is_some_and(|c| formats.contains(&c))
+    {
+        params.insert("format_choisi".into(), (*default).into());
+    }
+}
+
 /// Files written by one successful job, so the next step can take them as input.
 /// The names mirror what `jobs.rs` and the modules write.
 pub fn job_outputs(
@@ -419,26 +431,41 @@ impl OxytoolsApp {
         !self.workflow.steps.is_empty() && !self.workflow.steps.iter().any(Step::is_empty)
     }
 
-    pub(crate) fn pick_operation(&mut self, index: usize, module: &str, action: &str) {
+    /// Adds a step from the current settings, as if its tab had been confirmed.
+    #[cfg(test)]
+    pub(crate) fn add_step(&mut self, module: &str, action: &str) {
         let mut params = self.capture_params();
         params.insert(action_key(module).into(), action.into());
-        let formats = formats(module, action);
-        if let Some(default) = formats.first()
-            && !formats.contains(&self.format_choisi.as_str())
-        {
-            params.insert("format_choisi".into(), (*default).into());
-        }
-        if let Some(step) = self.workflow.steps.get_mut(index) {
+        default_format(&mut params, module, action);
+        self.workflow.steps.push(Step {
+            module: module.into(),
+            params,
+        });
+    }
+
+    /// Puts the tab `module` on a row and opens it.
+    pub(crate) fn choose_tab(&mut self, index: usize, module: &str) {
+        let Some(step) = self.workflow.steps.get_mut(index) else {
+            return;
+        };
+        let previous = step.clone();
+        if step.module != module {
             *step = Step {
                 module: module.into(),
-                params,
+                params: toml::Table::new(),
             };
-            self.workflow.message.clear();
         }
+        self.open_step(index, previous);
     }
 
     /// Opens the tab of a step with the settings of that step.
     pub(crate) fn edit_step(&mut self, index: usize) {
+        if let Some(previous) = self.workflow.steps.get(index).cloned() {
+            self.open_step(index, previous);
+        }
+    }
+
+    fn open_step(&mut self, index: usize, previous: Step) {
         let Some(step) = self.workflow.steps.get(index).cloned() else {
             return;
         };
@@ -450,35 +477,54 @@ impl OxytoolsApp {
         self.load_config();
         self.apply_params(&step.params);
         self.workflow.message.clear();
-        self.workflow.editing = Some(Editing { index, saved });
+        self.workflow.editing = Some(Editing {
+            index,
+            saved,
+            previous,
+        });
     }
 
     /// Stores the settings of the open tab in the edited step, with `action` when
     /// it was chosen by a button of that tab.
     pub(crate) fn finish_edit(&mut self, action: Option<&str>) {
-        let Some(index) = self.workflow.editing.as_ref().map(|e| e.index) else {
+        let Some(editing) = self.workflow.editing.take() else {
             return;
         };
         let mut params = self.capture_params();
-        if let Some(step) = self.workflow.steps.get_mut(index) {
+        if let Some(step) = self.workflow.steps.get_mut(editing.index) {
             let key = action_key(&step.module);
             // These tabs have no action field: the step is the only place that holds it.
             if matches!(step.module.as_str(), "rename" | "tag" | "scrap") {
-                let value = action.unwrap_or_else(|| step.text(key));
+                let value = match step.module.as_str() {
+                    "rename" => "apply",
+                    _ => action.unwrap_or_else(|| step.text(key)),
+                };
                 params.insert(key.into(), value.into());
             }
+            let chosen = params.get(key).and_then(|v| v.as_str()).unwrap_or("");
+            let chosen = chosen.to_string();
+            default_format(&mut params, &step.module, &chosen);
             step.params = params;
         }
-        self.close_edit();
+        self.leave_tab(&editing.saved);
     }
 
-    /// Goes back to the workflow tab and restores the settings of the edited tab.
+    /// Leaves the open tab without changing the step.
     pub(crate) fn close_edit(&mut self) {
-        if let Some(editing) = self.workflow.editing.take() {
-            self.apply_params(&editing.saved);
-            self.save_config();
-            self.module_actif = ModuleType::Workflow;
+        let Some(editing) = self.workflow.editing.take() else {
+            return;
+        };
+        if let Some(step) = self.workflow.steps.get_mut(editing.index) {
+            *step = editing.previous;
         }
+        self.leave_tab(&editing.saved);
+    }
+
+    /// Restores the settings of the edited tab and goes back to the workflow.
+    fn leave_tab(&mut self, saved: &toml::Table) {
+        self.apply_params(saved);
+        self.save_config();
+        self.module_actif = ModuleType::Workflow;
     }
 
     pub(crate) fn rename_clicked(&mut self) {
