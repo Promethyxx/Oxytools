@@ -1,3 +1,8 @@
+## [1.12.0] - 2026-12-24
+
+### 🚀 Features
+
+- *(workflow)* Open the tab of a step to choose its operation
 ## [1.11.0] - 2026-12-24
 
 ### 🚀 Features
