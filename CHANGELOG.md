@@ -1,3 +1,8 @@
+## [1.11.0] - 2026-12-24
+
+### 🚀 Features
+
+- *(workflow)* Build numbered steps in the workflow tab
 ## [1.10.1] - 2026-12-23
 
 ### 🐛 Bug Fixes
@@ -7,6 +12,7 @@
 ### ⚙️ Miscellaneous Tasks
 
 - Publish updates to the Microsoft Store
+- Release 1.10.1
 ## [1.10.0] - 2026-12-23
 
 ### 🚀 Features
@@ -22,6 +28,11 @@
 ### 📚 Documentation
 
 - Add roadmap link to README
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 1.10.0
+- *(deny)* Allow 0BSD and ignore quick-xml advisories from typst
 ## [1.9.2] - 2026-12-22
 
 ### 🐛 Bug Fixes
