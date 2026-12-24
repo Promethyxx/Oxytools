@@ -315,11 +315,11 @@ lang_keys! {
 
         // Workflow
         tab_workflow,
-        wf_start,
-        wf_stop,
         wf_hint,
-        wf_add_step,
-        wf_step_added,
+        wf_choose,
+        wf_editing,
+        wf_validate,
+        wf_cancel,
         wf_name,
         wf_need_files,
         wf_run,

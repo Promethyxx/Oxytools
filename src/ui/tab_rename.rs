@@ -405,7 +405,7 @@ impl OxytoolsApp {
                 let has_files = !self.current_files.is_empty();
                 if ui
                     .add_enabled(
-                        has_files || self.workflow.recording,
+                        has_files || self.workflow.editing.is_some(),
                         egui::Button::new(self.lang.rename_apply),
                     )
                     .clicked()

@@ -38,9 +38,9 @@ Metadata and artwork are saved next to the media files or in an `Extras/` subfol
 
 ## Workflows
 
-1. In the Workflow tab, click **Start**.
-2. Set up an action in another tab and add it as a step. Steps are only recorded, not run.
-3. Click **Finish**, name the preset and save it.
+1. In the Workflow tab, choose the operation of step 1. **➕** adds the next step.
+2. Click **⚙** to adjust a step in its tab, then confirm.
+3. Name the workflow and save it to reuse it later.
 4. Drop files and click **Run workflow**.
 
 ## Explorer context menu (Windows)

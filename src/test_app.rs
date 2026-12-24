@@ -1414,6 +1414,11 @@ fn every_job_action_succeeds_on_a_good_file_and_fails_on_a_broken_one() -> Outco
     Ok(())
 }
 
+fn add_step(app: &mut OxytoolsApp, module: &str, action: &str) {
+    app.workflow.steps.push(crate::workflow::Step::empty());
+    app.pick_operation(app.workflow.steps.len() - 1, module, action);
+}
+
 fn finish_workflow(app: &mut OxytoolsApp) -> Outcome {
     let ctx = egui::Context::default();
     app.start_workflow(&ctx);
@@ -1435,24 +1440,18 @@ fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
     let mut app = app(&dir);
     let lang = app.lang;
     app.current_files = vec![clip.clone()];
-    app.workflow.recording = true;
     app.tag_edit_val = "A title".into();
     for action in ["title", "reset", "watched", "nfo", "poster", "nfo_poster"] {
-        app.tag_clicked(action);
+        add_step(&mut app, "tag", action);
     }
     app.rename_cfg.insert_text = "done_".into();
     app.rename_cfg.insert_enabled = true;
-    app.rename_clicked();
-    app.module_actif = ModuleType::Archive;
-    app.archive_action = "compress".into();
-    app.format_choisi = "zip".into();
-    let step = app.current_step().ok_or("no archive step")?;
-    app.workflow.steps.push(step);
+    add_step(&mut app, "rename", "apply");
+    add_step(&mut app, "archive", "compress");
     assert_eq!(app.workflow.steps.len(), 8);
 
     app.module_actif = ModuleType::Workflow;
     let mut screen = Screen::new(&mut app);
-    screen.click(&mut app, lang.wf_stop)?;
     screen.click_nth(&mut app, "⬇", 0)?;
     screen.click_nth(&mut app, "⬆", 1)?;
     app.workflow.name = "tags".into();
@@ -1480,17 +1479,21 @@ fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
     screen.step(&mut app, Vec::new());
     screen.click_nth(&mut app, "✖", 4)?;
     assert!(app.workflow.presets.is_empty());
-    screen.click(&mut app, lang.wf_start)?;
-    assert!(app.workflow.recording && app.workflow.steps.is_empty());
-
-    app.module_actif = ModuleType::Archive;
+    app.workflow.steps.clear();
     screen.step(&mut app, Vec::new());
-    screen.click(&mut app, &lang.wf_add_step.replace("{}", "1"))?;
-    assert_eq!(app.workflow.steps.len(), 1);
-    for module in [ModuleType::Rename, ModuleType::Tag, ModuleType::Scrapper] {
-        app.module_actif = module;
-        screen.step(&mut app, Vec::new());
-    }
+    assert!(app.workflow.steps.len() == 1 && app.workflow.steps[0].is_empty());
+    screen.click(&mut app, lang.wf_choose)?;
+    screen.click(&mut app, lang.act_compress)?;
+    assert_eq!(app.workflow.steps[0].action(), "compress");
+    screen.click(&mut app, "➕")?;
+    assert_eq!(app.workflow.steps.len(), 2);
+    screen.click_nth(&mut app, "⚙", 0)?;
+    assert!(app.module_actif == ModuleType::Archive);
+    screen.click(&mut app, &lang.wf_validate.replace("{}", "1"))?;
+    assert!(app.module_actif == ModuleType::Workflow && app.workflow.editing.is_none());
+    screen.click_nth(&mut app, "⚙", 0)?;
+    screen.click(&mut app, lang.wf_cancel)?;
+    assert!(app.module_actif == ModuleType::Workflow && app.workflow.editing.is_none());
     Ok(())
 }
 
@@ -1505,49 +1508,34 @@ fn a_workflow_stops_at_the_step_that_fails_and_runs_folder_steps() -> Outcome {
     std::fs::create_dir_all(&dest)?;
     let mut app = app(&dir);
     let lang = app.lang;
-    app.workflow.recording = true;
-
-    let add = |app: &mut OxytoolsApp, module: ModuleType| -> Outcome {
-        app.module_actif = module;
-        let step = app.current_step().ok_or("no step")?;
-        app.workflow.steps.push(step);
-        Ok(())
-    };
-    app.archive_action = "backup".into();
     app.archive_backup_source = source.to_string_lossy().into();
     app.archive_backup_dest = dest.to_string_lossy().into();
-    add(&mut app, ModuleType::Archive)?;
+    add_step(&mut app, "archive", "backup");
     assert!(!app.needs_files());
     finish_workflow(&mut app)?;
     assert_eq!(app.workflow.message, lang.wf_done);
 
     app.workflow.steps.clear();
-    app.archive_action = "multi".into();
     app.archive_multi_source = source.to_string_lossy().into();
     app.format_choisi = "zip".into();
-    add(&mut app, ModuleType::Archive)?;
+    add_step(&mut app, "archive", "multi");
     finish_workflow(&mut app)?;
     assert!(source.join("one.zip").exists());
     app.archive_multi_source = dir.join("missing").to_string_lossy().into();
     app.workflow.steps.clear();
-    add(&mut app, ModuleType::Archive)?;
+    add_step(&mut app, "archive", "multi");
     finish_workflow(&mut app)?;
     assert_eq!(app.workflow.message, lang.wf_failed.replace("{}", "1"));
 
     app.workflow.steps.clear();
     app.current_files = vec![photo.clone()];
-    app.image_action = "rotate".into();
     app.rotation_angle = 90;
-    add(&mut app, ModuleType::Image)?;
-    app.image_action = "Convert".into();
+    add_step(&mut app, "image", "rotate");
     app.format_choisi = "png".into();
-    add(&mut app, ModuleType::Image)?;
-    app.doc_action = "pdf_repair".into();
-    add(&mut app, ModuleType::Doc)?;
-    app.audio_action = "extract".into();
-    add(&mut app, ModuleType::Audio)?;
-    app.video_action = "thumbnail".into();
-    add(&mut app, ModuleType::Video)?;
+    add_step(&mut app, "image", "Convert");
+    add_step(&mut app, "doc", "pdf_repair");
+    add_step(&mut app, "audio", "extract");
+    add_step(&mut app, "video", "thumbnail");
     app.module_actif = ModuleType::Workflow;
     Screen::new(&mut app);
     finish_workflow(&mut app)?;
@@ -1767,11 +1755,15 @@ fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome 
     screen.step(&mut app, Vec::new());
     app.scrap_fullscreen = None;
 
-    app.workflow.recording = true;
-    screen.step(&mut app, Vec::new());
-    screen.click(&mut app, lang.scrap_movie)?;
-    screen.click(&mut app, lang.scrap_series)?;
-    assert_eq!(app.workflow.steps.len(), 2);
+    for (button, kind) in [(lang.scrap_series, "series"), (lang.scrap_movie, "movie")] {
+        app.workflow.steps.clear();
+        add_step(&mut app, "scrap", "movie");
+        app.edit_step(0);
+        screen.step(&mut app, Vec::new());
+        screen.click(&mut app, button)?;
+        assert_eq!(app.workflow.steps[0].action(), kind);
+        assert!(app.workflow.editing.is_none());
+    }
     Ok(())
 }
 

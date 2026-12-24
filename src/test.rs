@@ -2591,14 +2591,10 @@ fn test_workflow_chains_ico_png_pdf() {
         format_choisi: "png".into(),
         ..Default::default()
     };
-    app.workflow
-        .steps
-        .push(app.current_step().expect("png step"));
+    add_step(&mut app, "image", "Convert");
     app.format_choisi = "pdf".into();
     app.pdf_owner_pass = "not-to-be-saved".into();
-    app.workflow
-        .steps
-        .push(app.current_step().expect("pdf step"));
+    add_step(&mut app, "image", "Convert");
     app.format_choisi = "webp".into();
 
     app.workflow.name = "ico to pdf".into();
@@ -2646,26 +2642,53 @@ fn test_archive_convert_writes_next_to_source() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[cfg(feature = "full")]
-#[test]
-fn test_workflow_records_tag_without_files() {
-    let mut app = crate::app_state::OxytoolsApp::default();
-    app.workflow.recording = true;
-    app.tag_clicked("watched");
-    app.tag_clicked("nfo_poster");
-    let actions: Vec<&str> = app.workflow.steps.iter().map(|s| s.action()).collect();
-    assert_eq!(actions, ["watched", "nfo_poster"]);
+fn add_step(app: &mut crate::app_state::OxytoolsApp, module: &str, action: &str) {
+    app.workflow.steps.push(crate::workflow::Step::empty());
+    app.pick_operation(app.workflow.steps.len() - 1, module, action);
 }
 
 #[cfg(feature = "full")]
 #[test]
-fn test_workflow_records_scrap_without_files_or_key() {
-    let mut app = crate::app_state::OxytoolsApp::default();
+fn test_workflow_tag_button_sets_the_edited_step() {
+    use crate::app_state::ModuleType;
+    let dir = std::env::temp_dir().join("oxytools_test_workflow_edit");
+    let mut app = crate::app_state::OxytoolsApp {
+        custom_config_dir: Some(dir.clone()),
+        module_actif: ModuleType::Workflow,
+        tag_edit_val: "kept".into(),
+        ..Default::default()
+    };
+    add_step(&mut app, "tag", "watched");
+    app.edit_step(0);
+    assert!(app.module_actif == ModuleType::Tag);
+    app.tag_edit_val = "for the step".into();
+    app.tag_clicked("nfo_poster");
+    assert!(app.module_actif == ModuleType::Workflow);
+    assert_eq!(app.workflow.steps[0].action(), "nfo_poster");
+    assert_eq!(app.workflow.steps[0].text("tag_edit_val"), "for the step");
+    assert_eq!(app.tag_edit_val, "kept");
+
+    app.edit_step(0);
+    app.close_edit();
+    assert_eq!(app.workflow.steps[0].action(), "nfo_poster");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(feature = "full")]
+#[test]
+fn test_workflow_scrap_button_sets_the_edited_step() {
+    let dir = std::env::temp_dir().join("oxytools_test_workflow_scrap");
+    let mut app = crate::app_state::OxytoolsApp {
+        custom_config_dir: Some(dir.clone()),
+        ..Default::default()
+    };
     assert!(!app.record_scrap("movie"));
-    app.workflow.recording = true;
+    add_step(&mut app, "scrap", "movie");
+    app.edit_step(0);
     assert!(app.record_scrap("series"));
     assert_eq!(app.workflow.steps[0].module, "scrap");
     assert_eq!(app.workflow.steps[0].action(), "series");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[cfg(feature = "full")]
@@ -2710,14 +2733,9 @@ fn test_workflow_runs_backup_and_multi_without_files() {
         format_choisi: "zip".into(),
         ..Default::default()
     };
-    app.workflow
-        .steps
-        .push(app.current_step().expect("backup step"));
-    app.archive_action = "multi".into();
+    add_step(&mut app, "archive", "backup");
     app.archive_multi_source = parent.to_string_lossy().into_owned();
-    app.workflow
-        .steps
-        .push(app.current_step().expect("multi step"));
+    add_step(&mut app, "archive", "multi");
 
     app.start_workflow(&ctx);
     let start = std::time::Instant::now();
@@ -2747,8 +2765,7 @@ fn test_workflow_records_and_runs_rename() {
     app.rename_cfg.replace_enabled = true;
     app.rename_cfg.find = "old".into();
     app.rename_cfg.replace_with = "new".into();
-    app.workflow.recording = true;
-    app.rename_clicked();
+    add_step(&mut app, "rename", "apply");
     app.workflow.name = "rename".into();
     app.save_preset();
     app.workflow.presets.clear();

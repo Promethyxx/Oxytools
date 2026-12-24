@@ -47,44 +47,118 @@ pub(super) fn action_label(lang: &Lang, module: ModuleType, action: &str) -> &'s
     }
 }
 
-fn step_label(lang: &Lang, step: &Step) -> String {
-    let Some(module) = step.module_type() else {
-        return step.module.clone();
-    };
+/// Every operation a step can run, grouped by tab.
+fn operations() -> Vec<(&'static str, &'static [&'static str])> {
+    let mut list: Vec<(&str, &[&str])> = vec![(
+        "archive",
+        &["compress", "extract", "convert", "backup", "multi"],
+    )];
     #[cfg(feature = "full")]
-    if module == ModuleType::Tag {
-        let action = match step.action() {
+    list.push(("audio", &["Convert", "extract"]));
+    list.push((
+        "doc",
+        &[
+            "Convert",
+            "pdf_annotate",
+            "pdf_compress",
+            "pdf_crop",
+            "pdf_delete_pages",
+            "pdf_merge",
+            "pdf_numbers",
+            "pdf_organize",
+            "pdf_protect",
+            "pdf_repair",
+            "pdf_rotate",
+            "pdf_sign",
+            "pdf_split",
+            "pdf_unlock",
+            "pdf_watermark",
+        ],
+    ));
+    list.push((
+        "image",
+        &[
+            "Convert",
+            "crop",
+            "html_to_image",
+            "meme",
+            "resize",
+            "rotate",
+            "upscale",
+            "watermark",
+        ],
+    ));
+    list.push(("rename", &["apply"]));
+    #[cfg(feature = "full")]
+    {
+        list.push(("scrap", &["movie", "series"]));
+        list.push((
+            "tag",
+            &["watched", "nfo", "poster", "nfo_poster", "reset", "title"],
+        ));
+        list.push((
+            "video",
+            &[
+                "Convert",
+                "trim",
+                "merge",
+                "mux",
+                "sub_extract",
+                "sub_burn",
+                "thumbnail",
+            ],
+        ));
+    }
+    list
+}
+
+fn tab_name(lang: &Lang, module: ModuleType) -> &'static str {
+    match module {
+        ModuleType::Archive => lang.tab_archive,
+        #[cfg(feature = "full")]
+        ModuleType::Audio => lang.tab_audio,
+        ModuleType::Doc => lang.tab_doc,
+        ModuleType::Rename => lang.tab_rename,
+        #[cfg(feature = "full")]
+        ModuleType::Scrapper => lang.tab_scrapper,
+        #[cfg(feature = "full")]
+        ModuleType::Tag => lang.tab_tag,
+        #[cfg(feature = "full")]
+        ModuleType::Video => lang.tab_video,
+        _ => lang.tab_image,
+    }
+}
+
+fn operation_name(lang: &Lang, module: ModuleType, action: &str) -> &'static str {
+    match module {
+        ModuleType::Rename => lang.tab_rename,
+        #[cfg(feature = "full")]
+        ModuleType::Scrapper if action == "series" => lang.scrap_series,
+        #[cfg(feature = "full")]
+        ModuleType::Scrapper => lang.scrap_movie,
+        #[cfg(feature = "full")]
+        ModuleType::Tag => match action {
             "watched" => lang.tag_mark_watched,
             "nfo" => lang.tag_inject_nfo,
             "poster" => lang.tag_add_poster,
             "nfo_poster" => lang.tag_inject_nfo_and_poster,
             "reset" => lang.tag_reset_tags,
-            "title" => lang.tag_edit_title,
-            other => other,
-        };
-        return format!("{} · {action}", lang.tab_tag);
+            _ => lang.tag_edit_title,
+        },
+        _ => action_label(lang, module, action),
     }
-    #[cfg(feature = "full")]
-    if module == ModuleType::Scrapper {
-        let kind = if step.action() == "series" {
-            lang.scrap_series
-        } else {
-            lang.scrap_movie
-        };
-        return format!("{} · {kind}", lang.tab_scrapper);
+}
+
+fn step_label(lang: &Lang, step: &Step) -> String {
+    if step.is_empty() {
+        return lang.wf_choose.to_string();
     }
+    let Some(module) = step.module_type() else {
+        return step.module.clone();
+    };
     if module == ModuleType::Rename {
         return lang.tab_rename.to_string();
     }
-    let tab = match module {
-        ModuleType::Archive => lang.tab_archive,
-        #[cfg(feature = "full")]
-        ModuleType::Audio => lang.tab_audio,
-        ModuleType::Doc => lang.tab_doc,
-        #[cfg(feature = "full")]
-        ModuleType::Video => lang.tab_video,
-        _ => lang.tab_image,
-    };
     let action = step.action();
     let has_format = match module {
         ModuleType::Archive => matches!(action, "compress" | "convert" | "multi"),
@@ -92,9 +166,15 @@ fn step_label(lang: &Lang, step: &Step) -> String {
         ModuleType::Image => matches!(action, "Convert" | "resize"),
         #[cfg(feature = "full")]
         ModuleType::Audio => action != "extract",
+        #[cfg(feature = "full")]
+        ModuleType::Scrapper | ModuleType::Tag => false,
         _ => true,
     };
-    let mut label = format!("{tab} · {}", action_label(lang, module, action));
+    let mut label = format!(
+        "{} · {}",
+        tab_name(lang, module),
+        operation_name(lang, module, action)
+    );
     if has_format {
         label.push_str(&format!(" → {}", step.text("format_choisi")));
     }
@@ -102,34 +182,68 @@ fn step_label(lang: &Lang, step: &Step) -> String {
 }
 
 impl OxytoolsApp {
-    /// Shown under the other tabs while a workflow is being recorded.
-    pub(super) fn ui_add_step(&mut self, ui: &mut egui::Ui) {
-        if !self.workflow.recording {
+    /// Replaces the tab bar while the settings of a step are open.
+    pub(super) fn ui_edit_header(&mut self, ui: &mut egui::Ui) {
+        let Some(index) = self.workflow.editing.as_ref().map(|e| e.index) else {
             return;
+        };
+        let title = self.lang.wf_editing.replace("{}", &(index + 1).to_string());
+        if let Some(step) = self.workflow.steps.get(index) {
+            ui.strong(format!("{title} · {}", step_label(self.lang, step)));
         }
-        let Some(step) = self.current_step() else {
-            #[cfg(feature = "full")]
-            let records_itself = matches!(
-                self.module_actif,
-                ModuleType::Rename | ModuleType::Tag | ModuleType::Scrapper
-            );
-            #[cfg(not(feature = "full"))]
-            let records_itself = self.module_actif == ModuleType::Rename;
-            if records_itself {
-                ui.small(&self.workflow.message);
-            }
+    }
+
+    pub(super) fn ui_edit_buttons(&mut self, ui: &mut egui::Ui) {
+        let Some(index) = self.workflow.editing.as_ref().map(|e| e.index) else {
             return;
         };
         ui.separator();
-        let number = (self.workflow.steps.len() + 1).to_string();
-        if ui
-            .button(self.lang.wf_add_step.replace("{}", &number))
-            .clicked()
-        {
-            self.workflow.steps.push(step);
-            self.workflow.message = self.lang.wf_step_added.replace("{}", &number);
-        }
-        ui.small(&self.workflow.message);
+        ui.horizontal(|ui| {
+            let validate = self
+                .lang
+                .wf_validate
+                .replace("{}", &(index + 1).to_string());
+            if ui.button(validate).clicked() {
+                self.finish_edit(None);
+            }
+            if ui.button(self.lang.wf_cancel).clicked() {
+                self.close_edit();
+            }
+        });
+    }
+
+    fn ui_operation_list(
+        &self,
+        ui: &mut egui::Ui,
+        index: usize,
+        step: &Step,
+    ) -> Option<(&'static str, &'static str)> {
+        let mut picked = None;
+        egui::ComboBox::from_id_salt(("wf_step", index))
+            .width(320.0)
+            .height(400.0)
+            .selected_text(step_label(self.lang, step))
+            .show_ui(ui, |ui| {
+                for (key, actions) in operations() {
+                    let entry = Step {
+                        module: key.into(),
+                        params: Default::default(),
+                    };
+                    let Some(module) = entry.module_type() else {
+                        continue;
+                    };
+                    ui.weak(tab_name(self.lang, module));
+                    for action in actions {
+                        let selected = step.module == key
+                            && (module == ModuleType::Rename || step.action() == *action);
+                        let name = operation_name(self.lang, module, action);
+                        if ui.selectable_label(selected, name).clicked() && !selected {
+                            picked = Some((key, *action));
+                        }
+                    }
+                }
+            });
+        picked
     }
 
     pub(super) fn ui_workflow(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -149,26 +263,28 @@ impl OxytoolsApp {
     }
 
     fn ui_workflow_editor(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        if self.workflow.recording {
-            if ui.button(self.lang.wf_stop).clicked() {
-                self.workflow.recording = false;
-                self.workflow.message.clear();
-            }
-        } else if ui.button(self.lang.wf_start).clicked() {
-            self.workflow.recording = true;
-            self.workflow.steps.clear();
-            self.workflow.name.clear();
-            self.workflow.message.clear();
+        if self.workflow.steps.is_empty() {
+            self.workflow.steps.push(Step::empty());
         }
         ui.small(self.lang.wf_hint);
 
         let count = self.workflow.steps.len();
+        let mut pick = None;
+        let mut edit = None;
         let mut swap = None;
         let mut remove = None;
         for (i, step) in self.workflow.steps.iter().enumerate() {
             ui.horizontal(|ui| {
                 ui.strong(format!("{}.", i + 1));
-                ui.label(step_label(self.lang, step));
+                if let Some(picked) = self.ui_operation_list(ui, i, step) {
+                    pick = Some((i, picked));
+                }
+                if ui
+                    .add_enabled(!step.is_empty(), egui::Button::new("⚙"))
+                    .clicked()
+                {
+                    edit = Some(i);
+                }
                 if ui.add_enabled(i > 0, egui::Button::new("⬆")).clicked() {
                     swap = Some((i, i - 1));
                 }
@@ -183,14 +299,25 @@ impl OxytoolsApp {
                 }
             });
         }
+        let filled = self.workflow.steps.last().is_some_and(|s| !s.is_empty());
+        if ui.add_enabled(filled, egui::Button::new("➕")).clicked() {
+            self.workflow.steps.push(Step::empty());
+        }
+        if let Some((i, (module, action))) = pick {
+            self.pick_operation(i, module, action);
+        }
         if let Some((a, b)) = swap {
             self.workflow.steps.swap(a, b);
         }
         if let Some(i) = remove {
             self.workflow.steps.remove(i);
         }
+        if let Some(i) = edit {
+            self.edit_step(i);
+        }
 
-        if count > 0 {
+        let complete = self.steps_complete();
+        if complete {
             ui.horizontal(|ui| {
                 ui.label(self.lang.wf_name);
                 ui.add(egui::TextEdit::singleline(&mut self.workflow.name).desired_width(180.0));
@@ -233,7 +360,6 @@ impl OxytoolsApp {
         if let Some(preset) = load.and_then(|i| self.workflow.presets.get(i)) {
             self.workflow.steps = preset.steps.clone();
             self.workflow.name = preset.name.clone();
-            self.workflow.recording = false;
             self.workflow.message.clear();
         }
         if let Some(i) = delete {

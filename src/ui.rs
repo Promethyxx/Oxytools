@@ -149,31 +149,35 @@ impl eframe::App for OxytoolsApp {
                 );
             }
             ui.separator();
-            ui.horizontal_wrapped(|ui| {
-                let mut mods = vec![];
-                mods.push((ModuleType::Archive, self.lang.tab_archive));
-                #[cfg(feature = "full")]
-                mods.push((ModuleType::Audio, self.lang.tab_audio));
-                mods.push((ModuleType::Doc, self.lang.tab_doc));
-                mods.push((ModuleType::Image, self.lang.tab_image));
-                mods.push((ModuleType::Rename, self.lang.tab_rename));
-                #[cfg(feature = "full")]
-                mods.push((ModuleType::Scrapper, self.lang.tab_scrapper));
-                #[cfg(feature = "full")]
-                mods.push((ModuleType::Tag, self.lang.tab_tag));
-                #[cfg(feature = "full")]
-                mods.push((ModuleType::Video, self.lang.tab_video));
-                mods.push((ModuleType::Workflow, self.lang.tab_workflow));
-                mods.push((ModuleType::Settings, self.lang.tab_settings));
-                for (m, txt) in mods {
-                    if ui
-                        .selectable_value(&mut self.module_actif, m, txt)
-                        .clicked()
-                    {
-                        self.load_config();
+            if self.workflow.editing.is_some() {
+                self.ui_edit_header(ui);
+            } else {
+                ui.horizontal_wrapped(|ui| {
+                    let mut mods = vec![];
+                    mods.push((ModuleType::Archive, self.lang.tab_archive));
+                    #[cfg(feature = "full")]
+                    mods.push((ModuleType::Audio, self.lang.tab_audio));
+                    mods.push((ModuleType::Doc, self.lang.tab_doc));
+                    mods.push((ModuleType::Image, self.lang.tab_image));
+                    mods.push((ModuleType::Rename, self.lang.tab_rename));
+                    #[cfg(feature = "full")]
+                    mods.push((ModuleType::Scrapper, self.lang.tab_scrapper));
+                    #[cfg(feature = "full")]
+                    mods.push((ModuleType::Tag, self.lang.tab_tag));
+                    #[cfg(feature = "full")]
+                    mods.push((ModuleType::Video, self.lang.tab_video));
+                    mods.push((ModuleType::Workflow, self.lang.tab_workflow));
+                    mods.push((ModuleType::Settings, self.lang.tab_settings));
+                    for (m, txt) in mods {
+                        if ui
+                            .selectable_value(&mut self.module_actif, m, txt)
+                            .clicked()
+                        {
+                            self.load_config();
+                        }
                     }
-                }
-            });
+                });
+            }
             ui.separator();
             match self.module_actif {
                 ModuleType::Archive => self.ui_archive(ui, ctx),
@@ -191,7 +195,7 @@ impl eframe::App for OxytoolsApp {
                 ModuleType::Workflow => self.ui_workflow(ui, ctx),
                 ModuleType::Settings => self.ui_settings(ui, ctx),
             }
-            self.ui_add_step(ui);
+            self.ui_edit_buttons(ui);
             #[cfg(not(feature = "full"))]
             let hide_exec = self.module_actif == ModuleType::Settings
                 || self.module_actif == ModuleType::Workflow
@@ -204,7 +208,7 @@ impl eframe::App for OxytoolsApp {
                 || self.module_actif == ModuleType::Tag;
             if !self.current_files.is_empty()
                 && !hide_exec
-                && !self.workflow.recording
+                && self.workflow.editing.is_none()
                 && self.workflow.run.is_none()
             {
                 ui.separator();

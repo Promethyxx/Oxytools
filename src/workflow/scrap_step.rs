@@ -216,10 +216,10 @@ fn save(
 
 impl OxytoolsApp {
     pub(crate) fn record_scrap(&mut self, kind: &str) -> bool {
-        if !self.workflow.recording {
+        if self.workflow.editing.is_none() {
             return false;
         }
-        self.record_step("scrap", "scrap_kind", kind);
+        self.finish_edit(Some(kind));
         true
     }
 

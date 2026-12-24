@@ -4,7 +4,7 @@ impl OxytoolsApp {
     pub(super) fn ui_tag(&mut self, ui: &mut egui::Ui) {
         let has_files = !self.current_files.is_empty();
         ui.vertical(|ui| {
-            ui.add_enabled_ui(has_files || self.workflow.recording, |ui| {
+            ui.add_enabled_ui(has_files || self.workflow.editing.is_some(), |ui| {
                 if ui.button(self.lang.tag_mark_watched).clicked() {
                     self.tag_clicked("watched");
                 }

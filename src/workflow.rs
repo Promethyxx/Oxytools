@@ -22,6 +22,16 @@ pub struct Step {
 }
 
 impl Step {
+    /// A numbered row whose operation has not been chosen yet.
+    pub fn empty() -> Self {
+        Self {
+            module: String::new(),
+            params: toml::Table::new(),
+        }
+    }
+    pub fn is_empty(&self) -> bool {
+        self.module.is_empty()
+    }
     pub fn text(&self, key: &str) -> &str {
         self.params.get(key).and_then(|v| v.as_str()).unwrap_or("")
     }
@@ -73,9 +83,15 @@ pub struct Run {
     originals: Vec<PathBuf>,
 }
 
+/// The step whose settings are open in its tab.
+pub struct Editing {
+    pub index: usize,
+    saved: toml::Table,
+}
+
 #[derive(Default)]
 pub struct Workflow {
-    pub recording: bool,
+    pub editing: Option<Editing>,
     pub steps: Vec<Step>,
     pub name: String,
     pub presets: Vec<Preset>,
@@ -234,6 +250,37 @@ step_params!(
     pdf_sign_taille,
 );
 
+fn action_key(module: &str) -> &'static str {
+    match module {
+        "archive" => "archive_action",
+        "audio" => "audio_action",
+        "video" => "video_action",
+        "doc" => "doc_action",
+        "image" => "image_action",
+        "tag" => "tag_action",
+        "scrap" => "scrap_kind",
+        _ => "rename_action",
+    }
+}
+
+/// The output formats an operation offers, the default one first.
+fn formats(module: &str, action: &str) -> &'static [&'static str] {
+    match (module, action) {
+        ("archive", "compress" | "convert" | "multi") => &["zip", "7z", "tar"],
+        ("audio", "Convert") => &["mp3", "aac", "flac", "m4a", "ogg", "opus", "wav"],
+        ("video", "Convert") => &["mp4", "mkv", "webm", "mov", "ts", "avi", "gif"],
+        ("video", "trim" | "merge") => &["mkv", "mp4", "webm", "mov", "ts"],
+        ("video", "sub_burn") => &["mkv", "mp4", "webm"],
+        ("image", "Convert" | "resize") => &[
+            "png", "jpg", "webp", "jxl", "gif", "tiff", "exr", "ico", "pdf",
+        ],
+        ("doc", "Convert") => &[
+            "pdf", "csv", "docx", "epub", "html", "md", "odt", "rtf", "txt", "xlsx",
+        ],
+        _ => &[],
+    }
+}
+
 /// Files written by one successful job, so the next step can take them as input.
 /// The names mirror what `jobs.rs` and the modules write.
 pub fn job_outputs(
@@ -297,24 +344,6 @@ fn files_in(dir: &Path) -> Vec<PathBuf> {
 }
 
 impl OxytoolsApp {
-    /// The current tab and its settings as a step, or `None` if it cannot be chained.
-    pub(crate) fn current_step(&self) -> Option<Step> {
-        let module = match self.module_actif {
-            ModuleType::Archive => "archive",
-            #[cfg(feature = "full")]
-            ModuleType::Audio => "audio",
-            ModuleType::Doc => "doc",
-            ModuleType::Image => "image",
-            #[cfg(feature = "full")]
-            ModuleType::Video => "video",
-            _ => return None,
-        };
-        Some(Step {
-            module: module.into(),
-            params: self.capture_params(),
-        })
-    }
-
     pub(crate) fn load_presets(&mut self) {
         let path = self.config_dir().join(PRESETS_FILE);
         if !path.exists() {
@@ -352,7 +381,7 @@ impl OxytoolsApp {
     /// Saves the current steps under the typed name, replacing a preset of the same name.
     pub(crate) fn save_preset(&mut self) {
         let name = self.workflow.name.trim().to_string();
-        if name.is_empty() || self.workflow.steps.is_empty() {
+        if name.is_empty() || !self.steps_complete() {
             return;
         }
         let preset = Preset {
@@ -386,9 +415,75 @@ impl OxytoolsApp {
         done < *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    pub(crate) fn steps_complete(&self) -> bool {
+        !self.workflow.steps.is_empty() && !self.workflow.steps.iter().any(Step::is_empty)
+    }
+
+    pub(crate) fn pick_operation(&mut self, index: usize, module: &str, action: &str) {
+        let mut params = self.capture_params();
+        params.insert(action_key(module).into(), action.into());
+        let formats = formats(module, action);
+        if let Some(default) = formats.first()
+            && !formats.contains(&self.format_choisi.as_str())
+        {
+            params.insert("format_choisi".into(), (*default).into());
+        }
+        if let Some(step) = self.workflow.steps.get_mut(index) {
+            *step = Step {
+                module: module.into(),
+                params,
+            };
+            self.workflow.message.clear();
+        }
+    }
+
+    /// Opens the tab of a step with the settings of that step.
+    pub(crate) fn edit_step(&mut self, index: usize) {
+        let Some(step) = self.workflow.steps.get(index).cloned() else {
+            return;
+        };
+        let Some(module) = step.module_type() else {
+            return;
+        };
+        let saved = self.capture_params();
+        self.module_actif = module;
+        self.load_config();
+        self.apply_params(&step.params);
+        self.workflow.message.clear();
+        self.workflow.editing = Some(Editing { index, saved });
+    }
+
+    /// Stores the settings of the open tab in the edited step, with `action` when
+    /// it was chosen by a button of that tab.
+    pub(crate) fn finish_edit(&mut self, action: Option<&str>) {
+        let Some(index) = self.workflow.editing.as_ref().map(|e| e.index) else {
+            return;
+        };
+        let mut params = self.capture_params();
+        if let Some(step) = self.workflow.steps.get_mut(index) {
+            let key = action_key(&step.module);
+            // These tabs have no action field: the step is the only place that holds it.
+            if matches!(step.module.as_str(), "rename" | "tag" | "scrap") {
+                let value = action.unwrap_or_else(|| step.text(key));
+                params.insert(key.into(), value.into());
+            }
+            step.params = params;
+        }
+        self.close_edit();
+    }
+
+    /// Goes back to the workflow tab and restores the settings of the edited tab.
+    pub(crate) fn close_edit(&mut self) {
+        if let Some(editing) = self.workflow.editing.take() {
+            self.apply_params(&editing.saved);
+            self.save_config();
+            self.module_actif = ModuleType::Workflow;
+        }
+    }
+
     pub(crate) fn rename_clicked(&mut self) {
-        if self.workflow.recording {
-            self.record_step("rename", "rename_action", "apply");
+        if self.workflow.editing.is_some() {
+            self.finish_edit(Some("apply"));
         } else {
             self.apply_rename();
         }
@@ -501,7 +596,7 @@ impl OxytoolsApp {
     }
 
     pub(crate) fn start_workflow(&mut self, ctx: &egui::Context) {
-        if self.workflow.steps.is_empty() || self.needs_files() || self.batch_running() {
+        if !self.steps_complete() || self.needs_files() || self.batch_running() {
             return;
         }
         #[cfg(feature = "full")]
@@ -512,7 +607,6 @@ impl OxytoolsApp {
             self.workflow.message = self.lang.scrap_error_no_key.into();
             return;
         }
-        self.workflow.recording = false;
         self.workflow.run = Some(Run {
             next: 0,
             originals: self.current_files.clone(),
@@ -590,24 +684,11 @@ impl OxytoolsApp {
 
     #[cfg(feature = "full")]
     pub(crate) fn tag_clicked(&mut self, action: &str) {
-        if !self.workflow.recording {
+        if self.workflow.editing.is_some() {
+            self.finish_edit(Some(action));
+        } else {
             self.run_tag(action);
-            return;
         }
-        self.record_step("tag", "tag_action", action);
-    }
-
-    fn record_step(&mut self, module: &str, key: &str, value: &str) {
-        let mut params = self.capture_params();
-        params.insert(key.into(), value.into());
-        self.workflow.steps.push(Step {
-            module: module.into(),
-            params,
-        });
-        self.workflow.message = self
-            .lang
-            .wf_step_added
-            .replace("{}", &self.workflow.steps.len().to_string());
     }
 
     #[cfg(feature = "full")]
