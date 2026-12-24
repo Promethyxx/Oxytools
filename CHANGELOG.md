@@ -1,3 +1,12 @@
+## [1.13.0] - 2026-12-24
+
+### 🚀 Features
+
+- *(ui)* List failed files and save them as a text report
+
+### 🐛 Bug Fixes
+
+- *(image)* Detect the format from the content, not the extension
 ## [1.12.0] - 2026-12-24
 
 ### 🚀 Features
