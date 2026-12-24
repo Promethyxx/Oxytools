@@ -10,6 +10,8 @@ missing = "⚠️ Nawawala: {}"
 active_pending = "{} aktibo · {} nakabinbin"
 done_processed = "✅ Tapos na - {} file ang naproseso"
 processing_pct = "⚙️ {}/{} file ({}%)"
+failed_files = "⚠️ {} file ang pumalya"
+save_report = "💾 I-save ang ulat (.txt)"
 
 # Modules tabs
 tab_archive = "📦 Archive"

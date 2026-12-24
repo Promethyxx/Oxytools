@@ -42,6 +42,10 @@ impl OxytoolsApp {
             .batch_failures
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = 0;
+        self.batch_errors
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         let mut queue = self.job_queue.lock().unwrap_or_else(|e| e.into_inner());
         queue.clear();
         queue.extend(self.current_files.clone());
@@ -67,6 +71,7 @@ impl OxytoolsApp {
         let fichiers_produits = Arc::clone(&self.fichiers_produits);
         let batch_outputs = Arc::clone(&self.batch_outputs);
         let batch_failures = Arc::clone(&self.batch_failures);
+        let batch_errors = Arc::clone(&self.batch_errors);
         let lang = self.lang;
         let module = self.module_actif;
         let fmt = self.format_choisi.clone();
@@ -1125,6 +1130,10 @@ impl OxytoolsApp {
                     }
                     Err(raison) => {
                         *batch_failures.lock().unwrap_or_else(|e| e.into_inner()) += 1;
+                        batch_errors
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .push((input.clone(), raison.clone()));
                         log_error(&format!(
                             "FAILED ({:.2}s) | module={:?} | file={:?} | reason={}",
                             elapsed.as_secs_f32(),

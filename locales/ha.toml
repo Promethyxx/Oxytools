@@ -10,6 +10,8 @@ missing = "⚠️ Babu: {}"
 active_pending = "{} na aiki · {} na jira"
 done_processed = "✅ An gama - an sarrafa fayiloli {}"
 processing_pct = "⚙️ Fayiloli {}/{} ({}%)"
+failed_files = "⚠️ Fayiloli {} sun kasa"
+save_report = "💾 Ajiye rahoto (.txt)"
 
 # Modules tabs
 tab_archive = "📦 Ma'ajiya"

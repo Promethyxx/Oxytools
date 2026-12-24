@@ -10,6 +10,8 @@ missing = "⚠️ ไม่พบ: {}"
 active_pending = "กำลังทำ {} · รอ {}"
 done_processed = "✅ เสร็จแล้ว - ประมวลผล {} ไฟล์"
 processing_pct = "⚙️ {}/{} ไฟล์ ({}%)"
+failed_files = "⚠️ {} ไฟล์ล้มเหลว"
+save_report = "💾 บันทึกรายงาน (.txt)"
 
 # Modules tabs
 tab_archive = "📦 บีบอัด"

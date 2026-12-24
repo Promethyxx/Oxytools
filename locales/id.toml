@@ -10,6 +10,8 @@ missing = "⚠️ Tidak ada: {}"
 active_pending = "{} aktif · {} menunggu"
 done_processed = "✅ Selesai - {} berkas diproses"
 processing_pct = "⚙️ {}/{} berkas ({}%)"
+failed_files = "⚠️ {} berkas gagal"
+save_report = "💾 Simpan laporan (.txt)"
 
 # Modules tabs
 tab_archive = "📦 Arsip"

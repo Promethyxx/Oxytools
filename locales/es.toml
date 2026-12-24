@@ -10,6 +10,8 @@ missing = "⚠️ Falta: {}"
 active_pending = "{} activas · {} pendientes"
 done_processed = "✅ Terminado - {} archivos procesados"
 processing_pct = "⚙️ {}/{} archivos ({}%)"
+failed_files = "⚠️ {} archivos fallidos"
+save_report = "💾 Guardar informe (.txt)"
 
 # Modules tabs
 tab_archive = "📦 Archivo"

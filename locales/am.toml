@@ -10,6 +10,8 @@ missing = "⚠️ ይጎድላል፦ {}"
 active_pending = "{} በሂደት · {} በመጠባበቅ"
 done_processed = "✅ ተጠናቋል - {} ፋይሎች ተሰርተዋል"
 processing_pct = "⚙️ {}/{} ፋይሎች ({}%)"
+failed_files = "⚠️ {} ፋይሎች አልተሳኩም"
+save_report = "💾 ሪፖርት አስቀምጥ (.txt)"
 
 # Modules tabs
 tab_archive = "📦 ማህደር"

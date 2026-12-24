@@ -30,6 +30,8 @@ lang_keys! {
         active_pending,
         done_processed,
         processing_pct,
+        failed_files,
+        save_report,
 
         // Modules tabs
         tab_archive,

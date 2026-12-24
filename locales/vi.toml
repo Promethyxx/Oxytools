@@ -10,6 +10,8 @@ missing = "⚠️ Thiếu: {}"
 active_pending = "{} đang chạy · {} đang chờ"
 done_processed = "✅ Xong - đã xử lý {} tệp"
 processing_pct = "⚙️ {}/{} tệp ({}%)"
+failed_files = "⚠️ {} tệp bị lỗi"
+save_report = "💾 Lưu báo cáo (.txt)"
 
 # Modules tabs
 tab_archive = "📦 Nén"

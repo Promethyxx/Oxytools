@@ -10,6 +10,8 @@ missing = "⚠️ Eksik: {}"
 active_pending = "{} etkin · {} beklemede"
 done_processed = "✅ Tamamlandı - {} dosya işlendi"
 processing_pct = "⚙️ {}/{} dosya (%{})"
+failed_files = "⚠️ {} dosya başarısız"
+save_report = "💾 Raporu kaydet (.txt)"
 
 # Modules tabs
 tab_archive = "📦 Arşiv"

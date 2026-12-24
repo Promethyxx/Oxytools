@@ -10,6 +10,8 @@ missing = "⚠️ 不足: {}"
 active_pending = "実行中 {} · 待機中 {}"
 done_processed = "✅ 完了 - {} ファイルを処理しました"
 processing_pct = "⚙️ {}/{} ファイル ({}%)"
+failed_files = "⚠️ {} ファイルが失敗しました"
+save_report = "💾 レポートを保存 (.txt)"
 
 # Modules tabs
 tab_archive = "📦 圧縮"

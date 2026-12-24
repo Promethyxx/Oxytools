@@ -10,6 +10,8 @@ missing = "⚠️ Inakosekana: {}"
 active_pending = "{} zinaendelea · {} zinasubiri"
 done_processed = "✅ Imekamilika - faili {} zimechakatwa"
 processing_pct = "⚙️ Faili {}/{} ({}%)"
+failed_files = "⚠️ Faili {} zimeshindwa"
+save_report = "💾 Hifadhi ripoti (.txt)"
 
 # Modules tabs
 tab_archive = "📦 Kumbukumbu"

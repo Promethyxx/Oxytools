@@ -10,6 +10,8 @@ missing = "⚠️ Ontbreekt: {}"
 active_pending = "{} actief · {} wachtend"
 done_processed = "✅ Klaar - {} bestanden verwerkt"
 processing_pct = "⚙️ {}/{} bestanden ({}%)"
+failed_files = "⚠️ {} bestanden mislukt"
+save_report = "💾 Rapport opslaan (.txt)"
 
 # Modules tabs
 tab_archive = "📦 Archief"

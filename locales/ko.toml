@@ -10,6 +10,8 @@ missing = "⚠️ 누락: {}"
 active_pending = "진행 {} · 대기 {}"
 done_processed = "✅ 완료 - 파일 {}개 처리됨"
 processing_pct = "⚙️ 파일 {}/{}개 ({}%)"
+failed_files = "⚠️ 파일 {}개 실패"
+save_report = "💾 보고서 저장 (.txt)"
 
 # Modules tabs
 tab_archive = "📦 압축"

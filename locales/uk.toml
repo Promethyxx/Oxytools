@@ -10,6 +10,8 @@ missing = "⚠️ Відсутнє: {}"
 active_pending = "Активні: {} · у черзі: {}"
 done_processed = "✅ Готово - оброблено файлів: {}"
 processing_pct = "⚙️ Файли {}/{} ({}%)"
+failed_files = "⚠️ Не вдалося обробити файлів: {}"
+save_report = "💾 Зберегти звіт (.txt)"
 
 # Modules tabs
 tab_archive = "📦 Архів"

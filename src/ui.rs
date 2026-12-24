@@ -37,6 +37,49 @@ impl OxytoolsApp {
     }
 }
 
+impl OxytoolsApp {
+    fn ui_batch_errors(&mut self, ui: &mut egui::Ui) {
+        let errors = self
+            .batch_errors
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if errors.is_empty() {
+            return;
+        }
+        ui.colored_label(
+            egui::Color32::RED,
+            self.lang
+                .failed_files
+                .replace("{}", &errors.len().to_string()),
+        );
+        egui::ScrollArea::vertical()
+            .id_salt("batch_errors")
+            .max_height(150.0)
+            .show(ui, |ui| {
+                for (path, reason) in &errors {
+                    let name = path.file_name().unwrap_or_default().to_string_lossy();
+                    ui.label(name).on_hover_text(reason);
+                }
+            });
+        if ui.button(self.lang.save_report).clicked()
+            && let Some(path) = rfd::FileDialog::new()
+                .add_filter("txt", &["txt"])
+                .set_file_name("oxytools_report.txt")
+                .save_file()
+        {
+            let report: String = errors
+                .iter()
+                .map(|(file, reason)| format!("{}\n    {}\n", file.display(), reason))
+                .collect();
+            if let Err(e) = std::fs::write(&path, report) {
+                log_error(&format!("Report not saved {:?}: {}", path, e));
+                *self.status.lock().unwrap_or_else(|e| e.into_inner()) = e.to_string();
+            }
+        }
+    }
+}
+
 impl eframe::App for OxytoolsApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         crate::window::track(ctx, &mut self.window_geometry);
@@ -287,6 +330,7 @@ impl eframe::App for OxytoolsApp {
                     ctx.request_repaint_after(std::time::Duration::from_millis(100));
                 }
             });
+            self.ui_batch_errors(ui);
             if self.module_actif != ModuleType::Rename
                 && !self.current_files.is_empty()
                 && ui.button(self.lang.clear_all).clicked()

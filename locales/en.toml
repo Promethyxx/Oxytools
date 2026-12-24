@@ -12,6 +12,8 @@ missing = "⚠️ Missing: {}"  # format: {}
 active_pending = "{} active · {} pending"  # format: {} · {}
 done_processed = "✅ Done - {} files processed"  # format: {}
 processing_pct = "⚙️ {}/{} files ({}%)"  # format: {}/{} ({}%)
+failed_files = "⚠️ {} files failed"
+save_report = "💾 Save report (.txt)"
 
 # Modules tabs
 tab_archive = "📦 Archive"

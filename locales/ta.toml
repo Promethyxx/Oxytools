@@ -10,6 +10,8 @@ missing = "⚠️ காணவில்லை: {}"
 active_pending = "{} செயலில் · {} நிலுவையில்"
 done_processed = "✅ முடிந்தது - {} கோப்புகள் செயலாக்கப்பட்டன"
 processing_pct = "⚙️ {}/{} கோப்புகள் ({}%)"
+failed_files = "⚠️ {} கோப்புகள் தோல்வியடைந்தன"
+save_report = "💾 அறிக்கையைச் சேமி (.txt)"
 
 # Modules tabs
 tab_archive = "📦 காப்பகம்"
