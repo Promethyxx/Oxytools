@@ -1066,8 +1066,8 @@ fn est_source_jxl(ext: &str) -> bool {
 
 /// Converts an image file to lossless JXL (in place, next to the source file).
 /// Skips if the .jxl already exists. (oxyj.ps1)
-pub fn convertir_jxl_lossless(input: &Path) -> Result<(), String> {
-    let out = input.with_extension("jxl");
+pub fn convertir_jxl_lossless(input: &Path, stem: &str) -> Result<(), String> {
+    let out = input.with_file_name(format!("{stem}.jxl"));
     if out.exists() {
         return Ok(()); // already converted
     }
@@ -1088,7 +1088,7 @@ pub fn convertir_jxl_lossless(input: &Path) -> Result<(), String> {
 
 /// Converts to JXL into a separate "{folder} jxl" folder.
 /// Tries direct encoding first, then falls back to pixel mode. (oxyjf.ps1)
-pub fn convertir_jxl_dossier(input: &Path) -> Result<(), String> {
+pub fn convertir_jxl_dossier(input: &Path, stem: &str) -> Result<(), String> {
     let parent = input.parent().ok_or("No parent folder")?;
     let dir_name = parent
         .file_name()
@@ -1111,11 +1111,6 @@ pub fn convertir_jxl_dossier(input: &Path) -> Result<(), String> {
             .map_err(|e| format!("Could not create {:?}: {}", jxl_dir, e))?;
     }
 
-    let stem = input
-        .file_stem()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .to_string();
     let out = jxl_dir.join(format!("{}.jxl", stem));
 
     if out.exists() {
@@ -1139,12 +1134,7 @@ pub fn convertir_jxl_dossier(input: &Path) -> Result<(), String> {
 /// Converts to JXL through a PNG pivot (for problematic files). (oxyjp.ps1)
 /// Decodes the image with the image crate (equivalent of System.Drawing in the PS1),
 /// saves a temporary PNG, then encodes to JXL.
-pub fn convertir_jxl_pivot(input: &Path) -> Result<(), String> {
-    let stem = input
-        .file_stem()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .to_string();
+pub fn convertir_jxl_pivot(input: &Path, stem: &str) -> Result<(), String> {
     let parent = input.parent().ok_or("No parent folder")?;
     let out = parent.join(format!("{}_pivot.jxl", stem));
 

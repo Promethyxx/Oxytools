@@ -2,6 +2,7 @@
 //  OXYTOOLS — Pure utility functions (no dependency on OxytoolsApp)
 // ═══════════════════════════════════════════════════════════════
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -38,6 +39,36 @@ pub fn default_config_dir() -> PathBuf {
         dir
     })
     .clone()
+}
+
+/// Output stem of each file: two files of a folder sharing a stem must not share their results.
+pub fn output_stems(files: &[PathBuf]) -> HashMap<PathBuf, String> {
+    let lossy = |s: Option<&std::ffi::OsStr>| s.unwrap_or_default().to_string_lossy().into_owned();
+    let key = |path: &Path, stem: &str| (path.parent().map(Path::to_path_buf), stem.to_lowercase());
+    let mut sorted: Vec<&PathBuf> = files.iter().collect();
+    sorted.sort();
+    sorted.dedup();
+    let originals: HashSet<_> = sorted
+        .iter()
+        .map(|p| key(p, &lossy(p.file_stem())))
+        .collect();
+    let mut taken = HashSet::new();
+    let mut stems = HashMap::new();
+    for path in sorted {
+        let original = lossy(path.file_stem());
+        let mut stem = original.clone();
+        if !taken.insert(key(path, &stem)) {
+            let base = format!("{original}_{}", lossy(path.extension()).to_lowercase());
+            stem = base.clone();
+            let mut n = 2;
+            while originals.contains(&key(path, &stem)) || !taken.insert(key(path, &stem)) {
+                stem = format!("{base}_{n}");
+                n += 1;
+            }
+        }
+        stems.insert(path.clone(), stem);
+    }
+    stems
 }
 
 pub fn expand_to_mkv(paths: &[PathBuf]) -> Vec<PathBuf> {

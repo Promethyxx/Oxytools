@@ -295,6 +295,7 @@ fn default_format(params: &mut toml::Table, module: &str, action: &str) {
 
 /// Files written by one successful job, so the next step can take them as input.
 /// The names mirror what `jobs.rs` and the modules write.
+#[allow(clippy::too_many_arguments)]
 pub fn job_outputs(
     module: ModuleType,
     action: &str,
@@ -302,13 +303,13 @@ pub fn job_outputs(
     jxl_mode: &str,
     ico_sizes: &[u32],
     input: &Path,
+    stem: &str,
     output: &Path,
 ) -> Vec<PathBuf> {
     let parent = input.parent().unwrap_or(Path::new(""));
-    let stem = input.file_stem().unwrap_or_default().to_string_lossy();
     let format = format.to_lowercase();
     match (module, action) {
-        (ModuleType::Archive, "extract") => files_in(&parent.join(stem.as_ref())),
+        (ModuleType::Archive, "extract") => files_in(&parent.join(stem)),
         #[cfg(feature = "full")]
         (ModuleType::Audio, "extract") => {
             let ext = modules::audio::detecter_extension(input);
@@ -333,7 +334,7 @@ pub fn job_outputs(
                 vec![root.join(format!("{dir} jxl")).join(format!("{stem}.jxl"))]
             }
             "pivot" => vec![parent.join(format!("{stem}_pivot.jxl"))],
-            _ => vec![input.with_extension("jxl")],
+            _ => vec![parent.join(format!("{stem}.jxl"))],
         },
         _ => vec![output.to_path_buf()],
     }

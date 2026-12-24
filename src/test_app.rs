@@ -883,18 +883,18 @@ fn image_batch_conversions_skip_what_is_already_done() -> Outcome {
     copy("pic/jpg.jpg", &album.join("old jxl"), "skipped.jpg")?;
     assert_eq!(pic::collecter_sources_jxl(&album).len(), 2);
     for _ in 0..2 {
-        pic::convertir_jxl_lossless(&photo)?;
-        pic::convertir_jxl_dossier(&photo)?;
-        pic::convertir_jxl_pivot(&photo)?;
+        pic::convertir_jxl_lossless(&photo, "photo")?;
+        pic::convertir_jxl_dossier(&photo, "photo")?;
+        pic::convertir_jxl_pivot(&photo, "photo")?;
     }
     assert!(album.join("photo.jxl").exists());
     assert!(dir.join("album jxl/photo.jxl").exists());
     assert!(album.join("photo_pivot.jxl").exists());
-    pic::convertir_jxl_dossier(&album.join("old jxl/skipped.jpg"))?;
+    pic::convertir_jxl_dossier(&album.join("old jxl/skipped.jpg"), "skipped")?;
     let missing = album.join("missing.jpg");
-    assert!(pic::convertir_jxl_lossless(&missing).is_err());
-    assert!(pic::convertir_jxl_dossier(&missing).is_err());
-    assert!(pic::convertir_jxl_pivot(&missing).is_err());
+    assert!(pic::convertir_jxl_lossless(&missing, "missing").is_err());
+    assert!(pic::convertir_jxl_dossier(&missing, "missing").is_err());
+    assert!(pic::convertir_jxl_pivot(&missing, "missing").is_err());
     Ok(())
 }
 

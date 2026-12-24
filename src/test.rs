@@ -849,10 +849,31 @@ fn test_pic_jxl_png_nomme_jpg() {
     image::RgbImage::new(4, 4)
         .save_with_format(&input, image::ImageFormat::Png)
         .unwrap();
-    crate::modules::pic::convertir_jxl_lossless(Path::new(&input)).unwrap();
+    crate::modules::pic::convertir_jxl_lossless(Path::new(&input), "disguised").unwrap();
     assert_output(&output, "PNG named .jpg→JXL");
     cleanup(&input);
     cleanup(&output);
+}
+
+#[test]
+fn test_output_stems_doublons() {
+    let files: Vec<std::path::PathBuf> = [
+        "a/photo.png",
+        "a/photo.jpg",
+        "a/Photo.webp",
+        "a/photo_png.gif",
+        "b/photo.png",
+    ]
+    .iter()
+    .map(Into::into)
+    .collect();
+    let stems = crate::utils::output_stems(&files);
+    let mut got: Vec<&str> = files.iter().map(|f| stems[f].as_str()).collect();
+    assert_eq!(got[4], "photo");
+    assert_eq!(got[3], "photo_png");
+    got.truncate(3);
+    let unique: std::collections::HashSet<String> = got.iter().map(|s| s.to_lowercase()).collect();
+    assert_eq!(unique.len(), 3, "{got:?}");
 }
 
 #[test]

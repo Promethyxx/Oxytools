@@ -8,7 +8,7 @@ Oxytools_Pro does not include the Audio, Video, Tag and Scrapper tabs, has no in
 2. Pick a tab, choose an action and its options.
 3. Run it with **RUN ALL**.
 
-Conversions write their result next to the original, usually with `_oxytools` in the name. Renaming and tagging change the files themselves, so keep a copy of anything you cannot recreate.
+Conversions write their result next to the original, usually with `_oxytools` in the name. When two files of a folder share a name (`photo.jpg` and `photo.png`), the second result carries the extension (`photo_png`). Renaming and tagging change the files themselves, so keep a copy of anything you cannot recreate.
 
 When files fail, they are listed under the progress bar (hover a name to see why) and the list can be saved as a text report.
 

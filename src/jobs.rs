@@ -201,6 +201,7 @@ impl OxytoolsApp {
         };
         let convert_resize_w = self.resize_width.parse::<u32>().unwrap_or(0);
         let convert_resize_h = self.resize_height.parse::<u32>().unwrap_or(0);
+        let stems = utils::output_stems(&self.current_files);
         std::thread::spawn(move || {
             loop {
                 let job = {
@@ -228,11 +229,16 @@ impl OxytoolsApp {
                 } else {
                     effective_fmt
                 };
+                let stem = stems.get(&input).cloned().unwrap_or_else(|| {
+                    input
+                        .file_stem()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned()
+                });
                 let output = match input.parent() {
                     Some(parent) => parent.join(format!(
-                        "{}_oxytools.{}",
-                        input.file_stem().unwrap_or_default().to_string_lossy(),
-                        effective_fmt
+                        "{stem}_oxytools.{effective_fmt}"
                     )),
                     None => {
                         log_error(&format!(
@@ -279,13 +285,7 @@ impl OxytoolsApp {
                                     Err(format!("extract: file has no parent folder | {:?}", input))
                                 }
                                 Some(parent) => {
-                                    let dest = parent.join(
-                                        input
-                                            .file_stem()
-                                            .unwrap_or_default()
-                                            .to_string_lossy()
-                                            .to_string(),
-                                    );
+                                    let dest = parent.join(&stem);
                                     log_info(&format!(
                                         "Archive: extraction | {:?} -> {:?}",
                                         input, dest
@@ -375,8 +375,7 @@ impl OxytoolsApp {
                                 Some(parent) => {
                                     let ext = modules::audio::detecter_extension(&input);
                                     let extract_out = parent.join(format!(
-                                        "{}_oxytools.{}",
-                                        input.file_stem().unwrap_or_default().to_string_lossy(),
+                                        "{stem}_oxytools.{}",
                                         if ext.is_empty() {
                                             "mka".to_string()
                                         } else {
@@ -578,10 +577,7 @@ impl OxytoolsApp {
                                     input
                                 )),
                                 Some(parent) => {
-                                    let output_dir = parent.join(format!(
-                                        "{}_pages",
-                                        input.file_stem().unwrap_or_default().to_string_lossy()
-                                    ));
+                                    let output_dir = parent.join(format!("{stem}_pages"));
                                     std::fs::create_dir_all(&output_dir).ok();
                                     log_info(&format!(
                                         "Doc pdf_split: output_dir={:?}",
@@ -836,9 +832,9 @@ impl OxytoolsApp {
                                 // If JXL format, dispatch according to jxl_mode
                                 if fmt.to_uppercase() == "JXL" {
                                     match jxl_mode.as_str() {
-                                        "folder" => modules::pic::convertir_jxl_dossier(&input),
-                                        "pivot" => modules::pic::convertir_jxl_pivot(&input),
-                                        _ => modules::pic::convertir_jxl_lossless(&input),
+                                        "folder" => modules::pic::convertir_jxl_dossier(&input, &stem),
+                                        "pivot" => modules::pic::convertir_jxl_pivot(&input, &stem),
+                                        _ => modules::pic::convertir_jxl_lossless(&input, &stem),
                                     }
                                 } else if fmt.to_uppercase() == "ICO" {
                                     // ICO: one file per size
@@ -849,10 +845,6 @@ impl OxytoolsApp {
                                             input
                                         )),
                                         Some(parent) => {
-                                            let stem = input
-                                                .file_stem()
-                                                .unwrap_or_default()
-                                                .to_string_lossy();
                                             let mut all_ok = true;
                                             for &sz in &ico_sizes {
                                                 let ico_out =
@@ -1063,10 +1055,7 @@ impl OxytoolsApp {
                                     input
                                 )),
                                 Some(parent) => {
-                                    let png_out = parent.join(format!(
-                                        "{}_oxytools.png",
-                                        input.file_stem().unwrap_or_default().to_string_lossy()
-                                    ));
+                                    let png_out = parent.join(format!("{stem}_oxytools.png"));
                                     log_info(&format!(
                                         "Image html_to_image: {:?} -> {:?}",
                                         input, png_out
@@ -1110,7 +1099,7 @@ impl OxytoolsApp {
                             .lock()
                             .unwrap_or_else(|e| e.into_inner())
                             .extend(crate::workflow::job_outputs(
-                                module, action, &fmt, &jxl_mode, &ico_sizes, &input, &output,
+                                module, action, &fmt, &jxl_mode, &ico_sizes, &input, &stem, &output,
                             ));
                         if elapsed.as_secs() > 30 {
                             log_warn(&format!(
