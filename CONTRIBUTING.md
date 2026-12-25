@@ -40,7 +40,7 @@ Before opening a pull request, run:
 - `cargo test`
 - `cargo test --no-default-features`
 
-Some tests need the bundled binaries (see [BUILD.md](BUILD.md)). The `Oxytools checks Windows` and `Oxytools checks Linux` workflows run the same checks and can be started manually from your fork.
+Some tests need the bundled binaries (see [BUILD.md](BUILD.md)). The `Oxytools checks` workflow runs the same checks on Linux and Windows and can be started manually from your fork.
 
 🛠 Pull Requests & Self-Testing
 If you are submitting code or a fix, you are responsible for testing it before opening a PR.

@@ -12,7 +12,9 @@ env:
 jobs:
   checks:
     name: Checks
-    uses: ./.github/workflows/oxytools_check_linux.yml
+    uses: ./.github/workflows/oxytools_check.yml
+    with:
+      platform: linux
 
   build:
     needs: checks
