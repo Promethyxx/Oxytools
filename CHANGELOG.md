@@ -1,3 +1,35 @@
+## [1.14.0] - 2026-12-25
+
+### 🚀 Features
+
+- *(android)* Add entry point and shared storage access
+
+### 🐛 Bug Fixes
+
+- *(android)* Disable eframe accessibility with the native activity
+- *(android)* Replace html2md with htmd
+- *(fuzz)* Add the missing office2pdf dependency
+
+### 🚜 Refactor
+
+- *(ui)* Route file dialogs through a picker with an in-app explorer
+- Move the application into a library crate
+
+### ⚙️ Miscellaneous Tasks
+
+- Merge Linux and Windows check workflows
+- Rename Linux CI workflow to Flatpak
+- Add macOS ARM64 workflow
+- Rename Windows CI workflow to CI/CD
+- Merge coverage and Scorecard workflows
+- Run fuzz, coverage and Scorecard weekly
+- Add Android APK workflow
+- *(deny)* Remove unused advisory exceptions
+- *(android)* Build the current branch when the release has no Android support
+
+### 💼 Other
+
+- *(android)* Add package metadata and oxytools profile
 ## [1.13.1] - 2026-12-24
 
 ### 🐛 Bug Fixes
