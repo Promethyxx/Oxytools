@@ -1,4 +1,4 @@
-name: Oxytools CI Linux
+name: Oxytools Flatpak
 
 on:
   workflow_dispatch:
