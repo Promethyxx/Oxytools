@@ -12,6 +12,9 @@ done_processed = "✅ Tapos na - {} file ang naproseso"
 processing_pct = "⚙️ {}/{} file ({}%)"
 failed_files = "⚠️ {} file ang pumalya"
 save_report = "💾 I-save ang ulat (.txt)"
+picker_select = "Piliin"
+picker_cancel = "Kanselahin"
+picker_grant = "Payagan ang access sa lahat ng file"
 
 # Modules tabs
 tab_archive = "📦 Archive"

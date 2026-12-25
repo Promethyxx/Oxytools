@@ -12,6 +12,9 @@ done_processed = "✅ முடிந்தது - {} கோப்புகள�
 processing_pct = "⚙️ {}/{} கோப்புகள் ({}%)"
 failed_files = "⚠️ {} கோப்புகள் தோல்வியடைந்தன"
 save_report = "💾 அறிக்கையைச் சேமி (.txt)"
+picker_select = "தேர்ந்தெடு"
+picker_cancel = "ரத்துசெய்"
+picker_grant = "அனைத்து கோப்புகளுக்கும் அணுகலை அனுமதி"
 
 # Modules tabs
 tab_archive = "📦 காப்பகம்"

@@ -12,6 +12,9 @@ done_processed = "✅ Imekamilika - faili {} zimechakatwa"
 processing_pct = "⚙️ Faili {}/{} ({}%)"
 failed_files = "⚠️ Faili {} zimeshindwa"
 save_report = "💾 Hifadhi ripoti (.txt)"
+picker_select = "Chagua"
+picker_cancel = "Ghairi"
+picker_grant = "Ruhusu ufikiaji wa faili zote"
 
 # Modules tabs
 tab_archive = "📦 Kumbukumbu"

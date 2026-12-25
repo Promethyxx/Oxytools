@@ -17,6 +17,7 @@ pub mod app_state;
 mod fonts;
 pub mod jobs;
 pub mod modules;
+pub mod picker;
 pub mod settings;
 #[cfg(feature = "full")]
 pub mod shell;

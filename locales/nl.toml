@@ -12,6 +12,9 @@ done_processed = "✅ Klaar - {} bestanden verwerkt"
 processing_pct = "⚙️ {}/{} bestanden ({}%)"
 failed_files = "⚠️ {} bestanden mislukt"
 save_report = "💾 Rapport opslaan (.txt)"
+picker_select = "Selecteren"
+picker_cancel = "Annuleren"
+picker_grant = "Toegang tot alle bestanden toestaan"
 
 # Modules tabs
 tab_archive = "📦 Archief"

@@ -12,6 +12,9 @@ done_processed = "✅ 완료 - 파일 {}개 처리됨"
 processing_pct = "⚙️ 파일 {}/{}개 ({}%)"
 failed_files = "⚠️ 파일 {}개 실패"
 save_report = "💾 보고서 저장 (.txt)"
+picker_select = "선택"
+picker_cancel = "취소"
+picker_grant = "모든 파일 접근 허용"
 
 # Modules tabs
 tab_archive = "📦 압축"

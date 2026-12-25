@@ -12,6 +12,9 @@ done_processed = "✅ Xong - đã xử lý {} tệp"
 processing_pct = "⚙️ {}/{} tệp ({}%)"
 failed_files = "⚠️ {} tệp bị lỗi"
 save_report = "💾 Lưu báo cáo (.txt)"
+picker_select = "Chọn"
+picker_cancel = "Hủy"
+picker_grant = "Cho phép truy cập mọi tệp"
 
 # Modules tabs
 tab_archive = "📦 Nén"

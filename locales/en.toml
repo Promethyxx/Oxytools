@@ -14,6 +14,9 @@ done_processed = "✅ Done - {} files processed"  # format: {}
 processing_pct = "⚙️ {}/{} files ({}%)"  # format: {}/{} ({}%)
 failed_files = "⚠️ {} files failed"
 save_report = "💾 Save report (.txt)"
+picker_select = "Select"
+picker_cancel = "Cancel"
+picker_grant = "Allow access to all files"
 
 # Modules tabs
 tab_archive = "📦 Archive"

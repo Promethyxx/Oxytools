@@ -12,6 +12,9 @@ done_processed = "✅ 完成 - 已处理 {} 个文件"
 processing_pct = "⚙️ {}/{} 个文件（{}%）"
 failed_files = "⚠️ {} 个文件失败"
 save_report = "💾 保存报告 (.txt)"
+picker_select = "选择"
+picker_cancel = "取消"
+picker_grant = "允许访问所有文件"
 
 # Modules tabs
 tab_archive = "📦 压缩包"

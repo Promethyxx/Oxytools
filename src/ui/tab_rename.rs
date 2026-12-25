@@ -85,61 +85,14 @@ impl OxytoolsApp {
                             }
                             ui.separator();
                         }
-                        if ui.button(self.lang.rename_save).clicked()
-                            && let Some(path) = rfd::FileDialog::new()
-                                .add_filter("TSV", &["tsv"])
-                                .set_file_name("replace_rules.tsv")
-                                .save_file()
-                            && let Err(e) = self.rename_cfg.replace_list.save(&path)
-                        {
-                            log_error(&format!("Save replace list: {}", e));
+                        if ui.button(self.lang.rename_save).clicked() {
+                            self.pick(Target::SaveRules);
                         }
-                        if ui.button(self.lang.rename_load).clicked()
-                            && let Some(path) = rfd::FileDialog::new()
-                                .add_filter("TSV", &["tsv"])
-                                .pick_file()
-                        {
-                            match modules::rename::ReplaceList::load(&path) {
-                                Ok(list) => {
-                                    self.rename_cfg.replace_list = list;
-                                    self.rename_last_list_path = Some(path);
-                                    self.save_config();
-                                }
-                                Err(e) => log_error(&format!("Load replace list: {}", e)),
-                            }
+                        if ui.button(self.lang.rename_load).clicked() {
+                            self.pick(Target::LoadRules);
                         }
-                        if ui.button("📂 Ant Renamer").clicked()
-                            && let Some(path) = rfd::FileDialog::new()
-                                .add_filter("XML", &["xml"])
-                                .pick_file()
-                        {
-                            match modules::rename::ReplaceList::list_ant_renamer_sets(&path) {
-                                Ok(sets) if sets.is_empty() => {
-                                    // No named sets, load CurrentList
-                                    match modules::rename::ReplaceList::load_ant_renamer_xml(
-                                        &path, None,
-                                    ) {
-                                        Ok(list) => self.rename_cfg.replace_list = list,
-                                        Err(e) => log_error(&format!("Import Ant Renamer: {}", e)),
-                                    }
-                                }
-                                Ok(sets) if sets.len() == 1 => {
-                                    // Single set, load it directly
-                                    match modules::rename::ReplaceList::load_ant_renamer_xml(
-                                        &path,
-                                        Some(&sets[0]),
-                                    ) {
-                                        Ok(list) => self.rename_cfg.replace_list = list,
-                                        Err(e) => log_error(&format!("Import Ant Renamer: {}", e)),
-                                    }
-                                }
-                                Ok(sets) => {
-                                    // Several sets → show the selector
-                                    self.rename_ant_sets = sets;
-                                    self.rename_ant_path = Some(path);
-                                }
-                                Err(e) => log_error(&format!("Import Ant Renamer: {}", e)),
-                            }
+                        if ui.button("📂 Ant Renamer").clicked() {
+                            self.pick(Target::AntRenamer);
                         }
                         if ui
                             .button("🗑")

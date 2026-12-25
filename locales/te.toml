@@ -12,6 +12,9 @@ done_processed = "✅ పూర్తయింది - {} ఫైళ్లు ప
 processing_pct = "⚙️ {}/{} ఫైళ్లు ({}%)"
 failed_files = "⚠️ {} ఫైళ్లు విఫలమయ్యాయి"
 save_report = "💾 నివేదికను సేవ్ చేయి (.txt)"
+picker_select = "ఎంచుకోండి"
+picker_cancel = "రద్దు చేయి"
+picker_grant = "అన్ని ఫైల్‌లకు యాక్సెస్‌ను అనుమతించండి"
 
 # Modules tabs
 tab_archive = "📦 ఆర్కైవ్"

@@ -12,6 +12,9 @@ done_processed = "✅ पूर्ण - {} फाइल्सवर प्रक
 processing_pct = "⚙️ {}/{} फाइल्स ({}%)"
 failed_files = "⚠️ {} फाइल्स अयशस्वी"
 save_report = "💾 अहवाल जतन करा (.txt)"
+picker_select = "निवडा"
+picker_cancel = "रद्द करा"
+picker_grant = "सर्व फाइल्सच्या प्रवेशास परवानगी द्या"
 
 # Modules tabs
 tab_archive = "📦 आर्काइव्ह"

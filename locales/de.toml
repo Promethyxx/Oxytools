@@ -12,6 +12,9 @@ done_processed = "✅ Fertig - {} Dateien verarbeitet"
 processing_pct = "⚙️ {}/{} Dateien ({}%)"
 failed_files = "⚠️ {} Dateien fehlgeschlagen"
 save_report = "💾 Bericht speichern (.txt)"
+picker_select = "Auswählen"
+picker_cancel = "Abbrechen"
+picker_grant = "Zugriff auf alle Dateien erlauben"
 
 # Modules tabs
 tab_archive = "📦 Archiv"

@@ -12,6 +12,9 @@ done_processed = "✅ Готово - оброблено файлів: {}"
 processing_pct = "⚙️ Файли {}/{} ({}%)"
 failed_files = "⚠️ Не вдалося обробити файлів: {}"
 save_report = "💾 Зберегти звіт (.txt)"
+picker_select = "Вибрати"
+picker_cancel = "Скасувати"
+picker_grant = "Дозволити доступ до всіх файлів"
 
 # Modules tabs
 tab_archive = "📦 Архів"

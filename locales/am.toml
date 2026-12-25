@@ -12,6 +12,9 @@ done_processed = "✅ ተጠናቋል - {} ፋይሎች ተሰርተዋል"
 processing_pct = "⚙️ {}/{} ፋይሎች ({}%)"
 failed_files = "⚠️ {} ፋይሎች አልተሳኩም"
 save_report = "💾 ሪፖርት አስቀምጥ (.txt)"
+picker_select = "ምረጥ"
+picker_cancel = "ሰርዝ"
+picker_grant = "ለሁሉም ፋይሎች መዳረሻ ፍቀድ"
 
 # Modules tabs
 tab_archive = "📦 ማህደር"

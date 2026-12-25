@@ -12,6 +12,9 @@ done_processed = "✅ An gama - an sarrafa fayiloli {}"
 processing_pct = "⚙️ Fayiloli {}/{} ({}%)"
 failed_files = "⚠️ Fayiloli {} sun kasa"
 save_report = "💾 Ajiye rahoto (.txt)"
+picker_select = "Zaɓa"
+picker_cancel = "Soke"
+picker_grant = "Ba da izinin shiga duk fayiloli"
 
 # Modules tabs
 tab_archive = "📦 Ma'ajiya"

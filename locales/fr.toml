@@ -14,6 +14,9 @@ done_processed = "✅ Terminé — {} fichiers traités"  # format: {}
 processing_pct = "⚙️ {}/{} fichiers ({}%)"  # format: {}/{} ({}%)
 failed_files = "⚠️ {} fichiers en échec"
 save_report = "💾 Enregistrer le rapport (.txt)"
+picker_select = "Sélectionner"
+picker_cancel = "Annuler"
+picker_grant = "Autoriser l’accès à tous les fichiers"
 
 # Modules tabs
 tab_archive = "📦 Archive"

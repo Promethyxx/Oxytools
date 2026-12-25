@@ -210,6 +210,8 @@ pub struct OxytoolsApp {
     pub(crate) batch_failures: Arc<Mutex<usize>>,
     pub(crate) batch_errors: Arc<Mutex<Vec<(PathBuf, String)>>>,
     pub(crate) workflow: crate::workflow::Workflow,
+    #[cfg(target_os = "android")]
+    pub(crate) explorer: Option<crate::picker::Explorer>,
     pub(crate) tutorial_page: Option<usize>,
     pub(crate) tutorial_hidden: bool,
 }
@@ -384,6 +386,8 @@ impl Default for OxytoolsApp {
             batch_failures: Arc::new(Mutex::new(0)),
             batch_errors: Arc::new(Mutex::new(Vec::new())),
             workflow: crate::workflow::Workflow::default(),
+            #[cfg(target_os = "android")]
+            explorer: None,
             tutorial_page: None,
             tutorial_hidden: false,
             rename_cfg: modules::rename::RenameConfig::default(),

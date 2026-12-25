@@ -88,10 +88,8 @@ impl OxytoolsApp {
                 if ui
                     .button(format!("📁 {}", self.lang.scrap_browse_keys))
                     .clicked()
-                    && let Some(p) = rfd::FileDialog::new().pick_folder()
                 {
-                    self.custom_config_dir = Some(p);
-                    self.save_config();
+                    self.pick(Target::ConfigDir);
                 }
                 if self.custom_config_dir.is_some()
                     && ui.button(self.lang.settings_config_dir_reset).clicked()
@@ -152,7 +150,9 @@ impl OxytoolsApp {
                 }
             }
             ui.separator();
+            #[cfg(not(target_os = "android"))]
             ui.heading(self.lang.settings_logs);
+            #[cfg(not(target_os = "android"))]
             if ui.button(self.lang.settings_open_log).clicked() {
                 let log_path = self.config_dir().join("oxytools.log");
                 if log_path.exists() {

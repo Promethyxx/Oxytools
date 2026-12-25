@@ -12,6 +12,9 @@ done_processed = "✅ เสร็จแล้ว - ประมวลผล {} 
 processing_pct = "⚙️ {}/{} ไฟล์ ({}%)"
 failed_files = "⚠️ {} ไฟล์ล้มเหลว"
 save_report = "💾 บันทึกรายงาน (.txt)"
+picker_select = "เลือก"
+picker_cancel = "ยกเลิก"
+picker_grant = "อนุญาตให้เข้าถึงไฟล์ทั้งหมด"
 
 # Modules tabs
 tab_archive = "📦 บีบอัด"

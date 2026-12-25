@@ -12,6 +12,9 @@ done_processed = "✅ Tamamlandı - {} dosya işlendi"
 processing_pct = "⚙️ {}/{} dosya (%{})"
 failed_files = "⚠️ {} dosya başarısız"
 save_report = "💾 Raporu kaydet (.txt)"
+picker_select = "Seç"
+picker_cancel = "İptal"
+picker_grant = "Tüm dosyalara erişime izin ver"
 
 # Modules tabs
 tab_archive = "📦 Arşiv"

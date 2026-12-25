@@ -12,6 +12,9 @@ done_processed = "✅ Selesai - {} berkas diproses"
 processing_pct = "⚙️ {}/{} berkas ({}%)"
 failed_files = "⚠️ {} berkas gagal"
 save_report = "💾 Simpan laporan (.txt)"
+picker_select = "Pilih"
+picker_cancel = "Batal"
+picker_grant = "Izinkan akses ke semua file"
 
 # Modules tabs
 tab_archive = "📦 Arsip"

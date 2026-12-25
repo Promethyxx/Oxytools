@@ -32,6 +32,9 @@ lang_keys! {
         processing_pct,
         failed_files,
         save_report,
+        picker_select,
+        picker_cancel,
+        picker_grant,
 
         // Modules tabs
         tab_archive,

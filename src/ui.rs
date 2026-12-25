@@ -4,10 +4,12 @@
 #[cfg(feature = "full")]
 use crate::app_state::ScrapeEntry;
 use crate::app_state::{ModuleType, OxytoolsApp};
+use crate::picker::Target;
 use crate::{VERSION, log_error, modules};
 use eframe::egui;
 #[cfg(feature = "full")]
 use std::sync::{Arc, Mutex};
+mod dialogs;
 #[cfg(feature = "screenshots")]
 pub(crate) mod shots;
 mod tab_archive;
@@ -62,20 +64,8 @@ impl OxytoolsApp {
                     ui.label(name).on_hover_text(reason);
                 }
             });
-        if ui.button(self.lang.save_report).clicked()
-            && let Some(path) = rfd::FileDialog::new()
-                .add_filter("txt", &["txt"])
-                .set_file_name("oxytools_report.txt")
-                .save_file()
-        {
-            let report: String = errors
-                .iter()
-                .map(|(file, reason)| format!("{}\n    {}\n", file.display(), reason))
-                .collect();
-            if let Err(e) = std::fs::write(&path, report) {
-                log_error(&format!("Report not saved {:?}: {}", path, e));
-                *self.status.lock().unwrap_or_else(|e| e.into_inner()) = e.to_string();
-            }
+        if ui.button(self.lang.save_report).clicked() {
+            self.pick(Target::Report);
         }
     }
 }
@@ -264,26 +254,8 @@ impl eframe::App for OxytoolsApp {
                     ui.vertical_centered(|ui| {
                         ui.label(self.lang.drop_here);
                         ui.add_space(5.0);
-                        if ui.button(self.lang.browse).clicked()
-                            && let Some(paths) = rfd::FileDialog::new().pick_files()
-                        {
-                            self.current_files = paths;
-                            if let Some(p) = self.current_files.first() {
-                                self.current_stem = p
-                                    .file_stem()
-                                    .unwrap_or_default()
-                                    .to_string_lossy()
-                                    .to_string();
-                            }
-                            #[cfg(feature = "full")]
-                            self.results_ui
-                                .lock()
-                                .unwrap_or_else(|e| e.into_inner())
-                                .clear();
-                            *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
-                                .lang
-                                .files_loaded
-                                .replace("{}", &self.current_files.len().to_string());
+                        if ui.button(self.lang.browse).clicked() {
+                            self.pick(Target::Files);
                         }
                     });
                 });

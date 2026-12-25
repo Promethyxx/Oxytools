@@ -86,11 +86,8 @@ impl OxytoolsApp {
                         egui::TextEdit::singleline(&mut self.archive_backup_source)
                             .desired_width(250.0),
                     );
-                    if ui.button("📂").clicked()
-                        && let Some(path) = rfd::FileDialog::new().pick_folder()
-                    {
-                        self.archive_backup_source = path.to_string_lossy().to_string();
-                        self.save_config();
+                    if ui.button("📂").clicked() {
+                        self.pick(Target::BackupSource);
                     }
                 });
                 ui.horizontal(|ui| {
@@ -99,11 +96,8 @@ impl OxytoolsApp {
                         egui::TextEdit::singleline(&mut self.archive_backup_dest)
                             .desired_width(250.0),
                     );
-                    if ui.button("📂").clicked()
-                        && let Some(path) = rfd::FileDialog::new().pick_folder()
-                    {
-                        self.archive_backup_dest = path.to_string_lossy().to_string();
-                        self.save_config();
+                    if ui.button("📂").clicked() {
+                        self.pick(Target::BackupDest);
                     }
                 });
                 ui.horizontal(|ui| {
@@ -154,11 +148,8 @@ impl OxytoolsApp {
                         egui::TextEdit::singleline(&mut self.archive_multi_source)
                             .desired_width(250.0),
                     );
-                    if ui.button("📂").clicked()
-                        && let Some(path) = rfd::FileDialog::new().pick_folder()
-                    {
-                        self.archive_multi_source = path.to_string_lossy().to_string();
-                        self.save_config();
+                    if ui.button("📂").clicked() {
+                        self.pick(Target::MultiSource);
                     }
                 });
                 ui.horizontal(|ui| {
