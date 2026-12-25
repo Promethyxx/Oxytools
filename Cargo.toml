@@ -21,7 +21,7 @@ path = "src/main.rs"
 
 [dependencies]
 dotenvy = "0.15"
-eframe = "0.38"
+eframe = { version = "0.38", default-features = false, features = ["clipboard", "default_fonts", "links", "system_fonts", "wayland", "web_screen_reader", "wgpu", "x11"] }
 flate2 = "1"
 getrandom = "0.4"
 html2md = "0.2"
@@ -45,6 +45,7 @@ sevenz-rust2 = { version = "0.30", features = ["compress"] }
 tar = "0.4"
 toml = "1.2"
 which = "8"
+winit = "0.30"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 zune-core = "0.5"
 zune-jpegxl = "0.5"
@@ -53,12 +54,13 @@ zune-jpegxl = "0.5"
 winresource = "0.1"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["accesskit"] }
 open = "5"
 rfd = "0.18"
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "0.6", features = ["native-activity"] }
-eframe = { version = "0.38", features = ["android-native-activity"] }
+eframe = { version = "0.38", default-features = false, features = ["android-native-activity"] }
 jni = "0.22"
 ndk-context = "0.1"
 
