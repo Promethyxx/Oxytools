@@ -1,4 +1,4 @@
-name: Oxytools CI Windows
+name: Oxytools CI/CD
 
 on:
   workflow_dispatch:
