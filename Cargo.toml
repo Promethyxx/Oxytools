@@ -10,6 +10,11 @@ default-run = "Oxytools"
 [workspace]
 members = ["shellext"]
 
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "oxytools_and"
+path = "src/lib.rs"
+
 [[bin]]
 name = "Oxytools"
 path = "src/main.rs"
@@ -72,7 +77,7 @@ name = "android.app.NativeActivity"
 
 [[package.metadata.android.application.activity.meta_data]]
 name  = "android.app.lib_name"
-value = "Oxytools_And"
+value = "oxytools_and"
 
 [[package.metadata.android.application.activity.intent_filter]]
 actions    = ["android.intent.action.MAIN"]
