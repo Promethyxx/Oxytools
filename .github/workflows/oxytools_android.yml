@@ -30,12 +30,13 @@ jobs:
         INPUT_VERSION: ${{ inputs.version }}
       run: |
         VERSION="${INPUT_VERSION:-$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')}"
-        if gh release view "$VERSION" > /dev/null 2>&1; then
-          git fetch --depth 1 origin "refs/tags/$VERSION"
+        if gh release view "$VERSION" > /dev/null 2>&1 &&
+           git fetch --depth 1 origin "refs/tags/$VERSION" &&
+           git cat-file -e FETCH_HEAD:src/android.rs; then
           git checkout --quiet FETCH_HEAD
           echo "RELEASE_TAG=$VERSION" >> "$GITHUB_ENV"
         else
-          echo "::warning::No release $VERSION: building the current branch, artifact only"
+          echo "::warning::No release $VERSION with Android support: building the current branch, artifact only"
         fi
 
     - name: Install Rust
