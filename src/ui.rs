@@ -169,7 +169,13 @@ impl eframe::App for OxytoolsApp {
             }
             ctx.request_repaint();
         }
+        #[cfg(target_os = "android")]
+        if self.ui_explorer(ui) {
+            return;
+        }
         egui::CentralPanel::default().show(ui, |ui| {
+            #[cfg(target_os = "android")]
+            ui.add_space(crate::android::TOP_MARGIN);
             ui.vertical_centered(|ui| {
                 ui.heading(format!("{} {}", crate::APP_NAME.to_uppercase(), VERSION))
             });

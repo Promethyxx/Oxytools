@@ -6,6 +6,7 @@ version = 4
 name = "Oxytools"
 version = "1.13.1"
 dependencies = [
+ "android-activity",
  "dotenvy",
  "eframe",
  "flate2",
@@ -13,9 +14,11 @@ dependencies = [
  "html2md",
  "image",
  "jiff",
+ "jni",
  "jxl-oxide",
  "kamadak-exif",
  "lopdf",
+ "ndk-context",
  "office2pdf",
  "open",
  "psd",

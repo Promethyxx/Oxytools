@@ -9,6 +9,8 @@ pub(crate) const APP_ID: &str = if cfg!(feature = "full") {
 } else {
     "io.github.Promethyxx.OxytoolsPro"
 };
+#[cfg(target_os = "android")]
+mod android;
 pub mod lang;
 pub mod logging;
 pub use logging::{log_error, log_info, log_warn};
@@ -20,6 +22,8 @@ pub mod picker;
 pub mod settings;
 #[cfg(feature = "full")]
 pub mod shell;
+#[cfg(target_os = "android")]
+mod storage;
 pub mod ui;
 pub mod utils;
 pub mod window;

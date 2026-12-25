@@ -16,29 +16,37 @@ fn is_writable(dir: &Path) -> bool {
     ok
 }
 
+static CONFIG_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Android has no writable folder next to the executable: the system provides one.
+#[cfg(target_os = "android")]
+pub fn set_default_config_dir(dir: PathBuf) {
+    let _ = CONFIG_DIR.set(dir);
+}
+
 pub fn default_config_dir() -> PathBuf {
-    static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-    DIR.get_or_init(|| {
-        let beside = std::env::current_exe()
-            .unwrap_or_default()
-            .parent()
-            .unwrap_or(Path::new("."))
-            .join("oxytools_config");
-        if is_writable(&beside) {
-            return beside;
-        }
-        let base = if cfg!(windows) {
-            std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
-        } else {
-            std::env::var_os("XDG_CONFIG_HOME")
-                .map(PathBuf::from)
-                .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        };
-        let dir = base.map(|b| b.join("Oxytools")).unwrap_or(beside);
-        let _ = std::fs::create_dir_all(&dir);
-        dir
-    })
-    .clone()
+    CONFIG_DIR
+        .get_or_init(|| {
+            let beside = std::env::current_exe()
+                .unwrap_or_default()
+                .parent()
+                .unwrap_or(Path::new("."))
+                .join("oxytools_config");
+            if is_writable(&beside) {
+                return beside;
+            }
+            let base = if cfg!(windows) {
+                std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+            } else {
+                std::env::var_os("XDG_CONFIG_HOME")
+                    .map(PathBuf::from)
+                    .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+            };
+            let dir = base.map(|b| b.join("Oxytools")).unwrap_or(beside);
+            let _ = std::fs::create_dir_all(&dir);
+            dir
+        })
+        .clone()
 }
 
 /// Output stem of each file: two files of a folder sharing a stem must not share their results.

@@ -15,6 +15,16 @@ Place them in `bin/` (Windows, `.exe`) or `bin-linux-x64/` (Linux) before buildi
 
 The executable is generated in `target/release/`.
 
+## Android (Oxytools_Pro only)
+Requires the Android SDK and NDK.
+* rustup target add aarch64-linux-android
+* cargo install cargo-apk2 --locked
+* cargo apk2 build --profile oxytools --lib --no-default-features
+
+Signing uses `CARGO_APK_OXYTOOLS_KEYSTORE` and `CARGO_APK_OXYTOOLS_KEYSTORE_PASSWORD`.
+
+On GitHub, run the `Oxytools Android` workflow manually.
+
 ## Fuzzing
 Requires Rust nightly, on Linux. No bundled binaries needed.
 * cargo install cargo-fuzz --locked
