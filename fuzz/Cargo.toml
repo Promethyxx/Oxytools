@@ -19,6 +19,7 @@ htmd = "0.8"
 jiff = "1"
 image = { version = "0.25", features = ["avif", "exr", "gif", "hdr", "ico", "jpeg", "png", "tiff", "webp"] }
 lopdf = "0.48"
+office2pdf = "0.12"
 pulldown-cmark = "0.13"
 quick-xml = "0.42"
 regex = "1.13"
