@@ -15,7 +15,7 @@ full = []
 libfuzzer-sys = "0.4"
 dotenvy = "0.15"
 getrandom = "0.4"
-html2md = "0.2"
+htmd = "0.8"
 jiff = "1"
 image = { version = "0.25", features = ["avif", "exr", "gif", "hdr", "ico", "jpeg", "png", "tiff", "webp"] }
 lopdf = "0.48"

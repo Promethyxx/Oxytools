@@ -1145,6 +1145,22 @@ fn test_doc_convertir_html_vers_pdf() {
 }
 
 #[test]
+fn test_doc_html_vers_md_keeps_struck_text_and_drops_code() -> Result<(), String> {
+    let dir = std::env::temp_dir().join(format!("oxytools_htmd_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let (input, output) = (dir.join("page.html"), dir.join("page.md"));
+    std::fs::write(
+        &input,
+        "<head><title>T</title><style>p{}</style></head><h1>A</h1><p><s>old</s></p><script>x()</script>",
+    )
+    .map_err(|e| e.to_string())?;
+    assert!(crate::modules::doc::convertir(&input, &output));
+    let md = std::fs::read_to_string(&output).map_err(|e| e.to_string())?;
+    assert_eq!(md.trim(), "# A\n\n~~old~~");
+    std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
+}
+
+#[test]
 fn test_doc_convertir_html_vers_md() {
     let out_dir = setup("test_doc_convertir_html_vers_md");
     let output = format!("{out_dir}/doc_html2md.md");

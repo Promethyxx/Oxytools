@@ -21,9 +21,22 @@ pub(super) fn md_vers_html(texte: &str) -> String {
     html
 }
 
-/// HTML → Markdown via html2md
-pub(super) fn html_vers_md(html: &str) -> String {
-    html2md::parse_html(html)
+/// HTML → Markdown via htmd
+pub(super) fn html_vers_md(html: &str) -> Result<String, String> {
+    htmd::HtmlToMarkdown::builder()
+        .skip_tags(vec!["head", "script", "style"])
+        .add_handler(
+            vec!["del", "s", "strike"],
+            |handlers: &dyn htmd::element_handler::Handlers, element: &htmd::Element| {
+                let content = handlers
+                    .walk_children(element.node, element.context)
+                    .content;
+                Some(format!("~~{content}~~").into())
+            },
+        )
+        .build()
+        .convert(html)
+        .map_err(|e| format!("HTML conversion error: {}", e))
 }
 
 // ════════════════════════════════════════════════════════════════════════

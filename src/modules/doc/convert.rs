@@ -82,7 +82,7 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
         // ── To Markdown ────
         (Some(FormatEntree::Html), Some(FormatSortie::Md)) => {
             lire_texte(input).and_then(|html| {
-                let md = html_vers_md(&html);
+                let md = html_vers_md(&html)?;
                 std::fs::write(output, md).map_err(|e| format!("Write error: {}", e))
             })
         }
