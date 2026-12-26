@@ -26,6 +26,14 @@ mod embedded {
     pub const MKVPROPEDIT: &[u8] = include_bytes!("../../bin-linux-x64/mkvpropedit");
     pub const MKVMERGE: &[u8] = include_bytes!("../../bin-linux-x64/mkvmerge");
 }
+#[cfg(all(feature = "full", target_os = "macos", target_arch = "aarch64"))]
+mod embedded {
+    pub const FFMPEG: &[u8] = include_bytes!("../../bin-mac-arm/ffmpeg");
+    pub const FFPROBE: &[u8] = include_bytes!("../../bin-mac-arm/ffprobe");
+    pub const MKVPROPEDIT: &[u8] = include_bytes!("../../bin-mac-arm/mkvpropedit");
+    pub const MKVMERGE: &[u8] = include_bytes!("../../bin-mac-arm/mkvmerge");
+    pub const QT_CORE: &[u8] = include_bytes!("../../bin-mac-arm/libQt6Core.6.dylib");
+}
 
 // ════════════════════════════════════════════════════════════════════════
 //  INTEGRITY — SHA-256 of the embedded/extracted binaries
@@ -103,6 +111,11 @@ pub fn extraire_deps() -> Result<(), String> {
             }
             Ok(())
         };
+        #[cfg(target_os = "macos")]
+        {
+            std::fs::create_dir_all(temp_dir.join("libs")).map_err(|e| e.to_string())?;
+            f("libs/libQt6Core.6.dylib", embedded::QT_CORE)?;
+        }
         f(&format!("ffmpeg{EXT}"), embedded::FFMPEG)?;
         f(&format!("ffprobe{EXT}"), embedded::FFPROBE)?;
         f(&format!("mkvpropedit{EXT}"), embedded::MKVPROPEDIT)?;
