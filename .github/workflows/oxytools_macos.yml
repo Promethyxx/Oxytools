@@ -81,7 +81,7 @@ jobs:
           shift 3
           cargo build --release --locked --target aarch64-apple-darwin "$@"
 
-          local stage="stage/$app_id"
+          local stage="$RUNNER_TEMP/dmg/$app_id"
           local app="$stage/$title.app"
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
           cp target/aarch64-apple-darwin/release/Oxytools "$app/Contents/MacOS/Oxytools"
