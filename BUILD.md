@@ -23,7 +23,7 @@ Requires the Android SDK and NDK.
 
 Signing uses `CARGO_APK_OXYTOOLS_KEYSTORE` and `CARGO_APK_OXYTOOLS_KEYSTORE_PASSWORD`.
 
-On GitHub, run the `Oxytools Android` workflow manually.
+On GitHub, the APK is built by the `Oxytools CI/CD` workflow.
 
 ## Fuzzing
 Requires Rust nightly, on Linux. No bundled binaries needed.
