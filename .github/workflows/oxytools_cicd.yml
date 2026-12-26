@@ -291,7 +291,9 @@ jobs:
           || Oxytools | Oxytools_Pro |
           |---|:---:|:---:|
           | Windows x64 | ✅ | ✅ |
-          | Android ARM64 | | ✅ |
+          | Android ARM64 | ❌ | ✅ |
+          | Linux x64 (Flatpak) | on demand | on demand |
+          | macOS ARM64 | ❌ | on demand |
         files: |
           Oxytools_*
       env:
