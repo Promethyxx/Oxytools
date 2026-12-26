@@ -116,7 +116,8 @@ jobs:
           codesign --force --sign - "$app"
           codesign --verify --strict "$app"
           ln -s /Applications "$stage/Applications"
-          hdiutil create -volname "$title" -srcfolder "$stage" -format UDZO -ov "$dmg"
+          local size=$(($(du -sm "$stage" | cut -f1) * 3 / 2 + 50))
+          hdiutil create -volname "$title" -srcfolder "$stage" -fs HFS+ -size "${size}m" -format UDZO -ov "$dmg"
           hdiutil verify "$dmg"
         }
 
