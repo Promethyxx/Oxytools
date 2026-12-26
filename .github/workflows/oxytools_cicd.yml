@@ -294,6 +294,14 @@ jobs:
           | Android ARM64 | ❌ | ✅ |
           | Linux x64 (Flatpak) | on demand | on demand |
           | macOS ARM64 | on demand | on demand |
+
+          The `.msix` is unsigned and cannot be installed directly: it is the package submitted to the Microsoft Store.
+
+          ## Linux install
+          `flatpak install --user Oxytools_Lin_x64.flatpak`
+
+          ## macOS install
+          Open the `.dmg` and drag Oxytools (or Oxytools Pro) into Applications. The app is not notarized by Apple: after the first blocked launch, go to System Settings > Privacy & Security and click Open Anyway.
         files: |
           Oxytools_*
       env:
