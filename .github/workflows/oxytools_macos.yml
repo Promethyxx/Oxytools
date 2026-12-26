@@ -10,7 +10,6 @@ permissions:
   contents: read
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  APP_ID: io.github.Promethyxx.OxytoolsPro
   MACOSX_DEPLOYMENT_TARGET: '11.0'
 jobs:
   build-dmg:
@@ -47,16 +46,27 @@ jobs:
           target
         key: Mac_ARM64-cargo-${{ hashFiles('**/Cargo.lock') }}
         restore-keys: Mac_ARM64-cargo-
-    - name: Build Pro
-      run: cargo build --release --locked --no-default-features --target aarch64-apple-darwin
-    - name: Build app bundle
+    - name: Download assets
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        BUILD_FULL=false
+        if grep -q 'bin-mac-arm' src/modules/binaries.rs &&
+           gh release download Assets_macOS --dir bin-mac-arm --repo "$GITHUB_REPOSITORY"; then
+          BUILD_FULL=true
+          for file in ffmpeg ffprobe mkvmerge mkvpropedit libQt6Core.6.dylib; do
+            [ -f "bin-mac-arm/$file" ] || BUILD_FULL=false
+          done
+        fi
+        if [ "$BUILD_FULL" = false ]; then
+          echo "::warning::Full variant skipped (sources or Assets_macOS files missing): building Pro only"
+        fi
+        echo "BUILD_FULL=$BUILD_FULL" >> "$GITHUB_ENV"
+    - name: Build DMG
       run: |
         VERSION=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
-        APP="stage/Oxytools Pro.app"
-        mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" Oxytools.iconset
-        cp target/aarch64-apple-darwin/release/Oxytools "$APP/Contents/MacOS/Oxytools"
-        chmod +x "$APP/Contents/MacOS/Oxytools"
 
+        mkdir -p Oxytools.iconset
         for size in 16 32 128 256 512; do
           sips -z $size $size assets/Oxytools_icon.png --out "Oxytools.iconset/icon_${size}x${size}.png" > /dev/null
           if [ "$size" -lt 512 ]; then
@@ -64,16 +74,28 @@ jobs:
             sips -z $double $double assets/Oxytools_icon.png --out "Oxytools.iconset/icon_${size}x${size}@2x.png" > /dev/null
           fi
         done
-        iconutil -c icns Oxytools.iconset -o "$APP/Contents/Resources/Oxytools.icns"
+        iconutil -c icns Oxytools.iconset -o Oxytools.icns
 
-        cat > "$APP/Contents/Info.plist" <<PLIST
+        package() {
+          local title="$1" app_id="$2" dmg="$3"
+          shift 3
+          cargo build --release --locked --target aarch64-apple-darwin "$@"
+
+          local stage="stage/$app_id"
+          local app="$stage/$title.app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          cp target/aarch64-apple-darwin/release/Oxytools "$app/Contents/MacOS/Oxytools"
+          chmod +x "$app/Contents/MacOS/Oxytools"
+          cp Oxytools.icns "$app/Contents/Resources/Oxytools.icns"
+
+          cat > "$app/Contents/Info.plist" <<PLIST
         <?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
         <plist version="1.0">
         <dict>
-          <key>CFBundleName</key><string>Oxytools Pro</string>
-          <key>CFBundleDisplayName</key><string>Oxytools Pro</string>
-          <key>CFBundleIdentifier</key><string>${APP_ID}</string>
+          <key>CFBundleName</key><string>${title}</string>
+          <key>CFBundleDisplayName</key><string>${title}</string>
+          <key>CFBundleIdentifier</key><string>${app_id}</string>
           <key>CFBundleExecutable</key><string>Oxytools</string>
           <key>CFBundleIconFile</key><string>Oxytools</string>
           <key>CFBundlePackageType</key><string>APPL</string>
@@ -89,23 +111,27 @@ jobs:
         </dict>
         </plist>
         PLIST
-        plutil -lint "$APP/Contents/Info.plist"
+          plutil -lint "$app/Contents/Info.plist"
 
-        codesign --force --sign - "$APP"
-        codesign --verify --strict "$APP"
-    - name: Build DMG
-      run: |
-        ln -s /Applications stage/Applications
-        hdiutil create -volname "Oxytools Pro" -srcfolder stage -format UDZO -ov Oxytools_Pro_Mac_ARM64.dmg
-        hdiutil verify Oxytools_Pro_Mac_ARM64.dmg
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname "$title" -srcfolder "$stage" -format UDZO -ov "$dmg"
+          hdiutil verify "$dmg"
+        }
+
+        package "Oxytools Pro" io.github.Promethyxx.OxytoolsPro Oxytools_Pro_Mac_ARM64.dmg --no-default-features
+        if [ "$BUILD_FULL" = true ]; then
+          package "Oxytools" io.github.Promethyxx.OxytoolsFull Oxytools_Mac_ARM64.dmg
+        fi
     - name: Upload DMG
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: dmg-Mac_ARM64
-        path: Oxytools_Pro_Mac_ARM64.dmg
+        path: Oxytools_*.dmg
         if-no-files-found: error
     - name: Add to the release
       if: env.RELEASE_TAG != ''
       env:
         GH_TOKEN: ${{ github.token }}
-      run: gh release upload "$RELEASE_TAG" Oxytools_Pro_Mac_ARM64.dmg --clobber
+      run: gh release upload "$RELEASE_TAG" Oxytools_*.dmg --clobber
