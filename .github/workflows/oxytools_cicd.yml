@@ -12,6 +12,9 @@ env:
 jobs:
   checks:
     name: Checks
+    permissions:
+      actions: write
+      contents: read
     uses: ./.github/workflows/oxytools_check.yml
     with:
       platform: windows

@@ -12,6 +12,9 @@ env:
 jobs:
   checks:
     name: Checks
+    permissions:
+      actions: write
+      contents: read
     uses: ./.github/workflows/oxytools_check.yml
     with:
       platform: linux
@@ -152,3 +155,18 @@ jobs:
           Oxytools_*.flatpak
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  cleanup:
+    needs: build
+    runs-on: ubuntu-latest
+    name: Delete previous runs
+    permissions:
+      actions: write
+    steps:
+    - name: Delete previous runs
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        gh run list --workflow oxytools_flatpak.yml --status completed --limit 1000 --json databaseId --jq '.[].databaseId' |
+          xargs -r -n 1 gh run delete
