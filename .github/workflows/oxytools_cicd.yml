@@ -293,7 +293,7 @@ jobs:
           | Windows x64 | ✅ | ✅ |
           | Android ARM64 | ❌ | ✅ |
           | Linux x64 (Flatpak) | on demand | on demand |
-          | macOS ARM64 | ❌ | on demand |
+          | macOS ARM64 | on demand | on demand |
         files: |
           Oxytools_*
       env:
