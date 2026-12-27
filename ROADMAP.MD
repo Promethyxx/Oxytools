@@ -5,8 +5,6 @@
 - WinGet release
 
 ## 🟡 NEXT
-### chore:
-- Investigate an Android version for pro version
 ### feat:
 - Better shell integration with the new shell menu
 - Doc format pmd to pdf

@@ -1,6 +1,6 @@
 # Privacy Policy – Oxytools
 
-Last updated: 2026-12-07
+Last updated: 2026-12-27
 
 The developer of Oxytools (Promethyxx) does not collect, receive, sell or share any personal data. Oxytools has no account, no analytics, no telemetry, no advertising and no server operated by the developer.
 
@@ -12,9 +12,9 @@ Your settings, your API keys and a log file that can contain file names and path
 
 ## Network connections
 
-Oxytools connects to the network only for metadata and artwork lookups:
+Oxytools_Pro makes no network connection. Oxytools connects to the network only for metadata and artwork lookups:
 
-- **The Movie Database (TMDB)** (`api.themoviedb.org`, `image.tmdb.org`): receives your search terms (typically titles taken from file names) or title IDs, and your TMDB API key. See https://www.themoviedb.org/privacy-policy
+- **The Movie Database (TMDB)** (`api.themoviedb.org`, `image.tmdb.org`): receives your search terms (typically titles taken from file names) or title IDs, the language of the application, and your TMDB API key. See https://www.themoviedb.org/privacy-policy
 - **fanart.tv** (`webservice.fanart.tv`): receives title IDs and your fanart.tv API key. See https://fanart.tv
 
 Like any website, these services also see your IP address.

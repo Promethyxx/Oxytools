@@ -18,7 +18,7 @@ The tutorial can be reopened at any time from the settings.
 
 | Tab | What it does |
 |---|---|
-| Archive | Compress, extract and convert archives (7Z, TAR, ZIP), back up a folder, or compress each subfolder separately |
+| Archive | Compress, extract and convert archives, back up a folder, or compress each subfolder separately |
 | Audio | Convert audio files, or extract the audio track of a video without re-encoding |
 | Doc | Convert documents, and compress, crop, merge, split, rotate, number, reorder, protect, unlock, repair, watermark, annotate or stamp PDF files |
 | Picture | Convert, crop, resize, rotate, upscale, watermark, make memes and multi-size ICO files |
@@ -28,6 +28,16 @@ The tutorial can be reopened at any time from the settings.
 | Scrapper | Fetch metadata and artwork for movies and series from TMDB and Fanart |
 | Workflow | Chain actions and save them as presets |
 
+## Archives
+
+Folders and files can be packed as `zip`, `7z`, `tar`, `tar.gz`, `tar.bz2`, `tar.xz`, `tar.lz4` or `tar.zst`. `gz`, `bz2`, `xz`, `lz4` and `zst` hold a single file and are offered only when no folder is selected. The compression level does not apply to `zst`.
+
+An archive operation never overwrites an existing file or folder: it adds a number to the name (`photos_2.zip`). Symbolic links found inside a folder are not followed. Backups are named `Backup_YYYYMMDD_HHMMSS.zip` and never include themselves.
+
+## PDF pages
+
+Pages are given as a list of numbers such as `1,3,5`; an empty field means every page. Anything else is reported as an error and nothing is changed.
+
 ## Renaming
 
 The list shows the original and the new name before anything is changed. **Apply** renames the files and **Undo** restores the previous names. Sets of rules can be saved and loaded again.
@@ -36,7 +46,7 @@ The list shows the original and the new name before anything is changed. **Apply
 
 The Scrapper needs your own TMDB API key, and a Fanart key for the extra artwork. They are stored locally in a `.env` file whose location you can change.
 
-Metadata and artwork are saved next to the media files or in an `Extras/` subfolder, where the Tag tab looks for them.
+Metadata and artwork are saved next to the media files or in an `Extras/` subfolder, where the Tag tab looks for them. Titles and summaries are requested in the language of the application. Tagging a folder leaves the videos of its `Extras/` subfolders untouched.
 
 ## Workflows
 
@@ -53,6 +63,6 @@ Metadata and artwork are saved next to the media files or in an `Extras/` subfol
 
 Theme, language, number of parallel jobs and config folder are in the Settings tab. Changing the config folder requires a restart.
 
-By default, settings and the log file are kept in an `oxytools_config` folder next to the application. If that location is read-only, they go to your user folder. The log can be opened from the settings and is useful when reporting a bug.
+By default, settings and the log file are kept in an `oxytools_config` folder next to the application. If that location is read-only, they go to your user folder. The log can be opened from the settings and is useful when reporting a bug. Above 5 MB it is renamed `oxytools.log.old` and a new one is started.
 
 See also: [PRIVACY.md](PRIVACY.md) · [Report a problem](https://github.com/Promethyxx/Oxytools/issues)

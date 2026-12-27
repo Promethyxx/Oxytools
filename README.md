@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://github.com/Promethyxx/Oxytools/releases"><img src="https://img.shields.io/github/v/release/Promethyxx/Oxytools" alt="Release"></a>
-  <a href="https://github.com/Promethyxx/Oxytools/releases"><img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey" alt="Platforms"></a>
+  <a href="https://github.com/Promethyxx/Oxytools/releases"><img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20Android-lightgrey" alt="Platforms"></a>
   <a href="Cargo.toml"><img src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FPromethyxx%2FOxytools%2FHEAD%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&suffix=%2B&label=rust&color=orange" alt="Rust"></a>
   <a href="LICENSE.MD"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="License"></a>
 </p>
@@ -93,7 +93,7 @@ Usage: [USAGE.md](USAGE.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.
 
 | Differences | Oxytools | Oxytools_Pro |
 |--------|:-----:|:----------:|
-| Archives (7Z, TAR, ZIP) | ✅ | ✅ |
+| Archives (7Z, ZIP, TAR, gz, bz2, xz, lz4, zstd) | ✅ | ✅ |
 | Audio (AAC, FLAC, MP3, OGG) | ✅ | ❌ |
 | Documents (DOCX, HTML, MD, LaTeX, ODT, PDF...) | ✅ | ✅ |
 | File renamer (case, find, insert, numbering, replace...) | ✅ | ✅ |
@@ -111,6 +111,7 @@ Usage: [USAGE.md](USAGE.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.
 2. Run it:
    - Windows: run the `.exe` - no installation needed
    - Linux: install the Flatpak with `flatpak install --user Oxytools_Lin_x64.flatpak`, then run `flatpak run io.github.Promethyxx.OxytoolsFull` (`OxytoolsPro` for Oxytools_Pro)
+   - Android: install the Oxytools_Pro `.apk` (Oxytools_Pro only)
 3. Drop your files or browse to select them
 4. Choose your output format
 5. Click "Execute"
