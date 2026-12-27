@@ -576,6 +576,8 @@ impl OxytoolsApp {
                                         .map_err(|e| format!("pdf_split failed: {}", e))
                                 }
                             },
+                            // The first file of the list merges them all.
+                            "pdf_merge" if pdf_merge_list.first() != Some(&input) => Ok(()),
                             "pdf_merge" => {
                                 match input.parent() {
                                     None => Err(format!(
