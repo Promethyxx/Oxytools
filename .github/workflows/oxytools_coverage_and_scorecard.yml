@@ -39,6 +39,9 @@ jobs:
         echo "$GITHUB_WORKSPACE/bin-linux-x64" >> "$GITHUB_PATH"
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - name: Verify assets
+      run: tr -d '\r' < .github/checksums/Assets_Linux_x64.sha256 | (cd bin-linux-x64 && sha256sum --strict -c -)
+      shell: bash
     - name: Install cargo-llvm-cov
       run: cargo install cargo-llvm-cov --locked
     - name: Coverage

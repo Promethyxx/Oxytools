@@ -58,6 +58,9 @@ jobs:
             [ -f "bin-mac-arm/$file" ] || BUILD_FULL=false
           done
         fi
+        if [ "$BUILD_FULL" = true ]; then
+          (cd bin-mac-arm && shasum -a 256 --strict -c ../.github/checksums/Assets_macOS.sha256)
+        fi
         if [ "$BUILD_FULL" = false ]; then
           echo "::warning::Full variant skipped (sources or Assets_macOS files missing): building Pro only"
         fi

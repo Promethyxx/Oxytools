@@ -7,6 +7,8 @@ You need those binaries to build:
 You can also find them in the assets of the releases.
 
 Place them in `bin/` (Windows, `.exe`) or `bin-linux-x64/` (Linux) before building.
+The workflows check the downloaded binaries against `.github/checksums/`: update the
+matching `.sha256` file when an `Assets_*` release changes.
 
 | Version | Command |
 |---|---|

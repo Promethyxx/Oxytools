@@ -57,6 +57,9 @@ jobs:
         chmod +x bin-linux-x64/*
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - name: Verify assets
+      run: tr -d '\r' < .github/checksums/Assets_Linux_x64.sha256 | (cd bin-linux-x64 && sha256sum --strict -c -)
+      shell: bash
 
     - name: Build full
       run: cargo build --release --target x86_64-unknown-linux-gnu

@@ -50,6 +50,9 @@ jobs:
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       shell: pwsh
+    - name: Verify assets
+      run: tr -d '\r' < .github/checksums/Assets_Windows_x64.sha256 | (cd bin && sha256sum --strict -c -)
+      shell: bash
 
     - name: Build full
       run: cargo build --release --target x86_64-pc-windows-msvc
