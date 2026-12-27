@@ -134,6 +134,7 @@ impl OxytoolsApp {
             let status_arc = Arc::clone(&self.status);
             let lang = self.lang;
             let tmdb_key = self.tmdb_api_key.clone();
+            let lang_id = self.lang_id;
             let search = |is_series: bool,
                           res_arc: Arc<Mutex<Vec<ScrapeEntry>>>,
                           stem: String,
@@ -143,7 +144,7 @@ impl OxytoolsApp {
                           nrf: Arc<Mutex<bool>>| {
                 res_arc.lock().unwrap_or_else(|e| e.into_inner()).clear();
                 std::thread::spawn(move || {
-                    match modules::scrap::search_tmdb(&stem, is_series, &tk) {
+                    match modules::scrap::search_tmdb(&stem, is_series, &tk, lang_id) {
                         Ok(results) if results.is_empty() => {
                             *status_c.lock().unwrap_or_else(|e| e.into_inner()) =
                                 lang.scrap_no_results.into();
@@ -256,6 +257,7 @@ impl OxytoolsApp {
                     ui.horizontal(|ui| {
                         let status_arc2 = Arc::clone(&self.status);
                         let tmdb_key2 = self.tmdb_api_key.clone();
+                        let lang_id = self.lang_id;
                         let lang2 = self.lang;
                         let res2 = Arc::clone(&self.results_ui);
                         let ctx2 = ctx.clone();
@@ -281,12 +283,14 @@ impl OxytoolsApp {
                                         id,
                                         resolved_is_series,
                                         &tmdb_key2,
+                                        lang_id,
                                     )
                                 } else {
                                     modules::scrap::search_tmdb(
                                         &trimmed,
                                         resolved_is_series,
                                         &tmdb_key2,
+                                        lang_id,
                                     )
                                 };
                                 match result {

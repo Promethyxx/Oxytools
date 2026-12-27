@@ -34,6 +34,7 @@ struct Target {
 struct Searcher {
     is_series: bool,
     tmdb_key: String,
+    lang_id: &'static str,
     pending: PendingChoice,
     replies: (Sender<Reply>, Receiver<Reply>),
     ctx: egui::Context,
@@ -42,7 +43,7 @@ struct Searcher {
 impl Searcher {
     fn choose(&self, label: &str) -> Result<Option<ScrapeResult>, String> {
         let (title, year) = split_year(label);
-        let results = scrap::search_tmdb(&title, self.is_series, &self.tmdb_key)?;
+        let results = scrap::search_tmdb(&title, self.is_series, &self.tmdb_key, self.lang_id)?;
         if let Some(found) = confident_match(&results, &title, year.as_deref()) {
             return Ok(Some(found.clone()));
         }
@@ -69,8 +70,18 @@ impl Searcher {
                 Reply::Search(text) => {
                     query = text.trim().to_string();
                     results = match scrap::parse_tmdb_id(&query) {
-                        Some(id) => scrap::fetch_by_tmdb_id(id, self.is_series, &self.tmdb_key)?,
-                        None => scrap::search_tmdb(&query, self.is_series, &self.tmdb_key)?,
+                        Some(id) => scrap::fetch_by_tmdb_id(
+                            id,
+                            self.is_series,
+                            &self.tmdb_key,
+                            self.lang_id,
+                        )?,
+                        None => scrap::search_tmdb(
+                            &query,
+                            self.is_series,
+                            &self.tmdb_key,
+                            self.lang_id,
+                        )?,
                     };
                 }
             }
@@ -244,6 +255,7 @@ impl OxytoolsApp {
         let outputs = Arc::clone(&self.batch_outputs);
         let status = Arc::clone(&self.status);
         let searcher = Searcher {
+            lang_id: self.lang_id,
             is_series,
             tmdb_key: self.tmdb_api_key.clone(),
             pending: Arc::clone(&self.workflow.pending),

@@ -2,12 +2,14 @@
 use jiff::ZonedDateTime;
 use regex::Regex;
 #[cfg(feature = "full")]
-use reqwest::blocking::Client;
+use reqwest::blocking::{Client, RequestBuilder};
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "full")]
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs;
+#[cfg(feature = "full")]
+use std::path::Path;
 use std::path::PathBuf;
 use std::sync::LazyLock;
 #[cfg(feature = "full")]
@@ -42,7 +44,58 @@ fn request_error(e: reqwest::Error) -> String {
 }
 
 #[cfg(feature = "full")]
+/// TMDB language tag for an application language.
+fn tmdb_language(lang_id: &str) -> &str {
+    match lang_id {
+        "en" | "pcm" => "en-US",
+        "fr" => "fr-FR",
+        "zh" => "zh-CN",
+        other => other,
+    }
+}
+
+#[cfg(feature = "full")]
+/// Sends the request and reads the JSON answer. An HTTP error becomes a message,
+/// so that a wrong API key is not reported as "no result".
+fn get_json(request: RequestBuilder) -> Result<Value, String> {
+    let response = request.send().map_err(request_error)?;
+    let status = response.status();
+    if !status.is_success() {
+        let detail = response
+            .json::<Value>()
+            .ok()
+            .and_then(|body| body["status_message"].as_str().map(str::to_string));
+        return Err(match detail {
+            Some(detail) => format!("HTTP {}: {detail}", status.as_u16()),
+            None => format!("HTTP {status}"),
+        });
+    }
+    response.json::<Value>().map_err(request_error)
+}
+
+#[cfg(feature = "full")]
+/// Downloads a file. An error page is never taken for the file.
+fn get_bytes(client: &Client, url: &str) -> Result<Vec<u8>, String> {
+    client
+        .get(url)
+        .send()
+        .and_then(|response| response.error_for_status())
+        .and_then(|response| response.bytes())
+        .map(|bytes| bytes.to_vec())
+        .map_err(request_error)
+}
+
+#[cfg(feature = "full")]
+fn save_image(client: &Client, url: &str, out_path: &Path) {
+    let saved = get_bytes(client, url)
+        .and_then(|bytes| fs::write(out_path, bytes).map_err(|e| e.to_string()));
+    if let Err(e) = saved {
+        crate::log_warn(&format!("scrap: image not saved | {out_path:?}: {e}"));
+    }
+}
+
 // XML escaping helper
+#[cfg(feature = "full")]
 fn escape_xml(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -120,13 +173,9 @@ pub struct Producer {
 #[cfg(feature = "full")]
 pub fn download_image_bytes(poster_path: &str) -> Option<Vec<u8>> {
     let url = format!("https://image.tmdb.org/t/p/w92{}", poster_path);
-    let client = Client::new();
-    if let Ok(res) = client.get(url).send()
-        && let Ok(bytes) = res.bytes()
-    {
-        return Some(bytes.to_vec());
-    }
-    None
+    get_bytes(&Client::new(), &url)
+        .inspect_err(|e| crate::log_warn(&format!("scrap: no poster preview | {e}")))
+        .ok()
 }
 
 /// Parses a file name and returns (cleaned_title, season_number)
@@ -458,11 +507,7 @@ pub fn save_metadata(
         let out_path = posters_dir.join(format!("{}_poster.jpg", base_name));
         let client_clone = client.clone();
         downloads.push(std::thread::spawn(move || {
-            if let Ok(res) = client_clone.get(poster_url).send()
-                && let Ok(bytes) = res.bytes()
-            {
-                let _ = fs::write(out_path, bytes);
-            }
+            save_image(&client_clone, &poster_url, &out_path);
         }));
     }
 
@@ -471,11 +516,7 @@ pub fn save_metadata(
         let out_path = posters_dir.join(format!("{}_fanart.jpg", base_name));
         let client_clone = client.clone();
         downloads.push(std::thread::spawn(move || {
-            if let Ok(res) = client_clone.get(fanart_url).send()
-                && let Ok(bytes) = res.bytes()
-            {
-                let _ = fs::write(out_path, bytes);
-            }
+            save_image(&client_clone, &fanart_url, &out_path);
         }));
     }
 
@@ -515,8 +556,8 @@ pub fn save_metadata(
 
     let out_logo_path = posters_dir.join(format!("{}_clearlogo.png", base_name));
     downloads.push(std::thread::spawn(move || {
-        if let Ok(res) = client.get(&logo_url).send()
-            && let Ok(json) = res.json::<Value>()
+        if let Ok(json) = get_json(client.get(&logo_url))
+            .inspect_err(|e| crate::log_warn(&format!("scrap: no logo | {e}")))
         {
             let logo_path = if is_series {
                 json["hdtvlogo"]
@@ -533,11 +574,8 @@ pub fn save_metadata(
                     .and_then(|v| v["url"].as_str())
             };
 
-            if let Some(url) = logo_path
-                && let Ok(img_res) = Client::new().get(url).send()
-                && let Ok(bytes) = img_res.bytes()
-            {
-                let _ = fs::write(out_logo_path, bytes);
+            if let Some(url) = logo_path {
+                save_image(&Client::new(), url, &out_logo_path);
             }
         }
     }));
@@ -882,19 +920,16 @@ pub fn save_series_metadata(
     };
     let out_logo = extras_dir.join(format!("{}_clearlogo.png", base_name));
     downloads.push(std::thread::spawn(move || {
-        if let Ok(res) = client.get(&logo_url).send()
-            && let Ok(json) = res.json::<Value>()
+        if let Ok(json) = get_json(client.get(&logo_url))
+            .inspect_err(|e| crate::log_warn(&format!("scrap: no logo | {e}")))
         {
             let url = json["hdtvlogo"]
                 .as_array()
                 .or_else(|| json["clearlogo"].as_array())
                 .and_then(|arr| arr.first())
                 .and_then(|v| v["url"].as_str());
-            if let Some(u) = url
-                && let Ok(img) = Client::new().get(u).send()
-                && let Ok(bytes) = img.bytes()
-            {
-                let _ = fs::write(out_logo, bytes);
+            if let Some(u) = url {
+                save_image(&Client::new(), u, &out_logo);
             }
         }
     }));
@@ -1157,46 +1192,59 @@ fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<ScrapeResult> {
 }
 
 #[cfg(feature = "full")]
+fn tmdb_client() -> Result<Client, String> {
+    Client::builder()
+        .user_agent("OXYON/2.1")
+        .build()
+        .map_err(request_error)
+}
+
+#[cfg(feature = "full")]
+fn api_key(tmdb_key: &str) -> Result<String, String> {
+    if tmdb_key.is_empty() {
+        std::env::var("TMDB_API_KEY").map_err(|_| "TMDB_API_KEY missing".to_string())
+    } else {
+        Ok(tmdb_key.to_string())
+    }
+}
+
+#[cfg(feature = "full")]
+/// All the data of one movie or series.
+fn detail(
+    client: &Client,
+    id: i64,
+    is_series: bool,
+    api_key: &str,
+    lang_id: &str,
+) -> Result<Value, String> {
+    let kind = if is_series { "tv" } else { "movie" };
+    get_json(
+        client
+            .get(format!("https://api.themoviedb.org/3/{kind}/{id}"))
+            .query(&[
+                ("api_key", api_key),
+                ("language", tmdb_language(lang_id)),
+                (
+                    "append_to_response",
+                    "credits,external_ids,keywords,videos,release_dates,content_ratings",
+                ),
+            ]),
+    )
+}
+
+#[cfg(feature = "full")]
 /// Fetches a TMDB entry directly by ID.
 /// Used when the user enters a numeric ID or a TMDB URL in the alternative search.
 pub fn fetch_by_tmdb_id(
     id: i64,
     is_series: bool,
     tmdb_key: &str,
+    lang_id: &str,
 ) -> Result<Vec<ScrapeResult>, String> {
-    let api_key = if tmdb_key.is_empty() {
-        std::env::var("TMDB_API_KEY").map_err(|_| "TMDB_API_KEY missing".to_string())?
-    } else {
-        tmdb_key.to_string()
-    };
-    let client = Client::builder()
-        .user_agent("OXYON/2.1")
-        .build()
-        .map_err(request_error)?;
-    let append = "credits,external_ids,keywords,videos,release_dates,content_ratings";
-    let url = format!(
-        "https://api.themoviedb.org/3/{}?api_key={}&language=fr-FR&append_to_response={}",
-        if is_series {
-            format!("tv/{}", id)
-        } else {
-            format!("movie/{}", id)
-        },
-        api_key,
-        append
-    );
-    let d = client
-        .get(&url)
-        .send()
-        .map_err(request_error)?
-        .json::<Value>()
-        .map_err(request_error)?;
-    if d["success"] == false {
-        return Err(format!("ID {} not found", id));
-    }
-    match parse_detail(&d, id, is_series) {
-        Some(r) => Ok(vec![r]),
-        None => Ok(vec![]),
-    }
+    let api_key = api_key(tmdb_key)?;
+    let d = detail(&tmdb_client()?, id, is_series, &api_key, lang_id)
+        .map_err(|e| format!("ID {id}: {e}"))?;
+    Ok(parse_detail(&d, id, is_series).into_iter().collect())
 }
 
 #[cfg(feature = "full")]
@@ -1204,17 +1252,10 @@ pub fn search_tmdb(
     query: &str,
     is_series: bool,
     tmdb_key: &str,
+    lang_id: &str,
 ) -> Result<Vec<ScrapeResult>, String> {
-    let api_key = if tmdb_key.is_empty() {
-        std::env::var("TMDB_API_KEY").map_err(|_| "TMDB_API_KEY missing".to_string())?
-    } else {
-        tmdb_key.to_string()
-    };
-
-    let client = Client::builder()
-        .user_agent("OXYON/2.1")
-        .build()
-        .map_err(request_error)?;
+    let api_key = api_key(tmdb_key)?;
+    let client = tmdb_client()?;
 
     // Only strip the year if preceded by a separator (space, dot, dash, parenthesis)
     // to avoid wiping a title like "1917" or "2001"
@@ -1223,53 +1264,41 @@ pub fn search_tmdb(
         .to_string()
         .replace(['.', '_', '-'], " ");
 
-    let url = if is_series {
-        "https://api.themoviedb.org/3/search/tv"
-    } else {
-        "https://api.themoviedb.org/3/search/movie"
-    };
+    let kind = if is_series { "tv" } else { "movie" };
+    let res = get_json(
+        client
+            .get(format!("https://api.themoviedb.org/3/search/{kind}"))
+            .query(&[
+                ("api_key", api_key.as_str()),
+                ("language", tmdb_language(lang_id)),
+                ("query", clean_query.trim()),
+            ]),
+    )?;
 
-    let res = client
-        .get(url)
-        .query(&[
-            ("api_key", api_key.as_str()),
-            ("language", "fr-FR"),
-            ("query", clean_query.trim()),
-        ])
-        .send()
-        .map_err(request_error)?
-        .json::<Value>()
-        .map_err(request_error)?;
+    let ids: Vec<i64> = res["results"]
+        .as_array()
+        .map(|results| results.iter().filter_map(|r| r["id"].as_i64()).collect())
+        .unwrap_or_default();
 
-    let mut list = Vec::new();
-    if let Some(results) = res["results"].as_array() {
-        for r in results {
-            let id = r["id"].as_i64().unwrap_or(0);
-
-            // extended append_to_response to fetch all data
-            let append = "credits,external_ids,keywords,videos,release_dates,content_ratings";
-            let detail_url = format!(
-                "https://api.themoviedb.org/3/{}?api_key={}&language=fr-FR&append_to_response={}",
-                if is_series {
-                    format!("tv/{}", id)
-                } else {
-                    format!("movie/{}", id)
-                },
-                api_key,
-                append
-            );
-
-            if let Ok(d) = client
-                .get(detail_url)
-                .send()
-                .and_then(|resp| resp.json::<Value>())
-                && let Some(result) = parse_detail(&d, id, is_series)
-            {
-                list.push(result);
-            }
-        }
-    }
-    Ok(list)
+    // The details are fetched at the same time, and kept in the order of the search.
+    Ok(std::thread::scope(|scope| {
+        let requests: Vec<_> = ids
+            .iter()
+            .map(|&id| {
+                let (client, api_key) = (&client, api_key.as_str());
+                scope.spawn(move || {
+                    detail(client, id, is_series, api_key, lang_id)
+                        .inspect_err(|e| crate::log_warn(&format!("scrap: ID {id} | {e}")))
+                        .ok()
+                        .and_then(|d| parse_detail(&d, id, is_series))
+                })
+            })
+            .collect();
+        requests
+            .into_iter()
+            .filter_map(|request| request.join().ok().flatten())
+            .collect()
+    }))
 }
 
 #[cfg(all(test, feature = "full"))]

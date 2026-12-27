@@ -91,3 +91,42 @@ fn a_series_is_read_and_written_as_nfo() -> Outcome {
     );
     Ok(())
 }
+
+fn answer_once(status: &'static str, body: &'static str) -> std::io::Result<String> {
+    use std::io::{Read, Write};
+    let server = std::net::TcpListener::bind("127.0.0.1:0")?;
+    let url = format!("http://{}/?api_key=secret", server.local_addr()?);
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = server.accept() {
+            let _ = stream.read(&mut [0; 2048]);
+            let _ = write!(
+                stream,
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    Ok(url)
+}
+
+#[test]
+fn an_http_error_is_neither_a_result_nor_an_image() -> Outcome {
+    let client = Client::builder().no_proxy().build()?;
+    let url = answer_once(
+        "401 Unauthorized",
+        r#"{"status_message":"Invalid API key"}"#,
+    )?;
+    assert_eq!(
+        get_json(client.get(url)),
+        Err("HTTP 401: Invalid API key".to_string())
+    );
+    let url = answer_once("404 Not Found", "<html>")?;
+    let error = get_bytes(&client, &url).err().ok_or("no error")?;
+    assert!(
+        error.contains("404") && !error.contains("secret"),
+        "{error}"
+    );
+    let url = answer_once("200 OK", "bytes")?;
+    assert_eq!(get_bytes(&client, &url)?, b"bytes");
+    Ok(())
+}
