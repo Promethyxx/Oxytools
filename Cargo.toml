@@ -39,7 +39,7 @@ pulldown-cmark = "0.13"
 quick-xml = "0.43"
 rawloader = "0.37"
 regex = "1.13"
-reqwest = { version = "0.13", features = ["blocking", "json", "query"] }
+reqwest = { version = "0.13", features = ["blocking", "json", "query"], optional = true }
 resvg = "0.51"
 ruzstd = "0.9"
 serde = { version = "1", features = ["derive"] }
@@ -81,9 +81,6 @@ min_sdk_version    = 31
 target_sdk_version = 37
 
 [[package.metadata.android.uses_permission]]
-name = "android.permission.INTERNET"
-
-[[package.metadata.android.uses_permission]]
 name = "android.permission.MANAGE_EXTERNAL_STORAGE"
 
 [package.metadata.android.application]
@@ -113,5 +110,5 @@ inherits = "release"
 
 [features]
 default = ["full"]
-full = []
+full = ["dep:reqwest"]
 screenshots = []

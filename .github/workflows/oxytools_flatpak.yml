@@ -103,6 +103,12 @@ jobs:
         Terminal=false
         EOF
 
+          # Only the full version goes online.
+          network=""
+          if [ "$variant" = full ]; then
+            network="--share=network"
+          fi
+
           cat > "${name}.yaml" <<EOF
         app-id: ${app_id}
         runtime: org.freedesktop.Platform
@@ -111,7 +117,7 @@ jobs:
         command: oxytools
         finish-args:
           - --share=ipc
-          - --share=network
+          ${network:+- $network}
           - --socket=x11
           - --socket=wayland
           - --device=dri

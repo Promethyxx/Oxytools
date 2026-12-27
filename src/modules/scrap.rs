@@ -1,12 +1,16 @@
+#[cfg(feature = "full")]
 use jiff::ZonedDateTime;
 use regex::Regex;
+#[cfg(feature = "full")]
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "full")]
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::LazyLock;
+#[cfg(feature = "full")]
 use std::thread::JoinHandle;
 
 static RE_SERIES: LazyLock<Regex> = LazyLock::new(|| {
@@ -14,6 +18,7 @@ static RE_SERIES: LazyLock<Regex> = LazyLock::new(|| {
         .expect("valid series regex")
 });
 
+#[cfg(feature = "full")]
 static RE_YEAR: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[\s.\-_\(](19|20)\d{2}[\s.\-_\)]*$").expect("valid year regex"));
 
@@ -31,10 +36,12 @@ pub fn parse_tmdb_id(input: &str) -> Option<i64> {
     })
 }
 
+#[cfg(feature = "full")]
 fn request_error(e: reqwest::Error) -> String {
     e.without_url().to_string()
 }
 
+#[cfg(feature = "full")]
 // XML escaping helper
 fn escape_xml(text: &str) -> String {
     text.replace('&', "&amp;")
@@ -110,6 +117,7 @@ pub struct Producer {
     pub tmdbid: i64,
 }
 
+#[cfg(feature = "full")]
 pub fn download_image_bytes(poster_path: &str) -> Option<Vec<u8>> {
     let url = format!("https://image.tmdb.org/t/p/w92{}", poster_path);
     let client = Client::new();
@@ -217,6 +225,7 @@ pub fn detect_series(paths: &[PathBuf]) -> Option<(String, BTreeSet<u32>)> {
     None
 }
 
+#[cfg(feature = "full")]
 pub fn save_metadata(
     input_path: PathBuf,
     data: ScrapeResult,
@@ -535,6 +544,7 @@ pub fn save_metadata(
     downloads
 }
 
+#[cfg(feature = "full")]
 /// Saves tvshow.nfo + one seasonXX.nfo per detected season + images.
 /// `series_dir`      : series root folder
 /// `detected_seasons`: season numbers detected in the dropped files
@@ -891,6 +901,7 @@ pub fn save_series_metadata(
     downloads
 }
 
+#[cfg(feature = "full")]
 /// Parses a TMDB detail JSON object (movie or series) into a ScrapeResult.
 fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<ScrapeResult> {
     let imdb_id = d["external_ids"]["imdb_id"].as_str().map(|s| s.to_string());
@@ -1145,6 +1156,7 @@ fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<ScrapeResult> {
     })
 }
 
+#[cfg(feature = "full")]
 /// Fetches a TMDB entry directly by ID.
 /// Used when the user enters a numeric ID or a TMDB URL in the alternative search.
 pub fn fetch_by_tmdb_id(
@@ -1187,6 +1199,7 @@ pub fn fetch_by_tmdb_id(
     }
 }
 
+#[cfg(feature = "full")]
 pub fn search_tmdb(
     query: &str,
     is_series: bool,
@@ -1259,6 +1272,6 @@ pub fn search_tmdb(
     Ok(list)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "scrap_tests.rs"]
 mod tests;
