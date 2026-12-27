@@ -1,6 +1,6 @@
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Seek, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub const CONTAINER_FORMATS: [&str; 8] = [
@@ -60,6 +60,47 @@ fn kind_of_format(format: &str) -> Option<Kind> {
 
 pub fn is_single_file_format(format: &str) -> bool {
     matches!(kind_of_format(format), Some(Kind::Single(_)))
+}
+
+/// Creates an empty file or folder at `wanted`, or at `name_2`, `name_3`... if that
+/// name is taken, so that nothing existing is overwritten. Returns the path created.
+pub fn reserver(wanted: &Path, is_dir: bool) -> Result<PathBuf, String> {
+    let name = file_name_of(wanted);
+    // The number goes before the extensions: notes_2.txt.gz, photos_2.tar.gz
+    let base = match split_suffix(&name) {
+        _ if is_dir => name.as_str(),
+        Some((base, Kind::Single(_))) => base.rsplit_once('.').map_or(base, |(stem, _)| stem),
+        Some((base, _)) => base,
+        None => name.as_str(),
+    };
+    let extensions = &name[base.len()..];
+    for number in 1..10_000 {
+        let candidate = match number {
+            1 => wanted.to_path_buf(),
+            _ => wanted.with_file_name(format!("{base}_{number}{extensions}")),
+        };
+        let created = if is_dir {
+            fs::create_dir(&candidate)
+        } else {
+            fs::File::create_new(&candidate).map(drop)
+        };
+        match created {
+            Ok(()) => return Ok(candidate),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(format!("Could not create {}: {e}", candidate.display())),
+        }
+    }
+    Err(format!("No free name for {}", wanted.display()))
+}
+
+/// Removes what `reserver` created if nothing was written to it.
+pub fn liberer(path: &Path) {
+    if path.is_dir() {
+        // Only succeeds on an empty folder.
+        let _ = fs::remove_dir(path);
+    } else if fs::metadata(path).is_ok_and(|m| m.len() == 0) {
+        let _ = fs::remove_file(path);
+    }
 }
 
 /// Name of the folder an archive extracts to: `photos.tar` (from `photos.tar.gz`) gives `photos`.
@@ -668,7 +709,13 @@ pub fn compresser_multi(parent: &Path, format_archive: &str, niveau: u32) -> (us
             .unwrap_or_default()
             .to_string_lossy()
             .to_string();
-        let output = parent.join(format!("{}.{}", name, format_archive));
+        let output = match reserver(&parent.join(format!("{}.{}", name, format_archive)), false) {
+            Ok(output) => output,
+            Err(e) => {
+                erreurs.push(format!("{name} → {e}"));
+                continue;
+            }
+        };
 
         crate::log_info(&format!(
             "archive::compresser_multi | {} -> {}",
@@ -679,6 +726,7 @@ pub fn compresser_multi(parent: &Path, format_archive: &str, niveau: u32) -> (us
         if compresser(&path, &output, format_archive, niveau) {
             ok += 1;
         } else {
+            liberer(&output);
             erreurs.push(format!("{} → compression failed", name));
         }
     }

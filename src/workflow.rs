@@ -313,18 +313,12 @@ pub fn job_outputs(
     let parent = input.parent().unwrap_or(Path::new(""));
     let format = format.to_lowercase();
     match (module, action) {
-        (ModuleType::Archive, "extract") => {
-            files_in(&parent.join(crate::modules::archive::folder_stem(stem)))
-        }
+        (ModuleType::Archive, "extract") => files_in(output),
         #[cfg(feature = "full")]
         (ModuleType::Audio, "extract") => {
             let ext = modules::audio::detecter_extension(input);
             let ext = if ext.is_empty() { "mka" } else { &ext };
             vec![parent.join(format!("{stem}_oxytools.{ext}"))]
-        }
-        (ModuleType::Archive, "multi") => {
-            let name = input.file_name().unwrap_or_default().to_string_lossy();
-            vec![parent.join(format!("{name}.{format}"))]
         }
         (ModuleType::Doc, "pdf_split") => files_in(&parent.join(format!("{stem}_pages"))),
         (ModuleType::Doc, "pdf_merge") => vec![parent.join("merged_oxytools.pdf")],

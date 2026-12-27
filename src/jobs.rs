@@ -267,6 +267,24 @@ impl OxytoolsApp {
                     }
                 };
 
+                // Archive jobs never overwrite an existing file or folder.
+                let (output, reserved) = if module == ModuleType::Archive {
+                    let wanted = match archive_action.as_str() {
+                        "extract" => output.with_file_name(modules::archive::folder_stem(&stem)),
+                        "multi" => output.with_file_name(format!(
+                            "{}.{fmt}",
+                            input.file_name().unwrap_or_default().to_string_lossy()
+                        )),
+                        _ => output,
+                    };
+                    match modules::archive::reserver(&wanted, archive_action == "extract") {
+                        Ok(path) => (path, Ok(())),
+                        Err(e) => (wanted, Err(e)),
+                    }
+                } else {
+                    (output, Ok(()))
+                };
+
                 // ── Timing ──────────────────────────────────────────────
                 let start = std::time::Instant::now();
                 log_info(&format!(
@@ -286,25 +304,19 @@ impl OxytoolsApp {
 
                 // ── Execution with detailed result ──────────────────────
                 let result: Result<(), String> = match module {
-                    ModuleType::Archive => {
-                        match archive_action.as_str() {
-                            "extract" => match input.parent() {
-                                None => {
-                                    Err(format!("extract: file has no parent folder | {:?}", input))
+                    ModuleType::Archive => reserved.and_then(|()| {
+                        let done = match archive_action.as_str() {
+                            "extract" => {
+                                log_info(&format!(
+                                    "Archive: extraction | {:?} -> {:?}",
+                                    input, output
+                                ));
+                                if modules::archive::extraire(&input, &output) {
+                                    Ok(())
+                                } else {
+                                    Err(format!("extraire() failed | file={:?}", input))
                                 }
-                                Some(parent) => {
-                                    let dest = parent.join(modules::archive::folder_stem(&stem));
-                                    log_info(&format!(
-                                        "Archive: extraction | {:?} -> {:?}",
-                                        input, dest
-                                    ));
-                                    if modules::archive::extraire(&input, &dest) {
-                                        Ok(())
-                                    } else {
-                                        Err(format!("extraire() failed | file={:?}", input))
-                                    }
-                                }
-                            },
+                            }
                             "convert" => {
                                 log_info(&format!("Archive: convert fmt={} | {:?}", fmt, input));
                                 if modules::archive::convertir(&input, &output, &fmt) {
@@ -316,44 +328,11 @@ impl OxytoolsApp {
                                     ))
                                 }
                             }
-                            "multi" => {
-                                // input = a subfolder, output = folder.{fmt} next to it
-                                match input.parent() {
-                                    None => Err(format!(
-                                        "multi: file has no parent folder | {:?}",
-                                        input
-                                    )),
-                                    Some(parent) => {
-                                        let name = input
-                                            .file_name()
-                                            .unwrap_or_default()
-                                            .to_string_lossy()
-                                            .to_string();
-                                        let multi_out = parent.join(format!("{}.{}", name, fmt));
-                                        log_info(&format!(
-                                            "Archive multi: {} -> {:?}",
-                                            name, multi_out
-                                        ));
-                                        if modules::archive::compresser(
-                                            &input,
-                                            &multi_out,
-                                            &fmt,
-                                            archive_niveau,
-                                        ) {
-                                            Ok(())
-                                        } else {
-                                            Err(format!(
-                                                "multi compresser() failed | {} | fmt={}",
-                                                name, fmt
-                                            ))
-                                        }
-                                    }
-                                }
-                            }
+                            // "compress", and "multi" where input is a subfolder
                             _ => {
                                 log_info(&format!(
-                                    "Archive: compression fmt={} level={} | {:?}",
-                                    fmt, archive_niveau, input
+                                    "Archive: compression fmt={} level={} | {:?} -> {:?}",
+                                    fmt, archive_niveau, input, output
                                 ));
                                 if modules::archive::compresser(
                                     &input,
@@ -369,8 +348,9 @@ impl OxytoolsApp {
                                     ))
                                 }
                             }
-                        }
-                    }
+                        };
+                        done.inspect_err(|_| modules::archive::liberer(&output))
+                    }),
                     #[cfg(feature = "full")]
                     ModuleType::Audio => match audio_action.as_str() {
                         "extract" => {

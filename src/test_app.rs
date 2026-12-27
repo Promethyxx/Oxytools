@@ -1979,3 +1979,27 @@ fn time_page_and_folder_helpers_read_what_users_type() -> Outcome {
     assert_eq!(utils::get_duration_secs(&dir.join("d.mkv")), None);
     Ok(())
 }
+
+#[test]
+fn reserver_never_overwrites() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::modules::archive::{liberer, reserver};
+    let dir = std::env::temp_dir().join(format!("oxytools_reserve_{}", std::process::id()));
+    std::fs::create_dir_all(&dir)?;
+    for (name, second) in [
+        ("photos.zip", "photos_2.zip"),
+        ("notes.txt.gz", "notes_2.txt.gz"),
+        ("photos.tar.gz", "photos_2.tar.gz"),
+    ] {
+        assert_eq!(reserver(&dir.join(name), false), Ok(dir.join(name)));
+        assert_eq!(reserver(&dir.join(name), false), Ok(dir.join(second)));
+        liberer(&dir.join(second));
+        assert!(!dir.join(second).exists());
+    }
+    assert_eq!(reserver(&dir.join("v1.0"), true), Ok(dir.join("v1.0")));
+    assert_eq!(reserver(&dir.join("v1.0"), true), Ok(dir.join("v1.0_2")));
+    std::fs::write(dir.join("v1.0/keep.txt"), "x")?;
+    liberer(&dir.join("v1.0"));
+    assert!(dir.join("v1.0/keep.txt").exists());
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}
