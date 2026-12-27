@@ -330,7 +330,7 @@ fn ecrire_archive(
 fn parcourir(
     base: &Path,
     current: &Path,
-    exclusions: &[&str],
+    exclude: &dyn Fn(&Path, &str) -> bool,
     add: &mut dyn FnMut(&Path, &str, bool) -> Result<(), String>,
 ) -> Result<(), String> {
     for entry in fs::read_dir(current).map_err(|e| format!("Folder read error: {}", e))? {
@@ -342,14 +342,14 @@ fn parcourir(
         let relative = path.strip_prefix(base).unwrap_or(&path);
         let name = relative.to_string_lossy().replace('\\', "/");
 
-        if doit_exclure(&name, exclusions) {
+        if exclude(&path, &name) {
             continue;
         }
         if file_type.is_symlink() {
             crate::log_warn(&format!("archive: symbolic link skipped | {path:?}"));
         } else if file_type.is_dir() {
             add(&path, &name, true)?;
-            parcourir(base, &path, exclusions, add)?;
+            parcourir(base, &path, exclude, add)?;
         } else if file_type.is_file() {
             add(&path, &name, false)?;
         }
@@ -380,7 +380,7 @@ fn compresser_zip(
     input: &Path,
     output: &Path,
     niveau: u32,
-    exclusions: &[&str],
+    exclude: &dyn Fn(&Path, &str) -> bool,
 ) -> Result<(), String> {
     ecrire_archive(output, |file| {
         let mut zip_writer = zip::ZipWriter::new(file);
@@ -389,7 +389,7 @@ fn compresser_zip(
             .compression_level(Some(niveau as i64));
 
         if input.is_dir() {
-            parcourir(input, input, exclusions, &mut |path, name, is_dir| {
+            parcourir(input, input, exclude, &mut |path, name, is_dir| {
                 if is_dir {
                     zip_writer
                         .add_directory(format!("{}/", name), options)
@@ -400,7 +400,7 @@ fn compresser_zip(
             })?;
         } else {
             let name = file_name_of(input);
-            if !doit_exclure(&name, exclusions) {
+            if !exclude(input, &name) {
                 ajouter_fichier_zip(&mut zip_writer, input, &name, options)?;
             }
         }
@@ -448,7 +448,7 @@ fn compresser_7z(input: &Path, output: &Path, _niveau: u32) -> Result<(), String
         let mut archive = sevenz_rust2::ArchiveWriter::new(file)
             .map_err(|e| format!("7z creation error: {}", e))?;
         if input.is_dir() {
-            parcourir(input, input, &[], &mut |path, name, is_dir| {
+            parcourir(input, input, &|_, _| false, &mut |path, name, is_dir| {
                 ajouter_entree_7z(&mut archive, path, name, is_dir)
             })?;
         } else {
@@ -556,7 +556,7 @@ pub fn compresser(input: &Path, output: &Path, format_archive: &str, niveau: u32
         ));
     }
     let result = match kind_of_format(&format_archive.to_lowercase()) {
-        Some(Kind::Zip) => compresser_zip(input, output, niveau, &[]),
+        Some(Kind::Zip) => compresser_zip(input, output, niveau, &|_, _| false),
         Some(Kind::SevenZ) => compresser_7z(input, output, niveau),
         Some(Kind::Tar(codec)) => compresser_tar(input, output, codec, niveau),
         Some(Kind::Single(_)) if input.is_dir() => Err(format!(
@@ -658,7 +658,22 @@ pub fn backup_zip(source: &Path, dest_dir: &Path, exclusions: &[&str]) -> Result
         source, zip_str, exclusions
     ));
 
-    compresser_zip(source, &zip_path, 9, exclusions)?;
+    // The backup never includes itself nor the earlier backups stored in the source.
+    let root = fs::canonicalize(source).map_err(|e| format!("Source error: {}", e))?;
+    let backups = fs::canonicalize(dest_dir).map_err(|e| format!("Destination error: {}", e))?;
+    let exclude = |path: &Path, name: &str| {
+        let is_backup = || {
+            let file = file_name_of(path);
+            file.starts_with("Backup_") && file.ends_with(".zip")
+        };
+        doit_exclure(name, exclusions)
+            || (backups == root && path.parent() == Some(root.as_path()) && is_backup())
+            || (backups != root && path == backups)
+    };
+    if let Err(e) = compresser_zip(&root, &zip_path, 9, &exclude) {
+        liberer(&zip_path);
+        return Err(e);
+    }
 
     let taille = fs::metadata(&zip_path).map(|m| m.len()).unwrap_or(0);
     crate::log_info(&format!(

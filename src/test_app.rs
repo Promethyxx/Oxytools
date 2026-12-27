@@ -2003,3 +2003,28 @@ fn reserver_never_overwrites() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }
+
+#[test]
+fn a_backup_never_contains_backups() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::modules::archive::backup_zip;
+    let dir = std::env::temp_dir().join(format!("oxytools_backup_{}", std::process::id()));
+    std::fs::create_dir_all(&dir)?;
+    std::fs::write(dir.join("data.txt"), "data")?;
+    for dest in [dir.clone(), dir.join("saves")] {
+        let first = backup_zip(&dir, &dest, &[])?;
+        let second = backup_zip(&dir, &dest, &[])?;
+        assert_ne!(first, second);
+        let zip = zip::ZipArchive::new(std::fs::File::open(&second)?)?;
+        let names = zip.file_names().collect::<Result<Vec<_>, _>>()?;
+        assert!(names.iter().any(|n| n == "data.txt"), "{names:?}");
+        assert!(
+            !names.iter().any(|n| n.starts_with("saves/Backup_")),
+            "{names:?}"
+        );
+        if dest == dir {
+            assert!(!names.iter().any(|n| n.starts_with("Backup_")), "{names:?}");
+        }
+    }
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}
