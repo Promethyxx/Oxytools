@@ -1749,7 +1749,7 @@ fn test_archive_compresser_tar() {
     assert!(crate::modules::archive::compresser(
         Path::new(&format!("{TEST_PIC}/jpg.jpg")),
         Path::new(&output),
-        "tar",
+        "tar.gz",
         6
     ));
     assert_output(&output, "archive tar");
@@ -1832,7 +1832,7 @@ fn test_archive_extraire_tar() {
     assert!(crate::modules::archive::compresser(
         Path::new(&format!("{TEST_PIC}/jpg.jpg")),
         Path::new(&tar),
-        "tar",
+        "tar.gz",
         6
     ));
     let _ = fs::create_dir_all(&dir);

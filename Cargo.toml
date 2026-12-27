@@ -20,6 +20,7 @@ name = "Oxytools"
 path = "src/main.rs"
 
 [dependencies]
+bzip2 = "0.6"
 dotenvy = "0.15"
 eframe = { version = "0.38", default-features = false, features = ["clipboard", "default_fonts", "links", "system_fonts", "wayland", "web_screen_reader", "wgpu", "x11"] }
 flate2 = "1"
@@ -30,6 +31,8 @@ image = { version = "0.25", features = ["avif", "exr", "gif", "hdr", "ico", "jpe
 jxl-oxide = { version = "0.12", features = ["image"] }
 kamadak-exif = "0.6"
 lopdf = "0.48"
+lz4_flex = "1"
+lzma-rust2 = "0.27"
 office2pdf = "0.12"
 psd = "0.3"
 pulldown-cmark = "0.13"
@@ -38,6 +41,7 @@ rawloader = "0.37"
 regex = "1.13"
 reqwest = { version = "0.13", features = ["blocking", "json", "query"] }
 resvg = "0.51"
+ruzstd = "0.9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"

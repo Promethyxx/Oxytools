@@ -236,6 +236,16 @@ impl OxytoolsApp {
                         .to_string_lossy()
                         .into_owned()
                 });
+                // A single file format keeps the original extension: notes.txt.gz
+                let effective_fmt = match input.extension() {
+                    Some(ext)
+                        if module == ModuleType::Archive
+                            && modules::archive::is_single_file_format(&effective_fmt) =>
+                    {
+                        format!("{}.{effective_fmt}", ext.to_string_lossy())
+                    }
+                    _ => effective_fmt,
+                };
                 let output = match input.parent() {
                     Some(parent) => parent.join(format!("{stem}_oxytools.{effective_fmt}")),
                     None => {
@@ -283,7 +293,7 @@ impl OxytoolsApp {
                                     Err(format!("extract: file has no parent folder | {:?}", input))
                                 }
                                 Some(parent) => {
-                                    let dest = parent.join(&stem);
+                                    let dest = parent.join(modules::archive::folder_stem(&stem));
                                     log_info(&format!(
                                         "Archive: extraction | {:?} -> {:?}",
                                         input, dest

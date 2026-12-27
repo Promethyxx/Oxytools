@@ -268,7 +268,11 @@ fn action_key(module: &str) -> &'static str {
 /// The output formats an operation offers, the default one first.
 fn formats(module: &str, action: &str) -> &'static [&'static str] {
     match (module, action) {
-        ("archive", "compress" | "convert" | "multi") => &["zip", "7z", "tar"],
+        ("archive", "compress") => &[
+            "zip", "7z", "tar", "tar.gz", "tar.bz2", "tar.xz", "tar.lz4", "tar.zst", "gz", "bz2",
+            "xz", "lz4", "zst",
+        ],
+        ("archive", "convert" | "multi") => &crate::modules::archive::CONTAINER_FORMATS,
         ("audio", "Convert") => &["mp3", "aac", "flac", "m4a", "ogg", "opus", "wav"],
         ("video", "Convert") => &["mp4", "mkv", "webm", "mov", "ts", "avi", "gif"],
         ("video", "trim" | "merge") => &["mkv", "mp4", "webm", "mov", "ts"],
@@ -309,7 +313,9 @@ pub fn job_outputs(
     let parent = input.parent().unwrap_or(Path::new(""));
     let format = format.to_lowercase();
     match (module, action) {
-        (ModuleType::Archive, "extract") => files_in(&parent.join(stem)),
+        (ModuleType::Archive, "extract") => {
+            files_in(&parent.join(crate::modules::archive::folder_stem(stem)))
+        }
         #[cfg(feature = "full")]
         (ModuleType::Audio, "extract") => {
             let ext = modules::audio::detecter_extension(input);

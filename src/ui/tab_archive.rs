@@ -26,6 +26,11 @@ impl OxytoolsApp {
             self.open_shot_combo(ui.ctx(), &action.response);
         });
         ui.separator();
+        if matches!(self.archive_action.as_str(), "convert" | "multi")
+            && modules::archive::is_single_file_format(&self.format_choisi)
+        {
+            self.format_choisi = "zip".into();
+        }
         match self.archive_action.as_str() {
             "compress" => {
                 ui.horizontal(|ui| {
@@ -33,7 +38,11 @@ impl OxytoolsApp {
                     egui::ComboBox::from_id_salt("arfmt")
                         .selected_text(&self.format_choisi)
                         .show_ui(ui, |ui| {
-                            for f in ["7z", "tar", "zip"] {
+                            let has_folder = self.current_files.iter().any(|p| p.is_dir());
+                            let single = modules::archive::SINGLE_FILE_FORMATS
+                                .iter()
+                                .filter(|_| !has_folder);
+                            for &f in modules::archive::CONTAINER_FORMATS.iter().chain(single) {
                                 ui.selectable_value(&mut self.format_choisi, f.into(), f);
                             }
                         });
@@ -73,7 +82,7 @@ impl OxytoolsApp {
                     egui::ComboBox::from_id_salt("arfmt_conv")
                         .selected_text(&self.format_choisi)
                         .show_ui(ui, |ui| {
-                            for f in ["7z", "tar", "zip"] {
+                            for f in modules::archive::CONTAINER_FORMATS {
                                 ui.selectable_value(&mut self.format_choisi, f.into(), f);
                             }
                         });
@@ -157,7 +166,7 @@ impl OxytoolsApp {
                     egui::ComboBox::from_id_salt("arfmt_multi")
                         .selected_text(&self.format_choisi)
                         .show_ui(ui, |ui| {
-                            for f in ["7z", "tar", "zip"] {
+                            for f in modules::archive::CONTAINER_FORMATS {
                                 ui.selectable_value(&mut self.format_choisi, f.into(), f);
                             }
                         });

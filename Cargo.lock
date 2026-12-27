@@ -7,6 +7,7 @@ name = "Oxytools"
 version = "1.14.1"
 dependencies = [
  "android-activity",
+ "bzip2",
  "dotenvy",
  "eframe",
  "flate2",
@@ -18,6 +19,8 @@ dependencies = [
  "jxl-oxide",
  "kamadak-exif",
  "lopdf",
+ "lz4_flex",
+ "lzma-rust2",
  "ndk-context",
  "office2pdf",
  "open",
@@ -29,6 +32,7 @@ dependencies = [
  "reqwest",
  "resvg 0.51.0",
  "rfd",
+ "ruzstd",
  "serde",
  "serde_json",
  "sevenz-rust2",
@@ -3850,10 +3854,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
+name = "lz4_flex"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd299669dda1653203f6964918007a601ac97198f71d3db01c6037f32f0c15db"
+dependencies = [
+ "twox-hash",
+]
+
+[[package]]
 name = "lzma-rust2"
 version = "0.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20067898f0c218545f6e00c366a15d9e266ef4214de13dd68923f4d57a62ce9f"
+dependencies = [
+ "sha2 0.11.3",
+]
 
 [[package]]
 name = "mailparse"
@@ -6045,6 +6061,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ruzstd"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69e4ce4a039f42bf25920b95667e4d789e98749ab11bbb8d2c2936f788421bb5"
+dependencies = [
+ "twox-hash",
+]
+
+[[package]]
 name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7188,6 +7213,12 @@ dependencies = [
  "serde_derive",
  "syntect",
 ]
+
+[[package]]
+name = "twox-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
 
 [[package]]
 name = "type-map"

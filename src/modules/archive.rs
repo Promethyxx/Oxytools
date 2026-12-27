@@ -1,7 +1,273 @@
 use std::fs;
-use std::io::{Seek, Write};
+use std::io::{self, BufRead, BufReader, Read, Seek, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
+
+pub const CONTAINER_FORMATS: [&str; 8] = [
+    "zip", "7z", "tar", "tar.gz", "tar.bz2", "tar.xz", "tar.lz4", "tar.zst",
+];
+pub const SINGLE_FILE_FORMATS: [&str; 5] = ["gz", "bz2", "xz", "lz4", "zst"];
+
+#[derive(Clone, Copy)]
+enum Codec {
+    Gz,
+    Bz2,
+    Xz,
+    Lz4,
+    Zst,
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Zip,
+    SevenZ,
+    Tar(Option<Codec>),
+    Single(Codec),
+}
+
+const SUFFIXES: [(&str, Kind); 17] = [
+    (".tar.gz", Kind::Tar(Some(Codec::Gz))),
+    (".tar.bz2", Kind::Tar(Some(Codec::Bz2))),
+    (".tar.xz", Kind::Tar(Some(Codec::Xz))),
+    (".tar.lz4", Kind::Tar(Some(Codec::Lz4))),
+    (".tar.zst", Kind::Tar(Some(Codec::Zst))),
+    (".tgz", Kind::Tar(Some(Codec::Gz))),
+    (".tbz2", Kind::Tar(Some(Codec::Bz2))),
+    (".txz", Kind::Tar(Some(Codec::Xz))),
+    (".tzst", Kind::Tar(Some(Codec::Zst))),
+    (".tar", Kind::Tar(None)),
+    (".gz", Kind::Single(Codec::Gz)),
+    (".bz2", Kind::Single(Codec::Bz2)),
+    (".xz", Kind::Single(Codec::Xz)),
+    (".lz4", Kind::Single(Codec::Lz4)),
+    (".zst", Kind::Single(Codec::Zst)),
+    (".zip", Kind::Zip),
+    (".7z", Kind::SevenZ),
+];
+
+fn split_suffix(name: &str) -> Option<(&str, Kind)> {
+    SUFFIXES.iter().find_map(|(suffix, kind)| {
+        let start = name.len().checked_sub(suffix.len())?;
+        name.get(start..)?
+            .eq_ignore_ascii_case(suffix)
+            .then(|| (&name[..start], *kind))
+    })
+}
+
+fn kind_of_format(format: &str) -> Option<Kind> {
+    split_suffix(&format!(".{format}")).map(|(_, kind)| kind)
+}
+
+pub fn is_single_file_format(format: &str) -> bool {
+    matches!(kind_of_format(format), Some(Kind::Single(_)))
+}
+
+/// Name of the folder an archive extracts to: `photos.tar` (from `photos.tar.gz`) gives `photos`.
+pub fn folder_stem(stem: &str) -> &str {
+    match split_suffix(stem) {
+        Some((base, Kind::Tar(None))) if !base.is_empty() => base,
+        _ => stem,
+    }
+}
+
+fn file_name_of(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  COMPRESSED STREAMS (gz, bz2, xz, lz4, zst), all in pure Rust
+// ════════════════════════════════════════════════════════════════════════
+
+/// ruzstd panics on I/O errors: they are kept aside and reported after it returns.
+struct Guarded<'a, T> {
+    inner: T,
+    error: &'a mut Option<io::Error>,
+}
+
+impl<T: Read> Read for Guarded<'_, T> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.error.is_some() {
+            return Ok(0);
+        }
+        match self.inner.read(buf) {
+            Err(e) if e.kind() != io::ErrorKind::Interrupted => {
+                *self.error = Some(e);
+                Ok(0)
+            }
+            other => other,
+        }
+    }
+}
+
+impl<T: Write> Write for Guarded<'_, T> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if self.error.is_none()
+            && let Err(e) = self.inner.write_all(buf)
+        {
+            *self.error = Some(e);
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        if self.error.is_none()
+            && let Err(e) = self.inner.flush()
+        {
+            *self.error = Some(e);
+        }
+        Ok(())
+    }
+}
+
+fn compress_stream(
+    source: &mut dyn Read,
+    mut target: fs::File,
+    codec: Codec,
+    niveau: u32,
+) -> io::Result<()> {
+    match codec {
+        Codec::Gz => {
+            let mut encoder =
+                flate2::write::GzEncoder::new(target, flate2::Compression::new(niveau.min(9)));
+            io::copy(source, &mut encoder)?;
+            encoder.finish()?;
+        }
+        Codec::Bz2 => {
+            let mut encoder =
+                bzip2::write::BzEncoder::new(target, bzip2::Compression::new(niveau.clamp(1, 9)));
+            io::copy(source, &mut encoder)?;
+            encoder.finish()?;
+        }
+        Codec::Xz => {
+            let options = lzma_rust2::XzOptions::with_preset(niveau.min(9));
+            let mut encoder = lzma_rust2::XzWriter::new(target, options)?;
+            io::copy(source, &mut encoder)?;
+            encoder.finish()?;
+        }
+        Codec::Lz4 => {
+            let mut encoder = lz4_flex::frame::FrameEncoder::new(target);
+            io::copy(source, &mut encoder)?;
+            encoder.finish().map_err(io::Error::other)?;
+        }
+        Codec::Zst => {
+            let mut read_error = None;
+            let mut write_error = None;
+            ruzstd::encoding::compress(
+                Guarded {
+                    inner: source,
+                    error: &mut read_error,
+                },
+                Guarded {
+                    inner: &mut target,
+                    error: &mut write_error,
+                },
+                ruzstd::encoding::CompressionLevel::Fastest,
+            );
+            if let Some(e) = read_error.or(write_error) {
+                return Err(e);
+            }
+        }
+    }
+    Ok(())
+}
+
+type ZstdFrame<R> = ruzstd::decoding::StreamingDecoder<R, ruzstd::decoding::FrameDecoder>;
+
+/// Reads every zstd frame of a file, one after the other.
+struct ZstdReader<R: BufRead> {
+    source: Option<R>,
+    frame: Option<ZstdFrame<R>>,
+}
+
+impl<R: BufRead> Read for ZstdReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        loop {
+            if let Some(frame) = &mut self.frame {
+                let read = frame.read(buf)?;
+                if read > 0 || buf.is_empty() {
+                    return Ok(read);
+                }
+                self.source = self.frame.take().map(|f| f.into_inner());
+            }
+            let Some(mut source) = self.source.take() else {
+                return Ok(0);
+            };
+            if source.fill_buf()?.is_empty() {
+                return Ok(0);
+            }
+            self.frame = Some(ZstdFrame::new(source).map_err(io::Error::other)?);
+        }
+    }
+}
+
+/// Same as `ZstdReader` for lz4: the frame decoder stops at the end of each frame.
+struct Lz4Reader<R: BufRead> {
+    decoder: lz4_flex::frame::FrameDecoder<R>,
+}
+
+impl<R: BufRead> Read for Lz4Reader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        loop {
+            let read = self.decoder.read(buf)?;
+            if read > 0 || buf.is_empty() || self.decoder.get_mut().fill_buf()?.is_empty() {
+                return Ok(read);
+            }
+        }
+    }
+}
+
+fn decompressor(input: &Path, codec: Codec) -> io::Result<Box<dyn Read>> {
+    let file = BufReader::new(fs::File::open(input)?);
+    Ok(match codec {
+        Codec::Gz => Box::new(flate2::bufread::MultiGzDecoder::new(file)),
+        Codec::Bz2 => Box::new(bzip2::bufread::MultiBzDecoder::new(file)),
+        Codec::Xz => Box::new(lzma_rust2::XzReader::new(file, true)),
+        Codec::Lz4 => Box::new(Lz4Reader {
+            decoder: lz4_flex::frame::FrameDecoder::new(file),
+        }),
+        Codec::Zst => Box::new(ZstdReader {
+            source: Some(file),
+            frame: None,
+        }),
+    })
+}
+
+fn compresser_fichier(
+    input: &Path,
+    output: &Path,
+    codec: Codec,
+    niveau: u32,
+) -> Result<(), String> {
+    let mut source = fs::File::open(input).map_err(|e| format!("Read error: {}", e))?;
+    let target = fs::File::create(output).map_err(|e| format!("Creation error: {}", e))?;
+    compress_stream(&mut source, target, codec, niveau)
+        .map_err(|e| format!("Compression error: {}", e))
+}
+
+fn extraire_fichier(input: &Path, destination: &Path, codec: Codec) -> Result<(), String> {
+    let name = file_name_of(input);
+    let base = match split_suffix(&name) {
+        Some((base, _)) if !base.is_empty() => base,
+        _ => {
+            return Err(format!(
+                "No file name left after removing the extension: {name}"
+            ));
+        }
+    };
+    fs::create_dir_all(destination).map_err(|e| format!("Folder creation error: {}", e))?;
+    let target = destination.join(base);
+    let mut source = decompressor(input, codec).map_err(|e| format!("Open error: {}", e))?;
+    let mut file = fs::File::create(&target).map_err(|e| format!("Creation error: {}", e))?;
+    if let Err(e) = io::copy(&mut source, &mut file) {
+        drop(file);
+        let _ = fs::remove_file(&target);
+        return Err(format!("Decompression error: {}", e));
+    }
+    Ok(())
+}
 
 // ════════════════════════════════════════════════════════════════════════
 //  ZIP — via crate `zip`
@@ -91,49 +357,61 @@ fn extraire_7z(input: &Path, destination: &Path) -> Result<(), String> {
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  TAR.GZ — via crates `tar` + `flate2`
+//  TAR, plain or compressed — via crate `tar`
 // ════════════════════════════════════════════════════════════════════════
 
-fn compresser_tar(input: &Path, output: &Path, niveau: u32) -> Result<(), String> {
-    let file = fs::File::create(output).map_err(|e| format!("tar.gz creation error: {}", e))?;
-    let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::new(niveau));
-    let mut archive = tar::Builder::new(encoder);
-
+fn ecrire_tar<W: Write>(input: &Path, writer: W) -> io::Result<()> {
+    let mut archive = tar::Builder::new(writer);
+    let name = file_name_of(input);
     if input.is_dir() {
-        let dir_name = input
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string();
-        archive
-            .append_dir_all(&dir_name, input)
-            .map_err(|e| format!("Tar folder append error: {}", e))?;
+        archive.append_dir_all(&name, input)?;
     } else {
-        let name = input
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string();
-        let mut f = fs::File::open(input).map_err(|e| format!("Read error: {}", e))?;
-        archive
-            .append_file(&name, &mut f)
-            .map_err(|e| format!("Tar file append error: {}", e))?;
+        archive.append_path_with_name(input, &name)?;
     }
-
-    archive
-        .finish()
-        .map_err(|e| format!("Tar finalization error: {}", e))?;
-    Ok(())
+    archive.into_inner()?.flush()
 }
 
-fn extraire_tar(input: &Path, destination: &Path) -> Result<(), String> {
-    let file = fs::File::open(input).map_err(|e| format!("tar.gz open error: {}", e))?;
-    let decoder = flate2::read::GzDecoder::new(file);
-    let mut archive = tar::Archive::new(decoder);
-    archive
+fn compresser_tar(
+    input: &Path,
+    output: &Path,
+    codec: Option<Codec>,
+    niveau: u32,
+) -> Result<(), String> {
+    let target = fs::File::create(output).map_err(|e| format!("Tar creation error: {}", e))?;
+    let Some(codec) = codec else {
+        return ecrire_tar(input, target).map_err(|e| format!("Tar error: {}", e));
+    };
+    let (mut reader, writer) = io::pipe().map_err(|e| format!("Pipe error: {}", e))?;
+    std::thread::scope(|scope| {
+        let tar = scope.spawn(move || ecrire_tar(input, writer));
+        let compressed = compress_stream(&mut reader, target, codec, niveau);
+        drop(reader);
+        compressed.map_err(|e| format!("Compression error: {}", e))?;
+        tar.join()
+            .map_err(|_| "Tar thread stopped unexpectedly".to_string())?
+            .map_err(|e| format!("Tar error: {}", e))
+    })
+}
+
+/// Archives named `.tar` by earlier versions are gzip compressed.
+fn est_gzip(input: &Path) -> bool {
+    let mut magic = [0u8; 2];
+    fs::File::open(input)
+        .and_then(|mut f| f.read_exact(&mut magic))
+        .is_ok()
+        && magic == [0x1f, 0x8b]
+}
+
+fn extraire_tar(input: &Path, destination: &Path, codec: Option<Codec>) -> Result<(), String> {
+    let codec = codec.or_else(|| est_gzip(input).then_some(Codec::Gz));
+    let reader = match codec {
+        Some(codec) => decompressor(input, codec),
+        None => fs::File::open(input).map(|f| Box::new(f) as Box<dyn Read>),
+    }
+    .map_err(|e| format!("Tar open error: {}", e))?;
+    tar::Archive::new(reader)
         .unpack(destination)
-        .map_err(|e| format!("Tar extraction error: {}", e))?;
-    Ok(())
+        .map_err(|e| format!("Tar extraction error: {}", e))
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -165,11 +443,16 @@ pub fn compresser(input: &Path, output: &Path, format_archive: &str, niveau: u32
             taille as f64 / 1_048_576.0
         ));
     }
-    let result = match format_archive.to_lowercase().as_str() {
-        "zip" => compresser_zip(input, output, niveau),
-        "7z" => compresser_7z(input, output, niveau),
-        "tar" | "tar.gz" | "tgz" => compresser_tar(input, output, niveau),
-        _ => Err(format!("Unsupported archive format: {}", format_archive)),
+    let result = match kind_of_format(&format_archive.to_lowercase()) {
+        Some(Kind::Zip) => compresser_zip(input, output, niveau),
+        Some(Kind::SevenZ) => compresser_7z(input, output, niveau),
+        Some(Kind::Tar(codec)) => compresser_tar(input, output, codec, niveau),
+        Some(Kind::Single(_)) if input.is_dir() => Err(format!(
+            "{} only holds one file: use tar.{} for a folder",
+            format_archive, format_archive
+        )),
+        Some(Kind::Single(codec)) => compresser_fichier(input, output, codec, niveau),
+        None => Err(format!("Unsupported archive format: {}", format_archive)),
     };
     match &result {
         Ok(()) => crate::log_info(&format!("archive::compresser OK | {}", output.display())),
@@ -197,22 +480,12 @@ pub fn extraire(input: &Path, destination: &Path) -> bool {
         destination.display()
     ));
 
-    let result = match ext.as_str() {
-        "zip" => extraire_zip(input, destination),
-        "7z" => extraire_7z(input, destination),
-        "gz" | "tgz" => extraire_tar(input, destination),
-        "tar" => {
-            // uncompressed tar
-            fs::File::open(input)
-                .map_err(|e| e.to_string())
-                .and_then(|f| {
-                    let mut archive = tar::Archive::new(f);
-                    archive
-                        .unpack(destination)
-                        .map_err(|e| format!("Tar extraction error: {}", e))
-                })
-        }
-        _ => Err(format!("Unrecognized archive format: .{}", ext)),
+    let result = match split_suffix(&file_name_of(input)) {
+        Some((_, Kind::Zip)) => extraire_zip(input, destination),
+        Some((_, Kind::SevenZ)) => extraire_7z(input, destination),
+        Some((_, Kind::Tar(codec))) => extraire_tar(input, destination, codec),
+        Some((_, Kind::Single(codec))) => extraire_fichier(input, destination, codec),
+        None => Err(format!("Unrecognized archive format: .{}", ext)),
     };
     if let Err(e) = &result {
         crate::log_error(&format!(
@@ -430,7 +703,8 @@ pub fn convertir(input: &Path, output: &Path, format_cible: &str) -> bool {
         COUNTER.fetch_add(1, Ordering::Relaxed)
     ));
     // The tar format keeps this folder name as its root.
-    let content_dir = work_dir.join(input.file_stem().unwrap_or_default());
+    let stem = input.file_stem().unwrap_or_default().to_string_lossy();
+    let content_dir = work_dir.join(folder_stem(&stem));
 
     // 1. Extract, 2. Recompress
     let success =
