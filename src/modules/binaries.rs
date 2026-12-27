@@ -1,8 +1,14 @@
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::OnceLock;
+#[cfg(feature = "full")]
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 static TOOLS_DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+
+/// Shared lock held while this instance uses the extracted tools.
+#[cfg(feature = "full")]
+static TOOLS_LOCK: OnceLock<std::fs::File> = OnceLock::new();
 
 #[cfg(target_os = "windows")]
 const EXT: &str = ".exe";
@@ -53,14 +59,14 @@ fn sha256_hex(data: &[u8]) -> String {
 pub fn extraire_deps() -> Result<(), String> {
     #[cfg(feature = "full")]
     {
-        let temp_dir = std::env::temp_dir().join("oxytools_tools");
+        // One folder per version, so that two versions never replace each other's tools.
+        let root = std::env::temp_dir().join("oxytools_tools");
+        let temp_dir = root.join(crate::VERSION);
         crate::log_info(&format!(
             "binaries::extraire_deps | temp folder={:?}",
             temp_dir
         ));
-        if !temp_dir.exists() {
-            std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
-        }
+        std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
 
         // Restricts folder access to the process owner only.
         // Prevents another user of the machine from reading, replacing
@@ -68,9 +74,19 @@ pub fn extraire_deps() -> Result<(), String> {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&temp_dir, std::fs::Permissions::from_mode(0o700))
+            std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700))
                 .map_err(|e| e.to_string())?;
         }
+
+        // Taken before extracting: another instance cannot remove the folder meanwhile.
+        let lock = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(root.join(format!("{}.lock", crate::VERSION)))
+            .map_err(|e| e.to_string())?;
+        lock.lock_shared().map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
 
         let f = |name: &str, bytes: &[u8]| -> Result<(), String> {
             let path = temp_dir.join(name);
@@ -85,12 +101,25 @@ pub fn extraire_deps() -> Result<(), String> {
                     .unwrap_or(false);
 
             if !deja_valide {
-                std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+                // Written aside then renamed: another instance never sees half a file.
+                static COUNTER: AtomicUsize = AtomicUsize::new(0);
+                let partial = path.with_extension(format!(
+                    "{}-{}.part",
+                    std::process::id(),
+                    COUNTER.fetch_add(1, Ordering::Relaxed)
+                ));
+                std::fs::write(&partial, bytes).map_err(|e| e.to_string())?;
                 #[cfg(unix)]
                 {
                     use std::os::unix::fs::PermissionsExt;
-                    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+                    std::fs::set_permissions(&partial, std::fs::Permissions::from_mode(0o755))
                         .map_err(|e| e.to_string())?;
+                }
+                // Fails if another instance already put the file there and is running it:
+                // the check below then decides.
+                if let Err(e) = std::fs::rename(&partial, &path) {
+                    crate::log_warn(&format!("binaries::extraire_deps | {name}: {e}"));
+                    let _ = std::fs::remove_file(&partial);
                 }
                 crate::log_info(&format!("binaries::extraire_deps | extracted {}", name));
             } else {
@@ -120,6 +149,7 @@ pub fn extraire_deps() -> Result<(), String> {
         f(&format!("ffprobe{EXT}"), embedded::FFPROBE)?;
         f(&format!("mkvpropedit{EXT}"), embedded::MKVPROPEDIT)?;
         f(&format!("mkvmerge{EXT}"), embedded::MKVMERGE)?;
+        TOOLS_LOCK.set(lock).ok();
         TOOLS_DIR.set(Some(temp_dir)).ok();
         return Ok(());
     }
@@ -170,8 +200,15 @@ pub fn get_mkvmerge() -> PathBuf {
     get_tool("mkvmerge")
 }
 
+/// Removes the extracted tools, unless another instance is still using them.
 pub fn cleanup() {
-    if let Some(Some(dir)) = TOOLS_DIR.get() {
+    #[cfg(feature = "full")]
+    if let Some(Some(dir)) = TOOLS_DIR.get()
+        && let Some(lock) = TOOLS_LOCK.get()
+        && lock.unlock().is_ok()
+        && lock.try_lock().is_ok()
+    {
         let _ = std::fs::remove_dir_all(dir);
+        let _ = lock.unlock();
     }
 }
