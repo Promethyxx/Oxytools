@@ -31,6 +31,10 @@ pub fn parse_tmdb_id(input: &str) -> Option<i64> {
     })
 }
 
+fn request_error(e: reqwest::Error) -> String {
+    e.without_url().to_string()
+}
+
 // XML escaping helper
 fn escape_xml(text: &str) -> String {
     text.replace('&', "&amp;")
@@ -1156,7 +1160,7 @@ pub fn fetch_by_tmdb_id(
     let client = Client::builder()
         .user_agent("OXYON/2.1")
         .build()
-        .map_err(|e| e.to_string())?;
+        .map_err(request_error)?;
     let append = "credits,external_ids,keywords,videos,release_dates,content_ratings";
     let url = format!(
         "https://api.themoviedb.org/3/{}?api_key={}&language=fr-FR&append_to_response={}",
@@ -1171,9 +1175,9 @@ pub fn fetch_by_tmdb_id(
     let d = client
         .get(&url)
         .send()
-        .map_err(|e| e.to_string())?
+        .map_err(request_error)?
         .json::<Value>()
-        .map_err(|e| e.to_string())?;
+        .map_err(request_error)?;
     if d["success"] == false {
         return Err(format!("ID {} not found", id));
     }
@@ -1197,7 +1201,7 @@ pub fn search_tmdb(
     let client = Client::builder()
         .user_agent("OXYON/2.1")
         .build()
-        .map_err(|e| e.to_string())?;
+        .map_err(request_error)?;
 
     // Only strip the year if preceded by a separator (space, dot, dash, parenthesis)
     // to avoid wiping a title like "1917" or "2001"
@@ -1220,9 +1224,9 @@ pub fn search_tmdb(
             ("query", clean_query.trim()),
         ])
         .send()
-        .map_err(|e| e.to_string())?
+        .map_err(request_error)?
         .json::<Value>()
-        .map_err(|e| e.to_string())?;
+        .map_err(request_error)?;
 
     let mut list = Vec::new();
     if let Some(results) = res["results"].as_array() {
