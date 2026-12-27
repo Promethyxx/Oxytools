@@ -242,9 +242,10 @@ fn compresser_fichier(
     niveau: u32,
 ) -> Result<(), String> {
     let mut source = fs::File::open(input).map_err(|e| format!("Read error: {}", e))?;
-    let target = fs::File::create(output).map_err(|e| format!("Creation error: {}", e))?;
-    compress_stream(&mut source, target, codec, niveau)
-        .map_err(|e| format!("Compression error: {}", e))
+    ecrire_archive(output, |target| {
+        compress_stream(&mut source, target, codec, niveau)
+            .map_err(|e| format!("Compression error: {}", e))
+    })
 }
 
 fn extraire_fichier(input: &Path, destination: &Path, codec: Codec) -> Result<(), String> {
@@ -273,64 +274,101 @@ fn extraire_fichier(input: &Path, destination: &Path, codec: Codec) -> Result<()
 //  ZIP — via crate `zip`
 // ════════════════════════════════════════════════════════════════════════
 
-fn compresser_zip(input: &Path, output: &Path, niveau: u32) -> Result<(), String> {
-    let file = fs::File::create(output).map_err(|e| format!("Zip creation error: {}", e))?;
-    let mut zip_writer = zip::ZipWriter::new(file);
-    let options = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated)
-        .compression_level(Some(niveau as i64));
-
-    if input.is_dir() {
-        ajouter_dossier_zip(&mut zip_writer, input, input, options)?;
-    } else {
-        let name = input
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string();
-        zip_writer
-            .start_file(&name, options)
-            .map_err(|e| format!("Zip start_file error: {}", e))?;
-        let data = fs::read(input).map_err(|e| format!("Read error: {}", e))?;
-        zip_writer
-            .write_all(&data)
-            .map_err(|e| format!("Zip write error: {}", e))?;
-    }
-
-    zip_writer
-        .finish()
-        .map_err(|e| format!("Zip finalization error: {}", e))?;
-    Ok(())
+/// Creates `output`, and removes it again if writing it fails.
+fn ecrire_archive(
+    output: &Path,
+    write: impl FnOnce(fs::File) -> Result<(), String>,
+) -> Result<(), String> {
+    let file = fs::File::create(output).map_err(|e| format!("Creation error: {}", e))?;
+    write(file).inspect_err(|_| {
+        let _ = fs::remove_file(output);
+    })
 }
 
-fn ajouter_dossier_zip<W: Write + Seek>(
-    zip_writer: &mut zip::ZipWriter<W>,
+/// Calls `add` for every file and folder below `current`, without following symbolic links.
+fn parcourir(
     base: &Path,
     current: &Path,
-    options: zip::write::SimpleFileOptions,
+    exclusions: &[&str],
+    add: &mut dyn FnMut(&Path, &str, bool) -> Result<(), String>,
 ) -> Result<(), String> {
     for entry in fs::read_dir(current).map_err(|e| format!("Folder read error: {}", e))? {
         let entry = entry.map_err(|e| format!("Entry error: {}", e))?;
+        let file_type = entry
+            .file_type()
+            .map_err(|e| format!("Entry error: {}", e))?;
         let path = entry.path();
         let relative = path.strip_prefix(base).unwrap_or(&path);
         let name = relative.to_string_lossy().replace('\\', "/");
 
-        if path.is_dir() {
-            zip_writer
-                .add_directory(format!("{}/", name), options)
-                .map_err(|e| format!("Zip add_directory error: {}", e))?;
-            ajouter_dossier_zip(zip_writer, base, &path, options)?;
-        } else {
-            zip_writer
-                .start_file(&name, options)
-                .map_err(|e| format!("Zip start_file error: {}", e))?;
-            let data = fs::read(&path).map_err(|e| format!("Read error: {}", e))?;
-            zip_writer
-                .write_all(&data)
-                .map_err(|e| format!("Write error: {}", e))?;
+        if doit_exclure(&name, exclusions) {
+            continue;
+        }
+        if file_type.is_symlink() {
+            crate::log_warn(&format!("archive: symbolic link skipped | {path:?}"));
+        } else if file_type.is_dir() {
+            add(&path, &name, true)?;
+            parcourir(base, &path, exclusions, add)?;
+        } else if file_type.is_file() {
+            add(&path, &name, false)?;
         }
     }
     Ok(())
+}
+
+fn ajouter_fichier_zip<W: Write + Seek>(
+    zip_writer: &mut zip::ZipWriter<W>,
+    path: &Path,
+    name: &str,
+    options: zip::write::SimpleFileOptions,
+) -> Result<(), String> {
+    let mut source = fs::File::open(path).map_err(|e| format!("Read error: {}", e))?;
+    let size = source
+        .metadata()
+        .map_err(|e| format!("Read error: {}", e))?
+        .len();
+    // Zip64 is needed above 4 GiB; the margin covers data that grows when compressed.
+    zip_writer
+        .start_file(name, options.large_file(size >= 4_000_000_000))
+        .map_err(|e| format!("Zip start_file error: {}", e))?;
+    io::copy(&mut source, zip_writer).map_err(|e| format!("Zip write error: {}", e))?;
+    Ok(())
+}
+
+fn compresser_zip(
+    input: &Path,
+    output: &Path,
+    niveau: u32,
+    exclusions: &[&str],
+) -> Result<(), String> {
+    ecrire_archive(output, |file| {
+        let mut zip_writer = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated)
+            .compression_level(Some(niveau as i64));
+
+        if input.is_dir() {
+            parcourir(input, input, exclusions, &mut |path, name, is_dir| {
+                if is_dir {
+                    zip_writer
+                        .add_directory(format!("{}/", name), options)
+                        .map_err(|e| format!("Zip add_directory error: {}", e))
+                } else {
+                    ajouter_fichier_zip(&mut zip_writer, path, name, options)
+                }
+            })?;
+        } else {
+            let name = file_name_of(input);
+            if !doit_exclure(&name, exclusions) {
+                ajouter_fichier_zip(&mut zip_writer, input, &name, options)?;
+            }
+        }
+
+        zip_writer
+            .finish()
+            .map_err(|e| format!("Zip finalization error: {}", e))?;
+        Ok(())
+    })
 }
 
 fn extraire_zip(input: &Path, destination: &Path) -> Result<(), String> {
@@ -346,9 +384,40 @@ fn extraire_zip(input: &Path, destination: &Path) -> Result<(), String> {
 //  7Z — via crate `sevenz-rust2`
 // ════════════════════════════════════════════════════════════════════════
 
+fn ajouter_entree_7z<W: Write + Seek>(
+    archive: &mut sevenz_rust2::ArchiveWriter<W>,
+    path: &Path,
+    name: &str,
+    is_dir: bool,
+) -> Result<(), String> {
+    let entry = sevenz_rust2::ArchiveEntry::from_path(path, name.to_string());
+    let source = if is_dir {
+        None
+    } else {
+        Some(fs::File::open(path).map_err(|e| format!("Read error: {}", e))?)
+    };
+    archive
+        .push_archive_entry(entry, source)
+        .map_err(|e| format!("7z compression error: {}", e))?;
+    Ok(())
+}
+
 fn compresser_7z(input: &Path, output: &Path, _niveau: u32) -> Result<(), String> {
-    sevenz_rust2::compress_to_path(input, output)
-        .map_err(|e| format!("7z compression error: {}", e))
+    ecrire_archive(output, |file| {
+        let mut archive = sevenz_rust2::ArchiveWriter::new(file)
+            .map_err(|e| format!("7z creation error: {}", e))?;
+        if input.is_dir() {
+            parcourir(input, input, &[], &mut |path, name, is_dir| {
+                ajouter_entree_7z(&mut archive, path, name, is_dir)
+            })?;
+        } else {
+            ajouter_entree_7z(&mut archive, input, &file_name_of(input), false)?;
+        }
+        archive
+            .finish()
+            .map_err(|e| format!("7z finalization error: {}", e))?;
+        Ok(())
+    })
 }
 
 fn extraire_7z(input: &Path, destination: &Path) -> Result<(), String> {
@@ -362,11 +431,12 @@ fn extraire_7z(input: &Path, destination: &Path) -> Result<(), String> {
 
 fn ecrire_tar<W: Write>(input: &Path, writer: W) -> io::Result<()> {
     let mut archive = tar::Builder::new(writer);
+    archive.follow_symlinks(false);
     let name = file_name_of(input);
     if input.is_dir() {
         archive.append_dir_all(&name, input)?;
     } else {
-        archive.append_path_with_name(input, &name)?;
+        archive.append_file(&name, &mut fs::File::open(input)?)?;
     }
     archive.into_inner()?.flush()
 }
@@ -377,19 +447,20 @@ fn compresser_tar(
     codec: Option<Codec>,
     niveau: u32,
 ) -> Result<(), String> {
-    let target = fs::File::create(output).map_err(|e| format!("Tar creation error: {}", e))?;
-    let Some(codec) = codec else {
-        return ecrire_tar(input, target).map_err(|e| format!("Tar error: {}", e));
-    };
-    let (mut reader, writer) = io::pipe().map_err(|e| format!("Pipe error: {}", e))?;
-    std::thread::scope(|scope| {
-        let tar = scope.spawn(move || ecrire_tar(input, writer));
-        let compressed = compress_stream(&mut reader, target, codec, niveau);
-        drop(reader);
-        compressed.map_err(|e| format!("Compression error: {}", e))?;
-        tar.join()
-            .map_err(|_| "Tar thread stopped unexpectedly".to_string())?
-            .map_err(|e| format!("Tar error: {}", e))
+    ecrire_archive(output, |target| {
+        let Some(codec) = codec else {
+            return ecrire_tar(input, target).map_err(|e| format!("Tar error: {}", e));
+        };
+        let (mut reader, writer) = io::pipe().map_err(|e| format!("Pipe error: {}", e))?;
+        std::thread::scope(|scope| {
+            let tar = scope.spawn(move || ecrire_tar(input, writer));
+            let compressed = compress_stream(&mut reader, target, codec, niveau);
+            drop(reader);
+            compressed.map_err(|e| format!("Compression error: {}", e))?;
+            tar.join()
+                .map_err(|_| "Tar thread stopped unexpectedly".to_string())?
+                .map_err(|e| format!("Tar error: {}", e))
+        })
     })
 }
 
@@ -444,7 +515,7 @@ pub fn compresser(input: &Path, output: &Path, format_archive: &str, niveau: u32
         ));
     }
     let result = match kind_of_format(&format_archive.to_lowercase()) {
-        Some(Kind::Zip) => compresser_zip(input, output, niveau),
+        Some(Kind::Zip) => compresser_zip(input, output, niveau, &[]),
         Some(Kind::SevenZ) => compresser_7z(input, output, niveau),
         Some(Kind::Tar(codec)) => compresser_tar(input, output, codec, niveau),
         Some(Kind::Single(_)) if input.is_dir() => Err(format!(
@@ -518,78 +589,6 @@ fn doit_exclure(relative: &str, exclusions: &[&str]) -> bool {
     false
 }
 
-fn compresser_zip_exclusions(
-    input: &Path,
-    output: &Path,
-    niveau: u32,
-    exclusions: &[&str],
-) -> Result<(), String> {
-    let file = fs::File::create(output).map_err(|e| format!("Zip creation error: {}", e))?;
-    let mut zip_writer = zip::ZipWriter::new(file);
-    let options = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated)
-        .compression_level(Some(niveau as i64));
-
-    if input.is_dir() {
-        ajouter_dossier_zip_exclusions(&mut zip_writer, input, input, options, exclusions)?;
-    } else {
-        let name = input
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string();
-        if !doit_exclure(&name, exclusions) {
-            zip_writer
-                .start_file(&name, options)
-                .map_err(|e| format!("Zip start_file error: {}", e))?;
-            let data = fs::read(input).map_err(|e| format!("Read error: {}", e))?;
-            zip_writer
-                .write_all(&data)
-                .map_err(|e| format!("Zip write error: {}", e))?;
-        }
-    }
-
-    zip_writer
-        .finish()
-        .map_err(|e| format!("Zip finalization error: {}", e))?;
-    Ok(())
-}
-
-fn ajouter_dossier_zip_exclusions<W: Write + Seek>(
-    zip_writer: &mut zip::ZipWriter<W>,
-    base: &Path,
-    current: &Path,
-    options: zip::write::SimpleFileOptions,
-    exclusions: &[&str],
-) -> Result<(), String> {
-    for entry in fs::read_dir(current).map_err(|e| format!("Folder read error: {}", e))? {
-        let entry = entry.map_err(|e| format!("Entry error: {}", e))?;
-        let path = entry.path();
-        let relative = path.strip_prefix(base).unwrap_or(&path);
-        let name = relative.to_string_lossy().replace('\\', "/");
-
-        if doit_exclure(&name, exclusions) {
-            continue;
-        }
-
-        if path.is_dir() {
-            zip_writer
-                .add_directory(format!("{}/", name), options)
-                .map_err(|e| format!("Zip add_directory error: {}", e))?;
-            ajouter_dossier_zip_exclusions(zip_writer, base, &path, options, exclusions)?;
-        } else {
-            zip_writer
-                .start_file(&name, options)
-                .map_err(|e| format!("Zip start_file error: {}", e))?;
-            let data = fs::read(&path).map_err(|e| format!("Read error: {}", e))?;
-            zip_writer
-                .write_all(&data)
-                .map_err(|e| format!("Write error: {}", e))?;
-        }
-    }
-    Ok(())
-}
-
 // ════════════════════════════════════════════════════════════════════════
 //  BACKUP — dated archive with exclusions (replaces oxyz.ps1)
 // ════════════════════════════════════════════════════════════════════════
@@ -616,7 +615,7 @@ pub fn backup_zip(source: &Path, dest_dir: &Path, exclusions: &[&str]) -> Result
         source, zip_str, exclusions
     ));
 
-    compresser_zip_exclusions(source, &zip_path, 9, exclusions)?;
+    compresser_zip(source, &zip_path, 9, exclusions)?;
 
     let taille = fs::metadata(&zip_path).map(|m| m.len()).unwrap_or(0);
     crate::log_info(&format!(
