@@ -1,3 +1,48 @@
+## [1.15.0] - 2026-12-27
+
+### 🚀 Features
+
+- *(archive)* Add gz, bz2, xz, lz4, zst and tar.* formats, fix tar extraction
+
+### 🐛 Bug Fixes
+
+- *(tag)* Keep existing tags when marking a file as watched
+- *(scrap)* Strip request URLs from errors so API keys are not exposed
+- *(archive)* Support zip entries over 4 GB and stop following symbolic links
+- *(doc)* Reject invalid PDF page lists instead of processing every page
+- *(archive)* Never overwrite an existing archive or folder
+- *(archive)* Add the time to backup names so a backup never replaces another
+- *(archive)* Keep backups out of the backup being written
+- *(rename)* Refuse new names that would move a file out of its folder
+- *(doc)* Merge PDFs once instead of once per file
+- *(binaries)* Keep the extracted tools of another running instance
+- *(pro)* Remove reqwest and network permissions from the Pro version
+- *(scrap)* Report HTTP errors, follow the app language and fetch details in parallel
+- *(tag)* Replace the cover instead of adding it again
+- *(rename)* Show invalid regex rules instead of ignoring them
+- *(tag)* Skip Extras folders in workflows like in the context menu
+- *(log)* Rotate the log file above 5 MB
+- *(tag)* Always write the rating with one decimal
+
+### 📚 Documentation
+
+- Document the archive formats, page lists and Android version
+
+### 🚜 Refactor
+
+- *(utils)* Read the ffprobe duration with serde_json
+
+### ⚙️ Miscellaneous Tasks
+
+- Verify the SHA-256 of downloaded binaries before building
+- Pass the Android keystore and password without writing them in the checkout
+
+## [1.14.1] - 2026-12-26
+
+### ⚙️ Miscellaneous Tasks
+
+- Delete previous runs after success in every workflow
+
 ## [1.14.0] - 2026-12-25
 
 ### 🚀 Features
@@ -30,11 +75,13 @@
 ### 💼 Other
 
 - *(android)* Add package metadata and oxytools profile
+
 ## [1.13.1] - 2026-12-24
 
 ### 🐛 Bug Fixes
 
 - Give files sharing a name distinct outputs
+
 ## [1.13.0] - 2026-12-24
 
 ### 🚀 Features
@@ -44,16 +91,19 @@
 ### 🐛 Bug Fixes
 
 - *(image)* Detect the format from the content, not the extension
+
 ## [1.12.0] - 2026-12-24
 
 ### 🚀 Features
 
 - *(workflow)* Open the tab of a step to choose its operation
+
 ## [1.11.0] - 2026-12-24
 
 ### 🚀 Features
 
 - *(workflow)* Build numbered steps in the workflow tab
+
 ## [1.10.1] - 2026-12-23
 
 ### 🐛 Bug Fixes
@@ -64,6 +114,7 @@
 
 - Publish updates to the Microsoft Store
 - Release 1.10.1
+
 ## [1.10.0] - 2026-12-23
 
 ### 🚀 Features
@@ -84,6 +135,7 @@
 
 - Release 1.10.0
 - *(deny)* Allow 0BSD and ignore quick-xml advisories from typst
+
 ## [1.9.2] - 2026-12-22
 
 ### 🐛 Bug Fixes
@@ -119,6 +171,7 @@
 - Split checks and CI by platform
 - Add test coverage and badge
 - Exclude test files from coverage
+
 ## [1.9.1] - 2026-12-20
 
 ### 🚀 Features
@@ -148,6 +201,7 @@
 - Add bundled tools to PATH before full tests
 - Fix called checks workflow path
 - Run checks on Windows only
+
 ## [1.7.0] - 2026-12-18
 
 ### 🚀 Features
@@ -210,6 +264,7 @@
 - Raise the minimum Rust version to 1.100
 - Add getrandom to Cargo.lock
 - Add getrandom to Cargo.lock
+
 ## [1.1.0] - 2026-12-14
 
 ### 🚀 Features
@@ -231,6 +286,7 @@
 - Run workflows on push and pull_request, unify action versions
 - Keep release workflow manual
 - Bump version to 1.1.0
+
 ## [1.0.1] - 2026-12-12
 
 ### 📚 Documentation
@@ -240,6 +296,7 @@
 ### ⚙️ Miscellaneous Tasks
 
 - Bump version to 1.0.1
+
 ## [1.0.0] - 2026-12-11
 
 ### 🐛 Bug Fixes
@@ -261,6 +318,7 @@
 - Deletion of signpath
 - Update deps
 - Update gitignore
+
 ## [0.2.5] - 2026-12-06
 
 ### 🚀 Features
@@ -285,12 +343,14 @@
 ### 💼 Other
 
 - Update deps and code for jiff 1
+
 ## [0.2.3] - 2026-11-28
 
 ### ⚙️ Miscellaneous Tasks
 
 - Update title release
 - Title in windows deletion
+
 ## [0.2.3] - 2026-11-28
 
 ### 📚 Documentation
@@ -310,10 +370,12 @@
 - Add git-cliff config
 - Replace chrono for jiff
 - Update title
+
 ## [3.0.4] - 2026-05-24
 
 ### 🐛 Bug Fixes
 
 - Normalize test filenames to lowercase
 - Normalize test filenames to lowercase
+
 ## [Assets_Windows_x64] - 2026-04-02
