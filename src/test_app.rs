@@ -351,6 +351,13 @@ fn mkv_tags_are_written_and_removed() -> Outcome {
     tag::appliquer_tags(&movie, &nfo)?;
     tag::modifier_tag(&movie, "title", "Other")?;
     tag::injecter_poster_custom(&movie, &dir.join("Movie_poster.jpg"))?;
+    tag::ajouter_images_mkv(&movie)?;
+    let info = crate::modules::binaries::silent_cmd(crate::modules::binaries::get_mkvmerge())
+        .arg("-J")
+        .arg(&movie)
+        .output()?;
+    let info: serde_json::Value = serde_json::from_slice(&info.stdout)?;
+    assert_eq!(info["attachments"].as_array().map(Vec::len), Some(1));
     tag::marquer_vu(&movie, &nfo, "fr")?;
     tag::supprimer_tous_tags(&movie)?;
 

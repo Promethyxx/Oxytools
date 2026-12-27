@@ -309,32 +309,11 @@ pub fn ajouter_images_mkv(mkv_path: &Path) -> Result<(), String> {
         Some(p) => p,
         None => return Ok(()), // No poster found, nothing to do
     };
-    let mime = if poster_path.extension().is_some_and(|e| e == "png") {
-        "image/png"
-    } else {
-        "image/jpeg"
-    };
-    let status = binaries::silent_cmd(binaries::get_mkvpropedit())
-        .arg(mkv_path)
-        .args([
-            "--attachment-name",
-            "cover",
-            "--attachment-mime-type",
-            mime,
-            "--add-attachment",
-        ])
-        .arg(poster_path)
-        .status()
-        .map_err(|e| e.to_string())?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err("Poster injection failed".into())
-    }
+    poser_couverture(mkv_path, &poster_path)
 }
 
-/// 4b. Injection of a manually chosen poster (custom override)
-pub fn injecter_poster_custom(mkv_path: &Path, poster_path: &Path) -> Result<(), String> {
+/// Attaches `poster_path` as the cover, in place of the covers added earlier.
+fn poser_couverture(mkv_path: &Path, poster_path: &Path) -> Result<(), String> {
     let mime = if poster_path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("png"))
@@ -346,20 +325,28 @@ pub fn injecter_poster_custom(mkv_path: &Path, poster_path: &Path) -> Result<(),
     let status = binaries::silent_cmd(binaries::get_mkvpropedit())
         .arg(mkv_path)
         .args([
+            "--delete-attachment",
+            "name:cover",
             "--attachment-name",
             "cover",
             "--attachment-mime-type",
             mime,
             "--add-attachment",
-            poster_path.to_str().ok_or("invalid path")?,
         ])
+        .arg(poster_path)
         .status()
         .map_err(|e| e.to_string())?;
-    if status.success() {
+    // 1 is a warning, such as no earlier cover to delete: the file is written.
+    if matches!(status.code(), Some(0 | 1)) {
         Ok(())
     } else {
-        Err("Custom poster injection failed".into())
+        Err("Poster injection failed".into())
     }
+}
+
+/// 4b. Injection of a manually chosen poster (custom override)
+pub fn injecter_poster_custom(mkv_path: &Path, poster_path: &Path) -> Result<(), String> {
+    poser_couverture(mkv_path, poster_path)
 }
 pub fn injecter_nfo_et_poster(mkv_path: &Path) -> Result<(), String> {
     // NFO
