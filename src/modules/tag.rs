@@ -173,8 +173,9 @@ pub fn appliquer_tags(mkv_path: &Path, nfo_path: &Path) -> Result<(), String> {
     if let Some(rating) = tags.get("value").cloned()
         && let Ok(r) = rating.parse::<f64>()
     {
-        let rounded = (r * 10.0).round() / 10.0;
-        tags.insert("COMMENT".to_string(), format!("{} / 10", rounded));
+        let note = format!("{:.1}", (r * 10.0).round() / 10.0);
+        tags.insert("COMMENT".to_string(), format!("{note} / 10"));
+        tags.insert("value".to_string(), note);
     }
     // Year → RELEASETIME
     if let Some(year) = tags.get("year").cloned()
