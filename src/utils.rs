@@ -89,6 +89,13 @@ pub fn expand_to_mkv(paths: &[PathBuf]) -> Vec<PathBuf> {
                 sub.sort();
                 for sp in &sub {
                     if sp.is_dir() {
+                        // Trailers and bonus videos stay untouched.
+                        if sp
+                            .file_name()
+                            .is_some_and(|n| n.eq_ignore_ascii_case("Extras"))
+                        {
+                            continue;
+                        }
                         result.extend(expand_to_mkv(std::slice::from_ref(sp)));
                     } else if sp
                         .extension()

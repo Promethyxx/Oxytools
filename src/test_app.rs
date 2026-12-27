@@ -1973,11 +1973,13 @@ fn time_page_and_folder_helpers_read_what_users_type() -> Outcome {
     }
     let dir = folder("helpers")?;
     std::fs::create_dir_all(dir.join("season/extra"))?;
+    std::fs::create_dir_all(dir.join("season/Extras"))?;
     for name in [
         "season/a.mkv",
         "season/extra/b.MKV",
         "season/c.txt",
         "d.mkv",
+        "season/Extras/trailer.mkv",
     ] {
         std::fs::write(dir.join(name), b"x")?;
     }
