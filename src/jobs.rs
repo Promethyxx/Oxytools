@@ -629,18 +629,19 @@ impl OxytoolsApp {
                                 }
                             }
                             "pdf_rotate" => {
-                                let pages_opt = utils::parse_pages_spec(&pdf_pages);
-                                log_info(&format!(
-                                    "Doc pdf_rotate: angle={} pages={:?}",
-                                    pdf_angle, pages_opt
-                                ));
-                                modules::doc::pdf_rotate(
-                                    &input,
-                                    &output,
-                                    pdf_angle,
-                                    pages_opt.as_deref(),
-                                )
-                                .map_err(|e| format!("pdf_rotate failed: {}", e))
+                                utils::parse_pages_spec(&pdf_pages).and_then(|pages_opt| {
+                                    log_info(&format!(
+                                        "Doc pdf_rotate: angle={} pages={:?}",
+                                        pdf_angle, pages_opt
+                                    ));
+                                    modules::doc::pdf_rotate(
+                                        &input,
+                                        &output,
+                                        pdf_angle,
+                                        pages_opt.as_deref(),
+                                    )
+                                    .map_err(|e| format!("pdf_rotate failed: {}", e))
+                                })
                             }
                             "pdf_compress" => {
                                 log_info(&format!(
@@ -664,47 +665,54 @@ impl OxytoolsApp {
                                 .map_err(|e| format!("pdf_compress failed: {}", e))
                             }
                             "pdf_crop" => {
-                                let pages_opt = utils::parse_pages_spec(&pdf_pages);
-                                log_info(&format!(
-                                    "Doc pdf_crop: x={} y={} w={} h={} pages={:?}",
-                                    pdf_crop_x, pdf_crop_y, pdf_crop_w, pdf_crop_h, pages_opt
-                                ));
-                                modules::doc::pdf_crop(
-                                    &input,
-                                    &output,
-                                    pdf_crop_x,
-                                    pdf_crop_y,
-                                    pdf_crop_w,
-                                    pdf_crop_h,
-                                    pages_opt.as_deref(),
-                                )
-                                .map_err(|e| format!("pdf_crop failed: {}", e))
+                                utils::parse_pages_spec(&pdf_pages).and_then(|pages_opt| {
+                                    log_info(&format!(
+                                        "Doc pdf_crop: x={} y={} w={} h={} pages={:?}",
+                                        pdf_crop_x, pdf_crop_y, pdf_crop_w, pdf_crop_h, pages_opt
+                                    ));
+                                    modules::doc::pdf_crop(
+                                        &input,
+                                        &output,
+                                        pdf_crop_x,
+                                        pdf_crop_y,
+                                        pdf_crop_w,
+                                        pdf_crop_h,
+                                        pages_opt.as_deref(),
+                                    )
+                                    .map_err(|e| format!("pdf_crop failed: {}", e))
+                                })
                             }
                             "pdf_organize" => {
-                                let ordre: Vec<u32> = pdf_nouvel_ordre
-                                    .split(',')
-                                    .filter_map(|s| s.trim().parse::<u32>().ok())
-                                    .collect();
-                                log_info(&format!("Doc pdf_organize: order={:?}", ordre));
-                                if ordre.is_empty() {
-                                    Err("pdf_organize: empty or invalid order".to_string())
-                                } else {
-                                    modules::doc::pdf_organiser(&input, &output, &ordre)
-                                        .map_err(|e| format!("pdf_organize failed: {}", e))
-                                }
+                                utils::parse_pages_spec(&pdf_nouvel_ordre).and_then(|pages| {
+                                    let ordre = pages.unwrap_or_default();
+                                    log_info(&format!("Doc pdf_organize: order={:?}", ordre));
+                                    if ordre.is_empty() {
+                                        Err("pdf_organize: empty or invalid order".to_string())
+                                    } else {
+                                        modules::doc::pdf_organiser(&input, &output, &ordre)
+                                            .map_err(|e| format!("pdf_organize failed: {}", e))
+                                    }
+                                })
                             }
                             "pdf_delete_pages" => {
-                                let pages_a_sup: Vec<u32> = pdf_pages
-                                    .split(',')
-                                    .filter_map(|s| s.trim().parse::<u32>().ok())
-                                    .collect();
-                                log_info(&format!("Doc pdf_delete_pages: pages={:?}", pages_a_sup));
-                                if pages_a_sup.is_empty() {
-                                    Err("pdf_delete_pages: empty or invalid page list".to_string())
-                                } else {
-                                    modules::doc::pdf_supprimer_pages(&input, &output, &pages_a_sup)
+                                utils::parse_pages_spec(&pdf_pages).and_then(|pages| {
+                                    let pages_a_sup = pages.unwrap_or_default();
+                                    log_info(&format!(
+                                        "Doc pdf_delete_pages: pages={:?}",
+                                        pages_a_sup
+                                    ));
+                                    if pages_a_sup.is_empty() {
+                                        Err("pdf_delete_pages: empty or invalid page list"
+                                            .to_string())
+                                    } else {
+                                        modules::doc::pdf_supprimer_pages(
+                                            &input,
+                                            &output,
+                                            &pages_a_sup,
+                                        )
                                         .map_err(|e| format!("pdf_delete_pages failed: {}", e))
-                                }
+                                    }
+                                })
                             }
                             "pdf_numbers" => {
                                 let position = match pdf_num_position.as_str() {
@@ -754,68 +762,71 @@ impl OxytoolsApp {
                                     .map_err(|e| format!("pdf_repair failed: {}", e))
                             }
                             "pdf_watermark" => {
-                                let pages_opt = utils::parse_pages_spec(&pdf_pages);
-                                log_info(&format!(
-                                    "Doc pdf_watermark: text='{}' size={} opacity={}",
-                                    pdf_wm_texte, pdf_wm_taille, pdf_wm_opacite
-                                ));
-                                modules::doc::pdf_watermark(
-                                    &input,
-                                    &output,
-                                    &pdf_wm_texte,
-                                    pdf_wm_taille,
-                                    pdf_wm_opacite,
-                                    pages_opt.as_deref(),
-                                )
-                                .map_err(|e| format!("pdf_watermark failed: {}", e))
+                                utils::parse_pages_spec(&pdf_pages).and_then(|pages_opt| {
+                                    log_info(&format!(
+                                        "Doc pdf_watermark: text='{}' size={} opacity={}",
+                                        pdf_wm_texte, pdf_wm_taille, pdf_wm_opacite
+                                    ));
+                                    modules::doc::pdf_watermark(
+                                        &input,
+                                        &output,
+                                        &pdf_wm_texte,
+                                        pdf_wm_taille,
+                                        pdf_wm_opacite,
+                                        pages_opt.as_deref(),
+                                    )
+                                    .map_err(|e| format!("pdf_watermark failed: {}", e))
+                                })
                             }
                             "pdf_annotate" => {
-                                let pages_opt = utils::parse_pages_spec(&pdf_pages);
-                                log_info(&format!(
-                                    "Doc pdf_annotate: text='{}' x={} y={} w={} h={}",
-                                    pdf_annot_texte,
-                                    pdf_annot_x,
-                                    pdf_annot_y,
-                                    pdf_annot_w,
-                                    pdf_annot_h
-                                ));
-                                modules::doc::pdf_annoter(
-                                    &input,
-                                    &output,
-                                    &pdf_annot_texte,
-                                    modules::doc::RectPct {
-                                        x: pdf_annot_x,
-                                        y: pdf_annot_y,
-                                        largeur: pdf_annot_w,
-                                        hauteur: pdf_annot_h,
-                                    },
-                                    pages_opt.as_deref(),
-                                )
-                                .map_err(|e| format!("pdf_annotate failed: {}", e))
+                                utils::parse_pages_spec(&pdf_pages).and_then(|pages_opt| {
+                                    log_info(&format!(
+                                        "Doc pdf_annotate: text='{}' x={} y={} w={} h={}",
+                                        pdf_annot_texte,
+                                        pdf_annot_x,
+                                        pdf_annot_y,
+                                        pdf_annot_w,
+                                        pdf_annot_h
+                                    ));
+                                    modules::doc::pdf_annoter(
+                                        &input,
+                                        &output,
+                                        &pdf_annot_texte,
+                                        modules::doc::RectPct {
+                                            x: pdf_annot_x,
+                                            y: pdf_annot_y,
+                                            largeur: pdf_annot_w,
+                                            hauteur: pdf_annot_h,
+                                        },
+                                        pages_opt.as_deref(),
+                                    )
+                                    .map_err(|e| format!("pdf_annotate failed: {}", e))
+                                })
                             }
                             "pdf_sign" => {
-                                let pages_opt = utils::parse_pages_spec(&pdf_pages);
-                                let sign_pos = match pdf_sign_position.as_str() {
-                                    "BasGauche" => modules::doc::PositionNumero::BasGauche,
-                                    "BasDroite" => modules::doc::PositionNumero::BasDroite,
-                                    "HautCentre" => modules::doc::PositionNumero::HautCentre,
-                                    "HautGauche" => modules::doc::PositionNumero::HautGauche,
-                                    "HautDroite" => modules::doc::PositionNumero::HautDroite,
-                                    _ => modules::doc::PositionNumero::BasDroite,
-                                };
-                                log_info(&format!(
-                                    "Doc pdf_sign: name='{}' position={} size={}",
-                                    pdf_sign_nom, pdf_sign_position, pdf_sign_taille
-                                ));
-                                modules::doc::pdf_signer(
-                                    &input,
-                                    &output,
-                                    &pdf_sign_nom,
-                                    sign_pos,
-                                    pdf_sign_taille,
-                                    pages_opt.as_deref(),
-                                )
-                                .map_err(|e| format!("pdf_sign failed: {}", e))
+                                utils::parse_pages_spec(&pdf_pages).and_then(|pages_opt| {
+                                    let sign_pos = match pdf_sign_position.as_str() {
+                                        "BasGauche" => modules::doc::PositionNumero::BasGauche,
+                                        "BasDroite" => modules::doc::PositionNumero::BasDroite,
+                                        "HautCentre" => modules::doc::PositionNumero::HautCentre,
+                                        "HautGauche" => modules::doc::PositionNumero::HautGauche,
+                                        "HautDroite" => modules::doc::PositionNumero::HautDroite,
+                                        _ => modules::doc::PositionNumero::BasDroite,
+                                    };
+                                    log_info(&format!(
+                                        "Doc pdf_sign: name='{}' position={} size={}",
+                                        pdf_sign_nom, pdf_sign_position, pdf_sign_taille
+                                    ));
+                                    modules::doc::pdf_signer(
+                                        &input,
+                                        &output,
+                                        &pdf_sign_nom,
+                                        sign_pos,
+                                        pdf_sign_taille,
+                                        pages_opt.as_deref(),
+                                    )
+                                    .map_err(|e| format!("pdf_sign failed: {}", e))
+                                })
                             }
                             autre => {
                                 log_warn(&format!(

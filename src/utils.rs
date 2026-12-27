@@ -267,14 +267,26 @@ pub fn wait_mkvmerge_with_progress(
     }
 }
 
-pub fn parse_pages_spec(spec: &str) -> Option<Vec<u32>> {
+/// `None` means every page. An entry that is not a page number is an error,
+/// so that a typo never applies the action to the whole document.
+pub fn parse_pages_spec(spec: &str) -> Result<Option<Vec<u32>>, String> {
     let trimmed = spec.trim();
     if trimmed.is_empty() || trimmed == "1-end" {
-        return None;
+        return Ok(None);
     }
-    let pages: Vec<u32> = trimmed
+    let pages = trimmed
         .split(',')
-        .filter_map(|s| s.trim().parse::<u32>().ok())
-        .collect();
-    if pages.is_empty() { None } else { Some(pages) }
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(|part| match part.parse::<u32>() {
+            Ok(page) if page > 0 => Ok(page),
+            _ => Err(format!(
+                "Invalid page number: '{part}' (expected e.g. 1,3,5)"
+            )),
+        })
+        .collect::<Result<Vec<u32>, String>>()?;
+    if pages.is_empty() {
+        return Err(format!("No page number in '{trimmed}'"));
+    }
+    Ok(Some(pages))
 }

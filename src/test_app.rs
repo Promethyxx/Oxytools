@@ -1958,9 +1958,12 @@ fn time_page_and_folder_helpers_read_what_users_type() -> Outcome {
     assert_eq!(utils::parse_time_to_secs("02:03.5"), Some(123.5));
     assert_eq!(utils::parse_time_to_secs("12"), None);
     assert_eq!(utils::parse_time_to_secs("a:b"), None);
-    assert_eq!(utils::parse_pages_spec(" 1, 3,x "), Some(vec![1, 3]));
-    assert_eq!(utils::parse_pages_spec("1-end"), None);
-    assert_eq!(utils::parse_pages_spec("x"), None);
+    assert_eq!(utils::parse_pages_spec(" 1, 3, "), Ok(Some(vec![1, 3])));
+    assert_eq!(utils::parse_pages_spec("1-end"), Ok(None));
+    assert_eq!(utils::parse_pages_spec(""), Ok(None));
+    for invalid in ["1,3,x", "2-5", "x", "0", ","] {
+        assert!(utils::parse_pages_spec(invalid).is_err(), "{invalid}");
+    }
     let dir = folder("helpers")?;
     std::fs::create_dir_all(dir.join("season/extra"))?;
     for name in [
