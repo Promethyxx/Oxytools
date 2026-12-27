@@ -81,61 +81,41 @@ fn creer_xml_tags(tags: &HashMap<String, String>) -> String {
     xml
 }
 /// Reads the existing Matroska tags of an MKV via ffprobe
-fn lire_tags_mkv(mkv_path: &Path) -> HashMap<String, String> {
-    let mut tags = HashMap::new();
+fn lire_tags_mkv(mkv_path: &Path) -> Result<HashMap<String, String>, String> {
     let output = binaries::silent_cmd(binaries::get_ffprobe())
         .args([
             "-v",
-            "quiet",
+            "error",
             "-print_format",
             "json",
             "-show_entries",
             "format_tags",
         ])
         .arg(mkv_path)
-        .output();
-    if let Ok(out) = output {
-        let json_str = String::from_utf8_lossy(&out.stdout);
-        // Basic parsing of the "KEY": "VALUE" pairs in the tags block
-        // Expected format: "format": { "tags": { "KEY": "VALUE", ... } }
-        if let Some(tags_start) = json_str.find("\"tags\"") {
-            let bloc = &json_str[tags_start..];
-            if let Some(brace) = bloc.find('{') {
-                let inner = &bloc[brace + 1..];
-                if let Some(end) = inner.find('}') {
-                    let content = &inner[..end];
-                    // Extract each "key": "value" pair
-                    let mut rest = content;
-                    while let Some(q1) = rest.find('"') {
-                        rest = &rest[q1 + 1..];
-                        if let Some(q2) = rest.find('"') {
-                            let key = rest[..q2].to_string();
-                            rest = &rest[q2 + 1..];
-                            // Look for the value after the ":"
-                            if let Some(colon) = rest.find(':') {
-                                rest = &rest[colon + 1..];
-                                if let Some(v1) = rest.find('"') {
-                                    rest = &rest[v1 + 1..];
-                                    if let Some(v2) = rest.find('"') {
-                                        let val = rest[..v2].to_string();
-                                        tags.insert(key.to_uppercase(), val);
-                                        rest = &rest[v2 + 1..];
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        .output()
+        .map_err(|e| format!("ffprobe failed to start: {e}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "Could not read the existing tags: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
     }
-    tags
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout)
+        .map_err(|e| format!("Could not read the existing tags: {e}"))?;
+    Ok(json["format"]["tags"]
+        .as_object()
+        .map(|tags| {
+            tags.iter()
+                .filter_map(|(k, v)| Some((k.to_uppercase(), v.as_str()?.to_string())))
+                .collect()
+        })
+        .unwrap_or_default())
 }
 
 /// 1. Mark a video as watched (adds to existing tags, does not touch the NFO)
 pub fn marquer_vu(mkv_path: &Path, _nfo_path: &Path, lang_id: &str) -> Result<(), String> {
     // Read the existing MKV tags via ffprobe
-    let mut tags = lire_tags_mkv(mkv_path);
+    let mut tags = lire_tags_mkv(mkv_path)?;
 
     // Increment playcount (cumulative)
     let pc = tags
