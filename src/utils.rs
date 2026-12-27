@@ -122,17 +122,12 @@ pub fn get_duration_secs(path: &std::path::Path) -> Option<f64> {
             "json",
             "-show_entries",
             "format=duration",
-            path.to_str()?,
         ])
+        .arg(path)
         .output()
         .ok()?;
-    let json = String::from_utf8_lossy(&out.stdout);
-    // "duration": "3725.123456"
-    let key = "\"duration\":";
-    let pos = json.find(key)?;
-    let rest = json[pos + key.len()..].trim();
-    let val = rest.trim_matches(|c| c == '"' || c == ' ' || c == '\n');
-    val.split('"').next()?.trim().parse::<f64>().ok()
+    let json: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
+    json["format"]["duration"].as_str()?.parse().ok()
 }
 
 /// Parses "HH:MM:SS.ss" or "MM:SS.ss" into seconds.
