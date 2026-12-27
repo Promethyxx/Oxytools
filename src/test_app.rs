@@ -2028,3 +2028,19 @@ fn a_backup_never_contains_backups() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }
+
+#[test]
+fn a_rename_never_leaves_the_folder() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::modules::rename::apply_renames;
+    let dir = std::env::temp_dir().join(format!("oxytools_traversal_{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("inner/sub"))?;
+    let file = dir.join("inner/a.txt");
+    std::fs::write(&file, "a")?;
+    for name in ["../a.txt", "sub/a.txt", "/tmp/a.txt", "..", ".", "", "b/"] {
+        let results = apply_renames(&[(file.clone(), name.into())]);
+        assert!(!results.iter().any(|r| r.success), "{name}");
+        assert!(file.exists(), "{name}");
+    }
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}

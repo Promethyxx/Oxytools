@@ -508,6 +508,14 @@ fn is_taken(source: &Path, dest: &Path) -> bool {
     })
 }
 
+/// A rename stays in the folder of the file: no path, no `..`, no drive.
+fn is_file_name(name: &str) -> bool {
+    let mut components = Path::new(name).components();
+    !name.contains('/')
+        && matches!(components.next(), Some(std::path::Component::Normal(_)))
+        && components.next().is_none()
+}
+
 pub fn apply_renames(previews: &[(PathBuf, String)]) -> Vec<RenameResult> {
     previews
         .iter()
@@ -520,6 +528,14 @@ pub fn apply_renames(previews: &[(PathBuf, String)]) -> Vec<RenameResult> {
                     new_name: new_name.clone(),
                     success: true,
                     error: None,
+                };
+            }
+            if !is_file_name(new_name) {
+                return RenameResult {
+                    original: original.clone(),
+                    new_name: new_name.clone(),
+                    success: false,
+                    error: Some(format!("Not a file name: '{new_name}'")),
                 };
             }
             if is_taken(original, &dest) {
