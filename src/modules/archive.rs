@@ -634,7 +634,7 @@ fn doit_exclure(relative: &str, exclusions: &[&str]) -> bool {
 //  BACKUP — dated archive with exclusions (replaces oxyz.ps1)
 // ════════════════════════════════════════════════════════════════════════
 
-/// Creates a dated zip (Backup_YYYYMMDD.zip) of the source folder in dest_dir.
+/// Creates a dated zip (Backup_YYYYMMDD_HHMMSS.zip) of the source folder in dest_dir.
 /// Excludes .git, .github, target by default.
 /// Returns the path of the created zip or an error.
 pub fn backup_zip(source: &Path, dest_dir: &Path, exclusions: &[&str]) -> Result<String, String> {
@@ -647,8 +647,10 @@ pub fn backup_zip(source: &Path, dest_dir: &Path, exclusions: &[&str]) -> Result
             .map_err(|e| format!("Could not create {}: {}", dest_dir.display(), e))?;
     }
 
-    let today = jiff::ZonedDateTime::now().strftime("%Y%m%d").to_string();
-    let zip_path = dest_dir.join(format!("Backup_{}.zip", today));
+    let now = jiff::ZonedDateTime::now()
+        .strftime("%Y%m%d_%H%M%S")
+        .to_string();
+    let zip_path = reserver(&dest_dir.join(format!("Backup_{}.zip", now)), false)?;
     let zip_str = zip_path.to_string_lossy().to_string();
 
     crate::log_info(&format!(
