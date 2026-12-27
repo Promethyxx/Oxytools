@@ -396,6 +396,9 @@ impl OxytoolsApp {
                 }
             });
             ui.separator();
+            if let Some(error) = self.rename_cfg.regex_error() {
+                ui.colored_label(egui::Color32::LIGHT_RED, format!("⚠️ {error}"));
+            }
             // ── Preview ─────────────────────────────────────────
             if self.current_files.is_empty() {
                 ui.label(self.lang.drop_here);

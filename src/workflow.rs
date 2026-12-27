@@ -537,6 +537,24 @@ impl OxytoolsApp {
     }
 
     fn apply_rename(&mut self) {
+        // Nothing is renamed with only part of the rules.
+        if let Some(error) = self.rename_cfg.regex_error() {
+            self.rename_results = self
+                .current_files
+                .iter()
+                .map(|file| crate::modules::rename::RenameResult {
+                    original: file.clone(),
+                    new_name: file
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned(),
+                    success: false,
+                    error: Some(error.clone()),
+                })
+                .collect();
+            return;
+        }
         let previews = crate::modules::rename::preview(&self.current_files, &self.rename_cfg);
         self.rename_results = crate::modules::rename::apply_renames(&previews);
         let mut applied = Vec::new();

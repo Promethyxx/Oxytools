@@ -113,6 +113,15 @@ impl ReplaceList {
         }
     }
 
+    /// The first enabled regex rule that does not compile.
+    pub fn regex_error(&self) -> Option<String> {
+        self.rules
+            .iter()
+            .filter(|rule| rule.enabled && rule.use_regex && !rule.find.is_empty())
+            .find_map(|rule| regex::Regex::new(&rule.find).err())
+            .map(|e| e.to_string())
+    }
+
     /// Applies all enabled rules sequentially to a name.
     pub fn apply(&self, name: &str) -> String {
         let mut result = name.to_string();
@@ -329,6 +338,19 @@ impl Default for RenameConfig {
         }
     }
 }
+impl RenameConfig {
+    /// Set when the replacement rules to apply contain an invalid regex.
+    pub fn regex_error(&self) -> Option<String> {
+        if self.multi_replace && self.multi_replace_enabled {
+            self.replace_list
+                .regex_error()
+                .map(|e| format!("Regex: {e}"))
+        } else {
+            None
+        }
+    }
+}
+
 pub fn preview(files: &[PathBuf], cfg: &RenameConfig) -> Vec<(PathBuf, String)> {
     files
         .iter()

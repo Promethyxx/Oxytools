@@ -2067,3 +2067,19 @@ fn cleanup_keeps_the_tools_of_another_instance() -> Result<(), Box<dyn std::erro
     other.unlock()?;
     Ok(())
 }
+
+#[test]
+fn an_invalid_regex_is_reported() {
+    use crate::modules::rename::{RenameConfig, ReplaceRule};
+    let mut cfg = RenameConfig {
+        multi_replace: true,
+        multi_replace_enabled: true,
+        ..RenameConfig::default()
+    };
+    let mut rule = ReplaceRule::new("(", "");
+    rule.use_regex = true;
+    cfg.replace_list.rules.push(rule);
+    assert!(cfg.regex_error().is_some_and(|e| e.starts_with("Regex:")));
+    cfg.replace_list.rules[0].enabled = false;
+    assert_eq!(cfg.regex_error(), None);
+}
