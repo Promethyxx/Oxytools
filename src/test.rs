@@ -1208,6 +1208,14 @@ fn test_doc_html_to_text_drops_code_and_separates_blocks() -> Result<(), String>
 }
 
 #[test]
+fn test_doc_html_to_text_decodes_entities() -> Result<(), String> {
+    let source = "in.html\n<p>&eacute;&#233;&#xE9; &copy;&euro;&#146; a&nbsp;b R & D &amp;eacute; &nope; &#0;</p>";
+    let text = doc_round_trip("entities_html", source, "txt")?;
+    assert_eq!(text.trim(), "ééé ©€’ a b R & D &eacute; &nope; &#0;");
+    Ok(())
+}
+
+#[test]
 fn test_doc_convertir_html_vers_md() {
     let out_dir = setup("test_doc_convertir_html_vers_md");
     let output = format!("{out_dir}/doc_html2md.md");

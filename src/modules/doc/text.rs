@@ -420,14 +420,51 @@ pub(super) fn html_vers_texte(html: &str) -> String {
         }
     }
 
-    // Decode common HTML entities, "&amp;" last so that it is not decoded twice
-    result
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&nbsp;", " ")
-        .replace("&amp;", "&")
+    decoder_entites(&result)
+}
+
+/// Decodes named and numeric HTML entities in one pass; anything else is left as written
+fn decoder_entites(texte: &str) -> String {
+    let mut sortie = String::with_capacity(texte.len());
+    let mut reste = texte;
+    while let Some(position) = reste.find('&') {
+        sortie.push_str(&reste[..position]);
+        reste = &reste[position + 1..];
+        let longueur = reste
+            .find(|c: char| !c.is_ascii_alphanumeric() && c != '#')
+            .unwrap_or(reste.len());
+        let (nom, suite) = reste.split_at(longueur);
+        if let Some(apres) = suite.strip_prefix(';') {
+            if let Some(numero) = nom.strip_prefix('#') {
+                if let Some(c) = caractere_numerique(numero) {
+                    sortie.push(c);
+                    reste = apres;
+                    continue;
+                }
+            } else if let Some(valeur) = quick_xml::escape::resolve_html5_entity(nom) {
+                sortie.push_str(if nom == "nbsp" { " " } else { valeur });
+                reste = apres;
+                continue;
+            }
+        }
+        sortie.push('&');
+    }
+    sortie.push_str(reste);
+    sortie
+}
+
+/// `233` or `xE9`; 0x80-0x9F mean Windows-1252 in HTML, not control characters
+fn caractere_numerique(numero: &str) -> Option<char> {
+    const CP1252: &str = "€\u{81}‚ƒ„…†‡ˆ‰Š‹Œ\u{8d}Ž\u{8f}\u{90}‘’“”•–—˜™š›œ\u{9d}žŸ";
+    let code = match numero.strip_prefix(['x', 'X']) {
+        Some(hexa) => u32::from_str_radix(hexa, 16).ok()?,
+        None => numero.parse().ok()?,
+    };
+    match code {
+        0 => None,
+        0x80..=0x9F => CP1252.chars().nth(code as usize - 0x80),
+        _ => char::from_u32(code),
+    }
 }
 
 /// Position of the `>` closing a tag, ignoring those inside quoted attribute values
