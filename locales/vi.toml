@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "Tải clearlogo"
 scrap_retry_search = "🔍 Tìm lại"
 scrap_retry_hint = "Không có kết quả — thử tên khác:"
 scrap_manual_search = "Tìm thủ công"
+scrap_rename = "Đổi tên tệp"
+scrap_year = "Thêm năm"
+scrap_queue = "Hàng đợi phim"
+scrap_folder = "Thư mục"
+scrap_stop = "Dừng"
 
 # Tag
 tag_mark_watched = "✅ Đánh dấu ĐÃ XEM"

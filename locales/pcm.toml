@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "Download clearlogo"
 scrap_retry_search = "🔍 Search again"
 scrap_retry_hint = "Nothing show — try anoda title:"
 scrap_manual_search = "Search by hand"
+scrap_rename = "Change di file name"
+scrap_year = "Put di year"
+scrap_queue = "Movie line"
+scrap_folder = "Folder"
+scrap_stop = "Stop"
 
 # Tag
 tag_mark_watched = "✅ Mark as WATCHED"

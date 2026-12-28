@@ -86,6 +86,14 @@ pub struct OxytoolsApp {
     #[cfg(feature = "full")]
     pub(crate) fetch_clearlogo: bool,
     #[cfg(feature = "full")]
+    pub(crate) scrap_rename: bool,
+    #[cfg(feature = "full")]
+    pub(crate) scrap_year: bool,
+    #[cfg(feature = "full")]
+    pub(crate) scrap_renamed: Arc<Mutex<Vec<modules::rename::RenameResult>>>,
+    #[cfg(feature = "full")]
+    pub(crate) scrap_stop: Arc<std::sync::atomic::AtomicBool>,
+    #[cfg(feature = "full")]
     pub(crate) scrap_manual_search_enabled: bool,
     #[cfg(feature = "full")]
     pub(crate) scrap_fullscreen: Option<egui::TextureHandle>,
@@ -261,6 +269,14 @@ impl Default for OxytoolsApp {
             fetch_fanart: false,
             #[cfg(feature = "full")]
             fetch_clearlogo: false,
+            #[cfg(feature = "full")]
+            scrap_rename: false,
+            #[cfg(feature = "full")]
+            scrap_year: false,
+            #[cfg(feature = "full")]
+            scrap_renamed: Arc::new(Mutex::new(Vec::new())),
+            #[cfg(feature = "full")]
+            scrap_stop: Arc::default(),
             #[cfg(feature = "full")]
             scrap_manual_search_enabled: false,
             #[cfg(feature = "full")]

@@ -210,6 +210,22 @@ impl OxytoolsApp {
                         .map(PathBuf::from)
                 })
         };
+        #[cfg(feature = "full")]
+        {
+            let scrapper = std::fs::read_to_string(self.config_dir().join("settings.toml"))
+                .ok()
+                .and_then(|c| c.parse::<toml::Table>().ok())
+                .and_then(|mut t| t.remove("scrapper"));
+            let flag = |key: &str| {
+                scrapper
+                    .as_ref()
+                    .and_then(|s| s.get(key))
+                    .and_then(toml::Value::as_bool)
+                    .unwrap_or(false)
+            };
+            self.scrap_rename = flag("rename");
+            self.scrap_year = flag("year");
+        }
         let env_path = custom_env_path
             .clone()
             .unwrap_or_else(|| self.config_dir().join(".env"));
@@ -275,6 +291,11 @@ impl OxytoolsApp {
                 );
             } else {
                 scrap_table.remove("keys_path");
+            }
+            #[cfg(feature = "full")]
+            {
+                scrap_table.insert("rename".into(), toml::Value::Boolean(self.scrap_rename));
+                scrap_table.insert("year".into(), toml::Value::Boolean(self.scrap_year));
             }
         }
         if self.save_doc_format

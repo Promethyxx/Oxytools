@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "கிளியர்லோகோ பதிவிறக
 scrap_retry_search = "🔍 மீண்டும் தேடு"
 scrap_retry_hint = "முடிவு இல்லை — வேறு தலைப்பை முயலவும்:"
 scrap_manual_search = "கைமுறைத் தேடல்"
+scrap_rename = "கோப்பின் பெயரை மாற்று"
+scrap_year = "ஆண்டைச் சேர்"
+scrap_queue = "திரைப்பட வரிசை"
+scrap_folder = "கோப்புறை"
+scrap_stop = "நிறுத்து"
 
 # Tag
 tag_mark_watched = "✅ பார்த்ததாகக் குறி"

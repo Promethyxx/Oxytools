@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "ክሊርሎጎ አውርድ"
 scrap_retry_search = "🔍 ደግመህ ፈልግ"
 scrap_retry_hint = "ውጤት የለም — ሌላ ርዕስ ይሞክሩ፦"
 scrap_manual_search = "በእጅ ፍለጋ"
+scrap_rename = "የፋይሉን ስም ቀይር"
+scrap_year = "ዓመቱን ጨምር"
+scrap_queue = "የፊልሞች ወረፋ"
+scrap_folder = "አቃፊ"
+scrap_stop = "አቁም"
 
 # Tag
 tag_mark_watched = "✅ እንደታየ ምልክት አድርግ"

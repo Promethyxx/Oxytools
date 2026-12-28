@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "ক্লিয়ারলোগো ডাউনলো
 scrap_retry_search = "🔍 আবার খুঁজুন"
 scrap_retry_hint = "কোনো ফল নেই — অন্য শিরোনাম চেষ্টা করুন:"
 scrap_manual_search = "হাতে খুঁজুন"
+scrap_rename = "ফাইলের নাম বদলান"
+scrap_year = "বছর যোগ করুন"
+scrap_queue = "চলচ্চিত্রের সারি"
+scrap_folder = "ফোল্ডার"
+scrap_stop = "থামান"
 
 # Tag
 tag_mark_watched = "✅ দেখা হয়েছে চিহ্নিত করুন"

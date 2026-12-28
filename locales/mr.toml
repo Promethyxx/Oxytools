@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "क्लिअरलोगो डाउनलोड �
 scrap_retry_search = "🔍 पुन्हा शोधा"
 scrap_retry_hint = "निकाल नाही — दुसरे शीर्षक वापरून पहा:"
 scrap_manual_search = "स्वतः शोधा"
+scrap_rename = "फाइलचे नाव बदला"
+scrap_year = "वर्ष जोडा"
+scrap_queue = "चित्रपटांची रांग"
+scrap_folder = "फोल्डर"
+scrap_stop = "थांबवा"
 
 # Tag
 tag_mark_watched = "✅ पाहिले म्हणून चिन्हांकित करा"

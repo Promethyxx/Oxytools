@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "Clearlogo downloaden"
 scrap_retry_search = "🔍 Opnieuw zoeken"
 scrap_retry_hint = "Geen resultaten — probeer een andere titel:"
 scrap_manual_search = "Handmatig zoeken"
+scrap_rename = "Bestand hernoemen"
+scrap_year = "Jaar toevoegen"
+scrap_queue = "Filmwachtrij"
+scrap_folder = "Map"
+scrap_stop = "Stoppen"
 
 # Tag
 tag_mark_watched = "✅ Markeren als GEZIEN"

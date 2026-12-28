@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "클리어로고 다운로드"
 scrap_retry_search = "🔍 다시 검색"
 scrap_retry_hint = "결과 없음 — 다른 제목으로 시도하세요:"
 scrap_manual_search = "수동 검색"
+scrap_rename = "파일 이름 바꾸기"
+scrap_year = "연도 추가"
+scrap_queue = "영화 대기열"
+scrap_folder = "폴더"
+scrap_stop = "중지"
 
 # Tag
 tag_mark_watched = "✅ 시청함으로 표시"

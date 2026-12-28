@@ -130,3 +130,57 @@ fn an_http_error_is_neither_a_result_nor_an_image() -> Outcome {
     assert_eq!(get_bytes(&client, &url)?, b"bytes");
     Ok(())
 }
+
+#[test]
+fn a_movie_stem_is_a_valid_file_name() {
+    let mut data = ScrapeResult {
+        title: "Mission: Impossible / Fallout?".into(),
+        release_date: "2018-07-25".into(),
+        ..Default::default()
+    };
+    assert_eq!(
+        movie_stem(&data, true).as_deref(),
+        Some("Mission - Impossible - Fallout (2018)")
+    );
+    data.title = "?".into();
+    assert_eq!(movie_stem(&data, false), None);
+}
+
+#[test]
+fn a_movie_is_renamed_with_its_files_and_restored() -> Outcome {
+    let dir = folder("rename")?;
+    std::fs::create_dir_all(dir.join("Extras"))?;
+    for name in [
+        "dune.mkv",
+        "dune.fr.srt",
+        "dune.2.mkv",
+        "dune.2.srt",
+        "Extras/dune_poster.jpg",
+    ] {
+        std::fs::write(dir.join(name), "x")?;
+    }
+    std::fs::write(dir.join("Extras/dune.nfo"), "<a>dune_clearlogo.png</a>")?;
+    let data = ScrapeResult {
+        title: "Dune".into(),
+        release_date: "2021-09-15".into(),
+        ..Default::default()
+    };
+    let results = rename_movie(&dir.join("dune.mkv"), &data, true);
+    assert!(results.iter().all(|r| r.success));
+    assert_eq!(results.len(), 4);
+    for name in [
+        "Dune (2021).mkv",
+        "Dune (2021).fr.srt",
+        "dune.2.srt",
+        "Extras/Dune (2021)_poster.jpg",
+    ] {
+        assert!(dir.join(name).exists(), "{name}");
+    }
+    assert!(
+        std::fs::read_to_string(dir.join("Extras/Dune (2021).nfo"))?
+            .contains(">Dune (2021)_clearlogo.png<")
+    );
+    assert!(undo_movie_renames(&results).iter().all(|r| r.success));
+    assert!(dir.join("dune.mkv").exists() && dir.join("dune.fr.srt").exists());
+    Ok(())
+}

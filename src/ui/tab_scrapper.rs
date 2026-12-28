@@ -128,6 +128,7 @@ impl OxytoolsApp {
                 self.scrap_popup_query = None;
             }
         });
+        self.ui_scrap_rename(ui, ctx);
         ui.separator();
         // ── Search ───────────────────────────────────────────────
         ui.horizontal(|ui| {
@@ -377,7 +378,18 @@ impl OxytoolsApp {
                             let year = entry.data.release_date.split('-').next().unwrap_or("");
                             ui.strong(format!("{} ({})", entry.data.title, year));
                             ui.label(egui::RichText::new(&entry.data.overview).small().weak());
+                            if self.scrap_rename
+                                && !entry.data.is_series
+                                && let Some(file) = self.current_files.first()
+                                && file.is_file()
+                                && let Some(name) =
+                                    modules::scrap::movie_stem(&entry.data, self.scrap_year)
+                            {
+                                let old = file.file_stem().unwrap_or_default().to_string_lossy();
+                                ui.label(format!("{old} → {name}"));
+                            }
                             if !self.current_files.is_empty()
+                                && !self.batch_running()
                                 && self.workflow.editing.is_none()
                                 && ui.button(self.lang.scrap_choose).clicked()
                             {
@@ -423,13 +435,16 @@ impl OxytoolsApp {
                                         fc,
                                     );
                                 } else {
-                                    modules::scrap::save_metadata(
+                                    let downloads = modules::scrap::save_metadata(
                                         self.current_files[0].clone(),
                                         entry.data.clone(),
                                         &fanart,
                                         ff,
                                         fc,
                                     );
+                                    if self.scrap_rename {
+                                        self.rename_after(downloads, &entry.data, ctx.clone());
+                                    }
                                 }
                             }
                         });
@@ -453,6 +468,128 @@ impl OxytoolsApp {
             if !open {
                 self.scrap_fullscreen = None;
             }
+        }
+    }
+
+    fn rename_after(
+        &mut self,
+        downloads: Vec<std::thread::JoinHandle<()>>,
+        data: &modules::scrap::ScrapeResult,
+        ctx: egui::Context,
+    ) {
+        let Some(video) = self.current_files.first().cloned() else {
+            return;
+        };
+        let data = data.clone();
+        let with_year = self.scrap_year;
+        let renamed = Arc::clone(&self.scrap_renamed);
+        let status = Arc::clone(&self.status);
+        *self
+            .completed_jobs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = 0;
+        *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 1;
+        let completed = Arc::clone(&self.completed_jobs);
+        std::thread::spawn(move || {
+            for download in downloads {
+                if download.join().is_err() {
+                    crate::log_error("Scrap: download failed");
+                }
+            }
+            let results = modules::scrap::rename_movie(&video, &data, with_year);
+            if let Some(e) = results.first().and_then(|r| r.error.as_ref()) {
+                crate::log_error(&format!("Scrap: rename {video:?}: {e}"));
+                *status.lock().unwrap_or_else(|e| e.into_inner()) = format!("⚠️ {e}");
+            }
+            *renamed.lock().unwrap_or_else(|e| e.into_inner()) = results;
+            *completed.lock().unwrap_or_else(|e| e.into_inner()) = 1;
+            ctx.request_repaint();
+        });
+    }
+
+    fn ui_scrap_rename(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let idle = !self.batch_running();
+        ui.horizontal(|ui| {
+            let rename = ui.checkbox(&mut self.scrap_rename, self.lang.scrap_rename);
+            let year = ui.add_enabled(
+                self.scrap_rename,
+                egui::Checkbox::new(&mut self.scrap_year, self.lang.scrap_year),
+            );
+            if rename.changed() || year.changed() {
+                self.save_config();
+            }
+        });
+        if self.workflow.editing.is_some() {
+            return;
+        }
+        ui.add_enabled_ui(idle, |ui| {
+            ui.horizontal(|ui| {
+                if ui.button(self.lang.scrap_folder).clicked()
+                    && let Some(folder) = rfd::FileDialog::new().pick_folder()
+                {
+                    self.current_stem = folder
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned();
+                    self.current_files = vec![folder];
+                    self.results_ui
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .clear();
+                }
+                if ui
+                    .add_enabled(
+                        !self.current_files.is_empty(),
+                        egui::Button::new(self.lang.scrap_queue),
+                    )
+                    .clicked()
+                {
+                    if self.tmdb_api_key.is_empty() {
+                        *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                            self.lang.scrap_error_no_key.into();
+                    } else {
+                        self.start_scrap_step("movie", ctx.clone());
+                    }
+                }
+            });
+        });
+        self.ui_scrap_choice(ui);
+        if self.batch_running() {
+            return;
+        }
+        self.follow_scrap_renames();
+        let results = self
+            .scrap_renamed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if results.is_empty() {
+            return;
+        }
+        egui::ScrollArea::vertical()
+            .id_salt("scrap_renamed")
+            .max_height(120.0)
+            .show(ui, |ui| {
+                for result in &results {
+                    let old = result.original.file_name().unwrap_or_default();
+                    let line = format!("{} → {}", old.to_string_lossy(), result.new_name);
+                    match &result.error {
+                        Some(e) => ui.label(format!("⚠️ {line} : {e}")),
+                        None => ui.label(line),
+                    };
+                }
+            });
+        let count = results.iter().filter(|r| r.success).count();
+        if count > 0
+            && ui
+                .button(self.lang.rename_undo.replace("{}", &count.to_string()))
+                .clicked()
+        {
+            let undone = modules::scrap::undo_movie_renames(&results);
+            self.follow_renames(&undone);
+            let failed: Vec<_> = undone.into_iter().filter(|r| !r.success).collect();
+            *self.scrap_renamed.lock().unwrap_or_else(|e| e.into_inner()) = failed;
         }
     }
 }

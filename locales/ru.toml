@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "Скачать clearlogo"
 scrap_retry_search = "🔍 Искать снова"
 scrap_retry_hint = "Ничего не найдено — попробуйте другое название:"
 scrap_manual_search = "Ручной поиск"
+scrap_rename = "Переименовать файл"
+scrap_year = "Добавить год"
+scrap_queue = "Очередь фильмов"
+scrap_folder = "Папка"
+scrap_stop = "Остановить"
 
 # Tag
 tag_mark_watched = "✅ Отметить как ПРОСМОТРЕННОЕ"

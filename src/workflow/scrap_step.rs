@@ -1,15 +1,18 @@
 use crate::app_state::OxytoolsApp;
 use crate::lang::Lang;
+use crate::modules::rename::RenameResult;
 use crate::modules::scrap::{self, ScrapeResult};
 use crate::{log_error, log_info};
 use eframe::egui;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-const VIDEO_EXTENSIONS: [&str; 8] = ["mkv", "mp4", "avi", "m4v", "mov", "ts", "webm", "wmv"];
+pub(crate) const VIDEO_EXTENSIONS: [&str; 8] =
+    ["mkv", "mp4", "avi", "m4v", "mov", "ts", "webm", "wmv"];
 
 pub enum Reply {
     Pick(Box<ScrapeResult>),
@@ -137,7 +140,7 @@ fn video_files(paths: &[PathBuf]) -> Vec<PathBuf> {
                         .filter_map(Result::ok)
                         .map(|e| e.path())
                         .filter(|p| {
-                            p.is_dir()
+                            (p.is_dir() && p.file_name().is_none_or(|n| n != "Extras"))
                                 || p.extension().is_some_and(|e| {
                                     VIDEO_EXTENSIONS.iter().any(|v| e.eq_ignore_ascii_case(v))
                                 })
@@ -193,14 +196,14 @@ fn targets(files: Vec<PathBuf>, is_series: bool) -> Vec<Target> {
 }
 
 fn save(
-    target: &Target,
+    target: &mut Target,
     data: ScrapeResult,
     is_series: bool,
     fanart_key: &str,
     fetch_fanart: bool,
     fetch_clearlogo: bool,
 ) -> Vec<JoinHandle<()>> {
-    let Some(first) = target.files.first() else {
+    let Some(first) = target.files.first().cloned() else {
         return Vec::new();
     };
     if is_series {
@@ -215,13 +218,7 @@ fn save(
             fetch_clearlogo,
         )
     } else {
-        scrap::save_metadata(
-            first.clone(),
-            data,
-            fanart_key,
-            fetch_fanart,
-            fetch_clearlogo,
-        )
+        scrap::save_metadata(first, data, fanart_key, fetch_fanart, fetch_clearlogo)
     }
 }
 
@@ -234,14 +231,42 @@ impl OxytoolsApp {
         true
     }
 
-    pub(super) fn start_scrap_step(&mut self, kind: &str, ctx: egui::Context) {
+    /// Points the loaded files at their new names after a rename or its undo.
+    pub(crate) fn follow_renames(&mut self, renames: &[RenameResult]) {
+        for renamed in renames.iter().filter(|r| r.success) {
+            let target = renamed.original.with_file_name(&renamed.new_name);
+            for file in &mut self.current_files {
+                if *file == renamed.original {
+                    file.clone_from(&target);
+                    if let Some(stem) = target.file_stem() {
+                        self.current_stem = stem.to_string_lossy().into_owned();
+                    }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn follow_scrap_renames(&mut self) {
+        let renames = Arc::clone(&self.scrap_renamed);
+        self.follow_renames(&renames.lock().unwrap_or_else(|e| e.into_inner()));
+    }
+
+    pub(crate) fn start_scrap_step(&mut self, kind: &str, ctx: egui::Context) {
         let is_series = kind == "series";
-        let files = video_files(&self.current_files);
+        let targets = targets(video_files(&self.current_files), is_series);
+        let rename = self.scrap_rename.then_some(self.scrap_year);
+        self.scrap_stop.store(false, Ordering::Relaxed);
+        self.scrap_renamed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        let stop = Arc::clone(&self.scrap_stop);
+        let renamed = Arc::clone(&self.scrap_renamed);
         *self
             .completed_jobs
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = 0;
-        *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 1;
+        *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = targets.len();
         *self
             .batch_failures
             .lock()
@@ -265,9 +290,13 @@ impl OxytoolsApp {
         let fanart_key = self.fanart_api_key.clone();
         let fetch_fanart = self.fetch_fanart;
         let fetch_clearlogo = self.fetch_clearlogo;
+        let total = targets.len();
         std::thread::spawn(move || {
             let mut chosen: HashMap<String, Option<ScrapeResult>> = HashMap::new();
-            for target in targets(files, is_series) {
+            for mut target in targets {
+                if stop.load(Ordering::Relaxed) {
+                    break;
+                }
                 let key = normalize(&target.label);
                 let choice = match chosen.get(&key) {
                     Some(choice) => Ok(choice.clone()),
@@ -276,26 +305,49 @@ impl OxytoolsApp {
                 match choice {
                     Ok(choice) => {
                         chosen.insert(key, choice.clone());
-                        let Some(data) = choice else {
-                            log_info(&format!("Workflow: scrap skipped {}", target.label));
-                            continue;
-                        };
-                        for download in save(
-                            &target,
-                            data,
-                            is_series,
-                            &fanart_key,
-                            fetch_fanart,
-                            fetch_clearlogo,
-                        ) {
-                            if download.join().is_err() {
-                                log_error(&format!("Workflow: download failed {}", target.label));
+                        if let Some(data) = choice {
+                            for download in save(
+                                &mut target,
+                                data.clone(),
+                                is_series,
+                                &fanart_key,
+                                fetch_fanart,
+                                fetch_clearlogo,
+                            ) {
+                                if download.join().is_err() {
+                                    log_error(&format!(
+                                        "Workflow: download failed {}",
+                                        target.label
+                                    ));
+                                }
                             }
+                            if let Some(with_year) = rename.filter(|_| !is_series) {
+                                for file in &mut target.files {
+                                    let results = scrap::rename_movie(file, &data, with_year);
+                                    if let Some(video) = results.first() {
+                                        if let Some(e) = &video.error {
+                                            log_error(&format!("Scrap: rename {file:?}: {e}"));
+                                            *status.lock().unwrap_or_else(|e| e.into_inner()) =
+                                                format!("⚠️ {e}");
+                                            *failures.lock().unwrap_or_else(|e| e.into_inner()) +=
+                                                1;
+                                        } else {
+                                            *file = file.with_file_name(&video.new_name);
+                                        }
+                                    }
+                                    renamed
+                                        .lock()
+                                        .unwrap_or_else(|e| e.into_inner())
+                                        .extend(results);
+                                }
+                            }
+                            outputs
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .extend(target.files);
+                        } else {
+                            log_info(&format!("Workflow: scrap skipped {}", target.label));
                         }
-                        outputs
-                            .lock()
-                            .unwrap_or_else(|e| e.into_inner())
-                            .extend(target.files);
                     }
                     Err(e) => {
                         log_error(&format!("Workflow: scrap {}: {e}", target.label));
@@ -303,15 +355,17 @@ impl OxytoolsApp {
                         *failures.lock().unwrap_or_else(|e| e.into_inner()) += 1;
                     }
                 }
+                *completed.lock().unwrap_or_else(|e| e.into_inner()) += 1;
                 searcher.ctx.request_repaint();
             }
-            *completed.lock().unwrap_or_else(|e| e.into_inner()) = 1;
+            *completed.lock().unwrap_or_else(|e| e.into_inner()) = total;
             searcher.ctx.request_repaint();
         });
     }
 
     pub(crate) fn ui_scrap_choice(&mut self, ui: &mut egui::Ui) {
         let lang: &Lang = self.lang;
+        let rename = self.scrap_rename.then_some(self.scrap_year);
         let mut slot = self
             .workflow
             .pending
@@ -325,6 +379,10 @@ impl OxytoolsApp {
         ui.horizontal(|ui| {
             ui.strong(&pending.label);
             if ui.button("✖").clicked() {
+                reply = Some(Reply::Skip);
+            }
+            if ui.button(lang.scrap_stop).clicked() {
+                self.scrap_stop.store(true, Ordering::Relaxed);
                 reply = Some(Reply::Skip);
             }
         });
@@ -344,6 +402,12 @@ impl OxytoolsApp {
                 for result in &pending.results {
                     let year = result.release_date.split('-').next().unwrap_or("");
                     ui.strong(format!("{} ({year})", result.title));
+                    if let Some(name) = rename
+                        .filter(|_| !result.is_series)
+                        .and_then(|with_year| scrap::movie_stem(result, with_year))
+                    {
+                        ui.label(format!("→ {name}"));
+                    }
                     ui.label(egui::RichText::new(&result.overview).small().weak());
                     if ui.button(lang.scrap_choose).clicked() {
                         reply = Some(Reply::Pick(Box::new(result.clone())));

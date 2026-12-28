@@ -173,6 +173,11 @@ lang_keys! {
         scrap_retry_search,
         scrap_retry_hint,
         scrap_manual_search,
+        scrap_rename,
+        scrap_year,
+        scrap_queue,
+        scrap_folder,
+        scrap_stop,
 
         // Tag
         tag_mark_watched,

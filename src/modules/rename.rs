@@ -505,6 +505,7 @@ fn compute_new_name(path: &Path, index: usize, cfg: &RenameConfig) -> String {
     };
     format!("{}{}", name, ext)
 }
+#[derive(Clone)]
 pub struct RenameResult {
     pub original: PathBuf,
     pub new_name: String,

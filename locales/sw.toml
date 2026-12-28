@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "Pakua clearlogo"
 scrap_retry_search = "🔍 Tafuta tena"
 scrap_retry_hint = "Hakuna matokeo — jaribu jina lingine:"
 scrap_manual_search = "Utafutaji wa mikono"
+scrap_rename = "Badilisha jina la faili"
+scrap_year = "Ongeza mwaka"
+scrap_queue = "Foleni ya filamu"
+scrap_folder = "Folda"
+scrap_stop = "Simamisha"
 
 # Tag
 tag_mark_watched = "✅ Weka alama IMETAZAMWA"

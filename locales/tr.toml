@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "Clearlogo indir"
 scrap_retry_search = "🔍 Yeniden ara"
 scrap_retry_hint = "Sonuç yok — başka bir ad deneyin:"
 scrap_manual_search = "Elle arama"
+scrap_rename = "Dosyayı yeniden adlandır"
+scrap_year = "Yılı ekle"
+scrap_queue = "Film kuyruğu"
+scrap_folder = "Klasör"
+scrap_stop = "Durdur"
 
 # Tag
 tag_mark_watched = "✅ İZLENDİ olarak işaretle"

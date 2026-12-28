@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "Unduh clearlogo"
 scrap_retry_search = "🔍 Cari lagi"
 scrap_retry_hint = "Tidak ada hasil — coba judul lain:"
 scrap_manual_search = "Pencarian manual"
+scrap_rename = "Ganti nama berkas"
+scrap_year = "Tambahkan tahun"
+scrap_queue = "Antrean film"
+scrap_folder = "Folder"
+scrap_stop = "Berhenti"
 
 # Tag
 tag_mark_watched = "✅ Tandai SUDAH DITONTON"

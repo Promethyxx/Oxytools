@@ -48,6 +48,12 @@ The Scrapper needs your own TMDB API key, and a Fanart key for the extra artwork
 
 Metadata and artwork are saved next to the media files or in an `Extras/` subfolder, where the Tag tab looks for them. Titles and summaries are requested in the language of the application. Tagging a folder leaves the videos of its `Extras/` subfolders untouched.
 
+## Renaming from scraped metadata
+
+In the Scrapper tab, tick **Rename the file** to name a movie after the chosen result, with its year as `Title (2021)` if **Add the year** is ticked. Subtitles, NFO and images of the movie are renamed with it, an existing file is never overwritten, and the undo button restores the previous names. Series are not renamed.
+
+**Queue movies** goes through the loaded files or folder one movie at a time. A single exact match is applied on its own; otherwise you choose, search again, skip or stop. `Extras/` folders are left out.
+
 ## Workflows
 
 1. In the Workflow tab, choose the tab of step 1: it opens so you can pick the operation and its options, then confirm. **➕** adds the next step.

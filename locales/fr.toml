@@ -155,6 +155,11 @@ scrap_fetch_clearlogo = "Télécharger le clearlogo"
 scrap_retry_search = "🔍 Relancer la recherche"
 scrap_retry_hint = "Aucun résultat — essayez un autre titre :"
 scrap_manual_search = "Recherche manuelle"
+scrap_rename = "Renommer le fichier"
+scrap_year = "Ajouter l'année"
+scrap_queue = "File de films"
+scrap_folder = "Dossier"
+scrap_stop = "Arrêter"
 
 # Tag
 tag_mark_watched = "✅ Marquer VU"

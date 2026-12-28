@@ -835,6 +835,8 @@ impl OxytoolsApp {
             if let Some(run) = self.workflow.run.take() {
                 self.current_files = run.originals;
             }
+            #[cfg(feature = "full")]
+            self.follow_scrap_renames();
             self.workflow.message = self.lang.wf_done.into();
         }
     }

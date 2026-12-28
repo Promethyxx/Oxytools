@@ -152,6 +152,11 @@ scrap_fetch_clearlogo = "下载透明标志"
 scrap_retry_search = "🔍 重新搜索"
 scrap_retry_hint = "没有结果 — 请尝试其他标题："
 scrap_manual_search = "手动搜索"
+scrap_rename = "重命名文件"
+scrap_year = "添加年份"
+scrap_queue = "电影队列"
+scrap_folder = "文件夹"
+scrap_stop = "停止"
 
 # Tag
 tag_mark_watched = "✅ 标记为已观看"
