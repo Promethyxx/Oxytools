@@ -1,3 +1,37 @@
+## [1.16.0] - 2026-12-28
+
+### 🚀 Features
+
+- *(scrap)* Rename movies from scraped metadata and queue them
+- *(archive)* Pack several items into one archive
+- *(archive)* Protect and open zip and 7z archives with a password
+- *(archive)* Extract zip entries using deflate64, bzip2, lzma, xz, ppmd and zstd
+- *(archive)* List the contents and extract selected files
+- *(archive)* Test the integrity of an archive
+- *(archive)* Apply the compression level to 7z archives
+- *(archive)* Extract, list and test RAR archives
+- *(archive)* Split archives into volumes and read split sets
+- *(archive)* Show byte progress and allow cancelling
+- *(archive)* Apply real compression levels to zstd and lz4
+- *(archive)* Add and remove files in an existing archive
+- *(archive)* Modify the archive itself
+- *(archive)* Run the backup in the background with progress
+- *(archive)* Create and read split zip volumes (.z01)
+- *(archive)* Create and modify rar archives
+
+### 🐛 Bug Fixes
+
+- *(archive)* Import Arc in the Pro build
+- *(fuzz)* Restore names target build after movie renaming
+- *(doc)* Keep content lost in document conversions
+
+### 🧪 Testing
+
+- *(archive)* Use data that shows the effect of the 7z level
+
+### ⚙️ Miscellaneous Tasks
+
+- *(deny)* Ignore RUSTSEC-2026-0724 until accesskit moves to zbus 6
 ## [1.15.0] - 2026-12-27
 
 ### 🚀 Features
