@@ -152,29 +152,16 @@ impl OxytoolsApp {
                 ui.add_space(5.0);
                 let can_backup = self.workflow.editing.is_none()
                     && !self.archive_backup_source.is_empty()
-                    && !self.archive_backup_dest.is_empty();
+                    && !self.archive_backup_dest.is_empty()
+                    && !self.batch_running()
+                    && !self
+                        .backup_running
+                        .load(std::sync::atomic::Ordering::Relaxed);
                 if ui
                     .add_enabled(can_backup, egui::Button::new(self.lang.arc_run_backup))
                     .clicked()
                 {
-                    let exclusions: Vec<&str> = self
-                        .archive_backup_exclusions
-                        .split(',')
-                        .map(|s| s.trim())
-                        .filter(|s| !s.is_empty())
-                        .collect();
-                    let source = std::path::Path::new(&self.archive_backup_source);
-                    let dest = std::path::Path::new(&self.archive_backup_dest);
-                    match modules::archive::backup_zip(source, dest, &exclusions) {
-                        Ok(path) => {
-                            *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                                self.lang.arc_backup_ok.replace("{}", &path.to_string());
-                        }
-                        Err(e) => {
-                            *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                                self.lang.arc_backup_error.replace("{}", &e.to_string());
-                        }
-                    }
+                    self.lancer_backup(ctx.clone());
                 }
             }
             "multi" => {

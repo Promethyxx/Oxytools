@@ -42,7 +42,7 @@ When extracting, **Show contents** lists the files of the first archive loaded s
 
 An archive can be cut into volumes (`name.zip.001`, `name.zip.002`...) by giving their size. To read it back, load the `.001`. Split RAR archives are read from their first volume.
 
-While an archive job runs, a second bar shows the bytes handled, with a button to cancel: what was half written is removed.
+While an archive job or a backup runs, a bar shows the bytes handled, with a button to cancel: what was half written is removed.
 
 **Modify** changes an archive without unpacking it: show its contents, untick what to remove, add files or folders (they go to the root and replace those of the same name), then run. The archive itself is rewritten, and only replaced once the new one has been checked, so a failure or a cancellation leaves it as it was. It works for `zip`, `7z` and `tar` archives, not for `rar`.
 

@@ -1263,6 +1263,14 @@ pub fn backup_zip(source: &Path, dest_dir: &Path, exclusions: &[&str]) -> Result
             || (backups == root && path.parent() == Some(root.as_path()) && is_backup())
             || (backups != root && path == backups)
     };
+    let mut bytes = 0;
+    parcourir(&root, &root, &exclude, &mut |path, _, is_dir| {
+        if !is_dir {
+            bytes += progress::size_of(path);
+        }
+        Ok(())
+    })?;
+    progress::expect(bytes);
     if let Err(e) = compresser_zip(std::slice::from_ref(&root), &zip_path, 9, None, &exclude) {
         liberer(&zip_path);
         return Err(e);

@@ -466,3 +466,21 @@ fn a_split_archive_is_modified_and_stays_split() -> Outcome {
     assert_eq!(format_modifiable(Path::new("a.txt.gz")), None);
     Ok(())
 }
+
+#[test]
+fn a_backup_reports_its_progress_and_can_be_cancelled() -> Outcome {
+    let dir = folder("backupprogress")?;
+    fs::create_dir_all(dir.join("src/target"))?;
+    fs::write(dir.join("src/a.txt"), "a".repeat(200_000))?;
+    fs::write(dir.join("src/target/skipped"), "s".repeat(1000))?;
+    let progress = std::sync::Arc::new(crate::modules::progress::Progress::default());
+    crate::modules::progress::follow(progress.clone());
+    backup_zip(&dir.join("src"), &dir.join("dest"), &["target"])?;
+    assert_eq!(progress.bytes(), (200_000, 200_000));
+    progress.reset();
+    progress.cancel();
+    assert!(backup_zip(&dir.join("src"), &dir.join("other"), &["target"]).is_err());
+    assert_eq!(fs::read_dir(dir.join("other"))?.count(), 0);
+    progress.reset();
+    Ok(())
+}

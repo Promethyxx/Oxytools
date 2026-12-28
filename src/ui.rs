@@ -289,21 +289,7 @@ impl eframe::App for OxytoolsApp {
                         &pct.to_string(),
                     ));
                     ui.add(egui::ProgressBar::new(completed as f32 / total as f32).animate(true));
-                    let (done, expected) = self.archive_progress.bytes();
-                    if expected > 0 {
-                        let mb = |bytes: u64| bytes as f64 / 1_048_576.0;
-                        ui.add(
-                            egui::ProgressBar::new(done as f32 / expected as f32).text(format!(
-                                "{:.1} / {:.1} MB",
-                                mb(done),
-                                mb(expected)
-                            )),
-                        );
-                        if ui.button(self.lang.wf_cancel).clicked() {
-                            self.cancel_archive_jobs();
-                        }
-                        ctx.request_repaint_after(std::time::Duration::from_millis(100));
-                    }
+                    self.ui_archive_progress(ui, ctx);
                     ui.small(crate::lang::fmt2(
                         self.lang.active_pending,
                         &active.to_string(),
@@ -314,6 +300,11 @@ impl eframe::App for OxytoolsApp {
                             .len()
                             .to_string(),
                     ));
+                } else if self
+                    .backup_running
+                    .load(std::sync::atomic::Ordering::Relaxed)
+                {
+                    self.ui_archive_progress(ui, ctx);
                 } else if total > 0 && completed >= total {
                     ui.heading(self.lang.done_processed.replace("{}", &total.to_string()));
                 } else {
@@ -332,5 +323,26 @@ impl eframe::App for OxytoolsApp {
                 self.archive_additions.clear();
             }
         });
+    }
+}
+
+impl OxytoolsApp {
+    /// Bytes handled by the running archive work, with a button to stop it.
+    fn ui_archive_progress(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let (done, expected) = self.archive_progress.bytes();
+        if expected > 0 {
+            let mb = |bytes: u64| bytes as f64 / 1_048_576.0;
+            ui.add(
+                egui::ProgressBar::new(done as f32 / expected as f32).text(format!(
+                    "{:.1} / {:.1} MB",
+                    mb(done),
+                    mb(expected)
+                )),
+            );
+            if ui.button(self.lang.wf_cancel).clicked() {
+                self.cancel_archive_jobs();
+            }
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
     }
 }

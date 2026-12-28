@@ -7,6 +7,7 @@ use crate::{log_error, log_info, log_warn, modules, utils};
 use eframe::egui;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 impl OxytoolsApp {
     pub(crate) fn verifier_deps(&mut self) {
@@ -28,6 +29,10 @@ impl OxytoolsApp {
             log_info(&format!("  Queued file: {:?}", f));
         }
 
+        // The progress is shared: a backup has to end first.
+        if self.backup_running.load(Ordering::Relaxed) {
+            return;
+        }
         self.archive_progress.reset();
         *self
             .completed_jobs
@@ -78,6 +83,41 @@ impl OxytoolsApp {
             listing.path.clone(),
             unticked.map(|(entry, _)| entry.name.clone()).collect(),
         ))
+    }
+
+    /// Runs the backup on its own thread, so that the window shows its progress.
+    pub(crate) fn lancer_backup(&mut self, ctx: egui::Context) {
+        let exclusions = self.archive_backup_exclusions.clone();
+        let source = PathBuf::from(&self.archive_backup_source);
+        let dest = PathBuf::from(&self.archive_backup_dest);
+        let status = Arc::clone(&self.status);
+        let progress = Arc::clone(&self.archive_progress);
+        let running = Arc::clone(&self.backup_running);
+        let lang = self.lang;
+        progress.reset();
+        // The bar of the previous batch would hide the result.
+        *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 0;
+        *self
+            .completed_jobs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = 0;
+        status.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        running.store(true, Ordering::Relaxed);
+        std::thread::spawn(move || {
+            modules::progress::follow(progress);
+            let exclusions: Vec<&str> = exclusions
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .collect();
+            let message = match modules::archive::backup_zip(&source, &dest, &exclusions) {
+                Ok(path) => lang.arc_backup_ok.replace("{}", &path),
+                Err(e) => lang.arc_backup_error.replace("{}", &e),
+            };
+            *status.lock().unwrap_or_else(|e| e.into_inner()) = message;
+            running.store(false, Ordering::Relaxed);
+            ctx.request_repaint();
+        });
     }
 
     /// Stops the running archive job and drops those still waiting.
