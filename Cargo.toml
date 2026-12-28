@@ -37,6 +37,7 @@ office2pdf = "0.12"
 psd = "0.3"
 pulldown-cmark = "0.13"
 quick-xml = "0.43"
+rars = { version = "0.13", default-features = false, features = ["encryption"] }
 rawloader = "0.37"
 regex = "1.13"
 reqwest = { version = "0.13", features = ["blocking", "json", "query"], optional = true }
@@ -53,6 +54,9 @@ winit = "0.30"
 zip = { version = "9", default-features = false, features = ["aes-crypto", "bzip2", "deflate", "deflate64", "lzma", "ppmd", "xz"] }
 zune-core = "0.5"
 zune-jpegxl = "0.5"
+
+[dev-dependencies]
+rars = { version = "0.13", default-features = false, features = ["write"] }
 
 [build-dependencies]
 winresource = "0.1"

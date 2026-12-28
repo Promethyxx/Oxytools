@@ -210,3 +210,32 @@ fn the_level_changes_the_size_of_a_7z() -> Outcome {
     assert!(size(9)? < size(1)?);
     Ok(())
 }
+
+#[test]
+fn a_rar_is_listed_tested_and_extracted() -> Outcome {
+    let dir = folder("rar")?;
+    for (name, version) in [
+        ("old.rar", rars::ArchiveVersion::Rar40),
+        ("new.rar", rars::ArchiveVersion::Rar50),
+    ] {
+        let mut builder = rars::Builder::new(version);
+        let data = "epsilon ".repeat(300).into_bytes();
+        builder.add_bytes(b"a.txt".to_vec(), data.clone(), None, None)?;
+        let path = dir.join(name);
+        fs::write(&path, builder.to_bytes()?)?;
+        assert_eq!(tester(&path, None), Ok(()), "{name}");
+        assert_eq!(lister(&path, None)?.len(), 1, "{name}");
+        let out = dir.join(format!("out_{name}"));
+        assert!(extraire(&path, &out), "{name}");
+        assert_eq!(fs::read(out.join("a.txt"))?, data, "{name}");
+    }
+    let mut builder = rars::Builder::new(rars::ArchiveVersion::Rar50);
+    builder
+        .add_bytes(b"../escape.txt".to_vec(), b"x".to_vec(), None, None)
+        .ok();
+    let path = dir.join("evil.rar");
+    fs::write(&path, builder.to_bytes()?)?;
+    extraire(&path, &dir.join("evil"));
+    assert!(!dir.join("escape.txt").exists());
+    Ok(())
+}

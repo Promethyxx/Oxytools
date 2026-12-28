@@ -21,11 +21,12 @@ enum Codec {
 enum Kind {
     Zip,
     SevenZ,
+    Rar,
     Tar(Option<Codec>),
     Single(Codec),
 }
 
-const SUFFIXES: [(&str, Kind); 17] = [
+const SUFFIXES: [(&str, Kind); 18] = [
     (".tar.gz", Kind::Tar(Some(Codec::Gz))),
     (".tar.bz2", Kind::Tar(Some(Codec::Bz2))),
     (".tar.xz", Kind::Tar(Some(Codec::Xz))),
@@ -43,6 +44,7 @@ const SUFFIXES: [(&str, Kind); 17] = [
     (".zst", Kind::Single(Codec::Zst)),
     (".zip", Kind::Zip),
     (".7z", Kind::SevenZ),
+    (".rar", Kind::Rar),
 ];
 
 fn split_suffix(name: &str) -> Option<(&str, Kind)> {
@@ -777,11 +779,28 @@ fn nom_decompresse(input: &Path) -> Result<String, String> {
     }
 }
 
+fn ouvrir_rar(input: &Path, password: Option<&str>) -> Result<rars::Archive, String> {
+    let options = password.map_or_else(rars::ArchiveReadOptions::new, |p| {
+        rars::ArchiveReadOptions::with_password(p.as_bytes())
+    });
+    rars::ArchiveReader::read_path_with_options(input, options)
+        .map_err(|e| format!("RAR read error: {e}"))
+}
+
+fn parcourir_rar(input: &Path, password: Option<&str>, sink: &mut Sink) -> Result<(), String> {
+    ouvrir_rar(input, password)?
+        .extract_to(password.map(str::as_bytes), |entry| {
+            sink(&entry.name_lossy(), entry.is_directory).map_err(|e| io::Error::other(e).into())
+        })
+        .map_err(|e| format!("RAR extraction error: {e}"))
+}
+
 /// Decompresses every entry, in archive order, into what `sink` returns for it.
 fn parcourir_archive(input: &Path, password: Option<&str>, sink: &mut Sink) -> Result<(), String> {
     match split_suffix(&file_name_of(input)) {
         Some((_, Kind::Zip)) => parcourir_zip(input, password, sink),
         Some((_, Kind::SevenZ)) => parcourir_7z(input, password, sink),
+        Some((_, Kind::Rar)) => parcourir_rar(input, password, sink),
         Some((_, Kind::Tar(codec))) => entrees_tar(input, codec, &mut |name, is_dir, _, source| {
             copier(source, &mut sink(name, is_dir)?)
         }),
@@ -822,6 +841,15 @@ pub fn lister(input: &Path, password: Option<&str>) -> Result<Vec<Entry>, String
                 .map(|f| Entry {
                     name: f.name().to_string(),
                     size: f.size(),
+                }),
+        ),
+        Some((_, Kind::Rar)) => entries.extend(
+            ouvrir_rar(input, password)?
+                .members()
+                .filter(|m| !m.meta.is_directory && !m.meta.is_redirection)
+                .map(|m| Entry {
+                    name: String::from_utf8_lossy(&m.meta.name).into_owned(),
+                    size: m.meta.unpacked_size,
                 }),
         ),
         Some((_, Kind::Tar(codec))) => entrees_tar(input, codec, &mut |name, is_dir, size, _| {
@@ -924,6 +952,7 @@ pub fn compresser_ensemble(
         }
         Some(Kind::Zip) => compresser_zip(inputs, output, niveau, password, &|_, _| false),
         Some(Kind::SevenZ) => compresser_7z(inputs, output, niveau, password),
+        Some(Kind::Rar) => Err("RAR archives can only be read".to_string()),
         Some(Kind::Tar(codec)) => compresser_tar(inputs, output, codec, niveau),
         Some(Kind::Single(_)) if inputs.len() > 1 => Err(format!(
             "{format_archive} only holds one file: use tar.{format_archive} for several"
@@ -969,6 +998,9 @@ pub fn extraire_avec(input: &Path, destination: &Path, password: Option<&str>) -
     let result = match split_suffix(&file_name_of(input)) {
         Some((_, Kind::Zip)) => extraire_zip(input, destination, password),
         Some((_, Kind::SevenZ)) => extraire_7z(input, destination, password),
+        Some((_, Kind::Rar)) => parcourir_rar(input, password, &mut |name, is_dir| {
+            vers_dossier(destination, name, is_dir)
+        }),
         Some((_, Kind::Tar(codec))) => extraire_tar(input, destination, codec),
         Some((_, Kind::Single(codec))) => extraire_fichier(input, destination, codec),
         None => Err(format!("Unrecognized archive format: .{}", ext)),
