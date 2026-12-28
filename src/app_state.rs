@@ -33,6 +33,12 @@ pub enum ModuleType {
     Settings,
 }
 
+/// Contents of an archive, each file with whether it is to be extracted.
+pub struct ArchiveListing {
+    pub(crate) path: PathBuf,
+    pub(crate) entries: Result<Vec<(modules::archive::Entry, bool)>, String>,
+}
+
 pub struct OxytoolsApp {
     #[cfg(feature = "full")]
     pub(crate) copie_flux: bool,
@@ -112,6 +118,7 @@ pub struct OxytoolsApp {
     pub(crate) archive_action: String,
     pub(crate) archive_single: bool,
     pub(crate) archive_password: String,
+    pub(crate) archive_listing: Arc<Mutex<Option<ArchiveListing>>>,
     pub(crate) archive_backup_source: String,
     pub(crate) archive_backup_dest: String,
     pub(crate) archive_backup_exclusions: String,
@@ -298,6 +305,7 @@ impl Default for OxytoolsApp {
             archive_action: "compress".into(),
             archive_single: false,
             archive_password: String::new(),
+            archive_listing: Arc::default(),
             archive_backup_source: String::new(),
             archive_backup_dest: String::new(),
             archive_backup_exclusions: ".git, .github, target".into(),

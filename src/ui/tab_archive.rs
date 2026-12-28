@@ -86,6 +86,7 @@ impl OxytoolsApp {
             }
             "extract" => {
                 ui.label(self.lang.arc_extract_hint);
+                self.ui_archive_contents(ui, ctx);
             }
             "convert" => {
                 ui.label(self.lang.arc_convert_hint);
@@ -238,5 +239,60 @@ impl OxytoolsApp {
             }
             _ => {}
         }
+    }
+
+    fn ui_archive_contents(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let Some(path) = self.current_files.first().cloned() else {
+            return;
+        };
+        if ui.button(self.lang.arc_show).clicked() {
+            let slot = Arc::clone(&self.archive_listing);
+            let password = self.archive_password.clone();
+            let ctx = ctx.clone();
+            let path = path.clone();
+            std::thread::spawn(move || {
+                let entries = modules::archive::lister(&path, Some(&password))
+                    .map(|entries| entries.into_iter().map(|e| (e, true)).collect());
+                *slot.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some(crate::app_state::ArchiveListing { path, entries });
+                ctx.request_repaint();
+            });
+        }
+        let mut slot = self
+            .archive_listing
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let Some(listing) = slot.as_mut().filter(|l| l.path == path) else {
+            return;
+        };
+        let entries = match &mut listing.entries {
+            Ok(entries) => entries,
+            Err(e) => {
+                ui.label(format!("⚠️ {e}"));
+                return;
+            }
+        };
+        ui.horizontal(|ui| {
+            if ui.button(self.lang.arc_select_all).clicked() {
+                entries.iter_mut().for_each(|(_, ticked)| *ticked = true);
+            }
+            if ui.button(self.lang.arc_select_none).clicked() {
+                entries.iter_mut().for_each(|(_, ticked)| *ticked = false);
+            }
+        });
+        let row = ui.spacing().interact_size.y;
+        egui::ScrollArea::vertical()
+            .id_salt("archive_contents")
+            .max_height(220.0)
+            .show_rows(ui, row, entries.len(), |ui, rows| {
+                for (entry, ticked) in entries.iter_mut().skip(rows.start).take(rows.len()) {
+                    ui.horizontal(|ui| {
+                        ui.checkbox(ticked, &entry.name);
+                        if entry.size > 0 {
+                            ui.weak(format!("{:.1} KB", entry.size as f64 / 1024.0));
+                        }
+                    });
+                }
+            });
     }
 }

@@ -701,6 +701,171 @@ fn extraire_tar(input: &Path, destination: &Path, codec: Option<Codec>) -> Resul
 }
 
 // ════════════════════════════════════════════════════════════════════════
+//  CONTENTS, for any format
+// ════════════════════════════════════════════════════════════════════════
+
+pub struct Entry {
+    pub name: String,
+    pub size: u64,
+}
+
+fn ouvrir_7z(
+    input: &Path,
+    password: Option<&str>,
+) -> Result<sevenz_rust2::ArchiveReader<fs::File>, String> {
+    sevenz_rust2::ArchiveReader::open(input, password.unwrap_or("").into())
+        .map_err(|e| format!("7z read error: {e}"))
+}
+
+fn parcourir_7z(input: &Path, password: Option<&str>, sink: &mut Sink) -> Result<(), String> {
+    let mut failure = None;
+    ouvrir_7z(input, password)?
+        .for_each_entries(|entry, source| {
+            let done = sink(entry.name(), entry.is_directory())
+                .and_then(|mut target| copier(source, &mut target));
+            Ok(match done {
+                Ok(()) => true,
+                Err(e) => {
+                    failure = Some(e);
+                    false
+                }
+            })
+        })
+        .map_err(|e| format!("7z read error: {e}"))?;
+    failure.map_or(Ok(()), Err)
+}
+
+fn lecteur_tar(input: &Path, codec: Option<Codec>) -> Result<Box<dyn Read>, String> {
+    let codec = codec.or_else(|| est_gzip(input).then_some(Codec::Gz));
+    match codec {
+        Some(codec) => decompressor(input, codec),
+        None => fs::File::open(input).map(|f| Box::new(f) as Box<dyn Read>),
+    }
+    .map_err(|e| format!("Tar open error: {e}"))
+}
+
+type TarVisit<'a> = dyn FnMut(&str, bool, u64, &mut dyn Read) -> Result<(), String> + 'a;
+
+/// Calls `visit` for every file and folder of a tar archive, links left out.
+fn entrees_tar(input: &Path, codec: Option<Codec>, visit: &mut TarVisit) -> Result<(), String> {
+    let mut archive = tar::Archive::new(lecteur_tar(input, codec)?);
+    let error = |e: io::Error| format!("Tar read error: {e}");
+    for entry in archive.entries().map_err(error)? {
+        let mut entry = entry.map_err(error)?;
+        let kind = entry.header().entry_type();
+        if !(kind.is_file() || kind.is_dir()) {
+            continue;
+        }
+        let name = entry.path().map_err(error)?.to_string_lossy().into_owned();
+        let size = entry.size();
+        visit(&name, kind.is_dir(), size, &mut entry)?;
+    }
+    // Reading to the end checks the checksum of the compressed stream.
+    io::copy(&mut archive.into_inner(), &mut io::sink()).map_err(error)?;
+    Ok(())
+}
+
+fn nom_decompresse(input: &Path) -> Result<String, String> {
+    let name = file_name_of(input);
+    match split_suffix(&name) {
+        Some((base, _)) if !base.is_empty() => Ok(base.to_string()),
+        _ => Err(format!(
+            "No file name left after removing the extension: {name}"
+        )),
+    }
+}
+
+/// Decompresses every entry, in archive order, into what `sink` returns for it.
+fn parcourir_archive(input: &Path, password: Option<&str>, sink: &mut Sink) -> Result<(), String> {
+    match split_suffix(&file_name_of(input)) {
+        Some((_, Kind::Zip)) => parcourir_zip(input, password, sink),
+        Some((_, Kind::SevenZ)) => parcourir_7z(input, password, sink),
+        Some((_, Kind::Tar(codec))) => entrees_tar(input, codec, &mut |name, is_dir, _, source| {
+            copier(source, &mut sink(name, is_dir)?)
+        }),
+        Some((_, Kind::Single(codec))) => {
+            let mut source = decompressor(input, codec).map_err(|e| format!("Open error: {e}"))?;
+            copier(&mut source, &mut sink(&nom_decompresse(input)?, false)?)
+        }
+        None => Err("Unrecognized archive format".to_string()),
+    }
+}
+
+/// Files held by an archive, folders left out.
+pub fn lister(input: &Path, password: Option<&str>) -> Result<Vec<Entry>, String> {
+    let password = password.filter(|p| !p.is_empty());
+    let mut entries = Vec::new();
+    match split_suffix(&file_name_of(input)) {
+        Some((_, Kind::Zip)) => {
+            let mut archive = ouvrir_zip(input)?;
+            for index in 0..archive.len() {
+                let entry = archive
+                    .by_index_raw(index)
+                    .map_err(|e| format!("Zip read error: {e}"))?;
+                if !entry.is_dir() {
+                    let name = entry.name().map_err(|e| format!("Zip name error: {e}"))?;
+                    entries.push(Entry {
+                        name: name.into_owned(),
+                        size: entry.size(),
+                    });
+                }
+            }
+        }
+        Some((_, Kind::SevenZ)) => entries.extend(
+            ouvrir_7z(input, password)?
+                .archive()
+                .files
+                .iter()
+                .filter(|f| !f.is_directory())
+                .map(|f| Entry {
+                    name: f.name().to_string(),
+                    size: f.size(),
+                }),
+        ),
+        Some((_, Kind::Tar(codec))) => entrees_tar(input, codec, &mut |name, is_dir, size, _| {
+            if !is_dir {
+                entries.push(Entry {
+                    name: name.to_string(),
+                    size,
+                });
+            }
+            Ok(())
+        })?,
+        Some((_, Kind::Single(_))) => entries.push(Entry {
+            name: nom_decompresse(input)?,
+            size: 0,
+        }),
+        None => return Err("Unrecognized archive format".to_string()),
+    }
+    Ok(entries)
+}
+
+/// Extracts only the files named in `wanted`.
+pub fn extraire_selection(
+    input: &Path,
+    destination: &Path,
+    password: Option<&str>,
+    wanted: &std::collections::HashSet<String>,
+) -> bool {
+    let password = password.filter(|p| !p.is_empty());
+    let done = if wanted.is_empty() {
+        Err("Nothing selected".to_string())
+    } else {
+        parcourir_archive(input, password, &mut |name, is_dir| {
+            if !is_dir && wanted.contains(name) {
+                vers_dossier(destination, name, false)
+            } else {
+                Ok(Box::new(io::sink()))
+            }
+        })
+    };
+    if let Err(e) = &done {
+        crate::log_error(&format!("archive::extraire_selection | {input:?} | {e}"));
+    }
+    done.is_ok()
+}
+
+// ════════════════════════════════════════════════════════════════════════
 //  PUBLIC API, same signatures as the previous module
 // ════════════════════════════════════════════════════════════════════════
 

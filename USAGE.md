@@ -36,6 +36,8 @@ Folders and files can be packed as `zip`, `7z`, `tar`, `tar.gz`, `tar.bz2`, `tar
 
 `zip` and `7z` archives can be protected with a password (AES-256), which is never saved. Fill the same field to extract or convert a protected archive.
 
+When extracting, **Show contents** lists the files of the first archive loaded so that only the ticked ones are extracted.
+
 An archive operation never overwrites an existing file or folder: it adds a number to the name (`photos_2.zip`). Symbolic links found inside a folder are not followed. Backups are named `Backup_YYYYMMDD_HHMMSS.zip` and never include themselves.
 
 ## PDF pages

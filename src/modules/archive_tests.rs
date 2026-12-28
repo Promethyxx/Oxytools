@@ -141,3 +141,28 @@ fn a_zstd_zip_entry_is_extracted() -> Outcome {
     assert_eq!(fs::read_to_string(dir.join("out/a.txt"))?, data);
     Ok(())
 }
+
+#[test]
+fn the_contents_are_listed_and_partly_extracted() -> Outcome {
+    let dir = folder("listing")?;
+    let inputs = sample(&dir)?;
+    for format in CONTAINER_FORMATS {
+        let output = dir.join(format!("all.{format}"));
+        assert!(
+            compresser_ensemble(&inputs, &output, format, 6, None),
+            "{format}"
+        );
+        let listed = lister(&output, None)?;
+        let note = listed
+            .iter()
+            .find(|e| e.name.ends_with("notes.txt"))
+            .ok_or("missing")?;
+        assert_eq!((listed.len(), note.size), (2, 5), "{format}");
+        let out = dir.join(format!("part_{format}"));
+        let wanted = [note.name.clone()].into();
+        assert!(extraire_selection(&output, &out, None, &wanted), "{format}");
+        assert!(out.join("notes.txt").is_file(), "{format}");
+        assert!(!out.join("photos/a.txt").exists(), "{format}");
+    }
+    Ok(())
+}

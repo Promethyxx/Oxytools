@@ -61,6 +61,27 @@ impl OxytoolsApp {
             self.spawn_worker(ctx.clone());
         }
     }
+    /// The listed archive and the files ticked in it, when some are left out.
+    fn archive_selection(&self) -> Option<(PathBuf, std::collections::HashSet<String>)> {
+        if self.workflow.run.is_some() {
+            return None;
+        }
+        let listing = self
+            .archive_listing
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let listing = listing.as_ref()?;
+        let entries = listing.entries.as_ref().ok()?;
+        if entries.iter().all(|(_, ticked)| *ticked) {
+            return None;
+        }
+        let ticked = entries.iter().filter(|(_, ticked)| *ticked);
+        Some((
+            listing.path.clone(),
+            ticked.map(|(entry, _)| entry.name.clone()).collect(),
+        ))
+    }
+
     fn groups_into_one_archive(&self) -> bool {
         self.module_actif == ModuleType::Archive
             && self.archive_action == "compress"
@@ -218,6 +239,7 @@ impl OxytoolsApp {
         };
         let convert_resize_w = self.resize_width.parse::<u32>().unwrap_or(0);
         let convert_resize_h = self.resize_height.parse::<u32>().unwrap_or(0);
+        let selection = self.archive_selection();
         let stems = utils::output_stems(&self.current_files);
         let grouped = self
             .groups_into_one_archive()
@@ -339,11 +361,16 @@ impl OxytoolsApp {
                                     "Archive: extraction | {:?} -> {:?}",
                                     input, output
                                 ));
-                                if modules::archive::extraire_avec(
-                                    &input,
-                                    &output,
-                                    archive_password.as_deref(),
-                                ) {
+                                let password = archive_password.as_deref();
+                                let extracted = match &selection {
+                                    Some((path, wanted)) if *path == input => {
+                                        modules::archive::extraire_selection(
+                                            &input, &output, password, wanted,
+                                        )
+                                    }
+                                    _ => modules::archive::extraire_avec(&input, &output, password),
+                                };
+                                if extracted {
                                     Ok(())
                                 } else {
                                     Err(format!("extraire() failed | file={:?}", input))
