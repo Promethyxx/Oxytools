@@ -7,6 +7,9 @@ pub fn format_modifiable(input: &Path) -> Option<String> {
     if let Some(joined) = name.strip_suffix(".001") {
         name = joined.to_string();
     }
+    if zip_split::parts(input).is_some() {
+        return Some("zip".to_string());
+    }
     let (stem, kind) = split_suffix(&name)?;
     match kind {
         Kind::Rar | Kind::Single(_) => None,
@@ -360,6 +363,9 @@ fn remplacer(old: &[PathBuf], new: &[PathBuf], work: &Path) -> Result<(), String
 
 /// The files an archive is made of.
 fn fichiers_de(input: &Path) -> Vec<PathBuf> {
+    if let Some(parts) = zip_split::parts(input) {
+        return parts;
+    }
     if input.extension().is_none_or(|e| e != "001") {
         return vec![input.to_path_buf()];
     }
@@ -423,25 +429,23 @@ pub fn modifier(
         }
         parcourir_archive(&target, password, &mut |_, _| Ok(Box::new(io::sink())))
             .map_err(|e| format!("The new archive does not read back: {e}"))?;
-        if let Ok(data) = fs::metadata(&input)
-            && let Err(e) = fs::set_permissions(&target, data.permissions())
-        {
+        // A split archive is split again, into volumes of the size of its first one.
+        let first_old = old.first().ok_or("No archive to replace")?;
+        let data = fs::metadata(first_old).map_err(|e| format!("Read error: {e}"))?;
+        if let Err(e) = fs::set_permissions(&target, data.permissions()) {
             crate::log_warn(&format!("archive::modifier permissions | {e}"));
         }
-        let new = if old.len() > 1 {
-            let size = fs::metadata(&input)
-                .map_err(|e| format!("Read error: {e}"))?
-                .len();
-            let first = decouper(&target, size)?;
-            if first == target {
+        let new = if old.len() == 1 {
+            vec![target]
+        } else {
+            let first = decouper(&target, data.len())?;
+            if first == target && input.extension().is_some_and(|e| e == "001") {
                 let numbered = volume(&target, 1);
                 fs::rename(&target, &numbered).map_err(|e| format!("Volume error: {e}"))?;
                 vec![numbered]
             } else {
                 fichiers_de(&first)
             }
-        } else {
-            vec![target]
         };
         remplacer(&old, &new, &work).inspect_err(|_| keep_work = work.join("previous").exists())
     })();

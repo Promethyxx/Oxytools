@@ -40,7 +40,7 @@ Folders and files can be packed as `zip`, `7z`, `tar`, `tar.gz`, `tar.bz2`, `tar
 
 When extracting, **Show contents** lists the files of the first archive loaded so that only the ticked ones are extracted.
 
-An archive can be cut into volumes (`name.zip.001`, `name.zip.002`...) by giving their size. To read it back, load the `.001`. Split RAR archives are read from their first volume.
+An archive can be cut into volumes by giving their size. A `zip` gets the usual `name.z01`, `name.z02`... `name.zip`: load the `.zip` to read it back. Other formats get `name.7z.001`, `name.7z.002`...: load the `.001`. Split RAR archives are read from their first volume.
 
 While an archive job or a backup runs, a bar shows the bytes handled, with a button to cancel: what was half written is removed.
 

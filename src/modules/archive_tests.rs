@@ -252,9 +252,9 @@ fn an_archive_is_cut_into_volumes_and_read_back() -> Outcome {
         })
         .collect();
     fs::write(dir.join("photos/noise.bin"), noise)?;
-    for round in ["all.zip.001", "all_2.zip.001"] {
-        let output = dir.join("all.zip");
-        assert!(compresser_ensemble(&inputs, &output, "zip", 6, None));
+    for round in ["all.7z.001", "all_2.7z.001"] {
+        let output = dir.join("all.7z");
+        assert!(compresser_ensemble(&inputs, &output, "7z", 6, None));
         let first = decouper(&output, 1000)?;
         assert_eq!(first, dir.join(round));
         assert!(!output.exists());
@@ -482,5 +482,76 @@ fn a_backup_reports_its_progress_and_can_be_cancelled() -> Outcome {
     assert!(backup_zip(&dir.join("src"), &dir.join("other"), &["target"]).is_err());
     assert_eq!(fs::read_dir(dir.join("other"))?.count(), 0);
     progress.reset();
+    Ok(())
+}
+
+#[test]
+fn a_zip_is_split_the_zip_way_and_read_back() -> Outcome {
+    let dir = folder("zipsplit")?;
+    let mut state = 1u32;
+    let noise: Vec<u8> = (0..20_000)
+        .map(|_| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 24) as u8
+        })
+        .collect();
+    fs::write(dir.join("noise.bin"), &noise)?;
+    for n in 0..40 {
+        fs::write(dir.join(format!("small_{n}.txt")), format!("file {n}"))?;
+    }
+    let inputs: Vec<PathBuf> = std::iter::once(dir.join("noise.bin"))
+        .chain((0..40).map(|n| dir.join(format!("small_{n}.txt"))))
+        .collect();
+    for (password, name) in [(None, "all"), (Some("pw"), "secret")] {
+        let output = dir.join(format!("{name}.zip"));
+        assert!(compresser_ensemble(&inputs, &output, "zip", 6, password));
+        assert_eq!(decouper(&output, 3000)?, output);
+        assert!(dir.join(format!("{name}.z07")).is_file());
+        assert!(fs::metadata(dir.join(format!("{name}.z01")))?.len() <= 3000);
+        for first in [output.clone(), dir.join(format!("{name}.z01"))] {
+            assert_eq!(tester(&first, password), Ok(()), "{name}");
+            assert_eq!(lister(&first, password)?.len(), 41);
+        }
+        let out = dir.join(format!("out_{name}"));
+        assert!(extraire_avec(&output, &out, password));
+        assert_eq!(fs::read(out.join("noise.bin"))?, noise);
+        assert_eq!(fs::read_to_string(out.join("small_39.txt"))?, "file 39");
+    }
+    // A second run does not overwrite the volumes of the first.
+    let output = dir.join("all_again.zip");
+    fs::copy(dir.join("noise.bin"), dir.join("copy.bin"))?;
+    assert!(compresser(&dir.join("copy.bin"), &output, "zip", 6));
+    fs::rename(&output, dir.join("all.zip.new"))?;
+    fs::rename(dir.join("all.zip"), dir.join("all.zip.kept"))?;
+    fs::rename(dir.join("all.zip.new"), dir.join("all.zip"))?;
+    assert_eq!(decouper(&dir.join("all.zip"), 3000)?, dir.join("all_2.zip"));
+    fs::remove_file(dir.join("all_2.z02"))?;
+    assert!(tester(&dir.join("all_2.zip"), None).is_err());
+    Ok(())
+}
+
+#[test]
+fn a_split_zip_is_modified_and_stays_split() -> Outcome {
+    let dir = folder("zipsplitmodify")?;
+    let mut state = 1u32;
+    let data: Vec<u8> = (0..12_000)
+        .map(|_| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 24) as u8
+        })
+        .collect();
+    fs::write(dir.join("big.bin"), &data)?;
+    fs::write(dir.join("new.txt"), "new")?;
+    let archive = dir.join("all.zip");
+    assert!(compresser(&dir.join("big.bin"), &archive, "zip", 6));
+    decouper(&archive, 4000)?;
+    assert!(dir.join("all.z01").is_file());
+    let none = std::collections::HashSet::new();
+    modifier(&archive, &none, &[dir.join("new.txt")], 6, None)?;
+    assert!(dir.join("all.z01").is_file());
+    assert_eq!(names_of(&archive, None)?, ["big.bin", "new.txt"]);
+    let out = dir.join("out");
+    assert!(extraire(&archive, &out));
+    assert_eq!(fs::read(out.join("big.bin"))?, data);
     Ok(())
 }

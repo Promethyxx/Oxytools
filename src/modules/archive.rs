@@ -742,6 +742,13 @@ pub fn decouper(archive: &Path, size: u64) -> Result<PathBuf, String> {
     if size == 0 || length <= size {
         return Ok(archive.to_path_buf());
     }
+    // Zip has its own way of being split, which other tools expect.
+    if archive
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
+    {
+        return zip_split::split(archive, size);
+    }
     let count = length.div_ceil(size);
     if count > 999 {
         return Err(format!("{count} volumes would be needed, the limit is 999"));
@@ -795,6 +802,16 @@ fn dossier_temporaire(purpose: &str) -> Result<PathBuf, String> {
 }
 
 fn ouvrir_volumes(input: &Path) -> Result<Source, String> {
+    if let Some(parts) = zip_split::parts(input) {
+        let folder = dossier_temporaire("volumes")?;
+        let name = file_name_of(&input.with_extension("zip"));
+        let source = Source {
+            path: folder.join(name),
+            temporary: Some(folder),
+        };
+        zip_split::join(&parts, &source.path).map_err(|e| format!("Volume error: {e}"))?;
+        return Ok(source);
+    }
     let base = input.with_extension("");
     let name = file_name_of(&base);
     if input.extension().is_none_or(|e| e != "001") || split_suffix(&name).is_none() {
@@ -1401,6 +1418,9 @@ pub fn convertir_avec(
     }
     success
 }
+
+#[path = "archive_zip_split.rs"]
+mod zip_split;
 
 #[path = "archive_modify.rs"]
 mod modify;
