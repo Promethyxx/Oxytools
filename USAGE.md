@@ -42,6 +42,8 @@ When extracting, **Show contents** lists the files of the first archive loaded s
 
 An archive can be cut into volumes (`name.zip.001`, `name.zip.002`...) by giving their size. To read it back, load the `.001`. Split RAR archives are read from their first volume.
 
+While an archive job runs, a second bar shows the bytes handled, with a button to cancel: what was half written is removed.
+
 An archive operation never overwrites an existing file or folder: it adds a number to the name (`photos_2.zip`). Symbolic links found inside a folder are not followed. Backups are named `Backup_YYYYMMDD_HHMMSS.zip` and never include themselves.
 
 ## PDF pages

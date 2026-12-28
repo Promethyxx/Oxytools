@@ -28,6 +28,7 @@ impl OxytoolsApp {
             log_info(&format!("  Queued file: {:?}", f));
         }
 
+        self.archive_progress.reset();
         *self
             .completed_jobs
             .lock()
@@ -61,6 +62,19 @@ impl OxytoolsApp {
             self.spawn_worker(ctx.clone());
         }
     }
+    /// Stops the running archive job and drops those still waiting.
+    pub(crate) fn cancel_archive_jobs(&mut self) {
+        self.archive_progress.cancel();
+        let dropped = {
+            let mut queue = self.job_queue.lock().unwrap_or_else(|e| e.into_inner());
+            let dropped = queue.len();
+            queue.clear();
+            dropped
+        };
+        let mut total = self.total_jobs.lock().unwrap_or_else(|e| e.into_inner());
+        *total = total.saturating_sub(dropped);
+    }
+
     /// The listed archive and the files ticked in it, when some are left out.
     fn archive_selection(&self) -> Option<(PathBuf, std::collections::HashSet<String>)> {
         if self.workflow.run.is_some() {
@@ -245,7 +259,9 @@ impl OxytoolsApp {
         let grouped = self
             .groups_into_one_archive()
             .then(|| self.current_files.clone());
+        let progress = Arc::clone(&self.archive_progress);
         std::thread::spawn(move || {
+            modules::progress::follow(progress);
             loop {
                 let job = {
                     let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
@@ -424,6 +440,10 @@ impl OxytoolsApp {
                         };
                         done.inspect_err(|_| {
                             if !testing {
+                                // A cancelled extraction leaves half of the files in its new folder.
+                                if modules::progress::cancelled() && output.is_dir() {
+                                    let _ = std::fs::remove_dir_all(&output);
+                                }
                                 modules::archive::liberer(&output);
                             }
                         })

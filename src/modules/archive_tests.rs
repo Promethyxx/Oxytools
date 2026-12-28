@@ -289,3 +289,49 @@ fn a_split_rar_is_read_from_its_first_volume() -> Outcome {
     assert!(!extraire(&dir.join("set.part2.rar"), &dir.join("no")));
     Ok(())
 }
+
+#[test]
+fn progress_follows_the_bytes_and_a_cancelled_job_leaves_nothing() -> Outcome {
+    let dir = folder("progress")?;
+    let data = "progress ".repeat(100_000);
+    fs::write(dir.join("big.txt"), &data)?;
+    let progress = std::sync::Arc::new(crate::modules::progress::Progress::default());
+    crate::modules::progress::follow(progress.clone());
+    for format in ["zip", "7z", "tar", "tar.gz", "gz"] {
+        progress.reset();
+        let output = dir.join(format!("big.{format}"));
+        assert!(
+            compresser(&dir.join("big.txt"), &output, format, 1),
+            "{format}"
+        );
+        let (done, total) = progress.bytes();
+        assert_eq!(
+            (done, total),
+            (data.len() as u64, data.len() as u64),
+            "{format}"
+        );
+
+        progress.reset();
+        assert!(
+            extraire(&output, &dir.join(format!("out_{format}"))),
+            "{format}"
+        );
+        let (done, total) = progress.bytes();
+        assert!(done > 0 && done <= total, "{format}");
+
+        progress.reset();
+        progress.cancel();
+        assert!(
+            !extraire(&output, &dir.join(format!("no_{format}"))),
+            "{format}"
+        );
+        let again = dir.join(format!("again.{format}"));
+        assert!(
+            !compresser(&dir.join("big.txt"), &again, format, 1),
+            "{format}"
+        );
+        assert!(!again.exists(), "{format}");
+    }
+    progress.reset();
+    Ok(())
+}

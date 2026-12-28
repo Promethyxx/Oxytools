@@ -1,3 +1,4 @@
+use crate::modules::progress::{self, Counted};
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Seek, Write};
 use std::path::{Path, PathBuf};
@@ -264,7 +265,7 @@ impl<R: BufRead> Read for Lz4Reader<R> {
 }
 
 fn decompressor(input: &Path, codec: Codec) -> io::Result<Box<dyn Read>> {
-    let file = BufReader::new(fs::File::open(input)?);
+    let file = BufReader::new(Counted::new(fs::File::open(input)?));
     Ok(match codec {
         Codec::Gz => Box::new(flate2::bufread::MultiGzDecoder::new(file)),
         Codec::Bz2 => Box::new(bzip2::bufread::MultiBzDecoder::new(file)),
@@ -285,7 +286,8 @@ fn compresser_fichier(
     codec: Codec,
     niveau: u32,
 ) -> Result<(), String> {
-    let mut source = fs::File::open(input).map_err(|e| format!("Read error: {}", e))?;
+    let source = fs::File::open(input).map_err(|e| format!("Read error: {}", e))?;
+    let mut source = Counted::new(source);
     ecrire_archive(output, |target| {
         compress_stream(&mut source, target, codec, niveau)
             .map_err(|e| format!("Compression error: {}", e))
@@ -375,7 +377,8 @@ fn ajouter_fichier_zip<W: Write + Seek>(
     zip_writer
         .start_file(name, options.large_file(size >= 4_000_000_000))
         .map_err(|e| format!("Zip start_file error: {}", e))?;
-    io::copy(&mut source, zip_writer).map_err(|e| format!("Zip write error: {}", e))?;
+    io::copy(&mut Counted::new(&mut source), zip_writer)
+        .map_err(|e| format!("Zip write error: {}", e))?;
     Ok(())
 }
 
@@ -484,16 +487,16 @@ fn copier(source: &mut dyn Read, target: &mut dyn Write) -> Result<(), String> {
         .map_err(|e| format!("Decompression error: {e}"))
 }
 
-fn ouvrir_zip(input: &Path) -> Result<zip::ZipArchive<fs::File>, String> {
+fn ouvrir_zip(input: &Path) -> Result<zip::ZipArchive<Counted<fs::File>>, String> {
     let file = fs::File::open(input).map_err(|e| format!("Zip open error: {}", e))?;
-    zip::ZipArchive::new(file).map_err(|e| format!("Zip read error: {}", e))
+    zip::ZipArchive::new(Counted::new(file)).map_err(|e| format!("Zip read error: {}", e))
 }
 
 /// Zstandard entries are read with ruzstd: the zip crate would need C code for them.
 const ZIP_ZSTD: [zip::CompressionMethod; 1] = [zip::CompressionMethod::ZSTD];
 
 fn copier_zip_zstd(
-    archive: &mut zip::ZipArchive<fs::File>,
+    archive: &mut zip::ZipArchive<Counted<fs::File>>,
     index: usize,
     target: &mut dyn Write,
 ) -> Result<(), String> {
@@ -515,7 +518,7 @@ fn copier_zip_zstd(
 }
 
 /// Whether the zip crate can extract every entry by itself.
-fn zip_ordinaire(archive: &mut zip::ZipArchive<fs::File>) -> Result<bool, String> {
+fn zip_ordinaire(archive: &mut zip::ZipArchive<Counted<fs::File>>) -> Result<bool, String> {
     for index in 0..archive.len() {
         let entry = archive
             .by_index_raw(index)
@@ -591,7 +594,8 @@ fn ajouter_entree_7z<W: Write + Seek>(
     let source = if is_dir {
         None
     } else {
-        Some(fs::File::open(path).map_err(|e| format!("Read error: {}", e))?)
+        let file = fs::File::open(path).map_err(|e| format!("Read error: {}", e))?;
+        Some(Counted::new(file))
     };
     archive
         .push_archive_entry(entry, source)
@@ -639,7 +643,9 @@ fn compresser_7z(
 }
 
 fn extraire_7z(input: &Path, destination: &Path, password: Option<&str>) -> Result<(), String> {
-    sevenz_rust2::decompress_file_with_password(input, destination, password.unwrap_or("").into())
+    let file = fs::File::open(input).map_err(|e| format!("7z open error: {e}"))?;
+    let password = password.unwrap_or("").into();
+    sevenz_rust2::decompress_with_password(Counted::new(file), destination, password)
         .map_err(|e| format!("7z extraction error: {}", e))
 }
 
@@ -669,9 +675,11 @@ fn compresser_tar(
 ) -> Result<(), String> {
     ecrire_archive(output, |target| {
         let Some(codec) = codec else {
-            return ecrire_tar(inputs, target).map_err(|e| format!("Tar error: {}", e));
+            return ecrire_tar(inputs, Counted::new(target))
+                .map_err(|e| format!("Tar error: {}", e));
         };
-        let (mut reader, writer) = io::pipe().map_err(|e| format!("Pipe error: {}", e))?;
+        let (reader, writer) = io::pipe().map_err(|e| format!("Pipe error: {}", e))?;
+        let mut reader = Counted::new(reader);
         std::thread::scope(|scope| {
             let tar = scope.spawn(move || ecrire_tar(inputs, writer));
             let compressed = compress_stream(&mut reader, target, codec, niveau);
@@ -697,7 +705,7 @@ fn extraire_tar(input: &Path, destination: &Path, codec: Option<Codec>) -> Resul
     let codec = codec.or_else(|| est_gzip(input).then_some(Codec::Gz));
     let reader = match codec {
         Some(codec) => decompressor(input, codec),
-        None => fs::File::open(input).map(|f| Box::new(f) as Box<dyn Read>),
+        None => fs::File::open(input).map(|f| Box::new(Counted::new(f)) as Box<dyn Read>),
     }
     .map_err(|e| format!("Tar open error: {}", e))?;
     tar::Archive::new(reader)
@@ -744,13 +752,14 @@ pub fn decouper(archive: &Path, size: u64) -> Result<PathBuf, String> {
         return Err(format!("{count} volumes would be needed, the limit is 999"));
     }
     let base = base_de_volumes(archive)?;
+    progress::expect(length);
     let mut source = fs::File::open(archive).map_err(error)?;
     let mut written = Vec::new();
     let done = (1..=count as u32).try_for_each(|number| {
         let path = volume(&base, number);
         let mut target = fs::File::create_new(&path)?;
         written.push(path);
-        io::copy(&mut (&mut source).take(size), &mut target).map(drop)
+        io::copy(&mut Counted::new(&mut source).take(size), &mut target).map(drop)
     });
     if let Err(e) = done {
         for path in written {
@@ -829,8 +838,9 @@ pub struct Entry {
 fn ouvrir_7z(
     input: &Path,
     password: Option<&str>,
-) -> Result<sevenz_rust2::ArchiveReader<fs::File>, String> {
-    sevenz_rust2::ArchiveReader::open(input, password.unwrap_or("").into())
+) -> Result<sevenz_rust2::ArchiveReader<Counted<fs::File>>, String> {
+    let file = fs::File::open(input).map_err(|e| format!("7z open error: {e}"))?;
+    sevenz_rust2::ArchiveReader::new(Counted::new(file), password.unwrap_or("").into())
         .map_err(|e| format!("7z read error: {e}"))
 }
 
@@ -856,7 +866,7 @@ fn lecteur_tar(input: &Path, codec: Option<Codec>) -> Result<Box<dyn Read>, Stri
     let codec = codec.or_else(|| est_gzip(input).then_some(Codec::Gz));
     match codec {
         Some(codec) => decompressor(input, codec),
-        None => fs::File::open(input).map(|f| Box::new(f) as Box<dyn Read>),
+        None => fs::File::open(input).map(|f| Box::new(Counted::new(f)) as Box<dyn Read>),
     }
     .map_err(|e| format!("Tar open error: {e}"))
 }
@@ -924,8 +934,18 @@ fn volumes_rar(input: &Path, password: Option<&str>) -> Result<Vec<rars::Archive
 
 fn parcourir_rar(input: &Path, password: Option<&str>, sink: &mut Sink) -> Result<(), String> {
     let volumes = volumes_rar(input, password)?;
+    progress::expect(
+        volumes
+            .iter()
+            .flat_map(|volume| volume.members())
+            .filter(|m| !m.meta.is_split_before)
+            .map(|m| m.meta.unpacked_size)
+            .sum(),
+    );
     let open = |entry: &rars::ExtractedEntryMeta| {
-        sink(&entry.name_lossy(), entry.is_directory).map_err(|e| io::Error::other(e).into())
+        sink(&entry.name_lossy(), entry.is_directory)
+            .map(|target| Box::new(Counted::new(target)) as Box<dyn Write>)
+            .map_err(|e| io::Error::other(e).into())
     };
     let secret = password.map(str::as_bytes);
     match volumes.as_slice() {
@@ -1025,6 +1045,7 @@ pub fn lister(input: &Path, password: Option<&str>) -> Result<Vec<Entry>, String
 pub fn tester(input: &Path, password: Option<&str>) -> Result<(), String> {
     let password = password.filter(|p| !p.is_empty());
     let source = ouvrir_volumes(input)?;
+    expect_archive(&source.path);
     parcourir_archive(&source.path, password, &mut |_, _| Ok(Box::new(io::sink())))
 }
 
@@ -1040,6 +1061,7 @@ pub fn extraire_selection(
         Err("Nothing selected".to_string())
     } else {
         ouvrir_volumes(input).and_then(|source| {
+            expect_archive(&source.path);
             parcourir_archive(&source.path, password, &mut |name, is_dir| {
                 if !is_dir && wanted.contains(name) {
                     vers_dossier(destination, name, false)
@@ -1099,6 +1121,7 @@ pub fn compresser_ensemble(
             taille as f64 / 1_048_576.0
         ));
     }
+    progress::expect(inputs.iter().map(|i| progress::size_of(i)).sum());
     let result = match kind_of_format(&format_archive.to_lowercase()) {
         _ if inputs.iter().any(|i| i.is_dir() && output.starts_with(i)) => {
             Err("The archive cannot be created inside a folder it contains".to_string())
@@ -1127,6 +1150,13 @@ pub fn compresser_ensemble(
     result.is_ok()
 }
 
+/// The bytes of the archive are what gets counted, except for RAR.
+fn expect_archive(input: &Path) {
+    if !matches!(split_suffix(&file_name_of(input)), Some((_, Kind::Rar))) {
+        progress::expect(progress::size_of(input));
+    }
+}
+
 /// Extraction: decompresses an archive
 pub fn extraire(input: &Path, destination: &Path) -> bool {
     extraire_avec(input, destination, None)
@@ -1142,6 +1172,7 @@ pub fn extraire_avec(input: &Path, destination: &Path, password: Option<&str>) -
     };
     let input = source.path.as_path();
     let password = password.filter(|p| !p.is_empty());
+    expect_archive(input);
     let ext = input
         .extension()
         .and_then(|e| e.to_str())
@@ -1284,6 +1315,9 @@ pub fn compresser_multi(parent: &Path, format_archive: &str, niveau: u32) -> (us
             }
         };
         let path = entry.path();
+        if progress::cancelled() {
+            break;
+        }
         if !path.is_dir() {
             continue;
         }

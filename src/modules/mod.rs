@@ -3,6 +3,7 @@ pub mod audio;
 pub mod binaries;
 pub mod doc;
 pub mod pic;
+pub mod progress;
 pub mod rename;
 pub mod scrap;
 pub mod tag;

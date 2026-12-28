@@ -289,6 +289,21 @@ impl eframe::App for OxytoolsApp {
                         &pct.to_string(),
                     ));
                     ui.add(egui::ProgressBar::new(completed as f32 / total as f32).animate(true));
+                    let (done, expected) = self.archive_progress.bytes();
+                    if expected > 0 {
+                        let mb = |bytes: u64| bytes as f64 / 1_048_576.0;
+                        ui.add(
+                            egui::ProgressBar::new(done as f32 / expected as f32).text(format!(
+                                "{:.1} / {:.1} MB",
+                                mb(done),
+                                mb(expected)
+                            )),
+                        );
+                        if ui.button(self.lang.wf_cancel).clicked() {
+                            self.cancel_archive_jobs();
+                        }
+                        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                    }
                     ui.small(crate::lang::fmt2(
                         self.lang.active_pending,
                         &active.to_string(),
