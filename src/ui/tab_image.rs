@@ -18,6 +18,7 @@ impl OxytoolsApp {
                         self.lang.doc_convert,
                     );
                     ui.selectable_value(&mut self.image_action, "crop".into(), self.lang.img_crop);
+                    ui.selectable_value(&mut self.image_action, "exif".into(), self.lang.img_exif);
                     ui.selectable_value(
                         &mut self.image_action,
                         "html_to_image".into(),
@@ -284,11 +285,40 @@ impl OxytoolsApp {
                         });
                 });
             }
+            "exif" => self.ui_exif(ui),
             "html_to_image" => {
                 ui.label(self.lang.img_html_hint1);
                 ui.small(self.lang.img_html_hint2);
             }
             _ => {}
         }
+    }
+
+    fn ui_exif(&mut self, ui: &mut egui::Ui) {
+        ui.label(self.lang.img_exif_hint);
+        let Some(file) = self.current_files.first() else {
+            return;
+        };
+        if self.img_exif.as_ref().is_none_or(|(path, _)| path != file) {
+            self.img_exif = Some((file.clone(), modules::pic::lire_exif(file)));
+        }
+        let Some((path, tags)) = &self.img_exif else {
+            return;
+        };
+        if let Some(name) = path.file_name() {
+            ui.strong(name.to_string_lossy());
+        }
+        if tags.is_empty() {
+            ui.label(self.lang.img_exif_none);
+            return;
+        }
+        egui::ScrollArea::vertical()
+            .id_salt("exif_tags")
+            .max_height(220.0)
+            .show(ui, |ui| {
+                for tag in tags {
+                    ui.add(egui::Label::new(tag).truncate());
+                }
+            });
     }
 }

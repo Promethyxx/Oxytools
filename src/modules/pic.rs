@@ -119,22 +119,47 @@ fn charger(input: &Path) -> Result<DynamicImage, String> {
     }
 }
 
-/// Writes the image in the format named by the output extension
-fn enregistrer(img: &DynamicImage, output: &Path, qualite: u8) -> Result<(), String> {
+/// Writes the image in the format named by the output extension; JPEG, PNG and WebP
+/// receive the EXIF block
+fn enregistrer(
+    img: &DynamicImage,
+    output: &Path,
+    qualite: u8,
+    exif: Option<Vec<u8>>,
+) -> Result<(), String> {
     match extension_de(output).as_str() {
         "pdf" => ecrire_pdf(img, output),
         "jxl" => encoder_jxl(img, output),
         "ico" => ecrire_ico(img, output, &[(256, 256)]),
-        "jpg" | "jpeg" => sauvegarder_jpeg(img, output, qualite),
+        "jpg" | "jpeg" => sauvegarder_jpeg(img, output, qualite, exif),
         // The WebP encoder is lossless and only takes 8 bits per channel
-        "webp" => DynamicImage::ImageRgba8(img.to_rgba8())
-            .save(output)
-            .map_err(|e| e.to_string()),
+        "webp" => {
+            let file = File::create(output).map_err(|e| e.to_string())?;
+            let encoder =
+                image::codecs::webp::WebPEncoder::new_lossless(std::io::BufWriter::new(file));
+            ecrire_avec(&DynamicImage::ImageRgba8(img.to_rgba8()), encoder, exif)
+        }
+        "png" => {
+            let file = File::create(output).map_err(|e| e.to_string())?;
+            let encoder = image::codecs::png::PngEncoder::new(std::io::BufWriter::new(file));
+            ecrire_avec(img, encoder, exif)
+        }
         _ => match detecter_format_image(output) {
             Some(f) => img.save_with_format(output, f).map_err(|e| e.to_string()),
             None => img.save(output).map_err(|e| e.to_string()),
         },
     }
+}
+
+fn ecrire_avec(
+    img: &DynamicImage,
+    mut encoder: impl ImageEncoder,
+    exif: Option<Vec<u8>>,
+) -> Result<(), String> {
+    if let Some(exif) = exif {
+        encoder.set_exif_metadata(exif).map_err(|e| e.to_string())?;
+    }
+    img.write_with_encoder(encoder).map_err(|e| e.to_string())
 }
 
 /// Loads the input, applies the operation and saves; a GIF keeps all its frames
@@ -147,13 +172,23 @@ fn transformer(
     if extension_de(output) == "gif" && est_gif(input) {
         return transformer_gif(input, output, operation);
     }
-    enregistrer(&operation(charger(input)?)?, output, qualite)
+    enregistrer(
+        &operation(charger(input)?)?,
+        output,
+        qualite,
+        bloc_exif(input),
+    )
+}
+
+fn format_reel(input: &Path) -> Option<image::ImageFormat> {
+    image::ImageReader::open(input)
+        .and_then(|r| r.with_guessed_format())
+        .ok()?
+        .format()
 }
 
 fn est_gif(input: &Path) -> bool {
-    image::ImageReader::open(input)
-        .and_then(|r| r.with_guessed_format())
-        .is_ok_and(|r| r.format() == Some(image::ImageFormat::Gif))
+    format_reel(input) == Some(image::ImageFormat::Gif)
 }
 
 fn transformer_gif(
@@ -324,9 +359,18 @@ fn ecrire_pdf(img: &image::DynamicImage, output: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn sauvegarder_jpeg(img: &DynamicImage, output: &Path, qualite: u8) -> Result<(), String> {
+fn sauvegarder_jpeg(
+    img: &DynamicImage,
+    output: &Path,
+    qualite: u8,
+    exif: Option<Vec<u8>>,
+) -> Result<(), String> {
     let file = File::create(output).map_err(|e| e.to_string())?;
-    image::codecs::jpeg::JpegEncoder::new_with_quality(file, qualite)
+    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, qualite);
+    if let Some(exif) = exif {
+        encoder.set_exif_metadata(exif).map_err(|e| e.to_string())?;
+    }
+    encoder
         .encode_image(&sur_blanc(img))
         .map_err(|e| e.to_string())
 }
@@ -433,14 +477,138 @@ pub fn lire_exif(input: &Path) -> Vec<String> {
     resultats
 }
 
-/// Removes EXIF by re-saving the bare pixels
+/// Removes the metadata. A JPEG is cleaned without re-encoding its pixels.
 pub fn supprimer_exif(input: &Path, output: &Path) -> bool {
-    if let Ok(img) = ouvrir_image(input) {
-        // Saves only the pixel data, ignoring source metadata
-        img.save(output).is_ok()
+    let res = if matches!(extension_de(input).as_str(), "jpg" | "jpeg")
+        && matches!(extension_de(output).as_str(), "jpg" | "jpeg")
+        && format_reel(input) == Some(image::ImageFormat::Jpeg)
+    {
+        nettoyer_fichier_jpeg(input, output)
+    } else if extension_de(output) == "gif" && est_gif(input) {
+        transformer_gif(input, output, Ok)
     } else {
-        false
+        charger(input).and_then(|img| enregistrer(&img, output, QUALITE_RETOUCHE, None))
+    };
+    journaliser("supprimer_exif", input, res)
+}
+
+fn nettoyer_fichier_jpeg(input: &Path, output: &Path) -> Result<(), String> {
+    let orientation = image::ImageReader::open(input)
+        .and_then(|r| r.with_guessed_format())
+        .map_err(|e| e.to_string())?
+        .into_decoder()
+        .and_then(|mut d| d.orientation())
+        .map_err(|e| e.to_string())?;
+    let data = std::fs::read(input).map_err(|e| e.to_string())?;
+    let propre = nettoyer_jpeg(&data, orientation.to_exif()).ok_or("malformed JPEG")?;
+    std::fs::write(output, propre).map_err(|e| e.to_string())
+}
+
+/// Copies a JPEG without its metadata segments. The colour profile stays, and so does the
+/// orientation, alone in a new EXIF block. Anything after the end of the image is dropped.
+fn nettoyer_jpeg(data: &[u8], orientation: u8) -> Option<Vec<u8>> {
+    let mut propre = data.get(..2).filter(|d| *d == [0xFF, 0xD8])?.to_vec();
+    if orientation > 1 {
+        propre.extend_from_slice(&[0xFF, 0xE1, 0x00, 0x22]);
+        propre.extend_from_slice(b"Exif\0\0MM\0\x2A\0\0\0\x08\0\x01");
+        propre.extend_from_slice(&[0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0]);
+        propre.extend_from_slice(&[0; 4]);
     }
+    let mut pos = 2;
+    loop {
+        if *data.get(pos)? != 0xFF {
+            return None;
+        }
+        let marker = *data.get(pos + 1)?;
+        match marker {
+            0xFF => {
+                pos += 1;
+                continue;
+            }
+            0xD9 => {
+                propre.extend_from_slice(&[0xFF, 0xD9]);
+                return Some(propre);
+            }
+            _ => {}
+        }
+        let longueur = usize::from(u16::from_be_bytes([
+            *data.get(pos + 2)?,
+            *data.get(pos + 3)?,
+        ]));
+        let fin = pos + 2 + longueur;
+        let segment = data.get(pos..fin)?;
+        let contenu = segment.get(4..)?;
+        let garder = match marker {
+            0xE0 => !contenu.starts_with(b"JFXX"),
+            0xE2 => contenu.starts_with(b"ICC_PROFILE\0"),
+            0xEE => true,
+            0xE1..=0xEF | 0xFE => false,
+            _ => true,
+        };
+        if garder {
+            propre.extend_from_slice(segment);
+        }
+        pos = fin;
+        if marker == 0xDA {
+            // Entropy coded data runs up to the next marker that is not a restart
+            let suite = data.get(pos..)?;
+            let taille = suite
+                .windows(2)
+                .position(|w| w[0] == 0xFF && !matches!(w[1], 0x00 | 0xFF | 0xD0..=0xD7))?;
+            propre.extend_from_slice(&suite[..taille]);
+            pos += taille;
+        }
+    }
+}
+
+/// EXIF block to copy into an edited image: the orientation is reset since the pixels are
+/// already turned, and the thumbnail is erased since it still shows the original
+fn bloc_exif(input: &Path) -> Option<Vec<u8>> {
+    let mut decoder = image::ImageReader::open(input)
+        .ok()?
+        .with_guessed_format()
+        .ok()?
+        .into_decoder()
+        .ok()?;
+    let mut exif = decoder.exif_metadata().ok()??;
+    let _ = image::metadata::Orientation::remove_from_exif_chunk(&mut exif);
+    effacer_vignette(&mut exif)?;
+    Some(exif)
+}
+
+/// Erases the second TIFF directory and the thumbnail it points to
+fn effacer_vignette(exif: &mut [u8]) -> Option<()> {
+    let petit_boutiste = exif.get(..2)? == b"II";
+    let lire = |d: &[u8], pos: usize, taille: usize| -> Option<usize> {
+        let octets = d.get(pos..pos.checked_add(taille)?)?;
+        let ajouter = |total: usize, octet: &u8| (total << 8) | usize::from(*octet);
+        Some(if petit_boutiste {
+            octets.iter().rev().fold(0, ajouter)
+        } else {
+            octets.iter().fold(0, ajouter)
+        })
+    };
+    let ifd0 = lire(exif, 4, 4)?;
+    let pointeur = ifd0.checked_add(2 + 12 * lire(exif, ifd0, 2)?)?;
+    let ifd1 = lire(exif, pointeur, 4)?;
+    if ifd1 == 0 {
+        return Some(());
+    }
+    let entrees = lire(exif, ifd1, 2)?;
+    let (mut debut, mut taille) = (0, 0);
+    for i in 0..entrees {
+        let entree = ifd1 + 2 + 12 * i;
+        match lire(exif, entree, 2)? {
+            0x0201 => debut = lire(exif, entree + 8, 4)?,
+            0x0202 => taille = lire(exif, entree + 8, 4)?,
+            _ => {}
+        }
+    }
+    for (from, len) in [(debut, taille), (ifd1, 2 + 12 * entrees), (pointeur, 4)] {
+        let to = from.saturating_add(len).min(exif.len());
+        exif.get_mut(from..to)?.fill(0);
+    }
+    Some(())
 }
 
 /// Simple rotation (90, 180, 270)
@@ -602,13 +770,14 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
     let (orig_w, orig_h) = (img.width(), img.height());
     let est_jpeg = matches!(extension_de(output).as_str(), "jpg" | "jpeg");
     let anime = extension_de(output) == "gif" && est_gif(input);
+    let exif = bloc_exif(input).filter(|e| (e.len() as u64) < max_size_bytes / 10);
 
     // Phase A (JPEG only): lower the quality at unchanged dimensions
     // before touching the image size, which is usually enough
     // without ever visibly shrinking the image.
     if est_jpeg {
         for qualite in (1..=10).rev() {
-            if sauvegarder_jpeg(&img, output, pourcent_qualite(qualite)).is_ok() {
+            if sauvegarder_jpeg(&img, output, pourcent_qualite(qualite), exif.clone()).is_ok() {
                 let taille = taille_fichier(output);
                 crate::log_info(&format!(
                     "pic::redimensionner_poids quality={} -> {}KB (target={}KB)",
@@ -650,7 +819,7 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
         let sauvegarde = if anime {
             transformer_gif(input, output, reduire)
         } else {
-            reduire(img.clone()).and_then(|i| enregistrer(&i, output, 60))
+            reduire(img.clone()).and_then(|i| enregistrer(&i, output, 60, exif.clone()))
         };
 
         if sauvegarde.is_ok() {
@@ -861,7 +1030,27 @@ fn decoder_raw(input: &Path) -> Result<DynamicImage, String> {
             img
         };
 
-    Ok(DynamicImage::ImageRgb8(recadre))
+    let mut img = DynamicImage::ImageRgb8(recadre);
+    if let Some(orientation) =
+        image::metadata::Orientation::from_exif(orientation_exif(decoded.orientation))
+    {
+        img.apply_orientation(orientation);
+    }
+    Ok(img)
+}
+
+fn orientation_exif(orientation: rawloader::Orientation) -> u8 {
+    use rawloader::Orientation as O;
+    match orientation {
+        O::Normal | O::Unknown => 1,
+        O::HorizontalFlip => 2,
+        O::Rotate180 => 3,
+        O::VerticalFlip => 4,
+        O::Transpose => 5,
+        O::Rotate90 => 6,
+        O::Transverse => 7,
+        O::Rotate270 => 8,
+    }
 }
 
 /// PSD decoding (flattened composite)

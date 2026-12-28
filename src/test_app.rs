@@ -109,6 +109,7 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
                 "resize",
                 "rotate",
                 "crop",
+                "exif",
                 "watermark",
                 "meme",
                 "upscale",
@@ -2213,5 +2214,92 @@ fn image_jobs_never_overwrite_and_keep_their_format() -> Outcome {
         image::image_dimensions(dir.join("photo_oxytools.png"))?,
         size
     );
+    Ok(())
+}
+
+#[test]
+fn image_metadata_is_kept_by_edits_and_removed_on_demand() -> Outcome {
+    use crate::modules::pic;
+    let dir = folder("pic_exif")?;
+    // Orientation 6 and a camera name, then a thumbnail directory
+    let mut tiff = b"MM\0\x2A\0\0\0\x08\0\x02".to_vec();
+    tiff.extend_from_slice(b"\x01\x10\0\x02\0\0\0\x04Cam\0");
+    tiff.extend_from_slice(b"\x01\x12\0\x03\0\0\0\x01\0\x06\0\0");
+    tiff.extend_from_slice(b"\0\0\0\x26\0\x02");
+    tiff.extend_from_slice(b"\x02\x01\0\x04\0\0\0\x01\0\0\0\x44");
+    tiff.extend_from_slice(b"\x02\x02\0\x04\0\0\0\x01\0\0\0\x05");
+    tiff.extend_from_slice(b"\0\0\0\0THUMB");
+    let mut plain = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new(&mut plain)
+        .encode_image(&image::RgbImage::new(80, 40))?;
+    let mut jpeg = plain.clone();
+    let mut app1 = vec![0xFF, 0xE1];
+    app1.extend_from_slice(&u16::try_from(tiff.len() + 8)?.to_be_bytes());
+    app1.extend_from_slice(b"Exif\0\0");
+    app1.extend_from_slice(&tiff);
+    jpeg.splice(2..2, app1);
+    jpeg.extend_from_slice(b"TRAILER");
+    let photo = dir.join("photo.jpg");
+    std::fs::write(&photo, &jpeg)?;
+    let holds = |path: &Path, wanted: &[u8]| -> std::io::Result<bool> {
+        Ok(std::fs::read(path)?
+            .windows(wanted.len())
+            .any(|w| w == wanted))
+    };
+
+    for name in ["kept.jpg", "kept.png", "kept.webp"] {
+        let out = dir.join(name);
+        assert!(pic::convertir(&photo, &out), "{name}");
+        assert_eq!(image::image_dimensions(&out)?, (40, 80), "{name}");
+        let tags = pic::lire_exif(&out).join("\n");
+        assert!(tags.contains("Cam"), "{name}: {tags}");
+        assert!(!holds(&out, b"THUMB")?, "{name} keeps the thumbnail");
+    }
+    assert!(pic::convertir(
+        &dir.join("kept.jpg"),
+        &dir.join("again.jpg")
+    ));
+    assert_eq!(image::image_dimensions(dir.join("again.jpg"))?, (40, 80));
+
+    let clean = dir.join("clean.jpg");
+    assert!(pic::supprimer_exif(&photo, &clean));
+    let tags = pic::lire_exif(&clean);
+    assert_eq!(tags.len(), 1, "only the orientation: {tags:?}");
+    for leftover in [&b"Cam\0"[..], b"THUMB", b"TRAILER"] {
+        assert!(!holds(&clean, leftover)?);
+    }
+    assert_eq!(
+        image::open(&clean)?.into_rgb8(),
+        image::load_from_memory(&plain)?.into_rgb8()
+    );
+
+    assert!(pic::supprimer_exif(
+        &dir.join("kept.png"),
+        &dir.join("clean.png")
+    ));
+    assert!(pic::lire_exif(&dir.join("clean.png")).is_empty());
+    Ok(())
+}
+
+#[test]
+fn image_edits_work_on_layered_and_raw_files() -> Outcome {
+    use crate::modules::pic;
+    let dir = folder("pic_special")?;
+    for name in ["psd.psd", "dng.dng", "svg.svg", "jxl.jxl"] {
+        let source = copy(&format!("pic/{name}"), &dir, name)?;
+        let out = dir.join(format!("{name}.png"));
+        assert!(pic::pivoter(&source, &out, 90), "{name} rotate");
+        assert!(pic::recadrer(&source, &out, 0, 0, 50, 50), "{name} crop");
+        assert!(
+            pic::redimensionner_pixels(&source, &out, 64, 0),
+            "{name} resize"
+        );
+        assert!(
+            pic::watermark(&source, &out, "x", 12.0, 0.5),
+            "{name} watermark"
+        );
+        assert!(pic::meme(&source, &out, "a", "b"), "{name} meme");
+        assert!(pic::supprimer_exif(&source, &out), "{name} exif");
+    }
     Ok(())
 }

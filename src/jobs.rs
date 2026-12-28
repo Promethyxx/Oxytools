@@ -1274,6 +1274,13 @@ impl OxytoolsApp {
                                     Err(format!("pic::upscale failed for {:?}", input))
                                 }
                             }
+                            "exif" => {
+                                if modules::pic::supprimer_exif(&input, &output) {
+                                    Ok(())
+                                } else {
+                                    Err(format!("pic::supprimer_exif failed for {:?}", input))
+                                }
+                            }
                             "html_to_image" => {
                                 log_info(&format!(
                                     "Image html_to_image: {:?} -> {:?}",

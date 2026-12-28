@@ -213,6 +213,8 @@ pub struct OxytoolsApp {
     pub(crate) img_meme_top: String,
     pub(crate) img_meme_bottom: String,
     pub(crate) img_upscale_factor: u32,
+    /// Metadata of the file shown in the EXIF panel
+    pub(crate) img_exif: Option<(std::path::PathBuf, Vec<String>)>,
     pub(crate) ico_size_16: bool,
     pub(crate) ico_size_32: bool,
     pub(crate) ico_size_64: bool,
@@ -406,6 +408,7 @@ impl Default for OxytoolsApp {
             img_meme_top: String::new(),
             img_meme_bottom: String::new(),
             img_upscale_factor: 2,
+            img_exif: None,
             ico_size_16: false,
             ico_size_32: false,
             ico_size_64: false,

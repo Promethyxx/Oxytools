@@ -39,6 +39,7 @@ pub(super) fn action_label(lang: &Lang, module: ModuleType, action: &str) -> &'s
         (ModuleType::Doc, "pdf_unlock") => lang.doc_pdf_unlock,
         (ModuleType::Doc, "pdf_watermark") => lang.doc_pdf_watermark,
         (ModuleType::Image, "crop") => lang.img_crop,
+        (ModuleType::Image, "exif") => lang.img_exif,
         (ModuleType::Image, "html_to_image") => lang.img_html_to_image,
         (ModuleType::Image, "meme") => lang.img_meme,
         (ModuleType::Image, "resize") => lang.img_resize,
