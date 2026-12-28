@@ -14,6 +14,7 @@ yanked = "deny"
 ignore = [
     { id = "RUSTSEC-2026-0194", reason = "quick-xml 0.38, pulled only by citationberg (typst bibliography styles, via office2pdf). Denial of service on crafted XML; Oxytools does not feed user XML to it. No fix until citationberg moves to quick-xml 0.41 or later." },
     { id = "RUSTSEC-2026-0195", reason = "quick-xml 0.38, pulled only by citationberg (typst bibliography styles, via office2pdf). Denial of service on crafted XML; Oxytools does not feed user XML to it. No fix until citationberg moves to quick-xml 0.41 or later." },
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5, pulled by accesskit_unix and atspi (Linux accessibility). A crafted D-Bus message can cut Oxytools off from the bus. Fixed in zbus 6, which these crates do not accept yet: remove this once they do." },
 ]
 
 # ════════════════════════════════════════════════════════════════════════
