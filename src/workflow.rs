@@ -317,12 +317,6 @@ pub fn job_outputs(
     match (module, action) {
         (ModuleType::Archive, "extract") => files_in(output),
         (ModuleType::Archive, "test") => vec![input.to_path_buf()],
-        #[cfg(feature = "full")]
-        (ModuleType::Audio, "extract") => {
-            let ext = modules::audio::detecter_extension(input);
-            let ext = if ext.is_empty() { "mka" } else { &ext };
-            vec![parent.join(format!("{stem}_oxytools.{ext}"))]
-        }
         (ModuleType::Doc, "pdf_split") => files_in(&parent.join(format!("{stem}_pages"))),
         (ModuleType::Doc, "pdf_merge") => vec![parent.join("merged_oxytools.pdf")],
         (ModuleType::Image, "html_to_image") => vec![parent.join(format!("{stem}_oxytools.png"))],

@@ -201,6 +201,17 @@ pub fn probe_streams(path: &Path) -> Vec<MediaStream> {
 /// Channel layouts libopus accepts: others, like 5.1(side), are remapped to one of them.
 pub const OPUS_LAYOUTS: &str = "aformat=channel_layouts=7.1|6.1|5.1|5.0|quad|3.0|stereo|mono";
 
+/// Progress (0 to 1) of each running conversion, by process id.
+pub type Progress = Arc<Mutex<HashMap<u32, f32>>>;
+
+fn set_progress(progress: &Progress, pid: u32, value: Option<f32>) {
+    let mut progress = progress.lock().unwrap_or_else(|e| e.into_inner());
+    match value {
+        Some(value) => progress.insert(pid, value),
+        None => progress.remove(&pid),
+    };
+}
+
 /// Error of a job whose process was stopped with the Cancel button.
 pub const CANCELLED: &str = "cancelled";
 
@@ -242,7 +253,7 @@ fn release_pid(pid: u32, active_pids: &Arc<Mutex<Vec<u32>>>) -> bool {
 pub fn wait_ffmpeg_with_progress(
     mut child: std::process::Child,
     duration_secs: Option<f64>,
-    conv_progress: &Arc<Mutex<f32>>,
+    conv_progress: &Progress,
     active_pids: &Arc<Mutex<Vec<u32>>>,
 ) -> Result<(), String> {
     use std::io::Read;
@@ -282,7 +293,7 @@ pub fn wait_ffmpeg_with_progress(
         })
     });
 
-    *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = 0.0;
+    set_progress(conv_progress, pid, Some(0.0));
 
     loop {
         for line in rx.try_iter() {
@@ -291,14 +302,13 @@ pub fn wait_ffmpeg_with_progress(
                 if let (Some(elapsed), Some(total)) = (parse_time_to_secs(time_str), duration_secs)
                     && total > 0.0
                 {
-                    *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) =
-                        (elapsed / total).min(1.0) as f32;
+                    set_progress(conv_progress, pid, Some((elapsed / total).min(1.0) as f32));
                 }
             }
         }
         match child.try_wait() {
             Ok(Some(status)) => {
-                *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = -1.0;
+                set_progress(conv_progress, pid, None);
                 if release_pid(pid, active_pids) {
                     return Err(CANCELLED.into());
                 }
@@ -313,7 +323,7 @@ pub fn wait_ffmpeg_with_progress(
             }
             Ok(None) => std::thread::sleep(std::time::Duration::from_millis(100)),
             Err(e) => {
-                *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = -1.0;
+                set_progress(conv_progress, pid, None);
                 release_pid(pid, active_pids);
                 return Err(format!("wait error: {}", e));
             }
@@ -326,7 +336,7 @@ pub fn wait_ffmpeg_with_progress(
 /// ends. Exit code 1 means "finished with warnings" and is treated as success.
 pub fn wait_mkvmerge_with_progress(
     mut child: std::process::Child,
-    conv_progress: &Arc<Mutex<f32>>,
+    conv_progress: &Progress,
     active_pids: &Arc<Mutex<Vec<u32>>>,
 ) -> Result<(), String> {
     use std::io::{BufRead, BufReader};
@@ -337,7 +347,7 @@ pub fn wait_mkvmerge_with_progress(
         .unwrap_or_else(|e| e.into_inner())
         .push(pid);
 
-    *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = 0.0;
+    set_progress(conv_progress, pid, Some(0.0));
 
     let mut errors = VecDeque::new();
     if let Some(stdout) = child.stdout.take() {
@@ -345,8 +355,7 @@ pub fn wait_mkvmerge_with_progress(
             if let Some(rest) = line.strip_prefix("#GUI#progress ")
                 && let Ok(pct) = rest.trim().trim_end_matches('%').parse::<f32>()
             {
-                *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) =
-                    (pct / 100.0).clamp(0.0, 1.0);
+                set_progress(conv_progress, pid, Some((pct / 100.0).clamp(0.0, 1.0)));
             } else if let Some(message) = line.strip_prefix("#GUI#error ") {
                 keep_line(message, &mut errors);
             }
@@ -354,7 +363,7 @@ pub fn wait_mkvmerge_with_progress(
     }
 
     let result = child.wait();
-    *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = -1.0;
+    set_progress(conv_progress, pid, None);
     if release_pid(pid, active_pids) {
         return Err(CANCELLED.into());
     }

@@ -402,8 +402,23 @@ impl OxytoolsApp {
                 // Modifying rewrites the input itself, which must not be freed either.
                 let testing = module == ModuleType::Archive
                     && matches!(archive_action.as_str(), "test" | "modify");
+                // Conversions never overwrite either. Extraction and merge name their
+                // own file, further down.
+                #[cfg(feature = "full")]
+                let media = match module {
+                    ModuleType::Audio => audio_action != "extract",
+                    ModuleType::Video => video_action != "merge",
+                    _ => false,
+                };
+                #[cfg(not(feature = "full"))]
+                let media = false;
                 let (output, reserved) = if testing {
                     (input.clone(), Ok(()))
+                } else if media {
+                    match modules::archive::reserver(&output, false) {
+                        Ok(path) => (path, Ok(())),
+                        Err(e) => (output, Err(e)),
+                    }
                 } else if module == ModuleType::Archive {
                     let wanted = match archive_action.as_str() {
                         "extract" => output.with_file_name(modules::archive::folder_stem(&stem)),
@@ -439,8 +454,11 @@ impl OxytoolsApp {
                 ctx.request_repaint();
 
                 // ── Execution with detailed result ──────────────────────
+                // Files this job created: removed if it fails.
                 #[cfg(feature = "full")]
-                let mut produit = output.clone();
+                let mut produit = (media && reserved.is_ok()).then(|| output.clone());
+                #[cfg(feature = "full")]
+                let mut en_plus: Vec<PathBuf> = Vec::new();
                 let result: Result<(), String> = match module {
                     ModuleType::Archive => reserved.and_then(|()| {
                         let done = match archive_action.as_str() {
@@ -535,7 +553,7 @@ impl OxytoolsApp {
                         })
                     }),
                     #[cfg(feature = "full")]
-                    ModuleType::Audio => match audio_action.as_str() {
+                    ModuleType::Audio => reserved.and_then(|()| match audio_action.as_str() {
                         "extract" => {
                             log_info(&format!("Audio: extraction | {:?}", input));
                             match input.parent() {
@@ -553,7 +571,9 @@ impl OxytoolsApp {
                                             ext
                                         }
                                     ));
-                                    produit = extract_out.clone();
+                                    let extract_out =
+                                        modules::archive::reserver(&extract_out, false)?;
+                                    produit = Some(extract_out.clone());
                                     match modules::audio::extraire(&input, &extract_out) {
                                         Ok(child) => {
                                             let dur = utils::get_duration_secs(&input);
@@ -586,9 +606,9 @@ impl OxytoolsApp {
                                 Err(e) => Err(format!("failed to start ffmpeg audio: {}", e)),
                             }
                         }
-                    },
+                    }),
                     #[cfg(feature = "full")]
-                    ModuleType::Video => {
+                    ModuleType::Video => reserved.and_then(|()| {
                         let attendre = |child: std::process::Child, dur: Option<f64>| {
                             utils::wait_ffmpeg_with_progress(
                                 child,
@@ -622,25 +642,29 @@ impl OxytoolsApp {
                                         .parent()
                                         .unwrap_or(Path::new("."))
                                         .join(format!("merged_oxytools.{}", fmt.to_lowercase()));
-                                    produit = sortie.clone();
+                                    let sortie = modules::archive::reserver(&sortie, false)?;
+                                    produit = Some(sortie.clone());
                                     let dur: f64 = pdf_merge_list
                                         .iter()
                                         .filter_map(|p| utils::get_duration_secs(p))
                                         .sum();
-                                    match modules::video::fusionner(&pdf_merge_list, &sortie) {
-                                        Ok((child, liste)) => {
-                                            let resultat = attendre(child, Some(dur));
-                                            let _ = std::fs::remove_file(liste);
-                                            if resultat.is_ok() {
-                                                *fichiers_produits
-                                                    .lock()
-                                                    .unwrap_or_else(|e| e.into_inner()) =
-                                                    Some(vec![sortie.clone()]);
+                                    let resultat =
+                                        match modules::video::fusionner(&pdf_merge_list, &sortie) {
+                                            Ok((child, liste)) => {
+                                                let resultat = attendre(child, Some(dur));
+                                                let _ = std::fs::remove_file(liste);
+                                                if resultat.is_ok() {
+                                                    *fichiers_produits
+                                                        .lock()
+                                                        .unwrap_or_else(|e| e.into_inner()) =
+                                                        Some(vec![sortie.clone()]);
+                                                }
+                                                resultat
                                             }
-                                            resultat
-                                        }
-                                        Err(e) => Err(format!("failed to start merge: {}", e)),
-                                    }
+                                            Err(e) => Err(format!("failed to start merge: {}", e)),
+                                        };
+                                    modules::video::nettoyer_pochettes(&sortie);
+                                    resultat
                                 }
                             }
                             "mux" => {
@@ -664,7 +688,10 @@ impl OxytoolsApp {
                             }
                             "sub_extract" => {
                                 match modules::video::extraire_sous_titres(&input, &output) {
-                                    Ok(child) => attendre(child, None),
+                                    Ok((child, autres)) => {
+                                        en_plus = autres;
+                                        attendre(child, None)
+                                    }
                                     Err(e) => Err(format!("failed to start ffmpeg: {}", e)),
                                 }
                             }
@@ -718,7 +745,7 @@ impl OxytoolsApp {
                                 }
                             }
                         }
-                    }
+                    }),
                     ModuleType::Doc => {
                         log_info(&format!("Doc: action={} | {:?}", doc_action, input));
                         match doc_action.as_str() {
@@ -1270,11 +1297,24 @@ impl OxytoolsApp {
                     _ => Ok(()),
                 };
 
-                // A cancelled conversion leaves half a file behind.
                 #[cfg(feature = "full")]
-                if result.as_ref().is_err_and(|e| e == utils::CANCELLED) {
-                    let _ = std::fs::remove_file(&produit);
-                }
+                let result = {
+                    if module == ModuleType::Video {
+                        modules::video::nettoyer_pochettes(&output);
+                    }
+                    let result = result.and_then(|()| match &produit {
+                        Some(p) if std::fs::metadata(p).is_ok_and(|m| m.len() == 0) => {
+                            Err("nothing was written to the output file".to_string())
+                        }
+                        _ => Ok(()),
+                    });
+                    if result.is_err() {
+                        for path in produit.iter().chain(&en_plus) {
+                            let _ = std::fs::remove_file(path);
+                        }
+                    }
+                    result
+                };
 
                 // ── Result + timing ──────────────────────────────────────
                 let elapsed = start.elapsed();
@@ -1288,12 +1328,24 @@ impl OxytoolsApp {
                             ModuleType::Image => img_action.as_str(),
                             _ => "",
                         };
+                        let written = || {
+                            crate::workflow::job_outputs(
+                                module, action, &fmt, &jxl_mode, &ico_sizes, &input, &stem, &output,
+                            )
+                        };
+                        #[cfg(feature = "full")]
+                        let outputs = match module {
+                            ModuleType::Audio | ModuleType::Video => {
+                                produit.iter().chain(&en_plus).cloned().collect()
+                            }
+                            _ => written(),
+                        };
+                        #[cfg(not(feature = "full"))]
+                        let outputs = written();
                         batch_outputs
                             .lock()
                             .unwrap_or_else(|e| e.into_inner())
-                            .extend(crate::workflow::job_outputs(
-                                module, action, &fmt, &jxl_mode, &ico_sizes, &input, &stem, &output,
-                            ));
+                            .extend(outputs);
                         if elapsed.as_secs() > 30 {
                             log_warn(&format!(
                                 "OK but SLOW ({:.1}s) | module={:?} | {:?}",

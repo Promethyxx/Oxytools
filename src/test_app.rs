@@ -1944,7 +1944,10 @@ fn the_main_window_shows_progress_and_clears_the_queue() -> Outcome {
     screen.step(&mut app, Vec::new());
     *app.total_jobs.lock().map_err(|e| e.to_string())? = 3;
     screen.step(&mut app, Vec::new());
-    *app.conv_progress.lock().map_err(|e| e.to_string())? = 0.5;
+    app.conv_progress
+        .lock()
+        .map_err(|e| e.to_string())?
+        .insert(1, 0.5);
     screen.step(&mut app, Vec::new());
     app.process = Some(std::process::Command::new("cargo").arg("-V").spawn()?);
     let start = Instant::now();

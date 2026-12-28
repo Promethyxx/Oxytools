@@ -74,7 +74,10 @@ pub fn reserver(wanted: &Path, is_dir: bool) -> Result<PathBuf, String> {
         _ if is_dir => name.as_str(),
         Some((base, Kind::Single(_))) => base.rsplit_once('.').map_or(base, |(stem, _)| stem),
         Some((base, _)) => base,
-        None => name.as_str(),
+        None => name
+            .rsplit_once('.')
+            .filter(|(stem, _)| !stem.is_empty())
+            .map_or(name.as_str(), |(stem, _)| stem),
     };
     let extensions = &name[base.len()..];
     for number in 1..10_000 {

@@ -2,6 +2,7 @@ use crate::modules::binaries;
 use crate::utils::{MediaStream, OPUS_LAYOUTS, probe_streams};
 use std::collections::HashSet;
 use std::ffi::OsString;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 use std::sync::OnceLock;
@@ -263,11 +264,14 @@ pub fn traiter_video_opts(
         opts,
     )
     .map_err(std::io::Error::other)?;
+    let mkvmerge = utilise_mkvmerge(input, output, copie_flux, est_audio_uniquement, opts);
+    if !mkvmerge {
+        extraire_pochettes(input, output, &args)?;
+    }
     crate::log_info(&format!(
         "video::traiter_video | {:?} {:?}",
         programme, args
     ));
-    let mkvmerge = utilise_mkvmerge(input, output, copie_flux, est_audio_uniquement, opts);
     let mut cmd = binaries::silent_cmd(programme);
     cmd.args(&args).stdin(Stdio::null());
     if mkvmerge {
@@ -373,7 +377,7 @@ fn construire_commande(
         args.extend(
             [
                 "-map",
-                "0:v:0",
+                "0:V:0",
                 "-vf",
                 "fps=12,scale=480:-1:flags=lanczos",
                 "-loop",
@@ -384,12 +388,15 @@ fn construire_commande(
     } else if copie_flux {
         let flux = probe_streams(input);
         let pistes = mapping_pistes(&ext, opts, &flux)?;
+        let pochettes = args_pochettes(&ext, &pistes, output);
         args.extend(pistes.maps);
         args.extend(["-c", "copy"].map(OsString::from));
+        args.extend(pochettes);
         args.extend(pistes.sous_titres);
     } else {
         let flux = probe_streams(input);
         let pistes = mapping_pistes(&ext, opts, &flux)?;
+        let pochettes = args_pochettes(&ext, &pistes, output);
         args.extend(pistes.maps);
         args.extend(pistes.sous_titres);
         args.extend(codecs_audio(&ext, &pistes.audio));
@@ -424,9 +431,14 @@ fn construire_commande(
         if codec_effectif == "h264" {
             filtres.push("format=yuv420p".to_string());
         }
+        // Covers are copied: a filter on every video stream would reject them.
         if !filtres.is_empty() {
-            args.extend(["-vf".into(), OsString::from(filtres.join(","))]);
+            let chaine = OsString::from(filtres.join(","));
+            for n in 0..pistes.videos.max(1) {
+                args.extend([format!("-filter:v:{n}").into(), chaine.clone()]);
+            }
         }
+        args.extend(pochettes);
 
         let crf: Option<u32> = if garder_qualite {
             Some(match codec_effectif {
@@ -630,6 +642,10 @@ pub fn utilise_mkvmerge(
 
 struct Pistes<'a> {
     maps: Vec<OsString>,
+    /// Number of real video streams, covers excluded.
+    videos: usize,
+    pieces_jointes: usize,
+    pochettes: Vec<&'a MediaStream>,
     /// Audio tracks in output order.
     audio: Vec<&'a MediaStream>,
     /// Codec overrides to place after the generic codec options.
@@ -651,10 +667,18 @@ fn mapping_pistes<'a>(
         .collect();
     let mut audio: Vec<&MediaStream> = flux.iter().filter(|f| f.kind == "audio").collect();
     let mut args: Vec<String> = Vec::new();
-    if ext == "mkv" && langues.is_empty() && !opts.no_subs {
-        args.extend(["-map", "0", "-map", "-0:d", "-c:s", "copy"].map(String::from));
-    } else {
-        args.extend(["-map", "0:v?"].map(String::from));
+    let (pochettes, videos): (Vec<&MediaStream>, Vec<&MediaStream>) = flux
+        .iter()
+        .filter(|f| f.kind == "video")
+        .partition(|f| f.attached_pic);
+    {
+        // By index: the concat demuxer forgets which streams are covers.
+        if videos.is_empty() {
+            args.extend(["-map", "0:V?"].map(String::from));
+        }
+        for f in &videos {
+            args.extend(["-map".to_string(), format!("0:{}", f.index)]);
+        }
         if langues.is_empty() || audio.is_empty() {
             args.extend(["-map", "0:a?"].map(String::from));
         } else {
@@ -688,10 +712,96 @@ fn mapping_pistes<'a>(
         }
     }
     Ok(Pistes {
+        videos: videos.len(),
+        pieces_jointes: flux.iter().filter(|f| f.kind == "attachment").count(),
+        pochettes,
         maps: args.into_iter().map(OsString::from).collect(),
         audio,
         sous_titres: sous_titres.into_iter().map(OsString::from).collect(),
     })
+}
+
+/// Covers stay covers: an attachment in MKV, a marked picture in MP4. The other
+/// containers cannot hold one.
+fn args_pochettes(ext: &str, pistes: &Pistes, output: &Path) -> Vec<OsString> {
+    let mut args: Vec<OsString> = Vec::new();
+    for (i, pochette) in pistes.pochettes.iter().enumerate() {
+        if ext == "mp4" {
+            let n = pistes.videos + i;
+            args.extend(["-map".into(), format!("0:{}", pochette.index).into()]);
+            args.extend([format!("-c:v:{n}").into(), "copy".into()]);
+            args.extend([format!("-disposition:v:{n}").into(), "attached_pic".into()]);
+        } else if ext == "mkv" {
+            let (nom, mime) = nom_pochette(i, pochette);
+            args.extend([
+                "-attach".into(),
+                dossier_pochettes(output).join(&nom).into(),
+            ]);
+            // Attachments mapped from the source come first.
+            let flux = format!("-metadata:s:t:{}", pistes.pieces_jointes + i);
+            args.extend([flux.clone().into(), format!("mimetype={mime}").into()]);
+            args.extend([flux.into(), format!("filename={nom}").into()]);
+        }
+    }
+    args
+}
+
+fn nom_pochette(i: usize, pochette: &MediaStream) -> (String, &'static str) {
+    let (extension, mime) = if pochette.codec == "png" {
+        ("png", "image/png")
+    } else {
+        ("jpg", "image/jpeg")
+    };
+    match i {
+        0 => (format!("cover.{extension}"), mime),
+        _ => (format!("cover_{}.{extension}", i + 1), mime),
+    }
+}
+
+/// Temporary folder of the covers to attach to `output`.
+fn dossier_pochettes(output: &Path) -> PathBuf {
+    let mut hasher = DefaultHasher::new();
+    output.hash(&mut hasher);
+    std::env::temp_dir().join(format!(
+        "oxytools_cover_{}_{:x}",
+        std::process::id(),
+        hasher.finish()
+    ))
+}
+
+/// Writes the files the `-attach` options of a command expect.
+fn extraire_pochettes(input: &Path, output: &Path, args: &[OsString]) -> std::io::Result<()> {
+    if !args.iter().any(|a| a == "-attach") {
+        return Ok(());
+    }
+    let dossier = dossier_pochettes(output);
+    std::fs::create_dir_all(&dossier)?;
+    let flux = probe_streams(input);
+    let pochettes = flux.iter().filter(|f| f.kind == "video" && f.attached_pic);
+    for (i, pochette) in pochettes.enumerate() {
+        let status = binaries::silent_cmd(binaries::get_ffmpeg())
+            .stdin(Stdio::null())
+            .args(["-v", "error", "-y", "-i"])
+            .arg(input)
+            .args(["-map", &format!("0:{}", pochette.index)])
+            .args(["-c", "copy", "-frames:v", "1", "-update", "1"])
+            .arg(dossier.join(nom_pochette(i, pochette).0))
+            .status()?;
+        if !status.success() {
+            return Err(std::io::Error::other("could not read the embedded cover"));
+        }
+    }
+    Ok(())
+}
+
+/// Removes the temporary covers once the command writing `output` has ended.
+pub fn nettoyer_pochettes(output: &Path) {
+    let dossier = dossier_pochettes(output);
+    if dossier.is_dir()
+        && let Err(e) = std::fs::remove_dir_all(&dossier)
+    {
+        crate::log_warn(&format!("video::nettoyer_pochettes {dossier:?}: {e}"));
+    }
 }
 
 /// A stream with no language tag counts as "und".
@@ -812,10 +922,13 @@ pub fn decouper(
     let flux = probe_streams(input);
     let pistes = mapping_pistes(&extension_minuscule(output), &ConvertOpts::default(), &flux)
         .map_err(std::io::Error::other)?;
+    let pochettes = args_pochettes(&extension_minuscule(output), &pistes, output);
     args.extend(pistes.maps);
     args.extend(["-c", "copy", "-avoid_negative_ts", "make_zero"].map(OsString::from));
+    args.extend(pochettes);
     args.extend(pistes.sous_titres);
     args.extend(["-y".into(), output.as_os_str().to_os_string()]);
+    extraire_pochettes(input, output, &args)?;
     lancer_ffmpeg(args)
 }
 
@@ -846,10 +959,15 @@ pub fn fusionner(inputs: &[PathBuf], output: &Path) -> Result<(Child, PathBuf), 
     let flux = inputs.first().map(|p| probe_streams(p)).unwrap_or_default();
     let pistes = mapping_pistes(&extension_minuscule(output), &ConvertOpts::default(), &flux)
         .map_err(std::io::Error::other)?;
+    let pochettes = args_pochettes(&extension_minuscule(output), &pistes, output);
     args.extend(pistes.maps);
     args.extend(["-c", "copy"].map(OsString::from));
+    args.extend(pochettes);
     args.extend(pistes.sous_titres);
     args.extend(["-y".into(), output.as_os_str().to_os_string()]);
+    if let Some(premier) = inputs.first() {
+        extraire_pochettes(premier, output, &args)?;
+    }
     lancer_ffmpeg(args).map(|c| (c, liste))
 }
 
@@ -926,6 +1044,9 @@ pub fn ajouter_pistes(
     let mut cmd = binaries::silent_cmd(binaries::get_mkvmerge());
     cmd.arg("--gui-mode").arg("-o").arg(output).arg(input);
     for p in externes {
+        if let Some(langue) = langue_externe(input, p) {
+            cmd.args(["--language", &format!("0:{langue}")]);
+        }
         cmd.arg(p);
     }
     cmd.stdin(Stdio::null())
@@ -934,12 +1055,57 @@ pub fn ajouter_pistes(
         .spawn()
 }
 
-/// Extracts the first subtitle track to SRT (text subtitles only).
-pub fn extraire_sous_titres(input: &Path, output: &Path) -> Result<Child, std::io::Error> {
+/// Language named between the video name and the extension: `movie.fr.srt`.
+fn langue_externe(input: &Path, externe: &Path) -> Option<&'static str> {
+    let nom = input.file_stem()?.to_str()?.to_lowercase();
+    let piste = externe.file_stem()?.to_str()?.to_lowercase();
+    let suite = piste.strip_prefix(&nom)?;
+    suite.split('.').find_map(|partie| {
+        LANGUES
+            .iter()
+            .find(|codes| codes.contains(&partie))
+            .and_then(|codes| codes.get(1).copied())
+    })
+}
+
+/// Subtitle codecs made of pictures, which have no text to save.
+const SOUS_TITRES_IMAGES: &[&str] = &["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"];
+
+/// Extracts every text subtitle track to SRT. The first one goes to `output`,
+/// the others are numbered next to it: the second value lists them.
+pub fn extraire_sous_titres(
+    input: &Path,
+    output: &Path,
+) -> Result<(Child, Vec<PathBuf>), std::io::Error> {
+    let flux = probe_streams(input);
+    let (images, textes): (Vec<&MediaStream>, Vec<&MediaStream>) = flux
+        .iter()
+        .filter(|f| f.kind == "subtitle")
+        .partition(|f| SOUS_TITRES_IMAGES.contains(&f.codec.as_str()));
+    if textes.is_empty() && !images.is_empty() {
+        return Err(std::io::Error::other(
+            "only picture subtitles (PGS, VobSub) found, they hold no text",
+        ));
+    }
+    let base = output.file_stem().unwrap_or_default().to_string_lossy();
     let mut args: Vec<OsString> = vec!["-nostdin".into(), "-i".into(), input.as_os_str().into()];
-    args.extend(["-map", "0:s:0", "-c:s", "srt"].map(OsString::from));
-    args.extend(["-y".into(), output.as_os_str().to_os_string()]);
-    lancer_ffmpeg(args)
+    let premiere = textes
+        .first()
+        .map_or_else(|| "0:s:0".to_string(), |f| format!("0:{}", f.index));
+    args.extend(["-map".into(), premiere.into()]);
+    args.extend(["-c:s", "srt", "-y"].map(OsString::from));
+    args.push(output.into());
+    let mut autres = Vec::new();
+    for (n, piste) in textes.iter().enumerate().skip(1) {
+        let nom = format!("{base}.{}.{}.srt", n + 1, langue_de(piste));
+        let chemin = crate::modules::archive::reserver(&output.with_file_name(nom), false)
+            .map_err(std::io::Error::other)?;
+        args.extend(["-map".into(), format!("0:{}", piste.index).into()]);
+        args.extend(["-c:s", "srt"].map(OsString::from));
+        args.push(chemin.clone().into());
+        autres.push(chemin);
+    }
+    lancer_ffmpeg(args).map(|child| (child, autres))
 }
 
 /// Draws the first subtitle track onto the picture (re-encodes the video).
@@ -949,9 +1115,9 @@ pub fn incruster_sous_titres(input: &Path, output: &Path) -> Result<Child, std::
     let flux = probe_streams(input);
     let audio: Vec<&MediaStream> = flux.iter().filter(|f| f.kind == "audio").collect();
     let mut args: Vec<OsString> = vec!["-nostdin".into(), "-i".into(), input.as_os_str().into()];
-    args.extend(["-map", "0:v:0", "-map", "0:a?"].map(OsString::from));
+    args.extend(["-map", "0:V:0", "-map", "0:a?"].map(OsString::from));
     args.extend([
-        "-vf".into(),
+        "-filter:v:0".into(),
         format!("subtitles={chemin}:si=0,format=yuv420p").into(),
     ]);
     if ext == "webm" {
@@ -960,7 +1126,20 @@ pub fn incruster_sous_titres(input: &Path, output: &Path) -> Result<Child, std::
         args.extend(["-c:v", "libx264", "-crf", "18", "-preset", "medium"].map(OsString::from));
     }
     args.extend(codecs_audio(&ext, &audio));
+    let pistes = Pistes {
+        maps: Vec::new(),
+        videos: 1,
+        pieces_jointes: 0,
+        pochettes: flux
+            .iter()
+            .filter(|f| f.kind == "video" && f.attached_pic)
+            .collect(),
+        audio: Vec::new(),
+        sous_titres: Vec::new(),
+    };
+    args.extend(args_pochettes(&ext, &pistes, output));
     args.extend(["-y".into(), output.as_os_str().to_os_string()]);
+    extraire_pochettes(input, output, &args)?;
     lancer_ffmpeg(args)
 }
 

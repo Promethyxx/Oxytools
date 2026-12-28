@@ -255,14 +255,33 @@ impl eframe::App for OxytoolsApp {
                     .lock()
                     .unwrap_or_else(|e| e.into_inner());
                 let total = *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner());
-                let ff_progress = *self.conv_progress.lock().unwrap_or_else(|e| e.into_inner());
-                if ff_progress >= 0.0 {
+                let running: Vec<f32> = self
+                    .conv_progress
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .values()
+                    .copied()
+                    .collect();
+                let active = *self.active_jobs.lock().unwrap_or_else(|e| e.into_inner());
+                let ff_progress = !running.is_empty();
+                if ff_progress && active <= 1 {
                     // ffmpeg conversion running, progress bar for the current file
-                    let pct = (ff_progress * 100.0).round() as u32;
+                    let progress: f32 = running.iter().sum();
+                    let pct = (progress * 100.0).round() as u32;
                     ui.heading(format!("⚙️ {} {}%", completed + 1, pct));
-                    ui.add(egui::ProgressBar::new(ff_progress).animate(false));
+                    ui.add(egui::ProgressBar::new(progress).animate(false));
+                } else if ff_progress && total > 0 {
+                    // Several at once: one bar for the whole batch.
+                    let done = completed as f32 + running.iter().sum::<f32>();
+                    let progress = (done / total as f32).min(1.0);
+                    ui.heading(crate::lang::fmt3(
+                        self.lang.processing_pct,
+                        &completed.to_string(),
+                        &total.to_string(),
+                        &((progress * 100.0).round() as u32).to_string(),
+                    ));
+                    ui.add(egui::ProgressBar::new(progress).animate(false));
                 } else if total > 0 && completed < total {
-                    let active = *self.active_jobs.lock().unwrap_or_else(|e| e.into_inner());
                     let pct = (completed as f32 / total as f32 * 100.0).round() as u32;
                     ui.heading(crate::lang::fmt3(
                         self.lang.processing_pct,
@@ -303,7 +322,7 @@ impl eframe::App for OxytoolsApp {
                 {
                     self.cancel_conversions();
                 }
-                if ff_progress >= 0.0 {
+                if ff_progress {
                     ctx.request_repaint_after(std::time::Duration::from_millis(100));
                 }
             });

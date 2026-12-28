@@ -2777,7 +2777,8 @@ fn test_video_sous_titres_et_mux() {
     let srt = format!("{out_dir}/extracted.srt");
     lancer_et_attendre(
         crate::modules::video::extraire_sous_titres(Path::new(&muxe), Path::new(&srt))
-            .expect("extract spawn"),
+            .expect("extract spawn")
+            .0,
         "sub extract",
     );
     assert_output(&srt, "sub extract");
@@ -3371,7 +3372,7 @@ fn test_video_refus_explicites() {
 #[test]
 fn test_ffmpeg_erreur_et_annulation() {
     let dir = setup("test_ffmpeg_erreur");
-    let progress = std::sync::Arc::new(std::sync::Mutex::new(-1.0));
+    let progress = crate::utils::Progress::default();
     let pids = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let child = crate::modules::audio::extraire(
         Path::new(&format!("{dir}/absent.mkv")),
@@ -3399,4 +3400,196 @@ fn test_ffmpeg_erreur_et_annulation() {
     let result = crate::utils::wait_ffmpeg_with_progress(child, None, &progress, &pids);
     cancel.join().expect("cancel thread");
     assert_eq!(result, Err(crate::utils::CANCELLED.to_string()));
+}
+
+#[test]
+fn test_video_pochette_gardee() {
+    let dir = setup("test_video_pochette");
+    let cover = format!("{dir}/cover.jpg");
+    ffmpeg_fixture(&[
+        "-f",
+        "lavfi",
+        "-i",
+        "color=red:s=200x200",
+        "-frames:v",
+        "1",
+        &cover,
+    ]);
+    let plain = format!("{dir}/plain.mkv");
+    creer_mkv_multi_audio(&plain);
+    let source = format!("{dir}/covered.mkv");
+    ffmpeg_fixture(&[
+        "-i",
+        &plain,
+        "-map",
+        "0",
+        "-c",
+        "copy",
+        "-attach",
+        &cover,
+        "-metadata:s:t",
+        "mimetype=image/jpeg",
+        "-metadata:s:t",
+        "filename=cover.jpg",
+        &source,
+    ]);
+
+    let check = |output: &str, pictures: usize| {
+        let streams = crate::utils::probe_streams(Path::new(output));
+        let videos = streams.iter().filter(|s| s.kind == "video");
+        let (covers, real): (Vec<_>, Vec<_>) = videos.partition(|s| s.attached_pic);
+        assert_eq!(real.len(), 1, "FAIL {output} — video tracks");
+        assert_eq!(covers.len(), pictures, "FAIL {output} — covers");
+    };
+    for (name, copy, pictures) in [
+        ("e.mkv", false, 1),
+        ("e.mp4", false, 1),
+        ("c.mp4", true, 1),
+        ("e.webm", false, 0),
+    ] {
+        let output = format!("{dir}/{name}");
+        let child = crate::modules::video::traiter_video_opts(
+            Path::new(&source),
+            Path::new(&output),
+            copy,
+            false,
+            8,
+            "auto",
+            "software",
+            false,
+            &Default::default(),
+        )
+        .map(vider_stderr)
+        .expect("convert spawn");
+        lancer_et_attendre(child, name);
+        crate::modules::video::nettoyer_pochettes(Path::new(&output));
+        check(&output, pictures);
+    }
+
+    let cut = format!("{dir}/cut.mkv");
+    let child = crate::modules::video::decouper(Path::new(&source), Path::new(&cut), "0", "0.5")
+        .map(vider_stderr)
+        .expect("trim spawn");
+    lancer_et_attendre(child, "trim");
+    check(&cut, 1);
+
+    let merged = format!("{dir}/merged.mkv");
+    let inputs = [source.clone().into(), source.clone().into()];
+    let (child, list) =
+        crate::modules::video::fusionner(&inputs, Path::new(&merged)).expect("merge spawn");
+    lancer_et_attendre(vider_stderr(child), "merge");
+    let _ = fs::remove_file(list);
+    check(&merged, 1);
+
+    let burned = format!("{dir}/burned.mkv");
+    fs::write(
+        format!("{dir}/s.srt"),
+        "1\n00:00:00,000 --> 00:00:00,800\nHi\n",
+    )
+    .expect("srt");
+    let subbed = format!("{dir}/subbed.mkv");
+    ffmpeg_fixture(&[
+        "-i",
+        &source,
+        "-i",
+        &format!("{dir}/s.srt"),
+        "-map",
+        "0:V",
+        "-map",
+        "0:a",
+        "-map",
+        "1",
+        "-c",
+        "copy",
+        "-attach",
+        &cover,
+        "-metadata:s:t",
+        "mimetype=image/jpeg",
+        &subbed,
+    ]);
+    let child =
+        crate::modules::video::incruster_sous_titres(Path::new(&subbed), Path::new(&burned))
+            .map(vider_stderr)
+            .expect("burn spawn");
+    lancer_et_attendre(child, "burn");
+    check(&burned, 1);
+}
+
+#[test]
+fn test_video_langues_du_mux_et_toutes_les_pistes_srt() {
+    let dir = setup("test_video_srt");
+    let film = format!("{dir}/film.mkv");
+    creer_mkv_multi_audio(&film);
+    for (name, text) in [("film.fr.srt", "Bonjour"), ("film.en.srt", "Hello")] {
+        fs::write(
+            format!("{dir}/{name}"),
+            format!("1\n00:00:00,000 --> 00:00:00,800\n{text}\n"),
+        )
+        .expect("srt");
+    }
+    let film = Path::new(&film);
+    let externes = crate::modules::video::trouver_pistes_externes(film);
+    let muxed = format!("{dir}/muxed.mkv");
+    lancer_et_attendre(
+        crate::modules::video::ajouter_pistes(film, &externes, Path::new(&muxed)).expect("mux"),
+        "mux",
+    );
+    let languages: Vec<String> = crate::utils::probe_streams(Path::new(&muxed))
+        .into_iter()
+        .filter(|s| s.kind == "subtitle")
+        .map(|s| s.language)
+        .collect();
+    assert_eq!(languages, ["eng", "fre"]);
+
+    let srt = format!("{dir}/film_oxytools.srt");
+    let (child, others) =
+        crate::modules::video::extraire_sous_titres(Path::new(&muxed), Path::new(&srt))
+            .expect("extract spawn");
+    lancer_et_attendre(vider_stderr(child), "extract");
+    assert_eq!(others, [Path::new(&dir).join("film_oxytools.2.fre.srt")]);
+    assert!(fs::read_to_string(&srt).expect("srt").contains("Hello"));
+    assert!(
+        fs::read_to_string(&others[0])
+            .expect("srt")
+            .contains("Bonjour")
+    );
+}
+
+#[cfg(feature = "full")]
+#[test]
+fn test_jobs_video_sans_ecrasement() {
+    use crate::app_state::{ModuleType, OxytoolsApp};
+    let dir = setup("test_jobs_sans_ecrasement");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("dir");
+    let source = format!("{dir}/film.mkv");
+    creer_mkv_multi_audio(&source);
+    let previous = format!("{dir}/film_oxytools.mp4");
+    fs::write(&previous, "old result").expect("write");
+
+    let run = |action: &str| {
+        let mut app = OxytoolsApp {
+            module_actif: ModuleType::Video,
+            video_action: action.into(),
+            format_choisi: "mp4".into(),
+            video_accel: "software".into(),
+            current_files: vec![source.clone().into()],
+            ..Default::default()
+        };
+        app.lancer_batch(Default::default());
+        while *app.completed_jobs.lock().expect("done") < 1 {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        app.batch_outputs.lock().expect("outputs").clone()
+    };
+    assert_eq!(
+        run("Convert"),
+        [Path::new(&dir).join("film_oxytools_2.mp4")]
+    );
+    assert_eq!(fs::read_to_string(&previous).expect("read"), "old result");
+
+    // No subtitle to extract: the failed job leaves nothing behind.
+    assert!(run("sub_extract").is_empty());
+    assert!(!Path::new(&format!("{dir}/film_oxytools.srt")).exists());
 }
