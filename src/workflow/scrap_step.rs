@@ -420,3 +420,7 @@ impl OxytoolsApp {
         }
     }
 }
+
+#[cfg(all(test, feature = "full"))]
+#[path = "scrap_tests.rs"]
+mod tests;

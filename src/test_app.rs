@@ -395,14 +395,14 @@ fn series_are_recognised_from_their_file_names() -> Outcome {
 }
 
 /// Drives one tab through the accessibility tree, the way a user would by label.
-struct Screen {
+pub(crate) struct Screen {
     ctx: egui::Context,
     frame: eframe::Frame,
     nodes: Vec<(egui::accesskit::Role, String, egui::Rect)>,
 }
 
 impl Screen {
-    fn new(app: &mut OxytoolsApp) -> Self {
+    pub(crate) fn new(app: &mut OxytoolsApp) -> Self {
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         ctx.all_styles_mut(|style| style.animation_time = 0.0);
@@ -418,7 +418,7 @@ impl Screen {
         screen
     }
 
-    fn step(&mut self, app: &mut OxytoolsApp, events: Vec<egui::Event>) {
+    pub(crate) fn step(&mut self, app: &mut OxytoolsApp, events: Vec<egui::Event>) {
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
@@ -450,7 +450,7 @@ impl Screen {
         }
     }
 
-    fn found(&self, label: &str) -> Vec<egui::Rect> {
+    pub(crate) fn found(&self, label: &str) -> Vec<egui::Rect> {
         let mut rects: Vec<egui::Rect> = self
             .nodes
             .iter()
@@ -488,7 +488,7 @@ impl Screen {
         Ok(())
     }
 
-    fn click(&mut self, app: &mut OxytoolsApp, label: &str) -> Result<(), String> {
+    pub(crate) fn click(&mut self, app: &mut OxytoolsApp, label: &str) -> Result<(), String> {
         self.click_nth(app, label, 0)
     }
 
