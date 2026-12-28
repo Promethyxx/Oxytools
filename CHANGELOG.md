@@ -1,3 +1,8 @@
+## [1.16.1] - 2026-12-28
+
+### 🐛 Bug Fixes
+
+- *(doc)* Decode named and numeric HTML entities
 ## [1.16.0] - 2026-12-28
 
 ### 🚀 Features
