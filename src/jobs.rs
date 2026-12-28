@@ -32,7 +32,11 @@ impl OxytoolsApp {
             .completed_jobs
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = 0;
-        *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = self.current_files.len();
+        let mut jobs = self.current_files.clone();
+        if self.groups_into_one_archive() {
+            jobs.truncate(1);
+        }
+        *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = jobs.len();
         *self.active_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 0;
         self.batch_outputs
             .lock()
@@ -48,16 +52,23 @@ impl OxytoolsApp {
             .clear();
         let mut queue = self.job_queue.lock().unwrap_or_else(|e| e.into_inner());
         queue.clear();
-        queue.extend(self.current_files.clone());
+        let count = jobs.len();
+        queue.extend(jobs);
         drop(queue);
-        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
-            .lang
-            .starting_tasks
-            .replace("{}", &self.current_files.len().to_string());
-        for _ in 0..self.max_parallel_jobs.min(self.current_files.len()) {
+        *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+            self.lang.starting_tasks.replace("{}", &count.to_string());
+        for _ in 0..self.max_parallel_jobs.min(count) {
             self.spawn_worker(ctx.clone());
         }
     }
+    fn groups_into_one_archive(&self) -> bool {
+        self.module_actif == ModuleType::Archive
+            && self.archive_action == "compress"
+            && self.archive_single
+            && self.current_files.len() > 1
+            && !modules::archive::is_single_file_format(&self.format_choisi)
+    }
+
     pub(crate) fn spawn_worker(&mut self, ctx: egui::Context) {
         let queue = Arc::clone(&self.job_queue);
         let active = Arc::clone(&self.active_jobs);
@@ -202,6 +213,9 @@ impl OxytoolsApp {
         let convert_resize_w = self.resize_width.parse::<u32>().unwrap_or(0);
         let convert_resize_h = self.resize_height.parse::<u32>().unwrap_or(0);
         let stems = utils::output_stems(&self.current_files);
+        let grouped = self
+            .groups_into_one_archive()
+            .then(|| self.current_files.clone());
         std::thread::spawn(move || {
             loop {
                 let job = {
@@ -229,13 +243,21 @@ impl OxytoolsApp {
                 } else {
                     effective_fmt
                 };
-                let stem = stems.get(&input).cloned().unwrap_or_else(|| {
+                let shared_stem = grouped.as_ref().map(|_| {
                     input
-                        .file_stem()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into_owned()
+                        .parent()
+                        .and_then(Path::file_name)
+                        .map_or_else(|| "archive".into(), |n| n.to_string_lossy().into_owned())
                 });
+                let stem = shared_stem
+                    .or_else(|| stems.get(&input).cloned())
+                    .unwrap_or_else(|| {
+                        input
+                            .file_stem()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into_owned()
+                    });
                 // A single file format keeps the original extension: notes.txt.gz
                 let effective_fmt = match input.extension() {
                     Some(ext)
@@ -334,8 +356,9 @@ impl OxytoolsApp {
                                     "Archive: compression fmt={} level={} | {:?} -> {:?}",
                                     fmt, archive_niveau, input, output
                                 ));
-                                if modules::archive::compresser(
-                                    &input,
+                                let inputs = grouped.clone().unwrap_or_else(|| vec![input.clone()]);
+                                if modules::archive::compresser_ensemble(
+                                    &inputs,
                                     &output,
                                     &fmt,
                                     archive_niveau,

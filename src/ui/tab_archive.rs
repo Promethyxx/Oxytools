@@ -65,6 +65,9 @@ impl OxytoolsApp {
                         self.save_config();
                     }
                 });
+                if !modules::archive::is_single_file_format(&self.format_choisi) {
+                    ui.checkbox(&mut self.archive_single, self.lang.arc_single);
+                }
                 if ui
                     .checkbox(&mut self.save_archive_format, self.lang.save_format)
                     .changed()

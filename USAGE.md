@@ -30,6 +30,8 @@ The tutorial can be reopened at any time from the settings.
 
 ## Archives
 
+Tick **One archive for all items** to put everything loaded into a single archive, named after the folder of the first item.
+
 Folders and files can be packed as `zip`, `7z`, `tar`, `tar.gz`, `tar.bz2`, `tar.xz`, `tar.lz4` or `tar.zst`. `gz`, `bz2`, `xz`, `lz4` and `zst` hold a single file and are offered only when no folder is selected. The compression level does not apply to `zst`.
 
 An archive operation never overwrites an existing file or folder: it adds a number to the name (`photos_2.zip`). Symbolic links found inside a folder are not followed. Backups are named `Backup_YYYYMMDD_HHMMSS.zip` and never include themselves.

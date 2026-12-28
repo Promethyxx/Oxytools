@@ -264,6 +264,7 @@ lang_keys! {
         arc_backup_error,
         arc_parent,
         arc_multi_hint,
+        arc_single,
         arc_multi_run,
         arc_no_subfolders,
         doc_pdf_annotate,

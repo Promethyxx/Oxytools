@@ -141,6 +141,7 @@ step_params!(
     ratio_img,
     keep_quality_image,
     archive_action,
+    archive_single,
     archive_niveau,
     keep_quality_archive,
     archive_backup_source,

@@ -376,8 +376,18 @@ fn ajouter_fichier_zip<W: Write + Seek>(
     Ok(())
 }
 
+/// Name each input gets at the root of an archive holding several of them.
+fn noms_racine(inputs: &[PathBuf]) -> Result<Vec<String>, String> {
+    let names: Vec<String> = inputs.iter().map(|input| file_name_of(input)).collect();
+    let mut seen = std::collections::HashSet::new();
+    match names.iter().find(|name| !seen.insert(name.to_lowercase())) {
+        Some(name) => Err(format!("Two items share the name {name}")),
+        None => Ok(names),
+    }
+}
+
 fn compresser_zip(
-    input: &Path,
+    inputs: &[PathBuf],
     output: &Path,
     niveau: u32,
     exclude: &dyn Fn(&Path, &str) -> bool,
@@ -388,20 +398,29 @@ fn compresser_zip(
             .compression_method(zip::CompressionMethod::Deflated)
             .compression_level(Some(niveau as i64));
 
-        if input.is_dir() {
-            parcourir(input, input, exclude, &mut |path, name, is_dir| {
-                if is_dir {
-                    zip_writer
-                        .add_directory(format!("{}/", name), options)
-                        .map_err(|e| format!("Zip add_directory error: {}", e))
-                } else {
-                    ajouter_fichier_zip(&mut zip_writer, path, name, options)
-                }
-            })?;
-        } else {
-            let name = file_name_of(input);
-            if !exclude(input, &name) {
-                ajouter_fichier_zip(&mut zip_writer, input, &name, options)?;
+        for (input, root) in inputs.iter().zip(noms_racine(inputs)?) {
+            // A lone folder is stored without its own name, several items keep theirs.
+            let prefix = if inputs.len() > 1 && input.is_dir() {
+                zip_writer
+                    .add_directory(format!("{root}/"), options)
+                    .map_err(|e| format!("Zip add_directory error: {}", e))?;
+                format!("{root}/")
+            } else {
+                String::new()
+            };
+            if input.is_dir() {
+                parcourir(input, input, exclude, &mut |path, name, is_dir| {
+                    let name = format!("{prefix}{name}");
+                    if is_dir {
+                        zip_writer
+                            .add_directory(format!("{}/", name), options)
+                            .map_err(|e| format!("Zip add_directory error: {}", e))
+                    } else {
+                        ajouter_fichier_zip(&mut zip_writer, path, &name, options)
+                    }
+                })?;
+            } else if !exclude(input, &root) {
+                ajouter_fichier_zip(&mut zip_writer, input, &root, options)?;
             }
         }
 
@@ -443,16 +462,24 @@ fn ajouter_entree_7z<W: Write + Seek>(
     Ok(())
 }
 
-fn compresser_7z(input: &Path, output: &Path, _niveau: u32) -> Result<(), String> {
+fn compresser_7z(inputs: &[PathBuf], output: &Path, _niveau: u32) -> Result<(), String> {
     ecrire_archive(output, |file| {
         let mut archive = sevenz_rust2::ArchiveWriter::new(file)
             .map_err(|e| format!("7z creation error: {}", e))?;
-        if input.is_dir() {
-            parcourir(input, input, &|_, _| false, &mut |path, name, is_dir| {
-                ajouter_entree_7z(&mut archive, path, name, is_dir)
-            })?;
-        } else {
-            ajouter_entree_7z(&mut archive, input, &file_name_of(input), false)?;
+        for (input, root) in inputs.iter().zip(noms_racine(inputs)?) {
+            let prefix = if inputs.len() > 1 && input.is_dir() {
+                ajouter_entree_7z(&mut archive, input, &root, true)?;
+                format!("{root}/")
+            } else {
+                String::new()
+            };
+            if input.is_dir() {
+                parcourir(input, input, &|_, _| false, &mut |path, name, is_dir| {
+                    ajouter_entree_7z(&mut archive, path, &format!("{prefix}{name}"), is_dir)
+                })?;
+            } else {
+                ajouter_entree_7z(&mut archive, input, &root, false)?;
+            }
         }
         archive
             .finish()
@@ -470,31 +497,33 @@ fn extraire_7z(input: &Path, destination: &Path) -> Result<(), String> {
 //  TAR, plain or compressed — via crate `tar`
 // ════════════════════════════════════════════════════════════════════════
 
-fn ecrire_tar<W: Write>(input: &Path, writer: W) -> io::Result<()> {
+fn ecrire_tar<W: Write>(inputs: &[PathBuf], writer: W) -> io::Result<()> {
     let mut archive = tar::Builder::new(writer);
     archive.follow_symlinks(false);
-    let name = file_name_of(input);
-    if input.is_dir() {
-        archive.append_dir_all(&name, input)?;
-    } else {
-        archive.append_file(&name, &mut fs::File::open(input)?)?;
+    let names = noms_racine(inputs).map_err(io::Error::other)?;
+    for (input, name) in inputs.iter().zip(names) {
+        if input.is_dir() {
+            archive.append_dir_all(&name, input)?;
+        } else {
+            archive.append_file(&name, &mut fs::File::open(input)?)?;
+        }
     }
     archive.into_inner()?.flush()
 }
 
 fn compresser_tar(
-    input: &Path,
+    inputs: &[PathBuf],
     output: &Path,
     codec: Option<Codec>,
     niveau: u32,
 ) -> Result<(), String> {
     ecrire_archive(output, |target| {
         let Some(codec) = codec else {
-            return ecrire_tar(input, target).map_err(|e| format!("Tar error: {}", e));
+            return ecrire_tar(inputs, target).map_err(|e| format!("Tar error: {}", e));
         };
         let (mut reader, writer) = io::pipe().map_err(|e| format!("Pipe error: {}", e))?;
         std::thread::scope(|scope| {
-            let tar = scope.spawn(move || ecrire_tar(input, writer));
+            let tar = scope.spawn(move || ecrire_tar(inputs, writer));
             let compressed = compress_stream(&mut reader, target, codec, niveau);
             drop(reader);
             compressed.map_err(|e| format!("Compression error: {}", e))?;
@@ -532,13 +561,26 @@ fn extraire_tar(input: &Path, destination: &Path, codec: Option<Codec>) -> Resul
 
 /// Compression: creates an archive (7z, zip, tar)
 pub fn compresser(input: &Path, output: &Path, format_archive: &str, niveau: u32) -> bool {
+    compresser_ensemble(&[input.to_path_buf()], output, format_archive, niveau)
+}
+
+/// Compression of one or several files and folders into a single archive.
+pub fn compresser_ensemble(
+    inputs: &[PathBuf],
+    output: &Path,
+    format_archive: &str,
+    niveau: u32,
+) -> bool {
+    let Some(input) = inputs.first().map(PathBuf::as_path) else {
+        return false;
+    };
     crate::log_info(&format!(
-        "archive::compresser | format={} | level={} | {:?} -> {} | is_dir={}",
+        "archive::compresser | format={} | level={} | {:?} -> {} | items={}",
         format_archive,
         niveau,
         input,
         output.display(),
-        input.is_dir()
+        inputs.len()
     ));
     if input.is_dir() {
         // Count the files to anticipate the duration
@@ -556,9 +598,15 @@ pub fn compresser(input: &Path, output: &Path, format_archive: &str, niveau: u32
         ));
     }
     let result = match kind_of_format(&format_archive.to_lowercase()) {
-        Some(Kind::Zip) => compresser_zip(input, output, niveau, &|_, _| false),
-        Some(Kind::SevenZ) => compresser_7z(input, output, niveau),
-        Some(Kind::Tar(codec)) => compresser_tar(input, output, codec, niveau),
+        _ if inputs.iter().any(|i| i.is_dir() && output.starts_with(i)) => {
+            Err("The archive cannot be created inside a folder it contains".to_string())
+        }
+        Some(Kind::Zip) => compresser_zip(inputs, output, niveau, &|_, _| false),
+        Some(Kind::SevenZ) => compresser_7z(inputs, output, niveau),
+        Some(Kind::Tar(codec)) => compresser_tar(inputs, output, codec, niveau),
+        Some(Kind::Single(_)) if inputs.len() > 1 => Err(format!(
+            "{format_archive} only holds one file: use tar.{format_archive} for several"
+        )),
         Some(Kind::Single(_)) if input.is_dir() => Err(format!(
             "{} only holds one file: use tar.{} for a folder",
             format_archive, format_archive
@@ -670,7 +718,7 @@ pub fn backup_zip(source: &Path, dest_dir: &Path, exclusions: &[&str]) -> Result
             || (backups == root && path.parent() == Some(root.as_path()) && is_backup())
             || (backups != root && path == backups)
     };
-    if let Err(e) = compresser_zip(&root, &zip_path, 9, &exclude) {
+    if let Err(e) = compresser_zip(std::slice::from_ref(&root), &zip_path, 9, &exclude) {
         liberer(&zip_path);
         return Err(e);
     }
@@ -781,3 +829,7 @@ pub fn convertir(input: &Path, output: &Path, format_cible: &str) -> bool {
     }
     success
 }
+
+#[cfg(test)]
+#[path = "archive_tests.rs"]
+mod tests;
