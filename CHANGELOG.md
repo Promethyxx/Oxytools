@@ -1,3 +1,8 @@
+## [1.19.2] - 2026-12-28
+
+### 🐛 Bug Fixes
+
+- *(fuzz)* Restore the convert target build
 ## [1.19.1] - 2026-12-28
 
 ### 🐛 Bug Fixes
