@@ -17,6 +17,7 @@ mod modules {
             PathBuf::new()
         }
     }
+    pub mod rename;
     pub mod scrap;
     pub mod tag;
 }

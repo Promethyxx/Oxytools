@@ -107,6 +107,10 @@ fn escape_xml(text: &str) -> String {
 }
 
 #[cfg(feature = "full")]
+pub(crate) const VIDEO_EXTENSIONS: [&str; 8] =
+    ["mkv", "mp4", "avi", "m4v", "mov", "ts", "webm", "wmv"];
+
+#[cfg(feature = "full")]
 const SUBTITLE_EXTENSIONS: [&str; 6] = ["srt", "ass", "ssa", "sub", "idx", "vtt"];
 
 #[cfg(feature = "full")]
@@ -155,11 +159,8 @@ fn sidecars(video: &Path, old: &str, new: &str) -> Vec<(PathBuf, String)> {
     let longer: Vec<String> = neighbours
         .iter()
         .filter(|p| {
-            p.extension().is_some_and(|e| {
-                crate::workflow::scrap_step::VIDEO_EXTENSIONS
-                    .iter()
-                    .any(|v| e.eq_ignore_ascii_case(v))
-            })
+            p.extension()
+                .is_some_and(|e| VIDEO_EXTENSIONS.iter().any(|v| e.eq_ignore_ascii_case(v)))
         })
         .filter_map(|p| p.file_stem()?.to_str().map(String::from))
         .filter(|stem| stem.len() > old.len() && stem.starts_with(old))

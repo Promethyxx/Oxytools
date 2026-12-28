@@ -1,7 +1,7 @@
 use crate::app_state::OxytoolsApp;
 use crate::lang::Lang;
 use crate::modules::rename::RenameResult;
-use crate::modules::scrap::{self, ScrapeResult};
+use crate::modules::scrap::{self, ScrapeResult, VIDEO_EXTENSIONS};
 use crate::{log_error, log_info};
 use eframe::egui;
 use std::collections::{BTreeMap, HashMap};
@@ -10,9 +10,6 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-
-pub(crate) const VIDEO_EXTENSIONS: [&str; 8] =
-    ["mkv", "mp4", "avi", "m4v", "mov", "ts", "webm", "wmv"];
 
 pub enum Reply {
     Pick(Box<ScrapeResult>),
