@@ -599,18 +599,20 @@ fn ajouter_entree_7z<W: Write + Seek>(
 fn compresser_7z(
     inputs: &[PathBuf],
     output: &Path,
-    _niveau: u32,
+    niveau: u32,
     password: Option<&str>,
 ) -> Result<(), String> {
     ecrire_archive(output, |file| {
         let mut archive = sevenz_rust2::ArchiveWriter::new(file)
             .map_err(|e| format!("7z creation error: {}", e))?;
+        let mut methods = Vec::new();
         if let Some(password) = password {
-            archive.set_content_methods(vec![
+            methods.push(
                 sevenz_rust2::encoder_options::AesEncoderOptions::new(password.into()).into(),
-                sevenz_rust2::EncoderMethod::LZMA2.into(),
-            ]);
+            );
         }
+        methods.push(sevenz_rust2::encoder_options::Lzma2Options::from_level(niveau.min(9)).into());
+        archive.set_content_methods(methods);
         for (input, root) in inputs.iter().zip(noms_racine(inputs)?) {
             let prefix = if inputs.len() > 1 && input.is_dir() {
                 ajouter_entree_7z(&mut archive, input, &root, true)?;

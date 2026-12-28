@@ -185,3 +185,20 @@ fn a_damaged_archive_fails_the_test() -> Outcome {
     }
     Ok(())
 }
+
+#[test]
+fn the_level_changes_the_size_of_a_7z() -> Outcome {
+    let dir = folder("level")?;
+    let input = dir.join("data.txt");
+    let data: String = (0..40_000u32)
+        .map(|i| format!("{} ", i * 7919 % 10_007))
+        .collect();
+    fs::write(&input, data)?;
+    let size = |level: u32| -> io::Result<u64> {
+        let output = dir.join(format!("{level}.7z"));
+        assert!(compresser(&input, &output, "7z", level));
+        Ok(fs::metadata(output)?.len())
+    };
+    assert!(size(9)? < size(1)?);
+    Ok(())
+}
