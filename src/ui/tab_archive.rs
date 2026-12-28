@@ -17,6 +17,7 @@ impl OxytoolsApp {
                         ("compress", self.lang.act_compress),
                         ("extract", self.lang.act_extract),
                         ("test", self.lang.act_test),
+                        ("modify", self.lang.act_modify),
                         ("convert", self.lang.doc_convert),
                         ("backup", self.lang.act_backup),
                         ("multi", self.lang.act_multi),
@@ -34,8 +35,10 @@ impl OxytoolsApp {
             self.format_choisi = "zip".into();
         }
         let protectable = matches!(self.format_choisi.as_str(), "zip" | "7z");
-        if matches!(self.archive_action.as_str(), "extract" | "convert" | "test")
-            || (matches!(self.archive_action.as_str(), "compress" | "multi") && protectable)
+        if matches!(
+            self.archive_action.as_str(),
+            "extract" | "convert" | "test" | "modify"
+        ) || (matches!(self.archive_action.as_str(), "compress" | "multi") && protectable)
         {
             ui.horizontal(|ui| {
                 ui.label(self.lang.arc_password);
@@ -93,6 +96,11 @@ impl OxytoolsApp {
             "extract" => {
                 ui.label(self.lang.arc_extract_hint);
                 self.ui_archive_contents(ui, ctx);
+            }
+            "modify" => {
+                ui.label(self.lang.arc_modify_hint);
+                self.ui_archive_contents(ui, ctx);
+                self.ui_archive_additions(ui);
             }
             "convert" => {
                 ui.label(self.lang.arc_convert_hint);
@@ -244,6 +252,29 @@ impl OxytoolsApp {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn ui_archive_additions(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            if ui.button(self.lang.arc_add_files).clicked() {
+                self.pick(Target::ArchiveAdd);
+            }
+            if ui.button(self.lang.arc_add_folder).clicked() {
+                self.pick(Target::ArchiveAddFolder);
+            }
+        });
+        let mut dropped = None;
+        for (index, path) in self.archive_additions.iter().enumerate() {
+            ui.horizontal(|ui| {
+                if ui.small_button("✖").clicked() {
+                    dropped = Some(index);
+                }
+                ui.label(format!("➕ {}", path.display()));
+            });
+        }
+        if let Some(index) = dropped {
+            self.archive_additions.remove(index);
         }
     }
 

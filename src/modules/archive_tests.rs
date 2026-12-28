@@ -368,3 +368,48 @@ fn zstd_and_lz4_levels_change_the_size_and_read_back() -> Outcome {
     }
     Ok(())
 }
+
+#[test]
+fn an_archive_gets_entries_removed_and_added() -> Outcome {
+    let dir = folder("modify")?;
+    let inputs = sample(&dir)?;
+    fs::write(dir.join("new.txt"), "new")?;
+    fs::create_dir_all(dir.join("extra/deep"))?;
+    fs::write(dir.join("extra/deep/e.txt"), "extra")?;
+    let added = [dir.join("new.txt"), dir.join("extra")];
+    let removed = std::collections::HashSet::from(["photos/a.txt".to_string()]);
+    for format in ["zip", "7z", "tar", "tar.gz", "tgz"] {
+        let original = dir.join(format!("all.{format}"));
+        assert!(compresser_ensemble(&inputs, &original, format, 6, None));
+        assert_eq!(format_modifiable(&original).as_deref(), Some(format));
+        let output = dir.join(format!("changed.{format}"));
+        modifier(&original, &output, &removed, &added, 6, None)?;
+        let mut names: Vec<String> = lister(&output, None)?.into_iter().map(|e| e.name).collect();
+        names.sort();
+        assert_eq!(
+            names,
+            ["extra/deep/e.txt", "new.txt", "notes.txt"],
+            "{format}"
+        );
+        assert_eq!(lister(&original, None)?.len(), 2, "{format}");
+    }
+    let protected = dir.join("secret.zip");
+    assert!(compresser_ensemble(
+        &inputs,
+        &protected,
+        "zip",
+        6,
+        Some("pw")
+    ));
+    let output = dir.join("secret_changed.zip");
+    modifier(&protected, &output, &removed, &added, 6, Some("pw"))?;
+    assert_eq!(tester(&output, Some("pw")), Ok(()));
+    assert!(tester(&output, None).is_err());
+    assert_eq!(format_modifiable(Path::new("a.rar")), None);
+    assert_eq!(format_modifiable(Path::new("a.txt.gz")), None);
+    assert_eq!(
+        format_modifiable(Path::new("a.zip.001")).as_deref(),
+        Some("zip")
+    );
+    Ok(())
+}

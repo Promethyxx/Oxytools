@@ -61,6 +61,13 @@ impl OxytoolsApp {
         };
         match target {
             Target::Files => self.load_files(paths),
+            Target::ArchiveAdd | Target::ArchiveAddFolder => {
+                for path in paths {
+                    if !self.archive_additions.contains(&path) {
+                        self.archive_additions.push(path);
+                    }
+                }
+            }
             Target::Report => self.save_error_report(&path),
             Target::BackupSource => {
                 self.archive_backup_source = path.to_string_lossy().to_string();
@@ -97,6 +104,7 @@ impl OxytoolsApp {
 
     fn load_files(&mut self, paths: Vec<PathBuf>) {
         self.current_files = paths;
+        self.archive_additions.clear();
         if let Some(p) = self.current_files.first() {
             self.current_stem = p
                 .file_stem()

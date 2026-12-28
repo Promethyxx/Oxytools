@@ -1204,6 +1204,104 @@ pub fn extraire_avec(input: &Path, destination: &Path, password: Option<&str>) -
 }
 
 // ════════════════════════════════════════════════════════════════════════
+//  MODIFY: a new archive with entries removed or added
+// ════════════════════════════════════════════════════════════════════════
+
+/// Extension a modified copy of `input` gets, when its format can be written.
+pub fn format_modifiable(input: &Path) -> Option<String> {
+    let mut name = file_name_of(input);
+    if let Some(joined) = name.strip_suffix(".001") {
+        name = joined.to_string();
+    }
+    let (stem, kind) = split_suffix(&name)?;
+    match kind {
+        Kind::Rar | Kind::Single(_) => None,
+        _ => Some(name[stem.len() + 1..].to_string()),
+    }
+}
+
+/// Copies a file, or a folder and all it holds, to `target`.
+fn ajouter_au_dossier(source: &Path, target: &Path) -> Result<(), String> {
+    let copy = |from: &Path, to: &Path| {
+        let mut from = Counted::new(fs::File::open(from)?);
+        io::copy(&mut from, &mut fs::File::create(to)?).map(drop)
+    };
+    let error = |e: io::Error| format!("Could not add {}: {e}", source.display());
+    if !source.is_dir() {
+        return copy(source, target).map_err(error);
+    }
+    fs::create_dir_all(target).map_err(error)?;
+    parcourir(source, source, &|_, _| false, &mut |path, name, is_dir| {
+        let target = target.join(name);
+        if is_dir {
+            fs::create_dir_all(target).map_err(error)
+        } else {
+            copy(path, &target).map_err(error)
+        }
+    })
+}
+
+/// Writes to `output` the content of `input` without the `removed` entries, plus
+/// the `added` files and folders at its root, replacing those of the same name.
+/// The original archive is left as it is.
+pub fn modifier(
+    input: &Path,
+    output: &Path,
+    removed: &std::collections::HashSet<String>,
+    added: &[PathBuf],
+    niveau: u32,
+    password: Option<&str>,
+) -> Result<(), String> {
+    let Some(format) = format_modifiable(input) else {
+        return Err("This archive format cannot be modified".to_string());
+    };
+    let work = dossier_temporaire("modify")?;
+    let done = (|| {
+        let content = work.join("content");
+        fs::create_dir(&content).map_err(|e| format!("Folder creation error: {e}"))?;
+        if !extraire_avec(input, &content, password) {
+            return Err("The archive could not be extracted".to_string());
+        }
+        for name in removed {
+            let path =
+                chemin_sur(&content, name).ok_or_else(|| format!("Unsafe entry name: {name}"))?;
+            fs::remove_file(&path).map_err(|e| format!("Could not remove {name}: {e}"))?;
+            // Folders left empty by the removal go too: `remove_dir` keeps the others.
+            for folder in path.ancestors().skip(1).take_while(|f| *f != content) {
+                if fs::remove_dir(folder).is_err() {
+                    break;
+                }
+            }
+        }
+        progress::expect(added.iter().map(|path| progress::size_of(path)).sum());
+        for path in added {
+            ajouter_au_dossier(path, &content.join(file_name_of(path)))?;
+        }
+        let mut children = Vec::new();
+        for entry in fs::read_dir(&content).map_err(|e| format!("Folder read error: {e}"))? {
+            children.push(entry.map_err(|e| format!("Entry error: {e}"))?.path());
+        }
+        if children.is_empty() {
+            return Err("The archive would be empty".to_string());
+        }
+        children.sort();
+        // Zip and 7z store a lone folder without its name, tar keeps every name.
+        if !matches!(kind_of_format(&format), Some(Kind::Tar(_))) {
+            children = vec![content];
+        }
+        if compresser_ensemble(&children, output, &format, niveau, password) {
+            Ok(())
+        } else {
+            Err("The new archive could not be written".to_string())
+        }
+    })();
+    if let Err(e) = fs::remove_dir_all(&work) {
+        crate::log_warn(&format!("archive::modifier cleanup | {work:?}: {e}"));
+    }
+    done
+}
+
+// ════════════════════════════════════════════════════════════════════════
 //  ZIP with exclusions (for backup)
 // ════════════════════════════════════════════════════════════════════════
 

@@ -7,6 +7,8 @@ pub enum Target {
     BackupSource,
     BackupDest,
     MultiSource,
+    ArchiveAdd,
+    ArchiveAddFolder,
     ConfigDir,
     SaveRules,
     LoadRules,
@@ -24,11 +26,13 @@ pub enum Kind {
 impl Target {
     pub fn kind(self) -> Kind {
         match self {
-            Target::Files => Kind::Files,
+            Target::Files | Target::ArchiveAdd => Kind::Files,
             Target::LoadRules | Target::AntRenamer => Kind::File,
-            Target::BackupSource | Target::BackupDest | Target::MultiSource | Target::ConfigDir => {
-                Kind::Folder
-            }
+            Target::BackupSource
+            | Target::BackupDest
+            | Target::MultiSource
+            | Target::ArchiveAddFolder
+            | Target::ConfigDir => Kind::Folder,
             Target::Report | Target::SaveRules => Kind::Save,
         }
     }

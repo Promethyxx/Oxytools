@@ -62,6 +62,24 @@ impl OxytoolsApp {
             self.spawn_worker(ctx.clone());
         }
     }
+    /// The listed archive and the files unticked in it.
+    fn archive_removals(&self) -> Option<(PathBuf, std::collections::HashSet<String>)> {
+        if self.workflow.run.is_some() {
+            return None;
+        }
+        let listing = self
+            .archive_listing
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let listing = listing.as_ref()?;
+        let entries = listing.entries.as_ref().ok()?;
+        let unticked = entries.iter().filter(|(_, ticked)| !*ticked);
+        Some((
+            listing.path.clone(),
+            unticked.map(|(entry, _)| entry.name.clone()).collect(),
+        ))
+    }
+
     /// Stops the running archive job and drops those still waiting.
     pub(crate) fn cancel_archive_jobs(&mut self) {
         self.archive_progress.cancel();
@@ -171,8 +189,10 @@ impl OxytoolsApp {
         // A password left in the field must not apply to a format that hides the field.
         let archive_password = Some(self.archive_password.clone()).filter(|p| {
             !p.is_empty()
-                && (matches!(self.archive_action.as_str(), "extract" | "convert" | "test")
-                    || matches!(fmt.as_str(), "zip" | "7z"))
+                && (matches!(
+                    self.archive_action.as_str(),
+                    "extract" | "convert" | "test" | "modify"
+                ) || matches!(fmt.as_str(), "zip" | "7z"))
         });
         let img_action = self.image_action.clone();
         let jxl_mode = self.jxl_mode.clone();
@@ -254,6 +274,8 @@ impl OxytoolsApp {
         let convert_resize_w = self.resize_width.parse::<u32>().unwrap_or(0);
         let convert_resize_h = self.resize_height.parse::<u32>().unwrap_or(0);
         let selection = self.archive_selection();
+        let removals = self.archive_removals();
+        let additions = self.archive_additions.clone();
         let volume_size = u64::from(self.archive_volume) * 1024 * 1024;
         let stems = utils::output_stems(&self.current_files);
         let grouped = self
@@ -346,6 +368,13 @@ impl OxytoolsApp {
                             "{}.{fmt}",
                             input.file_name().unwrap_or_default().to_string_lossy()
                         )),
+                        "modify" => match modules::archive::format_modifiable(&input) {
+                            Some(ext) => output.with_file_name(format!(
+                                "{}_oxytools.{ext}",
+                                modules::archive::folder_stem(&stem)
+                            )),
+                            None => output,
+                        },
                         _ => output,
                     };
                     match modules::archive::reserver(&wanted, archive_action == "extract") {
@@ -396,6 +425,21 @@ impl OxytoolsApp {
                                 } else {
                                     Err(format!("extraire() failed | file={:?}", input))
                                 }
+                            }
+                            "modify" => {
+                                let nothing = std::collections::HashSet::new();
+                                let removed = match &removals {
+                                    Some((path, removed)) if *path == input => removed,
+                                    _ => &nothing,
+                                };
+                                modules::archive::modifier(
+                                    &input,
+                                    &output,
+                                    removed,
+                                    &additions,
+                                    archive_niveau,
+                                    archive_password.as_deref(),
+                                )
                             }
                             "test" => modules::archive::tester(&input, archive_password.as_deref())
                                 .map_err(|e| format!("Archive test failed: {e}")),

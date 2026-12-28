@@ -329,6 +329,7 @@ impl eframe::App for OxytoolsApp {
                 && ui.button(self.lang.clear_all).clicked()
             {
                 self.current_files.clear();
+                self.archive_additions.clear();
             }
         });
     }
