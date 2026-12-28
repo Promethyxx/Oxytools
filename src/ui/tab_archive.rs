@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 impl OxytoolsApp {
     pub(super) fn ui_archive(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
