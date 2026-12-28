@@ -10,22 +10,28 @@ use lopdf::{Document, Object, ObjectId, SaveOptions, Stream, dictionary};
 
 mod convert;
 mod helvetica_metrics;
+mod model;
 mod office;
 mod pdf_core;
 mod pdf_document;
 mod pdf_gen;
 mod pdf_images;
 mod pdf_pages;
+mod pdf_read;
 mod text;
+mod writers;
 
 pub use convert::*;
+use model::*;
 use office::*;
 use pdf_core::*;
 pub use pdf_document::*;
 use pdf_gen::*;
 use pdf_images::*;
 pub use pdf_pages::*;
+use pdf_read::*;
 use text::*;
+use writers::*;
 
 // ════════════════════════════════════════════════════════════════════════
 //  ENUMS FORMATS

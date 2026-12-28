@@ -40,28 +40,72 @@ pub(super) fn html_vers_md(html: &str) -> Result<String, String> {
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  STRUCTURED MARKDOWN — to keep bold/italic/headings when going to DOCX/ODT/RTF
+//  STRUCTURED MARKDOWN — to keep the formatting in the rich formats
 // ════════════════════════════════════════════════════════════════════════
 
-#[derive(Debug, Clone)]
-pub(super) enum Inline {
-    Text(String),
-    Bold(String),
-    Italic(String),
-    BoldItalic(String),
+/// An image named by a Markdown file: a data URI, or a file next to it or below
+fn image_markdown(url: &str, folder: &Path) -> Option<Picture> {
+    let data = if let Some(uri) = url.strip_prefix("data:") {
+        base64_decode(uri.split_once("base64,")?.1)?
+    } else {
+        let relative = Path::new(url);
+        let inside = relative.components().all(|c| {
+            matches!(
+                c,
+                std::path::Component::Normal(_) | std::path::Component::CurDir
+            )
+        });
+        if !inside {
+            return None;
+        }
+        std::fs::read(folder.join(relative)).ok()?
+    };
+    Picture::new(data, None, Page::default().text_width())
 }
 
-#[derive(Debug, Clone)]
-pub(super) enum Block {
-    Heading(u8, Vec<Inline>),
-    Paragraph(Vec<Inline>),
-    /// Rows of cells
-    Table(Vec<Vec<Vec<Inline>>>),
+#[derive(Default)]
+struct Markdown {
+    blocks: Vec<Block>,
+    current: Vec<Inline>,
+    /// One entry per open list: whether it is ordered
+    lists: Vec<bool>,
+    list: u32,
+    marker: bool,
 }
 
-/// Parses Markdown into a list of formatted blocks (headings, bold, italic)
-/// instead of flattening everything to plain text.
-pub(super) fn md_vers_blocs(texte: &str) -> Vec<Block> {
+impl Markdown {
+    fn para(&mut self) -> Para {
+        let item = std::mem::take(&mut self.marker).then(|| Item {
+            list: self.list,
+            level: self.lists.len().saturating_sub(1).min(8) as u8,
+            ordered: self.lists.last().copied().unwrap_or(false),
+        });
+        Para {
+            inlines: std::mem::take(&mut self.current),
+            align: Align::Left,
+            item,
+        }
+    }
+
+    fn flush(&mut self) {
+        if !self.current.is_empty() {
+            let para = self.para();
+            self.blocks.push(Block::Paragraph(para));
+        }
+    }
+
+    fn line(&mut self, text: String) {
+        let mut inlines = Vec::new();
+        push_text(&mut inlines, &text, Style::default());
+        self.blocks.push(Block::Paragraph(Para {
+            inlines,
+            ..Para::default()
+        }));
+    }
+}
+
+/// Parses Markdown into blocks; `folder` is where relative image paths start
+pub(super) fn md_vers_blocs(texte: &str, folder: &Path) -> Vec<Block> {
     use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
     let mut opts = Options::empty();
@@ -70,22 +114,28 @@ pub(super) fn md_vers_blocs(texte: &str) -> Vec<Block> {
     opts.insert(Options::ENABLE_TASKLISTS);
     let parser = Parser::new_ext(texte, opts);
 
-    let mut blocks = Vec::new();
-    let mut current: Vec<Inline> = Vec::new();
-    let mut heading_level: Option<u8> = None;
-    let mut bold_depth = 0u32;
-    let mut italic_depth = 0u32;
-    let mut puce = false;
+    let mut md = Markdown::default();
+    let mut heading: Option<u8> = None;
+    let (mut bold, mut italic, mut strike, mut underline) = (0u32, 0u32, 0u32, 0u32);
     let mut code: Option<String> = None;
-    let mut tableau: Vec<Vec<Vec<Inline>>> = Vec::new();
-    let mut ligne: Vec<Vec<Inline>> = Vec::new();
     let mut html: Option<String> = None;
+    let mut table: Vec<Row> = Vec::new();
+    let mut row: Row = Vec::new();
+    // Set while inside an image that was loaded, to skip its alternative text
+    let mut image = false;
 
     for event in parser {
+        let style = Style {
+            bold: bold > 0,
+            italic: italic > 0,
+            underline: underline > 0,
+            strike: strike > 0,
+            color: None,
+        };
         match event {
             Event::Start(Tag::Heading { level, .. }) => {
-                vider_paragraphe(&mut blocks, &mut current, &mut puce);
-                heading_level = Some(match level {
+                md.flush();
+                heading = Some(match level {
                     HeadingLevel::H1 => 1,
                     HeadingLevel::H2 => 2,
                     HeadingLevel::H3 => 3,
@@ -95,323 +145,98 @@ pub(super) fn md_vers_blocs(texte: &str) -> Vec<Block> {
                 });
             }
             Event::End(TagEnd::Heading(_)) => {
-                if let Some(level) = heading_level.take() {
-                    blocks.push(Block::Heading(level, std::mem::take(&mut current)));
+                if let Some(level) = heading.take() {
+                    let para = md.para();
+                    md.blocks.push(Block::Heading(level, para));
                 }
             }
-            Event::Start(Tag::Paragraph | Tag::List(_) | Tag::BlockQuote(_) | Tag::Table(_))
-            | Event::End(TagEnd::Paragraph | TagEnd::Item) => {
-                vider_paragraphe(&mut blocks, &mut current, &mut puce);
+            Event::Start(Tag::Paragraph | Tag::BlockQuote(_) | Tag::Table(_))
+            | Event::End(TagEnd::Paragraph | TagEnd::Item) => md.flush(),
+            Event::Start(Tag::List(start)) => {
+                md.flush();
+                if md.lists.is_empty() {
+                    md.list += 1;
+                }
+                md.lists.push(start.is_some());
             }
-            Event::Start(Tag::Item) => puce = true,
+            Event::End(TagEnd::List(_)) => {
+                md.lists.pop();
+            }
+            Event::Start(Tag::Item) => md.marker = true,
             Event::Start(Tag::CodeBlock(_)) => {
-                vider_paragraphe(&mut blocks, &mut current, &mut puce);
+                md.flush();
                 code = Some(String::new());
             }
             Event::End(TagEnd::CodeBlock) => {
-                if let Some(contenu) = code.take() {
-                    for ligne in contenu.lines() {
-                        let ligne = ligne.replace('\t', "    ");
-                        blocks.push(Block::Paragraph(vec![Inline::Text(ligne)]));
+                if let Some(content) = code.take() {
+                    for line in content.lines() {
+                        md.line(line.replace('\t', "    "));
                     }
                 }
             }
-            Event::Start(Tag::TableCell) => current.clear(),
-            Event::End(TagEnd::TableCell) => ligne.push(std::mem::take(&mut current)),
+            Event::Start(Tag::TableCell) => md.current.clear(),
+            Event::End(TagEnd::TableCell) => row.push(std::mem::take(&mut md.current)),
             Event::End(TagEnd::TableHead | TagEnd::TableRow) => {
-                tableau.push(std::mem::take(&mut ligne));
+                table.push(std::mem::take(&mut row));
             }
-            Event::End(TagEnd::Table) => {
-                blocks.push(Block::Table(std::mem::take(&mut tableau)));
-            }
+            Event::End(TagEnd::Table) => md.blocks.push(Block::Table(std::mem::take(&mut table))),
             Event::Start(Tag::HtmlBlock) => {
-                vider_paragraphe(&mut blocks, &mut current, &mut puce);
+                md.flush();
                 html = Some(String::new());
             }
             Event::Html(t) => {
-                if let Some(contenu) = html.as_mut() {
-                    contenu.push_str(&t);
+                if let Some(content) = html.as_mut() {
+                    content.push_str(&t);
                 }
             }
             Event::End(TagEnd::HtmlBlock) => {
-                if let Some(contenu) = html.take() {
-                    for ligne in html_vers_texte(&contenu).lines() {
-                        if !ligne.trim().is_empty() {
-                            let ligne = Inline::Text(ligne.trim().to_string());
-                            blocks.push(Block::Paragraph(vec![ligne]));
+                if let Some(content) = html.take() {
+                    for line in html_vers_texte(&content).lines() {
+                        if !line.trim().is_empty() {
+                            md.line(line.trim().to_string());
                         }
                     }
                 }
             }
-            Event::InlineHtml(t) if t.to_ascii_lowercase().starts_with("<br") => {
-                current.push(Inline::Text(" ".to_string()));
-            }
-            Event::Start(Tag::Strong) => bold_depth += 1,
-            Event::End(TagEnd::Strong) => bold_depth = bold_depth.saturating_sub(1),
-            Event::Start(Tag::Emphasis) => italic_depth += 1,
-            Event::End(TagEnd::Emphasis) => italic_depth = italic_depth.saturating_sub(1),
-            Event::Text(t) | Event::Code(t) => {
-                if let Some(contenu) = code.as_mut() {
-                    contenu.push_str(&t);
-                    continue;
+            Event::InlineHtml(t) => match t.to_ascii_lowercase().as_str() {
+                "<u>" => underline += 1,
+                "</u>" => underline = underline.saturating_sub(1),
+                tag if tag.starts_with("<br") => push_text(&mut md.current, "\n", style),
+                _ => {}
+            },
+            Event::Start(Tag::Image { dest_url, .. }) => {
+                if let Some(picture) = image_markdown(&dest_url, folder) {
+                    md.current.push(Inline::Image(picture));
+                    image = true;
                 }
-                let inline = match (bold_depth > 0, italic_depth > 0) {
-                    (true, true) => Inline::BoldItalic(t.to_string()),
-                    (true, false) => Inline::Bold(t.to_string()),
-                    (false, true) => Inline::Italic(t.to_string()),
-                    (false, false) => Inline::Text(t.to_string()),
-                };
-                current.push(inline);
             }
-            Event::SoftBreak | Event::HardBreak => current.push(Inline::Text(" ".to_string())),
+            Event::End(TagEnd::Image) => image = false,
+            Event::Start(Tag::Strong) => bold += 1,
+            Event::End(TagEnd::Strong) => bold = bold.saturating_sub(1),
+            Event::Start(Tag::Emphasis) => italic += 1,
+            Event::End(TagEnd::Emphasis) => italic = italic.saturating_sub(1),
+            Event::Start(Tag::Strikethrough) => strike += 1,
+            Event::End(TagEnd::Strikethrough) => strike = strike.saturating_sub(1),
+            Event::Text(t) | Event::Code(t) => {
+                if let Some(content) = code.as_mut() {
+                    content.push_str(&t);
+                } else if !image {
+                    push_text(&mut md.current, &t, style);
+                }
+            }
+            Event::SoftBreak => push_text(&mut md.current, " ", style),
+            Event::HardBreak => push_text(&mut md.current, "\n", style),
             _ => {}
         }
     }
-    vider_paragraphe(&mut blocks, &mut current, &mut puce);
-    blocks
-}
-
-fn vider_paragraphe(blocks: &mut Vec<Block>, current: &mut Vec<Inline>, puce: &mut bool) {
-    if current.is_empty() {
-        return;
-    }
-    if std::mem::take(puce) {
-        current.insert(0, Inline::Text("• ".to_string()));
-    }
-    blocks.push(Block::Paragraph(std::mem::take(current)));
+    md.flush();
+    md.blocks
 }
 
 pub(super) fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
-}
-
-/// Structured blocks → DOCX paragraphs (inner XML, to insert in <w:body>)
-pub(super) fn blocs_vers_docx_xml(blocks: &[Block]) -> String {
-    let mut xml = String::new();
-    for block in blocks {
-        match block {
-            Block::Heading(level, inlines) => {
-                let taille = (44i32 - (*level as i32 - 1) * 6).max(20);
-                xml.push_str(&format!(
-                    "\n    <w:p><w:pPr><w:outlineLvl w:val=\"{}\"/><w:rPr><w:b/><w:sz w:val=\"",
-                    level.saturating_sub(1)
-                ));
-                xml.push_str(&taille.to_string());
-                xml.push_str("\"/></w:rPr></w:pPr>");
-                for inline in inlines {
-                    xml.push_str(&docx_run(inline, true, &taille.to_string()));
-                }
-                xml.push_str("</w:p>");
-            }
-            Block::Paragraph(inlines) => {
-                xml.push_str("\n    <w:p>");
-                for inline in inlines {
-                    xml.push_str(&docx_run(inline, false, "22"));
-                }
-                xml.push_str("</w:p>");
-            }
-            Block::Table(lignes) => xml.push_str(&tableau_docx(lignes)),
-        }
-    }
-    // Word wants a paragraph between a table and the end of the body
-    if matches!(blocks.last(), Some(Block::Table(_))) {
-        xml.push_str("\n    <w:p/>");
-    }
-    xml
-}
-
-fn colonnes(lignes: &[Vec<Vec<Inline>>]) -> usize {
-    lignes.iter().map(Vec::len).max().unwrap_or(0).max(1)
-}
-
-fn tableau_docx(lignes: &[Vec<Vec<Inline>>]) -> String {
-    let nombre = colonnes(lignes);
-    let largeur = 9000 / nombre;
-    let mut xml =
-        String::from("\n    <w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:tblBorders>");
-    for bord in ["top", "left", "bottom", "right", "insideH", "insideV"] {
-        xml.push_str(&format!("<w:{bord} w:val=\"single\" w:sz=\"4\"/>"));
-    }
-    xml.push_str("</w:tblBorders></w:tblPr><w:tblGrid>");
-    xml.push_str(&format!("<w:gridCol w:w=\"{largeur}\"/>").repeat(nombre));
-    xml.push_str("</w:tblGrid>");
-    for ligne in lignes {
-        xml.push_str("<w:tr>");
-        for i in 0..nombre {
-            xml.push_str("<w:tc><w:p>");
-            for inline in ligne.get(i).into_iter().flatten() {
-                xml.push_str(&docx_run(inline, false, "22"));
-            }
-            xml.push_str("</w:p></w:tc>");
-        }
-        xml.push_str("</w:tr>");
-    }
-    xml.push_str("</w:tbl>");
-    xml
-}
-
-pub(super) fn docx_run(inline: &Inline, force_bold: bool, taille: &str) -> String {
-    let (texte, bold, italic) = match inline {
-        Inline::Text(t) => (t, false, false),
-        Inline::Bold(t) => (t, true, false),
-        Inline::Italic(t) => (t, false, true),
-        Inline::BoldItalic(t) => (t, true, true),
-    };
-    let bold = bold || force_bold;
-    let mut rpr = String::from("<w:rPr>");
-    if bold {
-        rpr.push_str("<w:b/>");
-    }
-    if italic {
-        rpr.push_str("<w:i/>");
-    }
-    rpr.push_str("<w:sz w:val=\"");
-    rpr.push_str(taille);
-    rpr.push_str("\"/>");
-    rpr.push_str("</w:rPr>");
-    format!(
-        "<w:r>{}<w:t xml:space=\"preserve\">{}</w:t></w:r>",
-        rpr,
-        xml_escape(texte)
-    )
-}
-
-/// Structured blocks → ODT paragraphs (inner XML, to insert in <office:text>)
-pub(super) fn blocs_vers_odt_xml(blocks: &[Block]) -> String {
-    let mut xml = String::new();
-    for block in blocks {
-        match block {
-            Block::Heading(level, inlines) => {
-                xml.push_str(&format!(
-                    "\n      <text:h text:outline-level=\"{}\">",
-                    level
-                ));
-                for inline in inlines {
-                    xml.push_str(&odt_span(inline, true));
-                }
-                xml.push_str("</text:h>");
-            }
-            Block::Paragraph(inlines) => {
-                xml.push_str("\n      <text:p>");
-                for inline in inlines {
-                    xml.push_str(&odt_span(inline, false));
-                }
-                xml.push_str("</text:p>");
-            }
-            Block::Table(lignes) => {
-                let nombre = colonnes(lignes);
-                xml.push_str(&format!(
-                    "\n      <table:table><table:table-column table:number-columns-repeated=\"{nombre}\"/>"
-                ));
-                for ligne in lignes {
-                    xml.push_str("<table:table-row>");
-                    for i in 0..nombre {
-                        xml.push_str("<table:table-cell table:style-name=\"OxyCell\"><text:p>");
-                        for inline in ligne.get(i).into_iter().flatten() {
-                            xml.push_str(&odt_span(inline, false));
-                        }
-                        xml.push_str("</text:p></table:table-cell>");
-                    }
-                    xml.push_str("</table:table-row>");
-                }
-                xml.push_str("</table:table>");
-            }
-        }
-    }
-    xml
-}
-
-pub(super) fn odt_span(inline: &Inline, force_bold: bool) -> String {
-    let (texte, bold, italic) = match inline {
-        Inline::Text(t) => (t, false, false),
-        Inline::Bold(t) => (t, true, false),
-        Inline::Italic(t) => (t, false, true),
-        Inline::BoldItalic(t) => (t, true, true),
-    };
-    let bold = bold || force_bold;
-    let texte = odt_texte(texte);
-    match (bold, italic) {
-        (false, false) => texte,
-        (true, false) => format!(
-            "<text:span text:style-name=\"OxyBold\">{}</text:span>",
-            texte
-        ),
-        (false, true) => format!(
-            "<text:span text:style-name=\"OxyItalic\">{}</text:span>",
-            texte
-        ),
-        (true, true) => format!(
-            "<text:span text:style-name=\"OxyBoldItalic\">{}</text:span>",
-            texte
-        ),
-    }
-}
-
-/// ODF collapses runs of spaces and drops leading ones unless they are `text:s`
-fn odt_texte(texte: &str) -> String {
-    let mut xml = String::new();
-    let mut reste = texte;
-    while let Some(position) = reste.find(' ') {
-        let (avant, apres) = reste.split_at(position);
-        let nombre = apres.len() - apres.trim_start_matches(' ').len();
-        let en_tete = xml.is_empty() && avant.is_empty();
-        xml.push_str(&xml_escape(avant));
-        if nombre == 1 && !en_tete {
-            xml.push(' ');
-        } else {
-            xml.push_str(&format!("<text:s text:c=\"{}\"/>", nombre));
-        }
-        reste = &apres[nombre..];
-    }
-    xml.push_str(&xml_escape(reste));
-    xml
-}
-
-/// Structured blocks → RTF
-pub(super) fn blocs_vers_rtf(blocks: &[Block]) -> String {
-    let mut rtf = String::new();
-    for block in blocks {
-        match block {
-            Block::Heading(level, inlines) => {
-                let taille = (44i32 - (*level as i32 - 1) * 6).max(20);
-                rtf.push_str(&format!(r"\fs{}\b ", taille));
-                for inline in inlines {
-                    rtf.push_str(&rtf_run(inline, true));
-                }
-                rtf.push_str(r"\b0\fs22\par");
-            }
-            Block::Paragraph(inlines) => {
-                for inline in inlines {
-                    rtf.push_str(&rtf_run(inline, false));
-                }
-                rtf.push_str(r"\par");
-            }
-            Block::Table(lignes) => {
-                let nombre = colonnes(lignes);
-                for ligne in lignes {
-                    rtf.push_str(r"\trowd");
-                    for i in 1..=nombre {
-                        rtf.push_str(r"\clbrdrt\brdrs\clbrdrl\brdrs\clbrdrb\brdrs\clbrdrr\brdrs");
-                        rtf.push_str(&format!(r"\cellx{}", 9000 * i / nombre));
-                    }
-                    rtf.push(' ');
-                    for i in 0..nombre {
-                        rtf.push_str(r"\intbl ");
-                        for inline in ligne.get(i).into_iter().flatten() {
-                            rtf.push_str(&rtf_run(inline, false));
-                        }
-                        rtf.push_str(r"\cell ");
-                    }
-                    rtf.push_str(r"\row");
-                }
-                rtf.push_str(r"\pard");
-            }
-        }
-        rtf.push('\n');
-    }
-    rtf
 }
 
 pub(super) fn rtf_escape(s: &str) -> String {
@@ -429,31 +254,6 @@ pub(super) fn rtf_escape(s: &str) -> String {
                 }
             }
         }
-    }
-    out
-}
-
-pub(super) fn rtf_run(inline: &Inline, force_bold: bool) -> String {
-    let (texte, bold, italic) = match inline {
-        Inline::Text(t) => (t, false, false),
-        Inline::Bold(t) => (t, true, false),
-        Inline::Italic(t) => (t, false, true),
-        Inline::BoldItalic(t) => (t, true, true),
-    };
-    let bold = bold || force_bold;
-    let mut out = String::new();
-    if bold {
-        out.push_str(r"\b ");
-    }
-    if italic {
-        out.push_str(r"\i ");
-    }
-    out.push_str(&rtf_escape(texte));
-    if italic {
-        out.push_str(r"\i0 ");
-    }
-    if bold {
-        out.push_str(r"\b0 ");
     }
     out
 }

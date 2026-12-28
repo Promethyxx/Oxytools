@@ -196,8 +196,12 @@ fn mesurer(doc: &Document) -> Option<BTreeMap<ObjectId, f64>> {
     Some(mesures.ppi)
 }
 
-fn composantes(doc: &Document, dict: &lopdf::Dictionary) -> Option<u8> {
-    match dict.get(b"ColorSpace").ok()? {
+pub(super) fn composantes(doc: &Document, dict: &lopdf::Dictionary) -> Option<u8> {
+    let space = match dict.get(b"ColorSpace").ok()? {
+        Object::Reference(id) => doc.get_object(*id).ok()?,
+        direct => direct,
+    };
+    match space {
         Object::Name(nom) => match nom.as_slice() {
             b"DeviceGray" => Some(1),
             b"DeviceRGB" => Some(3),

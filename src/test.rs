@@ -1187,7 +1187,7 @@ fn test_doc_docx_and_odt_keep_escaped_characters() -> Result<(), String> {
 #[test]
 fn test_doc_markdown_keeps_tables_code_and_nested_lists() -> Result<(), String> {
     let source = "in.md\n- parent\n    - child\n- last\n\n| a | b |\n|---|---|\n|   | 2 |\n\n```\nfn x() {\n    a  &  b\n}\n```\n";
-    let expected = "• parent\n• child\n• last\na | b\n | 2\nfn x() {\n    a  &  b\n}";
+    let expected = "• parent\n  • child\n• last\na | b\n | 2\nfn x() {\n    a  &  b\n}";
     for via in ["docx", "odt"] {
         let text = doc_round_trip("blocks", source, via)?;
         assert_eq!(text.trim(), expected, "{via}");
@@ -1331,6 +1331,90 @@ fn test_doc_docx_and_odt_keep_formatting() -> Result<(), String> {
         assert!(convertir(&first, &file("out.pdf")), "{from} -> pdf");
         assert!(pdf_page_count(file("out.pdf").to_str().ok_or("path")?) > 0);
     }
+    std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
+}
+
+#[test]
+fn test_doc_rich_formats_keep_lists_images_and_styles() -> Result<(), String> {
+    use crate::modules::doc::convertir;
+    let dir = std::env::temp_dir().join(format!("oxytools_rich_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = |name: &str| dir.join(name);
+    let read = |name: &str| std::fs::read_to_string(file(name)).map_err(|e| e.to_string());
+    image::RgbImage::from_pixel(40, 20, image::Rgb([200, 30, 30]))
+        .save(file("red.png"))
+        .map_err(|e| e.to_string())?;
+    let source = "# Title\n\n1. one\n2. two\n    - inner\n3. three\n\n<u>under</u> and ~~gone~~\n\n![alt](red.png)\n";
+    std::fs::write(file("in.md"), source).map_err(|e| e.to_string())?;
+
+    for (from, via) in [("docx", "odt"), ("odt", "docx")] {
+        let first = file(&format!("first.{from}"));
+        let second = file(&format!("second.{via}"));
+        assert!(convertir(&file("in.md"), &first));
+        assert!(convertir(&first, &second));
+        assert!(convertir(&second, &file("out.md")));
+        let md = read("out.md")?;
+        for part in [
+            "# Title",
+            "1. one\n2. two\n    - inner\n3. three",
+            "<u>under</u> and ~~gone~~",
+            "![](data:image/png;base64,",
+        ] {
+            assert!(md.contains(part), "{from} -> {via}: {part:?} not in {md}");
+        }
+        for target in ["html", "rtf", "epub", "pdf"] {
+            assert!(
+                convertir(&second, &file(&format!("out.{target}"))),
+                "{via} -> {target}"
+            );
+        }
+        let html = read("out.html")?;
+        for part in ["<ol><li>one", "<ul><li>inner", "<img src=\"data:image/png"] {
+            assert!(html.contains(part), "{via}: {part:?} not in {html}");
+        }
+        assert!(read("out.rtf")?.contains(r"\pict\pngblip"));
+    }
+
+    // Colour, alignment and page size survive between DOCX and ODT
+    let rtf_of = |input: &std::path::Path| -> Result<String, String> {
+        assert!(convertir(input, &file("style.rtf")));
+        read("style.rtf")
+    };
+    let mut bytes = Vec::new();
+    {
+        use std::io::Write;
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(&mut bytes));
+        zip.start_file(
+            "word/document.xml",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .map_err(|e| e.to_string())?;
+        zip.write_all(
+            br#"<w:document xmlns:w="w"><w:body><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>red</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="16838" w:h="11906"/></w:sectPr></w:body></w:document>"#,
+        )
+        .map_err(|e| e.to_string())?;
+        zip.finish().map_err(|e| e.to_string())?;
+    }
+    std::fs::write(file("style.docx"), bytes).map_err(|e| e.to_string())?;
+    assert!(convertir(&file("style.docx"), &file("style.odt")));
+    for input in ["style.docx", "style.odt"] {
+        let rtf = rtf_of(&file(input))?;
+        for part in [
+            r"\red255\green0\blue0",
+            r"\qc",
+            r"\paperw16838",
+            r"\cf1 red",
+        ] {
+            assert!(rtf.contains(part), "{input}: {part} not in {rtf}");
+        }
+    }
+
+    // PDF input: the large line becomes a heading and the image is kept
+    assert!(convertir(&file("first.docx"), &file("source.pdf")));
+    assert!(convertir(&file("source.pdf"), &file("from_pdf.md")));
+    let md = read("from_pdf.md")?;
+    assert!(md.contains("# Title"), "{md}");
+    assert!(md.contains("data:image/"), "no image in {md}");
     std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
 }
 
