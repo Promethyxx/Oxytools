@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "Oxytools"
-version = "1.20.0"
+version = "1.21.0"
 dependencies = [
  "am-lz4-flex",
  "android-activity",
@@ -13,6 +13,7 @@ dependencies = [
  "eframe",
  "flate2",
  "getrandom 0.4.4",
+ "heif-oxide",
  "htmd",
  "image",
  "jiff",
@@ -25,6 +26,7 @@ dependencies = [
  "ndk-context",
  "office2pdf",
  "open",
+ "png",
  "psd",
  "pulldown-cmark",
  "quick-xml 0.43.0",
@@ -42,6 +44,7 @@ dependencies = [
  "structured-zstd",
  "tar",
  "toml 1.2.3+spec-1.1.0",
+ "webp-lossy",
  "which",
  "winit",
  "winreg",
@@ -2761,6 +2764,16 @@ name = "heck"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
+
+[[package]]
+name = "heif-oxide"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b4bd5f2f96e07f6e57be8775d10dd335c5edbd0691ab4f460c3d06c5294ef90e"
+dependencies = [
+ "rust_h265",
+ "thiserror 2.0.24",
+]
 
 [[package]]
 name = "hermit-abi"
@@ -6017,6 +6030,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rust_h265"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "136c8cbd70fc2e95b3d40a089a06f8af6a5d913aae29954ef26faf78369773f6"
+
+[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8391,6 +8410,15 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "url",
  "web-sys",
+]
+
+[[package]]
+name = "webp-lossy"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bfc9c13e93ed7f8a3ee9295fd2b5e95c7ad6f5ae820d192054faa2802ba59a0e"
+dependencies = [
+ "image-webp",
 ]
 
 [[package]]

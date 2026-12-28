@@ -2303,3 +2303,97 @@ fn image_edits_work_on_layered_and_raw_files() -> Outcome {
     }
     Ok(())
 }
+
+#[test]
+fn image_formats_keep_frames_profile_and_quality() -> Outcome {
+    use crate::modules::pic;
+    use image::{AnimationDecoder, ImageDecoder, ImageEncoder, Rgba, RgbaImage};
+    let dir = folder("pic_modern")?;
+    let path = |name: &str| dir.join(name);
+
+    let heic = copy("pic/heic.heic", &dir, "photo.heic")?;
+    assert!(pic::convertir(&heic, &path("heic.png")));
+    let red = image::open(path("heic.png"))?.into_rgb8();
+    assert_eq!(red.dimensions(), (64, 64));
+    let pixel = red.get_pixel(32, 32).0;
+    assert!(
+        pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60,
+        "{pixel:?}"
+    );
+    assert!(pic::pivoter(&heic, &path("turned.jpg"), 90));
+    assert_eq!(pic::format_conserve(&heic), "jpg");
+
+    let noise = path("noise.png");
+    image::RgbImage::from_fn(200, 150, |x, y| {
+        image::Rgb([((x * 7) ^ (y * 13)) as u8, (x * y) as u8, (x + y * 3) as u8])
+    })
+    .save(&noise)?;
+    for (name, quality) in [("low.webp", 2), ("high.webp", 8), ("exact.webp", 10)] {
+        assert!(pic::compresser(&noise, &path(name), quality), "{name}");
+    }
+    let size = |name: &str| std::fs::metadata(path(name)).map(|m| m.len());
+    assert!(size("low.webp")? < size("high.webp")?);
+    assert!(size("high.webp")? < size("exact.webp")?);
+    assert_eq!(
+        image::open(path("exact.webp"))?.into_rgb8(),
+        image::open(&noise)?.into_rgb8()
+    );
+
+    let mut profile = vec![0u8; 132];
+    profile[..4].copy_from_slice(&132u32.to_be_bytes());
+    profile[16..20].copy_from_slice(b"RGB ");
+    let tagged = path("tagged.png");
+    {
+        let mut encoder = image::codecs::png::PngEncoder::new(std::fs::File::create(&tagged)?);
+        encoder.set_icc_profile(profile.clone())?;
+        encoder.write_image(&[9; 48], 4, 4, image::ExtendedColorType::Rgb8)?;
+    }
+    for (name, quality) in [
+        ("icc.jpg", 8),
+        ("icc.png", 8),
+        ("a.webp", 8),
+        ("b.webp", 10),
+    ] {
+        assert!(pic::compresser(&tagged, &path(name), quality), "{name}");
+        let kept = image::ImageReader::open(path(name))?
+            .into_decoder()?
+            .icc_profile()?;
+        assert_eq!(kept.as_ref(), Some(&profile), "{name}");
+    }
+
+    let gif = path("moving.gif");
+    {
+        let mut encoder = image::codecs::gif::GifEncoder::new(std::fs::File::create(&gif)?);
+        for x in [0, 1] {
+            let mut frame = RgbaImage::new(16, 8);
+            frame.put_pixel(x * 8, 0, Rgba([200, 0, 0, 255]));
+            encoder.encode_frame(image::Frame::new(frame))?;
+        }
+    }
+    let webp_frames = |name: &str| -> Result<usize, Box<dyn std::error::Error>> {
+        let file = std::io::BufReader::new(std::fs::File::open(path(name))?);
+        let decoder = image::codecs::webp::WebPDecoder::new(file)?;
+        Ok(decoder.into_frames().collect_frames()?.len())
+    };
+    let png_frames = |name: &str| -> Result<usize, Box<dyn std::error::Error>> {
+        let file = std::io::BufReader::new(std::fs::File::open(path(name))?);
+        let decoder = image::codecs::png::PngDecoder::new(file)?;
+        Ok(decoder.apng()?.into_frames().collect_frames()?.len())
+    };
+    assert!(pic::convertir(&gif, &path("moving.webp")));
+    assert_eq!(webp_frames("moving.webp")?, 2);
+    assert!(pic::pivoter(&path("moving.webp"), &path("turned.webp"), 90));
+    assert_eq!(webp_frames("turned.webp")?, 2);
+    assert!(pic::compresser(&gif, &path("lossy.webp"), 5));
+    assert_eq!(webp_frames("lossy.webp")?, 2);
+    assert!(pic::convertir(&gif, &path("moving.png")));
+    assert_eq!(png_frames("moving.png")?, 2);
+    assert!(pic::upscale(&path("moving.png"), &path("big.png"), 2));
+    assert_eq!(png_frames("big.png")?, 2);
+    assert!(pic::supprimer_exif(
+        &path("moving.webp"),
+        &path("clean.webp")
+    ));
+    assert_eq!(webp_frames("clean.webp")?, 2);
+    Ok(())
+}

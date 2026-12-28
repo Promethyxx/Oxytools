@@ -62,6 +62,8 @@ pub fn format_conserve(input: &Path) -> String {
     let ext = extension_de(input);
     match ext.as_str() {
         "jpg" | "jpeg" | "png" | "webp" | "gif" | "tif" | "tiff" | "bmp" | "exr" | "jxl" => ext,
+        // Cannot be written: photos go to JPEG
+        "heic" | "heif" => "jpg".into(),
         _ => "png".into(),
     }
 }
@@ -114,36 +116,39 @@ fn charger(input: &Path) -> Result<DynamicImage, String> {
         "svg" => decoder_svg(input),
         "psd" => decoder_psd(input),
         "jxl" => decoder_jxl(input),
+        "heic" | "heif" => decoder_heic(input),
         "dng" | "cr2" | "nef" | "arw" | "orf" | "rw2" => decoder_raw(input),
         _ => ouvrir_image(input).map_err(|e| e.to_string()),
     }
 }
 
-/// Writes the image in the format named by the output extension; JPEG, PNG and WebP
-/// receive the EXIF block
-fn enregistrer(
-    img: &DynamicImage,
-    output: &Path,
-    qualite: u8,
+/// Metadata carried over to an edited image
+#[derive(Clone, Default)]
+struct Meta {
     exif: Option<Vec<u8>>,
-) -> Result<(), String> {
+    icc: Option<Vec<u8>>,
+}
+
+/// Writes the image in the format named by the output extension; JPEG, PNG and WebP
+/// receive the metadata. A quality of 100 makes a WebP lossless.
+fn enregistrer(img: &DynamicImage, output: &Path, qualite: u8, meta: Meta) -> Result<(), String> {
+    let creer = || {
+        File::create(output)
+            .map(std::io::BufWriter::new)
+            .map_err(|e| e.to_string())
+    };
     match extension_de(output).as_str() {
         "pdf" => ecrire_pdf(img, output),
         "jxl" => encoder_jxl(img, output),
         "ico" => ecrire_ico(img, output, &[(256, 256)]),
-        "jpg" | "jpeg" => sauvegarder_jpeg(img, output, qualite, exif),
-        // The WebP encoder is lossless and only takes 8 bits per channel
-        "webp" => {
-            let file = File::create(output).map_err(|e| e.to_string())?;
-            let encoder =
-                image::codecs::webp::WebPEncoder::new_lossless(std::io::BufWriter::new(file));
-            ecrire_avec(&DynamicImage::ImageRgba8(img.to_rgba8()), encoder, exif)
-        }
-        "png" => {
-            let file = File::create(output).map_err(|e| e.to_string())?;
-            let encoder = image::codecs::png::PngEncoder::new(std::io::BufWriter::new(file));
-            ecrire_avec(img, encoder, exif)
-        }
+        "jpg" | "jpeg" => sauvegarder_jpeg(img, output, qualite, meta),
+        "webp" if qualite < 100 => ecrire_webp_avec_perte(img, output, qualite, meta),
+        "webp" => ecrire_avec(
+            &DynamicImage::ImageRgba8(img.to_rgba8()),
+            image::codecs::webp::WebPEncoder::new_lossless(creer()?),
+            meta,
+        ),
+        "png" => ecrire_avec(img, image::codecs::png::PngEncoder::new(creer()?), meta),
         _ => match detecter_format_image(output) {
             Some(f) => img.save_with_format(output, f).map_err(|e| e.to_string()),
             None => img.save(output).map_err(|e| e.to_string()),
@@ -151,32 +156,73 @@ fn enregistrer(
     }
 }
 
+fn ajouter_meta(encoder: &mut impl ImageEncoder, meta: Meta) -> Result<(), String> {
+    if let Some(exif) = meta.exif {
+        encoder.set_exif_metadata(exif).map_err(|e| e.to_string())?;
+    }
+    if let Some(icc) = meta.icc {
+        encoder.set_icc_profile(icc).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn ecrire_avec(
     img: &DynamicImage,
     mut encoder: impl ImageEncoder,
-    exif: Option<Vec<u8>>,
+    meta: Meta,
 ) -> Result<(), String> {
-    if let Some(exif) = exif {
-        encoder.set_exif_metadata(exif).map_err(|e| e.to_string())?;
-    }
+    ajouter_meta(&mut encoder, meta)?;
     img.write_with_encoder(encoder).map_err(|e| e.to_string())
 }
 
-/// Loads the input, applies the operation and saves; a GIF keeps all its frames
+fn ecrire_webp_avec_perte(
+    img: &DynamicImage,
+    output: &Path,
+    qualite: u8,
+    meta: Meta,
+) -> Result<(), String> {
+    let mut encoder = webp_lossy::Encoder::new(webp_lossy::Config::new(f32::from(qualite)));
+    if let Some(exif) = meta.exif {
+        encoder.set_exif(exif);
+    }
+    if let Some(icc) = meta.icc {
+        encoder.set_icc_profile(icc);
+    }
+    let data = encoder
+        .encode_rgba(img.width(), img.height(), img.to_rgba8().as_raw())
+        .map_err(|e| e.to_string())?;
+    std::fs::write(output, data).map_err(|e| e.to_string())
+}
+
+fn webp_avec_perte(input: &Path) -> bool {
+    std::fs::read(input).is_ok_and(|d| d.starts_with(b"RIFF") && d.windows(4).any(|w| w == b"VP8 "))
+}
+
+/// Edits keep a lossless source lossless when writing WebP
+fn qualite_de_sortie(input: &Path, output: &Path, qualite: u8) -> u8 {
+    if qualite == QUALITE_RETOUCHE && extension_de(output) == "webp" && !webp_avec_perte(input) {
+        100
+    } else {
+        qualite
+    }
+}
+
+/// Loads the input, applies the operation and saves; an animation keeps all its frames
 fn transformer(
     input: &Path,
     output: &Path,
     qualite: u8,
     operation: impl Fn(DynamicImage) -> Result<DynamicImage, String>,
 ) -> Result<(), String> {
-    if extension_de(output) == "gif" && est_gif(input) {
-        return transformer_gif(input, output, operation);
+    let qualite = qualite_de_sortie(input, output, qualite);
+    if let Some(images) = lire_animation(input, output)? {
+        return ecrire_animation(images, output, qualite, metadonnees(input), operation);
     }
     enregistrer(
         &operation(charger(input)?)?,
         output,
         qualite,
-        bloc_exif(input),
+        metadonnees(input),
     )
 }
 
@@ -187,36 +233,139 @@ fn format_reel(input: &Path) -> Option<image::ImageFormat> {
         .format()
 }
 
-fn est_gif(input: &Path) -> bool {
-    format_reel(input) == Some(image::ImageFormat::Gif)
+/// The frames of an animated GIF, WebP or PNG, when the output can hold them too
+fn lire_animation(input: &Path, output: &Path) -> Result<Option<Vec<image::Frame>>, String> {
+    use image::codecs::{gif::GifDecoder, png::PngDecoder, webp::WebPDecoder};
+
+    if !matches!(extension_de(output).as_str(), "gif" | "webp" | "png") {
+        return Ok(None);
+    }
+    let ouvrir = || {
+        File::open(input)
+            .map(BufReader::new)
+            .map_err(|e| e.to_string())
+    };
+    let erreur = |e: image::ImageError| e.to_string();
+    let images = match format_reel(input) {
+        Some(image::ImageFormat::Gif) => GifDecoder::new(ouvrir()?)
+            .map_err(erreur)?
+            .into_frames()
+            .collect_frames(),
+        Some(image::ImageFormat::WebP) => {
+            let decoder = WebPDecoder::new(ouvrir()?).map_err(erreur)?;
+            if !decoder.has_animation() {
+                return Ok(None);
+            }
+            decoder.into_frames().collect_frames()
+        }
+        Some(image::ImageFormat::Png) => {
+            let decoder = PngDecoder::new(ouvrir()?).map_err(erreur)?;
+            if !decoder.is_apng().map_err(erreur)? {
+                return Ok(None);
+            }
+            decoder
+                .apng()
+                .map_err(erreur)?
+                .into_frames()
+                .collect_frames()
+        }
+        _ => return Ok(None),
+    }
+    .map_err(erreur)?;
+    Ok((images.len() > 1).then_some(images))
 }
 
-fn transformer_gif(
-    input: &Path,
+/// Applies the operation to every frame and writes a looping animation
+fn ecrire_animation(
+    images: Vec<image::Frame>,
     output: &Path,
+    qualite: u8,
+    meta: Meta,
     operation: impl Fn(DynamicImage) -> Result<DynamicImage, String>,
 ) -> Result<(), String> {
-    use image::codecs::gif::{GifDecoder, GifEncoder, Repeat};
+    let mut suite: Vec<(image::RgbaImage, u32)> = Vec::with_capacity(images.len());
+    for frame in images {
+        let (num, den) = frame.delay().numer_denom_ms();
+        let img = operation(DynamicImage::ImageRgba8(frame.into_buffer()))?;
+        suite.push((img.into_rgba8(), num / den.max(1)));
+    }
+    let data = match extension_de(output).as_str() {
+        "webp" => animation_webp(&suite, qualite, meta)?,
+        "png" => animation_png(&suite)?,
+        _ => animation_gif(suite)?,
+    };
+    std::fs::write(output, data).map_err(|e| e.to_string())
+}
 
-    let file = File::open(input).map_err(|e| e.to_string())?;
-    let decoder = GifDecoder::new(BufReader::new(file)).map_err(|e| e.to_string())?;
+fn animation_gif(suite: Vec<(image::RgbaImage, u32)>) -> Result<Vec<u8>, String> {
+    use image::codecs::gif::{GifEncoder, Repeat};
+
     let mut buf: Vec<u8> = Vec::new();
     {
         let mut encoder = GifEncoder::new_with_speed(&mut buf, 10);
         encoder
             .set_repeat(Repeat::Infinite)
             .map_err(|e| e.to_string())?;
-        for frame in decoder.into_frames() {
-            let frame = frame.map_err(|e| e.to_string())?;
-            let delay = frame.delay();
-            let img = operation(DynamicImage::ImageRgba8(frame.into_buffer()))?;
+        for (img, ms) in suite {
+            let delay = image::Delay::from_numer_denom_ms(ms, 1);
             encoder
-                .encode_frame(image::Frame::from_parts(img.into_rgba8(), 0, 0, delay))
+                .encode_frame(image::Frame::from_parts(img, 0, 0, delay))
                 .map_err(|e| e.to_string())?;
         }
     }
     effacer_entre_images(&mut buf);
-    std::fs::write(output, &buf).map_err(|e| e.to_string())
+    Ok(buf)
+}
+
+fn animation_webp(
+    suite: &[(image::RgbaImage, u32)],
+    qualite: u8,
+    meta: Meta,
+) -> Result<Vec<u8>, String> {
+    use webp_lossy::{AnimationConfig, AnimationEncoder, Config, FrameKind};
+
+    let erreur = |e: webp_lossy::EncodeError| e.to_string();
+    let (width, height) = suite.first().ok_or("no frame")?.0.dimensions();
+    let mut reglages = AnimationConfig::default();
+    if qualite >= 100 {
+        reglages.frames = FrameKind::Lossless;
+    }
+    let config = Config::new(f32::from(qualite));
+    let mut encoder = AnimationEncoder::new(width, height, config, reglages).map_err(erreur)?;
+    if let Some(exif) = meta.exif {
+        encoder.set_exif(exif);
+    }
+    if let Some(icc) = meta.icc {
+        encoder.set_icc_profile(icc);
+    }
+    let mut instant = 0u32;
+    for (img, ms) in suite {
+        encoder.add_frame(img.as_raw(), instant).map_err(erreur)?;
+        // Timestamps have to increase
+        instant = instant.saturating_add((*ms).max(1));
+    }
+    encoder.finish_at(instant).map_err(erreur)
+}
+
+fn animation_png(suite: &[(image::RgbaImage, u32)]) -> Result<Vec<u8>, String> {
+    let erreur = |e: png::EncodingError| e.to_string();
+    let (width, height) = suite.first().ok_or("no frame")?.0.dimensions();
+    let images = u32::try_from(suite.len()).map_err(|e| e.to_string())?;
+    let mut buf: Vec<u8> = Vec::new();
+    let mut encoder = png::Encoder::new(&mut buf, width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_animated(images, 0).map_err(erreur)?;
+    let mut writer = encoder.write_header().map_err(erreur)?;
+    for (img, ms) in suite {
+        writer
+            .set_frame_delay(u16::try_from(*ms).unwrap_or(u16::MAX), 1000)
+            .map_err(erreur)?;
+        writer.set_blend_op(png::BlendOp::Source).map_err(erreur)?;
+        writer.write_image_data(img.as_raw()).map_err(erreur)?;
+    }
+    writer.finish().map_err(erreur)?;
+    Ok(buf)
 }
 
 /// Frames are full canvases, so each one must be cleared before the next, otherwise
@@ -363,13 +512,11 @@ fn sauvegarder_jpeg(
     img: &DynamicImage,
     output: &Path,
     qualite: u8,
-    exif: Option<Vec<u8>>,
+    meta: Meta,
 ) -> Result<(), String> {
     let file = File::create(output).map_err(|e| e.to_string())?;
     let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, qualite);
-    if let Some(exif) = exif {
-        encoder.set_exif_metadata(exif).map_err(|e| e.to_string())?;
-    }
+    ajouter_meta(&mut encoder, meta)?;
     encoder
         .encode_image(&sur_blanc(img))
         .map_err(|e| e.to_string())
@@ -484,12 +631,22 @@ pub fn supprimer_exif(input: &Path, output: &Path) -> bool {
         && format_reel(input) == Some(image::ImageFormat::Jpeg)
     {
         nettoyer_fichier_jpeg(input, output)
-    } else if extension_de(output) == "gif" && est_gif(input) {
-        transformer_gif(input, output, Ok)
     } else {
-        charger(input).and_then(|img| enregistrer(&img, output, QUALITE_RETOUCHE, None))
+        reecrire_sans_exif(input, output)
     };
     journaliser("supprimer_exif", input, res)
+}
+
+fn reecrire_sans_exif(input: &Path, output: &Path) -> Result<(), String> {
+    let qualite = qualite_de_sortie(input, output, QUALITE_RETOUCHE);
+    let meta = Meta {
+        exif: None,
+        ..metadonnees(input)
+    };
+    match lire_animation(input, output)? {
+        Some(images) => ecrire_animation(images, output, qualite, meta, Ok),
+        None => enregistrer(&charger(input)?, output, qualite, meta),
+    }
 }
 
 fn nettoyer_fichier_jpeg(input: &Path, output: &Path) -> Result<(), String> {
@@ -561,16 +718,42 @@ fn nettoyer_jpeg(data: &[u8], orientation: u8) -> Option<Vec<u8>> {
     }
 }
 
-/// EXIF block to copy into an edited image: the orientation is reset since the pixels are
-/// already turned, and the thumbnail is erased since it still shows the original
-fn bloc_exif(input: &Path) -> Option<Vec<u8>> {
-    let mut decoder = image::ImageReader::open(input)
-        .ok()?
-        .with_guessed_format()
-        .ok()?
-        .into_decoder()
-        .ok()?;
-    let mut exif = decoder.exif_metadata().ok()??;
+/// What an edited image takes from its source. The orientation is reset since the pixels
+/// are already turned, and the thumbnail is erased since it still shows the original.
+fn metadonnees(input: &Path) -> Meta {
+    // The HEIC colours are converted to sRGB, so its profile no longer applies
+    if matches!(extension_de(input).as_str(), "heic" | "heif") {
+        let exif = File::open(input).ok().and_then(|f| {
+            let exif = exif::Reader::new()
+                .read_from_container(&mut BufReader::new(f))
+                .ok()?;
+            preparer_exif(exif.buf().to_vec())
+        });
+        return Meta { exif, icc: None };
+    }
+    let Some(mut decoder) = image::ImageReader::open(input)
+        .ok()
+        .and_then(|r| r.with_guessed_format().ok())
+        .and_then(|r| r.into_decoder().ok())
+    else {
+        return Meta::default();
+    };
+    Meta {
+        exif: decoder
+            .exif_metadata()
+            .ok()
+            .flatten()
+            .and_then(preparer_exif),
+        // A grey or CMYK profile would not match the RGB pixels written
+        icc: decoder
+            .icc_profile()
+            .ok()
+            .flatten()
+            .filter(|p| p.get(16..20) == Some(b"RGB ")),
+    }
+}
+
+fn preparer_exif(mut exif: Vec<u8>) -> Option<Vec<u8>> {
     let _ = image::metadata::Orientation::remove_from_exif_chunk(&mut exif);
     effacer_vignette(&mut exif)?;
     Some(exif)
@@ -768,16 +951,28 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
     };
 
     let (orig_w, orig_h) = (img.width(), img.height());
-    let est_jpeg = matches!(extension_de(output).as_str(), "jpg" | "jpeg");
-    let anime = extension_de(output) == "gif" && est_gif(input);
-    let exif = bloc_exif(input).filter(|e| (e.len() as u64) < max_size_bytes / 10);
+    let animation = match lire_animation(input, output) {
+        Ok(a) => a,
+        Err(e) => {
+            crate::log_error(&format!(
+                "pic::redimensionner_poids could not read {:?} : {}",
+                input, e
+            ));
+            return false;
+        }
+    };
+    let avec_perte =
+        animation.is_none() && matches!(extension_de(output).as_str(), "jpg" | "jpeg" | "webp");
+    let mut meta = metadonnees(input);
+    // A large EXIF block would eat the whole budget
+    meta.exif = meta.exif.filter(|e| (e.len() as u64) < max_size_bytes / 10);
 
-    // Phase A (JPEG only): lower the quality at unchanged dimensions
+    // Phase A (JPEG and WebP): lower the quality at unchanged dimensions
     // before touching the image size, which is usually enough
     // without ever visibly shrinking the image.
-    if est_jpeg {
+    if avec_perte {
         for qualite in (1..=10).rev() {
-            if sauvegarder_jpeg(&img, output, pourcent_qualite(qualite), exif.clone()).is_ok() {
+            if enregistrer(&img, output, pourcent_qualite(qualite), meta.clone()).is_ok() {
                 let taille = taille_fichier(output);
                 crate::log_info(&format!(
                     "pic::redimensionner_poids quality={} -> {}KB (target={}KB)",
@@ -794,8 +989,8 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
 
     // Phase B: progressive dimension reduction in 10% steps rather
     // than integer ratios (1/2, 1/3...) which compressed far more
-    // than necessary. A JPEG was already tried at full size in phase A.
-    let depart = if est_jpeg { 9 } else { 10 };
+    // than necessary. A lossy format was already tried at full size in phase A.
+    let depart = if avec_perte { 9 } else { 10 };
     for pourcent in (1..=depart).rev().map(|p| p * 10) {
         let new_w = (orig_w * pourcent) / 100;
         let new_h = (orig_h * pourcent) / 100;
@@ -815,11 +1010,10 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
                 i.resize(new_w, new_h, FilterType::Lanczos3)
             })
         };
-        // 60% JPEG quality, reasonable once resized
-        let sauvegarde = if anime {
-            transformer_gif(input, output, reduire)
-        } else {
-            reduire(img.clone()).and_then(|i| enregistrer(&i, output, 60, exif.clone()))
+        // 60% quality, reasonable once resized
+        let sauvegarde = match &animation {
+            Some(images) => ecrire_animation(images.clone(), output, 60, meta.clone(), reduire),
+            None => reduire(img.clone()).and_then(|i| enregistrer(&i, output, 60, meta.clone())),
         };
 
         if sauvegarde.is_ok() {
@@ -1051,6 +1245,21 @@ fn orientation_exif(orientation: rawloader::Orientation) -> u8 {
         O::Transverse => 7,
         O::Rotate270 => 8,
     }
+}
+
+/// HEIC decoding, with the orientation applied and the colours in sRGB
+fn decoder_heic(input: &Path) -> Result<DynamicImage, String> {
+    use heif_oxide::Pixels;
+
+    let decoded = heif_oxide::decode_file(input).map_err(|e| e.to_string())?;
+    let (w, h) = (decoded.width, decoded.height);
+    match decoded.pixels {
+        Pixels::Rgb8(v) => image::RgbImage::from_raw(w, h, v).map(DynamicImage::ImageRgb8),
+        Pixels::Rgba8(v) => image::RgbaImage::from_raw(w, h, v).map(DynamicImage::ImageRgba8),
+        Pixels::Rgb16(v) => image::ImageBuffer::from_raw(w, h, v).map(DynamicImage::ImageRgb16),
+        Pixels::Rgba16(v) => image::ImageBuffer::from_raw(w, h, v).map(DynamicImage::ImageRgba16),
+    }
+    .ok_or_else(|| "invalid HEIC dimensions".into())
 }
 
 /// PSD decoding (flattened composite)

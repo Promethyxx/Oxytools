@@ -73,9 +73,9 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     if ui
                         .add_enabled(
-                            // Only the JPEG encoder is lossy
+                            // Only JPEG and WebP can be lossy
                             !self.keep_quality_image
-                                && matches!(self.format_choisi.as_str(), "" | "jpg"),
+                                && matches!(self.format_choisi.as_str(), "" | "jpg" | "webp"),
                             egui::Slider::new(&mut self.ratio_img, 1..=10)
                                 .text(self.lang.img_quality_slider),
                         )
