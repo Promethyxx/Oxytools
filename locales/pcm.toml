@@ -230,6 +230,7 @@ shell_tag_reset = "Tag: reset tags"
 # Interface
 act_compress = "Compress"
 act_extract = "Comot files"
+act_test = "Check say e complete"
 act_backup = "Backup"
 act_multi = "Compress plenty"
 arc_extract_hint = "Drop archive files for top, dem go comot near di original."

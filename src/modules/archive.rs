@@ -840,6 +840,13 @@ pub fn lister(input: &Path, password: Option<&str>) -> Result<Vec<Entry>, String
     Ok(entries)
 }
 
+/// Decompresses the whole archive without writing anything, so that damaged data,
+/// a bad checksum or a wrong password is reported.
+pub fn tester(input: &Path, password: Option<&str>) -> Result<(), String> {
+    let password = password.filter(|p| !p.is_empty());
+    parcourir_archive(input, password, &mut |_, _| Ok(Box::new(io::sink())))
+}
+
 /// Extracts only the files named in `wanted`.
 pub fn extraire_selection(
     input: &Path,

@@ -230,6 +230,7 @@ shell_tag_reset = "टॅग: रीसेट"
 # Interface
 act_compress = "संक्षिप्त करा"
 act_extract = "बाहेर काढा"
+act_test = "अखंडता तपासा"
 act_backup = "बॅकअप"
 act_multi = "अनेक संक्षेपण"
 arc_extract_hint = "आर्काइव्ह वर टाका, ती मूळच्या शेजारी उघडली जातील."

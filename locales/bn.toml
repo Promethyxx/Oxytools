@@ -230,6 +230,7 @@ shell_tag_reset = "ট্যাগ: রিসেট"
 # Interface
 act_compress = "সংকুচিত করুন"
 act_extract = "বের করুন"
+act_test = "অখণ্ডতা পরীক্ষা"
 act_backup = "ব্যাকআপ"
 act_multi = "একাধিক সংকোচন"
 arc_extract_hint = "আর্কাইভ উপরে ছাড়ুন, মূলটির পাশে খোলা হবে।"

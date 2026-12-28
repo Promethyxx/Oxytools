@@ -251,6 +251,7 @@ lang_keys! {
         // Interface
         act_compress,
         act_extract,
+        act_test,
         act_backup,
         act_multi,
         arc_extract_hint,

@@ -230,6 +230,7 @@ shell_tag_reset = "Tags: wissen"
 # Interface
 act_compress = "Comprimeren"
 act_extract = "Uitpakken"
+act_test = "Integriteit testen"
 act_backup = "Back-up"
 act_multi = "Meervoudig comprimeren"
 arc_extract_hint = "Sleep archieven hierboven, ze worden naast het origineel uitgepakt."

@@ -166,3 +166,22 @@ fn the_contents_are_listed_and_partly_extracted() -> Outcome {
     }
     Ok(())
 }
+
+#[test]
+fn a_damaged_archive_fails_the_test() -> Outcome {
+    let dir = folder("integrity")?;
+    let inputs = sample(&dir)?;
+    for format in ["zip", "7z", "tar.gz", "tar.xz", "tar.bz2"] {
+        let output = dir.join(format!("all.{format}"));
+        assert!(
+            compresser_ensemble(&inputs, &output, format, 6, None),
+            "{format}"
+        );
+        assert_eq!(tester(&output, None), Ok(()), "{format}");
+        let mut bytes = fs::read(&output)?;
+        bytes.truncate(bytes.len() / 2);
+        fs::write(&output, bytes)?;
+        assert!(tester(&output, None).is_err(), "{format}");
+    }
+    Ok(())
+}

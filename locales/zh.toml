@@ -230,6 +230,7 @@ shell_tag_reset = "标签：重置"
 # Interface
 act_compress = "压缩"
 act_extract = "解压"
+act_test = "测试完整性"
 act_backup = "备份"
 act_multi = "批量压缩"
 arc_extract_hint = "将压缩包拖到上方，将解压到原文件旁边。"

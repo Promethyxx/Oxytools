@@ -230,6 +230,7 @@ shell_tag_reset = "แท็ก: รีเซ็ต"
 # Interface
 act_compress = "บีบอัด"
 act_extract = "แตกไฟล์"
+act_test = "ตรวจสอบความสมบูรณ์"
 act_backup = "สำรองข้อมูล"
 act_multi = "บีบอัดหลายรายการ"
 arc_extract_hint = "วางไฟล์บีบอัดด้านบน ระบบจะแตกไว้ข้างไฟล์ต้นฉบับ"

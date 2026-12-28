@@ -315,6 +315,7 @@ pub fn job_outputs(
     let format = format.to_lowercase();
     match (module, action) {
         (ModuleType::Archive, "extract") => files_in(output),
+        (ModuleType::Archive, "test") => vec![input.to_path_buf()],
         #[cfg(feature = "full")]
         (ModuleType::Audio, "extract") => {
             let ext = modules::audio::detecter_extension(input);

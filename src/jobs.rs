@@ -157,7 +157,7 @@ impl OxytoolsApp {
         // A password left in the field must not apply to a format that hides the field.
         let archive_password = Some(self.archive_password.clone()).filter(|p| {
             !p.is_empty()
-                && (matches!(self.archive_action.as_str(), "extract" | "convert")
+                && (matches!(self.archive_action.as_str(), "extract" | "convert" | "test")
                     || matches!(fmt.as_str(), "zip" | "7z"))
         });
         let img_action = self.image_action.clone();
@@ -318,7 +318,11 @@ impl OxytoolsApp {
                 };
 
                 // Archive jobs never overwrite an existing file or folder.
-                let (output, reserved) = if module == ModuleType::Archive {
+                // A test writes nothing: its input stands for the output, and must never be freed.
+                let testing = module == ModuleType::Archive && archive_action == "test";
+                let (output, reserved) = if testing {
+                    (input.clone(), Ok(()))
+                } else if module == ModuleType::Archive {
                     let wanted = match archive_action.as_str() {
                         "extract" => output.with_file_name(modules::archive::folder_stem(&stem)),
                         "multi" => output.with_file_name(format!(
@@ -376,6 +380,8 @@ impl OxytoolsApp {
                                     Err(format!("extraire() failed | file={:?}", input))
                                 }
                             }
+                            "test" => modules::archive::tester(&input, archive_password.as_deref())
+                                .map_err(|e| format!("Archive test failed: {e}")),
                             "convert" => {
                                 log_info(&format!("Archive: convert fmt={} | {:?}", fmt, input));
                                 if modules::archive::convertir_avec(
@@ -415,7 +421,11 @@ impl OxytoolsApp {
                                 }
                             }
                         };
-                        done.inspect_err(|_| modules::archive::liberer(&output))
+                        done.inspect_err(|_| {
+                            if !testing {
+                                modules::archive::liberer(&output);
+                            }
+                        })
                     }),
                     #[cfg(feature = "full")]
                     ModuleType::Audio => match audio_action.as_str() {

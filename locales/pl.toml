@@ -230,6 +230,7 @@ shell_tag_reset = "Tagi: wyczyść"
 # Interface
 act_compress = "Kompresuj"
 act_extract = "Rozpakuj"
+act_test = "Sprawdź integralność"
 act_backup = "Kopia zapasowa"
 act_multi = "Kompresja wielokrotna"
 arc_extract_hint = "Upuść archiwa powyżej, zostaną rozpakowane obok oryginału."

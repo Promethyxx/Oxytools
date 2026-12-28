@@ -230,6 +230,7 @@ shell_tag_reset = "Alama: sake saitawa"
 # Interface
 act_compress = "Matse"
 act_extract = "Ciro"
+act_test = "Gwada ingancin"
 act_backup = "Madadi"
 act_multi = "Matse da yawa"
 arc_extract_hint = "Ajiye ma'ajiyoyi a sama, za a ciro su kusa da na asali."

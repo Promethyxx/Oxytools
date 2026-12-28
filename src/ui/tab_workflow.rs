@@ -5,6 +5,7 @@ use crate::workflow::Step;
 pub(super) fn action_label(lang: &Lang, module: ModuleType, action: &str) -> &'static str {
     match (module, action) {
         (ModuleType::Archive, "extract") => lang.act_extract,
+        (ModuleType::Archive, "test") => lang.act_test,
         (ModuleType::Archive, "backup") => lang.act_backup,
         (ModuleType::Archive, "multi") => lang.act_multi,
         (ModuleType::Archive, "compress") => lang.act_compress,

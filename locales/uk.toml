@@ -230,6 +230,7 @@ shell_tag_reset = "Теги: скинути"
 # Interface
 act_compress = "Стиснути"
 act_extract = "Розпакувати"
+act_test = "Перевірити цілісність"
 act_backup = "Резервна копія"
 act_multi = "Пакетне стиснення"
 arc_extract_hint = "Перетягніть архіви вище, їх буде розпаковано поруч з оригіналом."

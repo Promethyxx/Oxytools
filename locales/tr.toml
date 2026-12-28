@@ -230,6 +230,7 @@ shell_tag_reset = "Etiket: sıfırla"
 # Interface
 act_compress = "Sıkıştır"
 act_extract = "Çıkar"
+act_test = "Bütünlüğü sına"
 act_backup = "Yedekle"
 act_multi = "Çoklu sıkıştırma"
 arc_extract_hint = "Arşivleri yukarıya bırakın, özgün dosyanın yanına çıkarılır."

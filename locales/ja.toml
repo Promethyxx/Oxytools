@@ -230,6 +230,7 @@ shell_tag_reset = "タグ: リセット"
 # Interface
 act_compress = "圧縮"
 act_extract = "展開"
+act_test = "整合性を検査"
 act_backup = "バックアップ"
 act_multi = "一括圧縮"
 arc_extract_hint = "上に圧縮ファイルをドロップすると、元の場所の隣に展開します。"

@@ -230,6 +230,7 @@ shell_tag_reset = "Tags: redefinir"
 # Interface
 act_compress = "Comprimir"
 act_extract = "Extrair"
+act_test = "Testar integridade"
 act_backup = "Backup"
 act_multi = "Compressão múltipla"
 arc_extract_hint = "Solte arquivos compactados acima, eles serão extraídos ao lado do original."

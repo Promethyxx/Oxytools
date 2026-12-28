@@ -15,6 +15,7 @@ impl OxytoolsApp {
                     for (id, label) in [
                         ("compress", self.lang.act_compress),
                         ("extract", self.lang.act_extract),
+                        ("test", self.lang.act_test),
                         ("convert", self.lang.doc_convert),
                         ("backup", self.lang.act_backup),
                         ("multi", self.lang.act_multi),
@@ -32,7 +33,7 @@ impl OxytoolsApp {
             self.format_choisi = "zip".into();
         }
         let protectable = matches!(self.format_choisi.as_str(), "zip" | "7z");
-        if matches!(self.archive_action.as_str(), "extract" | "convert")
+        if matches!(self.archive_action.as_str(), "extract" | "convert" | "test")
             || (matches!(self.archive_action.as_str(), "compress" | "multi") && protectable)
         {
             ui.horizontal(|ui| {

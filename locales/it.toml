@@ -230,6 +230,7 @@ shell_tag_reset = "Tag: azzera"
 # Interface
 act_compress = "Comprimi"
 act_extract = "Estrai"
+act_test = "Verifica integrità"
 act_backup = "Backup"
 act_multi = "Compressione multipla"
 arc_extract_hint = "Trascina qui sopra gli archivi, saranno estratti accanto all'originale."

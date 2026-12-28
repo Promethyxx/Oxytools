@@ -233,6 +233,7 @@ shell_tag_reset = "Tag : réinitialiser les tags"
 # Interface
 act_compress = "Compresser"
 act_extract = "Extraire"
+act_test = "Tester l’intégrité"
 act_backup = "Sauvegarde"
 act_multi = "Multi-compression"
 arc_extract_hint = "Dépose des archives ci-dessus, elles seront extraites à côté de l'original."

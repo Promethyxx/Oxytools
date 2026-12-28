@@ -230,6 +230,7 @@ shell_tag_reset = "Etiquetas: restablecer"
 # Interface
 act_compress = "Comprimir"
 act_extract = "Extraer"
+act_test = "Comprobar integridad"
 act_backup = "Copia de seguridad"
 act_multi = "Compresión múltiple"
 arc_extract_hint = "Suelta archivos comprimidos arriba, se extraerán junto al original."

@@ -230,6 +230,7 @@ shell_tag_reset = "குறிச்சொல்: மீட்டமை"
 # Interface
 act_compress = "சுருக்கு"
 act_extract = "பிரித்தெடு"
+act_test = "ஒருமைப்பாட்டைச் சோதி"
 act_backup = "காப்புப்பிரதி"
 act_multi = "பல சுருக்கம்"
 arc_extract_hint = "காப்பகங்களை மேலே விடவும், அசலின் அருகே பிரித்தெடுக்கப்படும்."

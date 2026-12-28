@@ -230,6 +230,7 @@ shell_tag_reset = "ట్యాగ్: రీసెట్"
 # Interface
 act_compress = "కుదించు"
 act_extract = "వెలికితీయి"
+act_test = "సమగ్రతను పరీక్షించు"
 act_backup = "బ్యాకప్"
 act_multi = "బహుళ కుదింపు"
 arc_extract_hint = "ఆర్కైవ్‌లను పైన వదలండి, అసలు పక్కన విడదీయబడతాయి."

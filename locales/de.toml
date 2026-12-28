@@ -230,6 +230,7 @@ shell_tag_reset = "Tags: zurücksetzen"
 # Interface
 act_compress = "Komprimieren"
 act_extract = "Entpacken"
+act_test = "Integrität prüfen"
 act_backup = "Sicherung"
 act_multi = "Mehrfach komprimieren"
 arc_extract_hint = "Archive oben ablegen, sie werden neben dem Original entpackt."

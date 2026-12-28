@@ -230,6 +230,7 @@ shell_tag_reset = "Tag: i-reset"
 # Interface
 act_compress = "I-compress"
 act_extract = "I-extract"
+act_test = "Subukin ang integridad"
 act_backup = "Backup"
 act_multi = "Maramihang compress"
 arc_extract_hint = "I-drop ang mga archive sa itaas, ie-extract ang mga ito sa tabi ng orihinal."

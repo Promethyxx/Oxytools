@@ -230,6 +230,7 @@ shell_tag_reset = "መለያ፦ ዳግም አስጀምር"
 # Interface
 act_compress = "ጨምቅ"
 act_extract = "አውጣ"
+act_test = "ሙሉነትን ፈትሽ"
 act_backup = "መጠባበቂያ"
 act_multi = "ብዙ መጭመቅ"
 arc_extract_hint = "ማህደሮችን ከላይ ይጣሉ፣ ከዋናው አጠገብ ይወጣሉ።"

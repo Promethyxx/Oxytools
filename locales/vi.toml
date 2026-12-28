@@ -230,6 +230,7 @@ shell_tag_reset = "Thẻ: đặt lại"
 # Interface
 act_compress = "Nén"
 act_extract = "Giải nén"
+act_test = "Kiểm tra toàn vẹn"
 act_backup = "Sao lưu"
 act_multi = "Nén hàng loạt"
 arc_extract_hint = "Thả tệp nén vào phía trên, chúng sẽ được giải nén cạnh tệp gốc."

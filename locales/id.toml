@@ -230,6 +230,7 @@ shell_tag_reset = "Tag: reset"
 # Interface
 act_compress = "Kompres"
 act_extract = "Ekstrak"
+act_test = "Uji integritas"
 act_backup = "Cadangan"
 act_multi = "Kompres banyak"
 arc_extract_hint = "Letakkan arsip di atas, akan diekstrak di samping aslinya."

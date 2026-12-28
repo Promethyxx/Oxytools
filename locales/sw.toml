@@ -230,6 +230,7 @@ shell_tag_reset = "Lebo: weka upya"
 # Interface
 act_compress = "Bana"
 act_extract = "Toa"
+act_test = "Jaribu ukamilifu"
 act_backup = "Nakala rudufu"
 act_multi = "Bana nyingi"
 arc_extract_hint = "Dondosha kumbukumbu hapo juu, zitatolewa karibu na faili asili."

@@ -230,6 +230,7 @@ shell_tag_reset = "태그: 초기화"
 # Interface
 act_compress = "압축"
 act_extract = "압축 풀기"
+act_test = "무결성 검사"
 act_backup = "백업"
 act_multi = "일괄 압축"
 arc_extract_hint = "위에 압축 파일을 놓으면 원본 옆에 풀립니다."
