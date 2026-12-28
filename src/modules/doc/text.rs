@@ -73,10 +73,14 @@ pub(super) fn md_vers_blocs(texte: &str) -> Vec<Block> {
     let mut heading_level: Option<u8> = None;
     let mut bold_depth = 0u32;
     let mut italic_depth = 0u32;
+    let mut puce = false;
+    let mut code: Option<String> = None;
+    let mut cellule = 0usize;
 
     for event in parser {
         match event {
             Event::Start(Tag::Heading { level, .. }) => {
+                vider_paragraphe(&mut blocks, &mut current, &mut puce);
                 heading_level = Some(match level {
                     HeadingLevel::H1 => 1,
                     HeadingLevel::H2 => 2,
@@ -85,31 +89,48 @@ pub(super) fn md_vers_blocs(texte: &str) -> Vec<Block> {
                     HeadingLevel::H5 => 5,
                     HeadingLevel::H6 => 6,
                 });
-                current.clear();
             }
             Event::End(TagEnd::Heading(_)) => {
                 if let Some(level) = heading_level.take() {
                     blocks.push(Block::Heading(level, std::mem::take(&mut current)));
                 }
             }
-            Event::Start(Tag::Paragraph) => current.clear(),
-            Event::End(TagEnd::Paragraph) => {
-                if heading_level.is_none() && !current.is_empty() {
-                    blocks.push(Block::Paragraph(std::mem::take(&mut current)));
+            Event::Start(Tag::Paragraph | Tag::List(_) | Tag::BlockQuote(_) | Tag::Table(_))
+            | Event::End(TagEnd::Paragraph | TagEnd::Item) => {
+                vider_paragraphe(&mut blocks, &mut current, &mut puce);
+            }
+            Event::Start(Tag::Item) => puce = true,
+            Event::Start(Tag::CodeBlock(_)) => {
+                vider_paragraphe(&mut blocks, &mut current, &mut puce);
+                code = Some(String::new());
+            }
+            Event::End(TagEnd::CodeBlock) => {
+                if let Some(contenu) = code.take() {
+                    for ligne in contenu.lines() {
+                        let ligne = ligne.replace('\t', "    ");
+                        blocks.push(Block::Paragraph(vec![Inline::Text(ligne)]));
+                    }
                 }
             }
-            Event::Start(Tag::Item) => current.clear(),
-            Event::End(TagEnd::Item) => {
-                if !current.is_empty() {
-                    current.insert(0, Inline::Text("• ".to_string()));
-                    blocks.push(Block::Paragraph(std::mem::take(&mut current)));
+            Event::Start(Tag::TableHead | Tag::TableRow) => cellule = 0,
+            Event::Start(Tag::TableCell) => {
+                if cellule > 0 {
+                    current.push(Inline::Text(" | ".to_string()));
                 }
+                cellule += 1;
+            }
+            Event::End(TagEnd::TableHead | TagEnd::TableRow) => {
+                blocks.push(Block::Paragraph(std::mem::take(&mut current)));
             }
             Event::Start(Tag::Strong) => bold_depth += 1,
             Event::End(TagEnd::Strong) => bold_depth = bold_depth.saturating_sub(1),
             Event::Start(Tag::Emphasis) => italic_depth += 1,
             Event::End(TagEnd::Emphasis) => italic_depth = italic_depth.saturating_sub(1),
             Event::Text(t) | Event::Code(t) => {
+                if let Some(contenu) = code.as_mut() {
+                    contenu.push_str(&t);
+                    continue;
+                }
                 let inline = match (bold_depth > 0, italic_depth > 0) {
                     (true, true) => Inline::BoldItalic(t.to_string()),
                     (true, false) => Inline::Bold(t.to_string()),
@@ -122,7 +143,18 @@ pub(super) fn md_vers_blocs(texte: &str) -> Vec<Block> {
             _ => {}
         }
     }
+    vider_paragraphe(&mut blocks, &mut current, &mut puce);
     blocks
+}
+
+fn vider_paragraphe(blocks: &mut Vec<Block>, current: &mut Vec<Inline>, puce: &mut bool) {
+    if current.is_empty() {
+        return;
+    }
+    if std::mem::take(puce) {
+        current.insert(0, Inline::Text("• ".to_string()));
+    }
+    blocks.push(Block::Paragraph(std::mem::take(current)));
 }
 
 pub(super) fn xml_escape(s: &str) -> String {
@@ -219,21 +251,42 @@ pub(super) fn odt_span(inline: &Inline, force_bold: bool) -> String {
         Inline::BoldItalic(t) => (t, true, true),
     };
     let bold = bold || force_bold;
+    let texte = odt_texte(texte);
     match (bold, italic) {
-        (false, false) => xml_escape(texte),
+        (false, false) => texte,
         (true, false) => format!(
             "<text:span text:style-name=\"OxyBold\">{}</text:span>",
-            xml_escape(texte)
+            texte
         ),
         (false, true) => format!(
             "<text:span text:style-name=\"OxyItalic\">{}</text:span>",
-            xml_escape(texte)
+            texte
         ),
         (true, true) => format!(
             "<text:span text:style-name=\"OxyBoldItalic\">{}</text:span>",
-            xml_escape(texte)
+            texte
         ),
     }
+}
+
+/// ODF collapses runs of spaces and drops leading ones unless they are `text:s`
+fn odt_texte(texte: &str) -> String {
+    let mut xml = String::new();
+    let mut reste = texte;
+    while let Some(position) = reste.find(' ') {
+        let (avant, apres) = reste.split_at(position);
+        let nombre = apres.len() - apres.trim_start_matches(' ').len();
+        let en_tete = xml.is_empty() && avant.is_empty();
+        xml.push_str(&xml_escape(avant));
+        if nombre == 1 && !en_tete {
+            xml.push(' ');
+        } else {
+            xml.push_str(&format!("<text:s text:c=\"{}\"/>", nombre));
+        }
+        reste = &apres[nombre..];
+    }
+    xml.push_str(&xml_escape(reste));
+    xml
 }
 
 /// Structured blocks → RTF
@@ -305,41 +358,106 @@ pub(super) fn rtf_run(inline: &Inline, force_bold: bool) -> String {
     out
 }
 
-/// HTML → plain text (strips tags)
+/// HTML → plain text: drops tags, scripts and styles, breaks lines at block elements
 pub(super) fn html_vers_texte(html: &str) -> String {
     let mut result = String::new();
-    let mut in_tag = false;
-    let mut last_was_block = false;
-    for ch in html.chars() {
-        match ch {
-            '<' => {
-                in_tag = true;
-            }
-            '>' => {
-                in_tag = false;
-            }
-            _ if !in_tag => {
-                last_was_block = false;
+    let mut saut_ajoute = false;
+    let mut reste = html;
+
+    while let Some(ch) = reste.chars().next() {
+        if let Some(commentaire) = reste.strip_prefix("<!--") {
+            reste = commentaire.split_once("-->").map_or("", |(_, apres)| apres);
+            continue;
+        }
+        let suite = &reste[ch.len_utf8()..];
+        let est_balise = ch == '<'
+            && suite.starts_with(|c: char| c.is_ascii_alphabetic() || matches!(c, '/' | '!' | '?'));
+        if !est_balise {
+            if ch == '\n' && saut_ajoute {
+                saut_ajoute = false;
+            } else if ch != '\r' {
+                saut_ajoute &= ch.is_whitespace();
                 result.push(ch);
             }
-            _ => {
-                // inside a tag, detect block tags to add newlines
-                if !last_was_block
-                    && (ch == 'p' || ch == 'd' || ch == 'h' || ch == 'l' || ch == 'b')
-                {
-                    // simple heuristic, not perfect
+            reste = suite;
+            continue;
+        }
+
+        let fin = fin_de_balise(suite);
+        let balise = &suite[..fin];
+        reste = suite.get(fin + 1..).unwrap_or("");
+        let fermante = balise.starts_with('/');
+        let nom: String = balise
+            .trim_start_matches('/')
+            .chars()
+            .take_while(char::is_ascii_alphanumeric)
+            .collect::<String>()
+            .to_ascii_lowercase();
+
+        match nom.as_str() {
+            "script" | "style" | "title" if !fermante && !balise.ends_with('/') => {
+                reste = apres_fermeture(reste, &nom);
+            }
+            "br" => {
+                result.push('\n');
+                saut_ajoute = true;
+            }
+            "td" | "th" => {
+                if !fermante && !result.is_empty() && !result.ends_with(char::is_whitespace) {
+                    result.push('\t');
                 }
             }
+            "address" | "article" | "aside" | "blockquote" | "caption" | "dd" | "div" | "dl"
+            | "dt" | "figure" | "footer" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "header"
+            | "hr" | "li" | "main" | "nav" | "ol" | "p" | "pre" | "section" | "table" | "tr"
+            | "ul"
+                if !result.is_empty() && !result.ends_with('\n') =>
+            {
+                result.push('\n');
+                saut_ajoute = true;
+            }
+            _ => {}
         }
     }
-    // Decode common HTML entities
+
+    // Decode common HTML entities, "&amp;" last so that it is not decoded twice
     result
-        .replace("&amp;", "&")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
         .replace("&#39;", "'")
         .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+}
+
+/// Position of the `>` closing a tag, ignoring those inside quoted attribute values
+fn fin_de_balise(balise: &str) -> usize {
+    let mut guillemet = None;
+    let mut apres_egal = false;
+    for (i, c) in balise.char_indices() {
+        match guillemet {
+            Some(ouvrant) if c == ouvrant => guillemet = None,
+            Some(_) => {}
+            None if c == '>' => return i,
+            None if apres_egal && (c == '"' || c == '\'') => guillemet = Some(c),
+            None => {}
+        }
+        if !c.is_whitespace() {
+            apres_egal = c == '=';
+        }
+    }
+    balise.len()
+}
+
+/// What follows the closing tag of a raw text element
+fn apres_fermeture<'a>(html: &'a str, nom: &str) -> &'a str {
+    let minuscules = html.to_ascii_lowercase();
+    let Some(position) = minuscules.find(&format!("</{nom}")) else {
+        return "";
+    };
+    html[position..]
+        .split_once('>')
+        .map_or("", |(_, apres)| apres)
 }
 
 /// Plain text → HTML (wrap in pre/p)
@@ -477,6 +595,26 @@ pub(super) fn extraire_texte_xml(xml: &str, balises_texte: &[&str]) -> Result<St
                         Err(_) => brut,
                     };
                     texte.push_str(&t);
+                }
+            }
+            Ok(Event::GeneralRef(e)) => {
+                if dans_balise_texte || profondeur_para > 0 {
+                    let brut = format!("&{};", &*e);
+                    match quick_xml::escape::unescape(&brut) {
+                        Ok(u) => texte.push_str(&u),
+                        Err(_) => texte.push_str(&brut),
+                    }
+                }
+            }
+            Ok(Event::Empty(ref e)) => {
+                if profondeur_para > 0 && e.name().into_inner() == "text:s" {
+                    let nombre = e
+                        .try_get_attribute("text:c")
+                        .ok()
+                        .flatten()
+                        .and_then(|a| a.value.parse::<usize>().ok())
+                        .unwrap_or(1);
+                    texte.extend(std::iter::repeat_n(' ', nombre.min(1000)));
                 }
             }
             Ok(Event::Eof) => break,

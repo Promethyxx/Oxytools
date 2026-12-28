@@ -1160,6 +1160,53 @@ fn test_doc_html_vers_md_keeps_struck_text_and_drops_code() -> Result<(), String
     std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
 }
 
+fn doc_round_trip(name: &str, source: &str, via: &str) -> Result<String, String> {
+    let dir = std::env::temp_dir().join(format!("oxytools_{name}_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let input = dir.join(source.split_once('\n').map_or("", |(file, _)| file));
+    std::fs::write(&input, source.split_once('\n').map_or("", |(_, body)| body))
+        .map_err(|e| e.to_string())?;
+    let middle = dir.join(format!("middle.{via}"));
+    let output = dir.join("output.txt");
+    assert!(crate::modules::doc::convertir(&input, &middle));
+    assert!(crate::modules::doc::extraire_texte(&middle, &output));
+    let text = std::fs::read_to_string(&output).map_err(|e| e.to_string())?;
+    std::fs::remove_dir_all(dir).map_err(|e| e.to_string())?;
+    Ok(text)
+}
+
+#[test]
+fn test_doc_docx_and_odt_keep_escaped_characters() -> Result<(), String> {
+    for via in ["docx", "odt"] {
+        let text = doc_round_trip("entities", "in.txt\nR&D <b> \"q\" 'a' &amp;", via)?;
+        assert_eq!(text.trim(), "R&D <b> \"q\" 'a' &amp;", "{via}");
+    }
+    Ok(())
+}
+
+#[test]
+fn test_doc_markdown_keeps_tables_code_and_nested_lists() -> Result<(), String> {
+    let source = "in.md\n- parent\n    - child\n- last\n\n| a | b |\n|---|---|\n|   | 2 |\n\n```\nfn x() {\n    a  &  b\n}\n```\n";
+    let expected = "• parent\n• child\n• last\na | b\n | 2\nfn x() {\n    a  &  b\n}";
+    for via in ["docx", "odt"] {
+        let text = doc_round_trip("blocks", source, via)?;
+        assert_eq!(text.trim(), expected, "{via}");
+    }
+    let rtf = doc_round_trip("blocks_rtf", source, "rtf")?;
+    for part in ["parent", "child", "a | b", "    a  &  b"] {
+        assert!(rtf.contains(part), "rtf lost {part:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn test_doc_html_to_text_drops_code_and_separates_blocks() -> Result<(), String> {
+    let source = "in.html\n<head><title>T</title><style>p { x: 1 }</style></head><!-- <p>no</p> --><h1>A</h1><p title=\"x>y\">B<br>C</p>\n<p>1 < 2 &amp;lt;</p><SCRIPT>if (a<b) x()</SCRIPT><table><tr><td>d</td><td>e</td></tr></table>";
+    let text = doc_round_trip("html_text", source, "txt")?;
+    assert_eq!(text.trim(), "A\nB\nC\n1 < 2 &lt;\nd\te");
+    Ok(())
+}
+
 #[test]
 fn test_doc_convertir_html_vers_md() {
     let out_dir = setup("test_doc_convertir_html_vers_md");
