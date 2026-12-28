@@ -1,3 +1,13 @@
+## [1.17.0] - 2026-12-28
+
+### 🚀 Features
+
+- *(doc)* Keep formatting when converting DOCX and ODT
+
+### 🐛 Bug Fixes
+
+- *(doc)* Respect page rotation and keep existing annotations
+- *(lang)* Call the PDF stamp a stamp in every language
 ## [1.16.1] - 2026-12-28
 
 ### 🐛 Bug Fixes
