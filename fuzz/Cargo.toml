@@ -21,7 +21,7 @@ image = { version = "0.25", features = ["avif", "exr", "gif", "hdr", "ico", "jpe
 lopdf = "0.48"
 office2pdf = "0.12"
 pulldown-cmark = "0.13"
-quick-xml = "0.42"
+quick-xml = { version = "0.43", features = ["escape-html"] }
 regex = "1.13"
 reqwest = { version = "0.13", features = ["blocking", "json", "query"] }
 serde = { version = "1", features = ["derive"] }
