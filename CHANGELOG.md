@@ -1,3 +1,12 @@
+## [1.22.0] - 2026-12-28
+
+### 🐛 Bug Fixes
+
+- *(scraper)* Remember the keys file loaded from outside the config folder
+
+### 📚 Documentation
+
+- Add macOS to the platforms badge
 ## [1.21.0] - 2026-12-28
 
 ### 🚀 Features
