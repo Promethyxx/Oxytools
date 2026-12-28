@@ -34,7 +34,7 @@ Tick **One archive for all items** to put everything loaded into a single archiv
 
 Folders and files can be packed as `zip`, `7z`, `tar`, `tar.gz`, `tar.bz2`, `tar.xz`, `tar.lz4` or `tar.zst`. `rar` archives can be extracted, listed, tested and converted, but not created.
 
-`gz`, `bz2`, `xz`, `lz4` and `zst` hold a single file and are offered only when no folder is selected. The compression level does not apply to `zst`.
+`gz`, `bz2`, `xz`, `lz4` and `zst` hold a single file and are offered only when no folder is selected. The compression level applies to every format but `tar`. For `zst`, the default position is the usual zstd level 3 and 9 is its level 19, much slower. For `lz4`, positions 7 to 9 use the high compression mode.
 
 `zip` and `7z` archives can be protected with a password (AES-256), which is never saved. Fill the same field to extract or convert a protected archive.
 

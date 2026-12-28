@@ -126,50 +126,9 @@ fn file_name_of(path: &Path) -> String {
 //  COMPRESSED STREAMS (gz, bz2, xz, lz4, zst), all in pure Rust
 // ════════════════════════════════════════════════════════════════════════
 
-/// ruzstd panics on I/O errors: they are kept aside and reported after it returns.
-struct Guarded<'a, T> {
-    inner: T,
-    error: &'a mut Option<io::Error>,
-}
-
-impl<T: Read> Read for Guarded<'_, T> {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        if self.error.is_some() {
-            return Ok(0);
-        }
-        match self.inner.read(buf) {
-            Err(e) if e.kind() != io::ErrorKind::Interrupted => {
-                *self.error = Some(e);
-                Ok(0)
-            }
-            other => other,
-        }
-    }
-}
-
-impl<T: Write> Write for Guarded<'_, T> {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        if self.error.is_none()
-            && let Err(e) = self.inner.write_all(buf)
-        {
-            *self.error = Some(e);
-        }
-        Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        if self.error.is_none()
-            && let Err(e) = self.inner.flush()
-        {
-            *self.error = Some(e);
-        }
-        Ok(())
-    }
-}
-
 fn compress_stream(
     source: &mut dyn Read,
-    mut target: fs::File,
+    target: fs::File,
     codec: Codec,
     niveau: u32,
 ) -> io::Result<()> {
@@ -192,31 +151,67 @@ fn compress_stream(
             io::copy(source, &mut encoder)?;
             encoder.finish()?;
         }
+        Codec::Lz4 if niveau > 6 => lz4_hc(source, target, niveau)?,
         Codec::Lz4 => {
             let mut encoder = lz4_flex::frame::FrameEncoder::new(target);
             io::copy(source, &mut encoder)?;
             encoder.finish().map_err(io::Error::other)?;
         }
         Codec::Zst => {
-            let mut read_error = None;
-            let mut write_error = None;
-            ruzstd::encoding::compress(
-                Guarded {
-                    inner: source,
-                    error: &mut read_error,
-                },
-                Guarded {
-                    inner: &mut target,
-                    error: &mut write_error,
-                },
-                ruzstd::encoding::CompressionLevel::Fastest,
-            );
-            if let Some(e) = read_error.or(write_error) {
-                return Err(e);
-            }
+            let level = structured_zstd::encoding::CompressionLevel::from_level(zstd_level(niveau));
+            let mut encoder = structured_zstd::encoding::StreamingEncoder::new(target, level);
+            encoder
+                .set_content_checksum(true)
+                .map_err(io::Error::other)?;
+            io::copy(source, &mut encoder)?;
+            encoder.finish()?;
         }
     }
     Ok(())
+}
+
+/// The 1 to 9 slider spread over zstd levels, its default (6) on zstd's own default (3).
+fn zstd_level(niveau: u32) -> i32 {
+    match niveau {
+        0 | 5 | 6 => 3,
+        1 | 2 => 1,
+        3 | 4 => 2,
+        7 => 7,
+        8 => 12,
+        _ => 19,
+    }
+}
+
+/// An lz4 frame of independent high compression blocks: `lz4_flex` only has the fast mode.
+fn lz4_hc(source: &mut dyn Read, mut target: fs::File, niveau: u32) -> io::Result<()> {
+    const BLOCK: u64 = 4 << 20;
+    // Magic number, version 1 with independent blocks of 4 MB at most, header checksum.
+    const HEADER: [u8; 7] = [0x04, 0x22, 0x4d, 0x18, 0x60, 0x70, 0x73];
+    // Above 9 the time explodes for hardly any gain.
+    let level = match niveau {
+        7 => 4,
+        8 => 6,
+        _ => 9,
+    };
+    target.write_all(&HEADER)?;
+    let mut chunk = Vec::new();
+    loop {
+        chunk.clear();
+        (&mut *source).take(BLOCK).read_to_end(&mut chunk)?;
+        if chunk.is_empty() {
+            break;
+        }
+        let packed = lz4_hc::block::compress_hc_to_vec(&chunk, level);
+        // The high bit marks a block stored as it is.
+        let (block, flag) = if packed.len() < chunk.len() {
+            (&packed, 0)
+        } else {
+            (&chunk, 0x8000_0000)
+        };
+        target.write_all(&(block.len() as u32 | flag).to_le_bytes())?;
+        target.write_all(block)?;
+    }
+    target.write_all(&[0; 4])
 }
 
 type ZstdFrame<R> = ruzstd::decoding::StreamingDecoder<R, ruzstd::decoding::FrameDecoder>;

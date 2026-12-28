@@ -6,6 +6,7 @@ version = 4
 name = "Oxytools"
 version = "1.15.0"
 dependencies = [
+ "am-lz4-flex",
  "android-activity",
  "bzip2",
  "dotenvy",
@@ -38,6 +39,7 @@ dependencies = [
  "serde_json",
  "sevenz-rust2",
  "sha2 0.11.3",
+ "structured-zstd",
  "tar",
  "toml 1.2.3+spec-1.1.0",
  "which",
@@ -263,6 +265,12 @@ name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
+
+[[package]]
+name = "am-lz4-flex"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e99a8b1acf1c1749062af7f82b410d72b36c15def030f7e2b6e3454f235aa57"
 
 [[package]]
 name = "android-activity"
@@ -6712,6 +6720,16 @@ dependencies = [
  "unicode-bidi",
  "unicode-normalization",
  "unicode-properties",
+]
+
+[[package]]
+name = "structured-zstd"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f781d7a4b17e058535872a45177501004415aa83dc28bcef77200ca3add993da"
+dependencies = [
+ "libc",
+ "twox-hash",
 ]
 
 [[package]]

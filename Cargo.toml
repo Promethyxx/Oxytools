@@ -32,6 +32,7 @@ jxl-oxide = { version = "0.12", features = ["image"] }
 kamadak-exif = "0.6"
 lopdf = "0.48"
 lz4_flex = "1"
+lz4_hc = { package = "am-lz4-flex", version = "0.14", default-features = false, features = ["safe-encode", "std"] }
 lzma-rust2 = "0.27"
 office2pdf = "0.12"
 psd = "0.3"
@@ -47,6 +48,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 sevenz-rust2 = { version = "0.30", features = ["compress"] }
+structured-zstd = "0.5"
 tar = "0.4"
 toml = "1.2"
 which = "8"

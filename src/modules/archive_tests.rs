@@ -335,3 +335,36 @@ fn progress_follows_the_bytes_and_a_cancelled_job_leaves_nothing() -> Outcome {
     progress.reset();
     Ok(())
 }
+
+#[test]
+fn zstd_and_lz4_levels_change_the_size_and_read_back() -> Outcome {
+    let dir = folder("levels")?;
+    let data: String = (0..300_000u32)
+        .map(|i| {
+            format!(
+                "line {} of {}\n",
+                i.wrapping_mul(2_654_435_761) % 5000,
+                i % 97
+            )
+        })
+        .collect();
+    let input = dir.join("data.txt");
+    fs::write(&input, &data)?;
+    for format in ["zst", "lz4"] {
+        let mut sizes = Vec::new();
+        for level in [1, 6, 9] {
+            let output = dir.join(format!("l{level}.txt.{format}"));
+            assert!(
+                compresser(&input, &output, format, level),
+                "{format} {level}"
+            );
+            assert_eq!(tester(&output, None), Ok(()), "{format} {level}");
+            let out = dir.join(format!("out_{format}_{level}"));
+            assert!(extraire(&output, &out), "{format} {level}");
+            assert_eq!(fs::read_to_string(out.join(format!("l{level}.txt")))?, data);
+            sizes.push(fs::metadata(&output)?.len());
+        }
+        assert!(sizes[2] < sizes[0], "{format}: {sizes:?}");
+    }
+    Ok(())
+}
