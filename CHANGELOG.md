@@ -1,3 +1,12 @@
+## [1.19.3] - 2026-12-28
+
+### 🐛 Bug Fixes
+
+- *(image)* Fix output formats, orientation, transparency, overwriting and other image bugs
+
+### 🧪 Testing
+
+- *(scrap)* Cover the workflow scrape step
 ## [1.19.2] - 2026-12-28
 
 ### 🐛 Bug Fixes
