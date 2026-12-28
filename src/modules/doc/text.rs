@@ -259,7 +259,7 @@ pub(super) fn rtf_escape(s: &str) -> String {
 }
 
 /// HTML → plain text: drops tags, scripts and styles, breaks lines at block elements
-pub(super) fn html_vers_texte(html: &str) -> String {
+pub(crate) fn html_vers_texte(html: &str) -> String {
     let mut result = String::new();
     let mut saut_ajoute = false;
     let mut reste = html;

@@ -799,7 +799,11 @@ fn image_functions_report_every_kind_of_bad_input_and_output() -> Outcome {
         for _ in 0..2 {
             assert!(!pic::convertir(&broken, &out), "{name}");
             assert!(!pic::compresser(&broken, &out, 5), "{name}");
-            assert!(!pic::generer_ico_multi(&broken, &dir.join("x.ico"), &[16]));
+            assert!(!pic::generer_ico_multi(
+                &broken,
+                &dir.join("x.ico"),
+                &[(16, 16)]
+            ));
             std::fs::write(&broken, b"broken")?;
         }
     }
@@ -845,7 +849,7 @@ fn image_conversions_cover_the_less_common_formats() -> Outcome {
         assert!(pic::generer_ico_multi(
             source,
             &dir.join("m.ico"),
-            &[16, 300]
+            &[(16, 16), (300, 200)]
         ));
     }
     let svg = dir.join("shape.svg");
@@ -853,11 +857,15 @@ fn image_conversions_cover_the_less_common_formats() -> Outcome {
         &svg,
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="red"/></svg>"#,
     )?;
-    assert!(pic::generer_ico_multi(&svg, &dir.join("s.ico"), &[32]));
+    assert!(pic::generer_ico_multi(
+        &svg,
+        &dir.join("s.ico"),
+        &[(32, 32)]
+    ));
     assert!(!pic::generer_ico_multi(
         &photo,
         &dir.join("no/such.ico"),
-        &[16]
+        &[(16, 16)]
     ));
     for format in [
         ImageFormat::Gif,
@@ -2087,4 +2095,123 @@ fn an_invalid_regex_is_reported() {
     assert!(cfg.regex_error().is_some_and(|e| e.starts_with("Regex:")));
     cfg.replace_list.rules[0].enabled = false;
     assert_eq!(cfg.regex_error(), None);
+}
+
+#[test]
+fn image_outputs_hold_the_expected_pixels() -> Outcome {
+    use crate::modules::pic;
+    use image::{GenericImageView, Rgba, RgbaImage};
+    let dir = folder("pic_content")?;
+    let path = |name: &str| dir.join(name);
+
+    let clear = path("clear.png");
+    RgbaImage::from_pixel(20, 10, Rgba([0, 0, 0, 0])).save(&clear)?;
+    assert!(pic::convertir(&clear, &path("clear.jpg")));
+    assert!(image::open(path("clear.jpg"))?.get_pixel(5, 5).0[0] > 250);
+
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new(&mut jpeg).encode_image(&image::RgbImage::new(80, 40))?;
+    let mut exif = vec![0xFF, 0xE1, 0x00, 0x22];
+    exif.extend_from_slice(b"Exif\0\0MM\0\x2A\0\0\0\x08");
+    exif.extend_from_slice(b"\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0");
+    jpeg.splice(2..2, exif);
+    let turned = path("turned.jpg");
+    std::fs::write(&turned, jpeg)?;
+    assert!(pic::convertir(&turned, &path("turned.png")));
+    assert_eq!(image::image_dimensions(path("turned.png"))?, (40, 80));
+
+    let svg = path("shape.svg");
+    std::fs::write(
+        &svg,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><rect width="20" height="20" fill="red" fill-opacity="0.5"/><text x="40" y="30" font-size="30">HELLO</text></svg>"#,
+    )?;
+    assert!(pic::convertir(&svg, &path("shape.png")));
+    let shape = image::open(path("shape.png"))?;
+    assert_eq!(shape.get_pixel(5, 5).0, [255, 0, 0, 128]);
+    let written = shape.pixels().any(|(x, _, p)| x >= 40 && p.0[3] > 0);
+    assert!(written, "SVG text");
+    assert!(pic::compresser(&svg, &path("shape.pdf"), 5));
+    pic::convertir_jxl_lossless(&svg, "shape")?;
+    assert!(pic::pivoter(&path("shape.jxl"), &path("back.jxl"), 90));
+
+    let deep = path("deep.png");
+    let color = image::Rgb([1000u16, 30000, 60000]);
+    image::ImageBuffer::from_pixel(16, 16, color).save(&deep)?;
+    pic::convertir_jxl_lossless(&deep, "deep")?;
+    assert!(pic::convertir(&path("deep.jxl"), &path("deep_back.png")));
+    let back = image::open(path("deep_back.png"))?.into_rgb16();
+    assert_eq!(*back.get_pixel(3, 3), color);
+
+    let gif = path("moving.gif");
+    {
+        let mut encoder = image::codecs::gif::GifEncoder::new(std::fs::File::create(&gif)?);
+        for x in [0, 1] {
+            let mut frame = RgbaImage::new(16, 8);
+            frame.put_pixel(x * 8, 0, Rgba([200, 0, 0, 255]));
+            encoder.encode_frame(image::Frame::new(frame))?;
+        }
+    }
+    assert!(pic::pivoter(&gif, &path("moved.gif"), 180));
+    let reader = std::io::BufReader::new(std::fs::File::open(path("moved.gif"))?);
+    let frames = image::AnimationDecoder::into_frames(image::codecs::gif::GifDecoder::new(reader)?)
+        .collect_frames()?;
+    assert_eq!(frames.len(), 2);
+    let second = frames[1].buffer();
+    assert_eq!(second.get_pixel(7, 7).0[3], 255);
+    assert_eq!(second.get_pixel(15, 7).0[3], 0, "first frame left behind");
+
+    assert!(pic::redimensionner_pixels(&clear, &path("wide.png"), 60, 0));
+    assert_eq!(image::image_dimensions(path("wide.png"))?, (60, 30));
+    assert!(pic::redimensionner_poids(&clear, &path("fits.png"), 1000));
+    assert_eq!(image::image_dimensions(path("fits.png"))?, (20, 10));
+
+    let html = path("page.html");
+    let long = format!("<style>p {{ }}</style><p>a{}</p>", "é".repeat(200));
+    std::fs::write(&html, long)?;
+    assert!(pic::html_to_image(&html, &path("page.png"), 1024));
+
+    let black = path("black.png");
+    RgbaImage::from_pixel(300, 160, Rgba([0, 0, 0, 255])).save(&black)?;
+    assert!(pic::meme(&black, &path("meme.png"), &"W".repeat(40), ""));
+    let meme = image::open(path("meme.png"))?;
+    let edge = (0..meme.height()).any(|y| meme.get_pixel(299, y).0[0] > 0);
+    assert!(!edge, "meme text cut off");
+    Ok(())
+}
+
+#[test]
+fn image_jobs_never_overwrite_and_keep_their_format() -> Outcome {
+    let dir = folder("image_names")?;
+    let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
+    let mut app = app(&dir);
+    app.module_actif = ModuleType::Image;
+    app.format_choisi = String::new();
+    app.image_action = "rotate".into();
+    for _ in 0..2 {
+        app.current_files = vec![photo.clone()];
+        assert_eq!(run(&mut app)?, 0);
+    }
+    assert!(dir.join("photo_oxytools.jpg").exists());
+    assert!(dir.join("photo_oxytools_2.jpg").exists());
+
+    app.image_action = "Convert".into();
+    app.format_choisi = "ico".into();
+    app.ico_size_256 = false;
+    app.ico_size_custom = true;
+    app.ico_custom_w = "40".into();
+    app.ico_custom_h = "20".into();
+    app.current_files = vec![photo.clone()];
+    assert_eq!(run(&mut app)?, 0);
+    assert!(dir.join("photo_40x20.ico").exists());
+
+    app.image_action = "resize".into();
+    app.format_choisi = "png".into();
+    app.current_files = vec![photo.clone()];
+    assert_eq!(run(&mut app)?, 0, "no size given");
+    let size = image::image_dimensions(dir.join("photo.jpg"))?;
+    assert_eq!(
+        image::image_dimensions(dir.join("photo_oxytools.png"))?,
+        size
+    );
+    Ok(())
 }

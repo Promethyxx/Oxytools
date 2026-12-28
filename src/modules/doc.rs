@@ -30,6 +30,7 @@ use pdf_gen::*;
 use pdf_images::*;
 pub use pdf_pages::*;
 use pdf_read::*;
+pub(crate) use text::html_vers_texte;
 use text::*;
 use writers::*;
 

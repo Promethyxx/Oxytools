@@ -307,7 +307,6 @@ pub fn job_outputs(
     action: &str,
     format: &str,
     jxl_mode: &str,
-    ico_sizes: &[u32],
     input: &Path,
     stem: &str,
     output: &Path,
@@ -319,11 +318,6 @@ pub fn job_outputs(
         (ModuleType::Archive, "test") => vec![input.to_path_buf()],
         (ModuleType::Doc, "pdf_split") => files_in(&parent.join(format!("{stem}_pages"))),
         (ModuleType::Doc, "pdf_merge") => vec![parent.join("merged_oxytools.pdf")],
-        (ModuleType::Image, "html_to_image") => vec![parent.join(format!("{stem}_oxytools.png"))],
-        (ModuleType::Image, "Convert") if format == "ico" => ico_sizes
-            .iter()
-            .map(|s| parent.join(format!("{stem}_{s}x{s}.ico")))
-            .collect(),
         (ModuleType::Image, "Convert") if format == "jxl" => match jxl_mode {
             "folder" => {
                 let dir = parent.file_name().unwrap_or_default().to_string_lossy();
@@ -711,13 +705,6 @@ impl OxytoolsApp {
         let saved_module = self.module_actif;
         self.module_actif = module;
         self.apply_params(&step.params);
-        // These image actions have no format picker: they keep the format they receive.
-        if module == ModuleType::Image
-            && !matches!(step.action(), "Convert" | "resize")
-            && let Some(ext) = self.current_files.first().and_then(|f| f.extension())
-        {
-            self.format_choisi = ext.to_string_lossy().to_lowercase();
-        }
         match module {
             #[cfg(feature = "full")]
             ModuleType::Tag => {

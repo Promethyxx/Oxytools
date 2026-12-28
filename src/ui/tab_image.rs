@@ -72,7 +72,9 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     if ui
                         .add_enabled(
-                            !self.keep_quality_image,
+                            // Only the JPEG encoder is lossy
+                            !self.keep_quality_image
+                                && matches!(self.format_choisi.as_str(), "" | "jpg"),
                             egui::Slider::new(&mut self.ratio_img, 1..=10)
                                 .text(self.lang.img_quality_slider),
                         )

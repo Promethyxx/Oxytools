@@ -1,7 +1,7 @@
-use image::ImageEncoder;
 use image::imageops::FilterType;
+use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageEncoder};
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::BufReader;
 use std::path::Path;
 use zune_core::bit_depth::BitDepth;
 use zune_core::colorspace::ColorSpace;
@@ -47,6 +47,25 @@ impl ImageFormat {
     }
 }
 
+/// Quality of the JPEG files written by the editing actions
+const QUALITE_RETOUCHE: u8 = 95;
+
+fn extension_de(path: &Path) -> String {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase()
+}
+
+/// Extension an edited image keeps: its own when it can be written, PNG otherwise
+pub fn format_conserve(input: &Path) -> String {
+    let ext = extension_de(input);
+    match ext.as_str() {
+        "jpg" | "jpeg" | "png" | "webp" | "gif" | "tif" | "tiff" | "bmp" | "exr" | "jxl" => ext,
+        _ => "png".into(),
+    }
+}
+
 /// Converts/compresses the image with quality control (1=fast, 10=max quality).
 /// The resolution is NEVER modified.
 pub fn compresser(input: &Path, output: &Path, qualite: u32) -> bool {
@@ -56,88 +75,158 @@ pub fn compresser(input: &Path, output: &Path, qualite: u32) -> bool {
         input,
         output.display()
     ));
-    if output
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
-    {
-        return match ouvrir_par_contenu(input) {
-            Some(img) => match ecrire_pdf(&img, output) {
-                Ok(()) => true,
-                Err(e) => {
-                    crate::log_error(&format!("pic::ecrire_pdf failed | {:?}: {}", input, e));
-                    false
-                }
-            },
-            None => false,
-        };
-    }
+    let res = transformer(input, output, pourcent_qualite(qualite), Ok);
+    journaliser("compresser", input, res)
+}
 
-    // Input format detection
-    if let Some(ext) = input.extension().and_then(|e| e.to_str()) {
-        match ext.to_lowercase().as_str() {
-            "svg" => return convertir_svg(input, output),
-            "psd" => return convertir_psd(input, output),
-            "jxl" => return compresser_jxl_qualite(input, output, qualite),
-            "dng" | "cr2" | "nef" | "arw" | "orf" | "rw2" => {
-                return compresser_raw(input, output);
-            }
-            _ => {}
+/// 1→10%, 10→100%
+fn pourcent_qualite(qualite: u32) -> u8 {
+    (qualite.clamp(1, 10) * 10) as u8
+}
+
+fn journaliser(action: &str, input: &Path, res: Result<(), String>) -> bool {
+    match res {
+        Ok(()) => true,
+        Err(e) => {
+            crate::log_error(&format!("pic::{action} failed | {:?}: {}", input, e));
+            false
         }
     }
-
-    // Standard format, detected by content (ignores the source extension)
-    let img = match ouvrir_par_contenu(input) {
-        Some(i) => i,
-        None => return false,
-    };
-    let ext_out = output
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_lowercase();
-    if ext_out == "jxl" {
-        return encoder_jxl(&img, output);
-    }
-    if ext_out == "ico" {
-        return convertir_ico_sizes(&img, output, &[256]);
-    }
-    if ext_out == "jpg" || ext_out == "jpeg" {
-        return sauvegarder_jpeg(&img, output, qualite);
-    }
-    if ext_out == "webp" {
-        return sauvegarder_webp(&img, output, qualite);
-    }
-    let fmt = detecter_format_image(output);
-    let ok = match fmt {
-        Some(f) => img.save_with_format(output, f).is_ok(),
-        None => img.save(output).is_ok(),
-    };
-    if !ok {
-        crate::log_error(&format!(
-            "pic::compresser save failed | {:?} -> {}",
-            input,
-            output.display()
-        ));
-    }
-    ok
 }
 
 /// Opens an image, detecting the format by content (ignores the extension)
-fn ouvrir_image(input: &Path) -> image::ImageResult<image::DynamicImage> {
-    image::ImageReader::open(input)?
+/// and applying the EXIF orientation
+fn ouvrir_image(input: &Path) -> image::ImageResult<DynamicImage> {
+    let mut decoder = image::ImageReader::open(input)?
         .with_guessed_format()?
-        .decode()
+        .into_decoder()?;
+    let orientation = decoder
+        .orientation()
+        .unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut img = DynamicImage::from_decoder(decoder)?;
+    img.apply_orientation(orientation);
+    Ok(img)
 }
 
-fn ouvrir_par_contenu(input: &Path) -> Option<image::DynamicImage> {
-    ouvrir_image(input)
-        .map_err(|e| {
-            crate::log_error(&format!(
-                "pic::ouvrir_par_contenu could not open {:?} : {}",
-                input, e
-            ));
-        })
-        .ok()
+/// Opens every supported input, including the formats the image crate cannot read
+fn charger(input: &Path) -> Result<DynamicImage, String> {
+    match extension_de(input).as_str() {
+        "svg" => decoder_svg(input),
+        "psd" => decoder_psd(input),
+        "jxl" => decoder_jxl(input),
+        "dng" | "cr2" | "nef" | "arw" | "orf" | "rw2" => decoder_raw(input),
+        _ => ouvrir_image(input).map_err(|e| e.to_string()),
+    }
+}
+
+/// Writes the image in the format named by the output extension
+fn enregistrer(img: &DynamicImage, output: &Path, qualite: u8) -> Result<(), String> {
+    match extension_de(output).as_str() {
+        "pdf" => ecrire_pdf(img, output),
+        "jxl" => encoder_jxl(img, output),
+        "ico" => ecrire_ico(img, output, &[(256, 256)]),
+        "jpg" | "jpeg" => sauvegarder_jpeg(img, output, qualite),
+        // The WebP encoder is lossless and only takes 8 bits per channel
+        "webp" => DynamicImage::ImageRgba8(img.to_rgba8())
+            .save(output)
+            .map_err(|e| e.to_string()),
+        _ => match detecter_format_image(output) {
+            Some(f) => img.save_with_format(output, f).map_err(|e| e.to_string()),
+            None => img.save(output).map_err(|e| e.to_string()),
+        },
+    }
+}
+
+/// Loads the input, applies the operation and saves; a GIF keeps all its frames
+fn transformer(
+    input: &Path,
+    output: &Path,
+    qualite: u8,
+    operation: impl Fn(DynamicImage) -> Result<DynamicImage, String>,
+) -> Result<(), String> {
+    if extension_de(output) == "gif" && est_gif(input) {
+        return transformer_gif(input, output, operation);
+    }
+    enregistrer(&operation(charger(input)?)?, output, qualite)
+}
+
+fn est_gif(input: &Path) -> bool {
+    image::ImageReader::open(input)
+        .and_then(|r| r.with_guessed_format())
+        .is_ok_and(|r| r.format() == Some(image::ImageFormat::Gif))
+}
+
+fn transformer_gif(
+    input: &Path,
+    output: &Path,
+    operation: impl Fn(DynamicImage) -> Result<DynamicImage, String>,
+) -> Result<(), String> {
+    use image::codecs::gif::{GifDecoder, GifEncoder, Repeat};
+
+    let file = File::open(input).map_err(|e| e.to_string())?;
+    let decoder = GifDecoder::new(BufReader::new(file)).map_err(|e| e.to_string())?;
+    let mut buf: Vec<u8> = Vec::new();
+    {
+        let mut encoder = GifEncoder::new_with_speed(&mut buf, 10);
+        encoder
+            .set_repeat(Repeat::Infinite)
+            .map_err(|e| e.to_string())?;
+        for frame in decoder.into_frames() {
+            let frame = frame.map_err(|e| e.to_string())?;
+            let delay = frame.delay();
+            let img = operation(DynamicImage::ImageRgba8(frame.into_buffer()))?;
+            encoder
+                .encode_frame(image::Frame::from_parts(img.into_rgba8(), 0, 0, delay))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    effacer_entre_images(&mut buf);
+    std::fs::write(output, &buf).map_err(|e| e.to_string())
+}
+
+/// Frames are full canvases, so each one must be cleared before the next, otherwise
+/// the previous frame shows through the transparent pixels. The encoder cannot set
+/// this, so the disposal method is patched in every graphic control extension.
+fn effacer_entre_images(gif: &mut [u8]) {
+    const RESTORE_TO_BACKGROUND: u8 = 2 << 2;
+    fn table(flags: u8) -> usize {
+        if flags & 0x80 == 0 {
+            0
+        } else {
+            3 << ((flags & 7) + 1)
+        }
+    }
+    fn skip_blocks(gif: &[u8], mut pos: usize) -> usize {
+        while let Some(&len) = gif.get(pos) {
+            pos += 1 + usize::from(len);
+            if len == 0 {
+                break;
+            }
+        }
+        pos
+    }
+
+    let Some(&flags) = gif.get(10) else { return };
+    let mut pos = 13 + table(flags);
+    while let Some(&introducer) = gif.get(pos) {
+        match introducer {
+            0x21 => {
+                if gif.get(pos + 1) == Some(&0xF9)
+                    && let Some(packed) = gif.get_mut(pos + 3)
+                {
+                    *packed = (*packed & !0x1C) | RESTORE_TO_BACKGROUND;
+                }
+                pos = skip_blocks(gif, pos + 2);
+            }
+            0x2C => {
+                let Some(&local) = gif.get(pos + 9) else {
+                    return;
+                };
+                pos = skip_blocks(gif, pos + 11 + table(local));
+            }
+            _ => return,
+        }
+    }
 }
 
 /// Detects the output image format from the output path extension
@@ -156,19 +245,23 @@ fn detecter_format_image(output: &Path) -> Option<image::ImageFormat> {
     }
 }
 
-/// Saves JPEG with quality (1-10 → 10-100%)
+/// Flattens the transparency over white, for the formats without an alpha channel
+fn sur_blanc(img: &DynamicImage) -> image::RgbImage {
+    let rgba = img.to_rgba8();
+    image::RgbImage::from_fn(rgba.width(), rgba.height(), |x, y| {
+        let p = rgba.get_pixel(x, y).0;
+        let alpha = u16::from(p[3]);
+        image::Rgb([0, 1, 2].map(|i| ((u16::from(p[i]) * alpha + 255 * (255 - alpha)) / 255) as u8))
+    })
+}
+
 /// Writes a single page PDF holding the image, one point per pixel, transparency over white.
 fn ecrire_pdf(img: &image::DynamicImage, output: &Path) -> Result<(), String> {
     use lopdf::content::{Content, Operation};
     use lopdf::{Document, Object, Stream, dictionary};
 
-    let rgba = img.to_rgba8();
-    let (width, height) = rgba.dimensions();
-    let rgb = image::RgbImage::from_fn(width, height, |x, y| {
-        let p = rgba.get_pixel(x, y).0;
-        let alpha = u16::from(p[3]);
-        image::Rgb([0, 1, 2].map(|i| ((u16::from(p[i]) * alpha + 255 * (255 - alpha)) / 255) as u8))
-    });
+    let rgb = sur_blanc(img);
+    let (width, height) = rgb.dimensions();
     let mut jpeg = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 95)
         .encode_image(&rgb)
@@ -231,88 +324,36 @@ fn ecrire_pdf(img: &image::DynamicImage, output: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn sauvegarder_jpeg(img: &image::DynamicImage, output: &Path, qualite: u32) -> bool {
-    use image::codecs::jpeg::JpegEncoder;
-    let q = (qualite.clamp(1, 10) * 10) as u8; // 1→10%, 10→100%
-    let file = match std::fs::File::create(output) {
-        Ok(f) => f,
-        Err(e) => {
-            crate::log_error(&format!(
-                "pic::sauvegarder_jpeg file creation {} : {}",
-                output.display(),
-                e
-            ));
-            return false;
-        }
-    };
-    let mut encoder = JpegEncoder::new_with_quality(file, q);
-    let rgb = img.to_rgb8();
-    match encoder.encode(
-        rgb.as_raw(),
-        rgb.width(),
-        rgb.height(),
-        image::ExtendedColorType::Rgb8,
-    ) {
-        Ok(()) => true,
-        Err(e) => {
-            crate::log_error(&format!(
-                "pic::sauvegarder_jpeg encoding failed {} : {}",
-                output.display(),
-                e
-            ));
-            false
-        }
-    }
-}
-
-/// Saves WebP, quality through the image crate save (lossless)
-fn sauvegarder_webp(img: &image::DynamicImage, output: &Path, _qualite: u32) -> bool {
-    // The image crate encodes lossless WebP by default
-    match img.save(output) {
-        Ok(()) => true,
-        Err(e) => {
-            crate::log_error(&format!(
-                "pic::sauvegarder_webp save failed {} : {}",
-                output.display(),
-                e
-            ));
-            false
-        }
-    }
+fn sauvegarder_jpeg(img: &DynamicImage, output: &Path, qualite: u8) -> Result<(), String> {
+    let file = File::create(output).map_err(|e| e.to_string())?;
+    image::codecs::jpeg::JpegEncoder::new_with_quality(file, qualite)
+        .encode_image(&sur_blanc(img))
+        .map_err(|e| e.to_string())
 }
 
 // ════════════════════════════════════════════════════════════════════════
 //  ICO — multi-size conversion (PNG-encoded, compatible with all sizes)
 // ════════════════════════════════════════════════════════════════════════
 
-/// Converts an image to ICO with the requested sizes.
+/// Writes an ICO file with the requested (width, height) entries.
 /// Each entry is PNG-encoded inside the ICO file (universally compatible).
-fn convertir_ico_sizes(img: &image::DynamicImage, output: &Path, sizes: &[u32]) -> bool {
+fn ecrire_ico(img: &DynamicImage, output: &Path, sizes: &[(u32, u32)]) -> Result<(), String> {
     crate::log_info(&format!(
-        "pic::convertir_ico_sizes | sizes={:?} | -> {}",
+        "pic::ecrire_ico | sizes={:?} | -> {}",
         sizes,
         output.display()
     ));
 
     // Prepare the PNG entries
-    let mut png_entries: Vec<(u32, Vec<u8>)> = Vec::new();
-    for &size in sizes {
-        let s = size.clamp(1, 768);
-        let resized = img.resize_exact(s, s, FilterType::Lanczos3).to_rgba8();
+    let mut png_entries: Vec<(u32, u32, Vec<u8>)> = Vec::new();
+    for &(width, height) in sizes {
+        let (w, h) = (width.clamp(1, 768), height.clamp(1, 768));
+        let resized = img.resize_exact(w, h, FilterType::Lanczos3).to_rgba8();
         let mut png_buf: Vec<u8> = Vec::new();
-        let cursor = std::io::Cursor::new(&mut png_buf);
-        let encoder = image::codecs::png::PngEncoder::new(cursor);
-        match encoder.write_image(resized.as_raw(), s, s, image::ExtendedColorType::Rgba8) {
-            Ok(()) => {}
-            Err(e) => {
-                crate::log_error(&format!(
-                    "pic::convertir_ico_sizes PNG encode {}x{} : {}",
-                    s, s, e
-                ));
-                return false;
-            }
-        }
-        png_entries.push((s, png_buf));
+        image::codecs::png::PngEncoder::new(&mut png_buf)
+            .write_image(resized.as_raw(), w, h, image::ExtendedColorType::Rgba8)
+            .map_err(|e| format!("PNG encode {w}x{h}: {e}"))?;
+        png_entries.push((w, h, png_buf));
     }
 
     // Write the ICO file manually
@@ -332,12 +373,11 @@ fn convertir_ico_sizes(img: &image::DynamicImage, output: &Path, sizes: &[u32]) 
     buf.extend_from_slice(&n.to_le_bytes()); // count
 
     // ICONDIRENTRY for each image
-    for (size, png_data) in &png_entries {
+    for (width, height, png_data) in &png_entries {
         // width/height : 0 means 256 in ICO spec, but for PNG entries
         // values > 255 should be stored as 0
-        let wh = if *size >= 256 { 0u8 } else { *size as u8 };
-        buf.push(wh); // width
-        buf.push(wh); // height
+        buf.push(u8::try_from(*width).unwrap_or(0));
+        buf.push(u8::try_from(*height).unwrap_or(0));
         buf.push(0); // color palette count
         buf.push(0); // reserved
         buf.extend_from_slice(&1u16.to_le_bytes()); // color planes
@@ -348,177 +388,30 @@ fn convertir_ico_sizes(img: &image::DynamicImage, output: &Path, sizes: &[u32]) 
     }
 
     // Append PNG data
-    for (_, png_data) in &png_entries {
+    for (_, _, png_data) in &png_entries {
         buf.extend_from_slice(png_data);
     }
 
-    match std::fs::write(output, &buf) {
-        Ok(()) => {
-            crate::log_info(&format!(
-                "pic::convertir_ico_sizes OK | {} entries | {} bytes",
-                n,
-                buf.len()
-            ));
-            true
-        }
-        Err(e) => {
-            crate::log_error(&format!(
-                "pic::convertir_ico_sizes write failed {} : {}",
-                output.display(),
-                e
-            ));
-            false
-        }
-    }
+    std::fs::write(output, &buf).map_err(|e| e.to_string())
 }
 
 /// Public entry point for multi-size ICO conversion.
-/// `sizes` holds the requested sizes (e.g. [16, 32, 64, 256]).
-/// Generates a .ico file with all sizes.
-pub fn generer_ico_multi(input: &Path, output: &Path, sizes: &[u32]) -> bool {
+/// `sizes` holds the requested (width, height) entries.
+pub fn generer_ico_multi(input: &Path, output: &Path, sizes: &[(u32, u32)]) -> bool {
     crate::log_info(&format!(
         "pic::generer_ico_multi | sizes={:?} | {:?} -> {}",
         sizes,
         input,
         output.display()
     ));
-
-    // Open according to the input format
-    let img = if let Some(ext) = input.extension().and_then(|e| e.to_str()) {
-        match ext.to_lowercase().as_str() {
-            "svg" => {
-                // SVG → rasterize first
-                let mut file = match File::open(input) {
-                    Ok(f) => f,
-                    Err(_) => return false,
-                };
-                let mut svg_data = Vec::new();
-                if file.read_to_end(&mut svg_data).is_err() {
-                    return false;
-                }
-                let opt = resvg::usvg::Options::default();
-                let tree = match resvg::usvg::Tree::from_data(
-                    &svg_data,
-                    &opt,
-                    &resvg::usvg::Resolvers::default(),
-                ) {
-                    Ok(t) => t,
-                    Err(_) => return false,
-                };
-                let size = tree.size();
-                let mut pixmap = match resvg::tiny_skia::Pixmap::new(
-                    size.width() as u32,
-                    size.height() as u32,
-                ) {
-                    Some(p) => p,
-                    None => return false,
-                };
-                resvg::render(
-                    &tree,
-                    resvg::tiny_skia::Transform::default(),
-                    &mut pixmap.as_mut(),
-                );
-                let rgba = match image::RgbaImage::from_raw(
-                    pixmap.width(),
-                    pixmap.height(),
-                    pixmap.data().to_vec(),
-                ) {
-                    Some(i) => i,
-                    None => return false,
-                };
-                image::DynamicImage::ImageRgba8(rgba)
-            }
-            "psd" => {
-                let mut file = match File::open(input) {
-                    Ok(f) => f,
-                    Err(_) => return false,
-                };
-                let mut psd_data = Vec::new();
-                if file.read_to_end(&mut psd_data).is_err() {
-                    return false;
-                }
-                let psd_file = match psd::Psd::from_bytes(&psd_data) {
-                    Ok(p) => p,
-                    Err(_) => return false,
-                };
-                let rgba = match psd_file.flatten_layers_rgba(&|_| true) {
-                    Ok(r) => r,
-                    Err(_) => return false,
-                };
-                let img =
-                    match image::RgbaImage::from_raw(psd_file.width(), psd_file.height(), rgba) {
-                        Some(i) => i,
-                        None => return false,
-                    };
-                image::DynamicImage::ImageRgba8(img)
-            }
-            "jxl" => match decoder_jxl(input) {
-                Some(img) => img,
-                None => return false,
-            },
-            _ => match ouvrir_image(input) {
-                Ok(img) => img,
-                Err(_) => return false,
-            },
-        }
-    } else {
-        match ouvrir_image(input) {
-            Ok(img) => img,
-            Err(_) => return false,
-        }
-    };
-
-    convertir_ico_sizes(&img, output, sizes)
+    let res = charger(input).and_then(|img| ecrire_ico(&img, output, sizes));
+    journaliser("generer_ico_multi", input, res)
 }
 
 /// Format conversion (e.g. PNG -> JPG, WEBP -> PNG)
 pub fn convertir(input: &Path, output: &Path) -> bool {
-    if let Some(ext) = input.extension().and_then(|e| e.to_str()) {
-        match ext.to_lowercase().as_str() {
-            "svg" => return convertir_svg(input, output),
-            "psd" => return convertir_psd(input, output),
-            "jxl" => return convertir_jxl(input, output),
-            "dng" | "cr2" | "nef" | "arw" | "orf" | "rw2" => {
-                return convertir_raw(input, output);
-            }
-            _ => {}
-        }
-    }
-
-    let img = match ouvrir_par_contenu(input) {
-        Some(i) => i,
-        None => return false,
-    };
-    let ext_out = output
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_lowercase();
-    if ext_out == "jxl" {
-        return encoder_jxl(&img, output);
-    }
-    if ext_out == "ico" {
-        return convertir_ico_sizes(&img, output, &[256]);
-    }
-    if ext_out == "jpg" || ext_out == "jpeg" {
-        return sauvegarder_jpeg(&img, output, 10);
-    }
-    if ext_out == "webp" {
-        return sauvegarder_webp(&img, output, 10);
-    }
-    let fmt = detecter_format_image(output);
-    let ok = match fmt {
-        Some(f) => img.save_with_format(output, f).is_ok(),
-        None => img.save(output).is_ok(),
-    };
-    if !ok {
-        crate::log_error(&format!(
-            "pic::convertir save failed | {:?} -> {}",
-            input,
-            output.display()
-        ));
-    }
-    ok
+    let res = transformer(input, output, 100, Ok);
+    journaliser("convertir", input, res)
 }
 
 /// Reads EXIF metadata (GPS, camera, date)
@@ -558,31 +451,21 @@ pub fn pivoter(input: &Path, output: &Path, angle: u32) -> bool {
         input,
         output.display()
     ));
-    match ouvrir_image(input) {
-        Ok(img) => {
-            let rotated = match angle {
-                90 => img.rotate90(),
-                180 => img.rotate180(),
-                270 => img.rotate270(),
-                _ => {
-                    crate::log_warn(&format!(
-                        "pic::pivoter invalid angle {} for {:?}, image unchanged",
-                        angle, input
-                    ));
-                    img
-                }
-            };
-            let ok = rotated.save(output).is_ok();
-            if !ok {
-                crate::log_error(&format!("pic::pivoter save failed {:?}", output));
-            }
-            ok
-        }
-        Err(e) => {
-            crate::log_error(&format!("pic::pivoter could not open {:?} : {}", input, e));
-            false
-        }
+    if !matches!(angle, 90 | 180 | 270) {
+        crate::log_warn(&format!(
+            "pic::pivoter invalid angle {} for {:?}, image unchanged",
+            angle, input
+        ));
     }
+    let res = transformer(input, output, QUALITE_RETOUCHE, |img| {
+        Ok(match angle {
+            90 => img.rotate90(),
+            180 => img.rotate180(),
+            270 => img.rotate270(),
+            _ => img,
+        })
+    });
+    journaliser("pivoter", input, res)
 }
 
 /// Image cropping, coordinates as a percentage of the image
@@ -605,40 +488,41 @@ pub fn recadrer(
         input,
         output.display()
     ));
-    match ouvrir_image(input) {
-        Ok(img) => {
-            let (img_w, img_h) = (img.width(), img.height());
+    let res = transformer(input, output, QUALITE_RETOUCHE, |img| {
+        let (img_w, img_h) = (img.width(), img.height());
 
-            // Convert percentages to pixels
-            let x = (img_w * x_pct) / 100;
-            let y = (img_h * y_pct) / 100;
-            let width = (img_w * width_pct) / 100;
-            let height = (img_h * height_pct) / 100;
+        // Convert percentages to pixels
+        let x = (img_w * x_pct) / 100;
+        let y = (img_h * y_pct) / 100;
+        let width = (img_w * width_pct) / 100;
+        let height = (img_h * height_pct) / 100;
 
-            // Check bounds
-            if x + width > img_w || y + height > img_h {
-                crate::log_error(&format!(
-                    "pic::recadrer crop out of bounds | image={}x{} | crop x={} y={} w={} h={} | {:?}",
-                    img_w, img_h, x, y, width, height, input
-                ));
-                return false;
-            }
-
-            let cropped = img.crop_imm(x, y, width, height);
-            let ok = cropped.save(output).is_ok();
-            if !ok {
-                crate::log_error(&format!("pic::recadrer save failed {:?}", output));
-            }
-            ok
+        // Check bounds
+        if x + width > img_w || y + height > img_h {
+            return Err(format!(
+                "crop out of bounds | image={img_w}x{img_h} | crop x={x} y={y} w={width} h={height}"
+            ));
         }
-        Err(e) => {
-            crate::log_error(&format!("pic::recadrer could not open {:?} : {}", input, e));
-            false
-        }
+        Ok(img.crop_imm(x, y, width, height))
+    });
+    journaliser("recadrer", input, res)
+}
+
+/// Target dimensions; a zero side follows the aspect ratio of the image
+fn dimensions_cibles(img: &DynamicImage, width: u32, height: u32) -> (u32, u32) {
+    let proportion = |cote: u32, de: u32, vers: u32| {
+        let valeur = (u64::from(cote) * u64::from(vers) + u64::from(de) / 2) / u64::from(de.max(1));
+        u32::try_from(valeur).unwrap_or(u32::MAX).max(1)
+    };
+    match (width, height) {
+        (0, 0) => (img.width(), img.height()),
+        (w, 0) => (w, proportion(img.height(), img.width(), w)),
+        (0, h) => (proportion(img.width(), img.height(), h), h),
+        (w, h) => (w, h),
     }
 }
 
-/// Resizes to a specific width/height in pixels
+/// Resizes to a specific width/height in pixels; 0 keeps the aspect ratio
 pub fn redimensionner_pixels(
     input: &Path,
     output: &Path,
@@ -652,26 +536,33 @@ pub fn redimensionner_pixels(
         input,
         output.display()
     ));
-    match ouvrir_image(input) {
-        Ok(img) => {
-            let resized = img.resize_exact(target_width, target_height, FilterType::Lanczos3);
-            let ok = resized.save(output).is_ok();
-            if !ok {
-                crate::log_error(&format!(
-                    "pic::redimensionner_pixels save failed {:?}",
-                    output
-                ));
-            }
-            ok
-        }
-        Err(e) => {
-            crate::log_error(&format!(
-                "pic::redimensionner_pixels could not open {:?} : {}",
-                input, e
-            ));
-            false
-        }
-    }
+    let res = redimensionner(input, output, target_width, target_height, QUALITE_RETOUCHE);
+    journaliser("redimensionner_pixels", input, res)
+}
+
+/// Resizes then saves with the given quality (1-10)
+pub fn convertir_redimensionne(
+    input: &Path,
+    output: &Path,
+    width: u32,
+    height: u32,
+    qualite: u32,
+) -> bool {
+    let res = redimensionner(input, output, width, height, pourcent_qualite(qualite));
+    journaliser("convertir_redimensionne", input, res)
+}
+
+fn redimensionner(
+    input: &Path,
+    output: &Path,
+    width: u32,
+    height: u32,
+    qualite: u8,
+) -> Result<(), String> {
+    transformer(input, output, qualite, |img| {
+        let (w, h) = dimensions_cibles(&img, width, height);
+        Ok(img.resize_exact(w, h, FilterType::Lanczos3))
+    })
 }
 
 /// Resizes to reach a maximum file size (in KB)
@@ -683,7 +574,21 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
         input,
         output.display()
     ));
-    let img = match ouvrir_image(input) {
+    let max_size_bytes = max_size_kb as u64 * 1024;
+    let taille_fichier = |path: &Path| std::fs::metadata(path).map(|m| m.len()).unwrap_or(u64::MAX);
+
+    // Already small enough in the right format: nothing to re-encode
+    if extension_de(input) == extension_de(output) && taille_fichier(input) <= max_size_bytes {
+        return journaliser(
+            "redimensionner_poids",
+            input,
+            std::fs::copy(input, output)
+                .map(drop)
+                .map_err(|e| e.to_string()),
+        );
+    }
+
+    let img = match charger(input) {
         Ok(i) => i,
         Err(e) => {
             crate::log_error(&format!(
@@ -695,21 +600,15 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
     };
 
     let (orig_w, orig_h) = (img.width(), img.height());
-    let max_size_bytes = max_size_kb as u64 * 1024;
-    let est_jpeg = output
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"))
-        .unwrap_or(false);
-
-    let taille_fichier = |path: &Path| std::fs::metadata(path).map(|m| m.len()).unwrap_or(u64::MAX);
+    let est_jpeg = matches!(extension_de(output).as_str(), "jpg" | "jpeg");
+    let anime = extension_de(output) == "gif" && est_gif(input);
 
     // Phase A (JPEG only): lower the quality at unchanged dimensions
     // before touching the image size, which is usually enough
     // without ever visibly shrinking the image.
     if est_jpeg {
         for qualite in (1..=10).rev() {
-            if sauvegarder_jpeg(&img, output, qualite) {
+            if sauvegarder_jpeg(&img, output, pourcent_qualite(qualite)).is_ok() {
                 let taille = taille_fichier(output);
                 crate::log_info(&format!(
                     "pic::redimensionner_poids quality={} -> {}KB (target={}KB)",
@@ -726,12 +625,13 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
 
     // Phase B: progressive dimension reduction in 10% steps rather
     // than integer ratios (1/2, 1/3...) which compressed far more
-    // than necessary.
-    for pourcent in (10..=90).rev().step_by(10) {
+    // than necessary. A JPEG was already tried at full size in phase A.
+    let depart = if est_jpeg { 9 } else { 10 };
+    for pourcent in (1..=depart).rev().map(|p| p * 10) {
         let new_w = (orig_w * pourcent) / 100;
         let new_h = (orig_h * pourcent) / 100;
 
-        if new_w < 10 || new_h < 10 {
+        if pourcent < 100 && (new_w < 10 || new_h < 10) {
             crate::log_warn(&format!(
                 "pic::redimensionner_poids too small at {}% ({}x{}) for {:?}",
                 pourcent, new_w, new_h, input
@@ -739,14 +639,21 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
             break;
         }
 
-        let resized = img.resize(new_w, new_h, FilterType::Lanczos3);
-        let sauvegarde_ok = if est_jpeg {
-            sauvegarder_jpeg(&resized, output, 6) // 60% quality, reasonable once resized
+        let reduire = |i: DynamicImage| {
+            Ok(if pourcent == 100 {
+                i
+            } else {
+                i.resize(new_w, new_h, FilterType::Lanczos3)
+            })
+        };
+        // 60% JPEG quality, reasonable once resized
+        let sauvegarde = if anime {
+            transformer_gif(input, output, reduire)
         } else {
-            resized.save(output).is_ok()
+            reduire(img.clone()).and_then(|i| enregistrer(&i, output, 60))
         };
 
-        if sauvegarde_ok {
+        if sauvegarde.is_ok() {
             let taille = taille_fichier(output);
             crate::log_info(&format!(
                 "pic::redimensionner_poids {}% -> {}KB (target={}KB)",
@@ -773,148 +680,88 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
 
 // === FUNCTIONS FOR SPECIAL FORMATS ===
 
-/// SVG to raster format conversion
-fn convertir_svg(input: &Path, output: &Path) -> bool {
-    let mut file = match File::open(input) {
-        Ok(f) => f,
-        Err(_) => return false,
+/// Rasterizes a SVG, with the system fonts for its text
+fn decoder_svg(input: &Path) -> Result<DynamicImage, String> {
+    let svg_data = std::fs::read(input).map_err(|e| e.to_string())?;
+    let resolvers = resvg::usvg::Resolvers {
+        font: font_resolver(),
+        ..Default::default()
     };
-
-    let mut svg_data = Vec::new();
-    if file.read_to_end(&mut svg_data).is_err() {
-        return false;
-    }
-
-    let opt = resvg::usvg::Options::default();
     let tree =
-        match resvg::usvg::Tree::from_data(&svg_data, &opt, &resvg::usvg::Resolvers::default()) {
-            Ok(t) => t,
-            Err(_) => return false,
-        };
+        resvg::usvg::Tree::from_data(&svg_data, &resvg::usvg::Options::default(), &resolvers)
+            .map_err(|e| e.to_string())?;
+    rasteriser(&tree)
+        .map(DynamicImage::ImageRgba8)
+        .ok_or_else(|| "SVG rendering failed".into())
+}
 
+/// Renders a SVG tree; tiny-skia premultiplies the alpha, image expects it straight
+fn rasteriser(tree: &resvg::usvg::Tree) -> Option<image::RgbaImage> {
     let size = tree.size();
-    let mut pixmap = match resvg::tiny_skia::Pixmap::new(size.width() as u32, size.height() as u32)
-    {
-        Some(p) => p,
-        None => return false,
-    };
-
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(size.width() as u32, size.height() as u32)?;
     resvg::render(
-        &tree,
+        tree,
         resvg::tiny_skia::Transform::default(),
         &mut pixmap.as_mut(),
     );
-
-    // Convert to image::RgbaImage
-    let img =
-        match image::RgbaImage::from_raw(pixmap.width(), pixmap.height(), pixmap.data().to_vec()) {
-            Some(i) => i,
-            None => return false,
-        };
-
-    image::DynamicImage::ImageRgba8(img).save(output).is_ok()
+    let data = pixmap
+        .pixels()
+        .iter()
+        .flat_map(|p| {
+            let c = p.demultiply();
+            [c.red(), c.green(), c.blue(), c.alpha()]
+        })
+        .collect();
+    image::RgbaImage::from_raw(pixmap.width(), pixmap.height(), data)
 }
 
 // === FUNCTIONS FOR THE JXL FORMAT ===
 
-/// Encodes a DynamicImage to JXL via zune-jpegxl (lossless)
-fn encoder_jxl(img: &image::DynamicImage, output: &Path) -> bool {
-    let rgba = img.to_rgba8();
-    let (w, h) = (rgba.width(), rgba.height());
-    let pixels = rgba.as_raw();
-    let opts = EncoderOptions::new(w as usize, h as usize, ColorSpace::RGBA, BitDepth::Eight);
-    let encoder = JxlSimpleEncoder::new(pixels, opts);
+/// Encodes a DynamicImage to JXL via zune-jpegxl (lossless, 8 or 16 bits)
+fn encoder_jxl(img: &DynamicImage, output: &Path) -> Result<(), String> {
+    let color = img.color();
+    let large = color.bytes_per_pixel() > color.channel_count();
+    let natifs = |pixels: &[u16]| pixels.iter().flat_map(|v| v.to_ne_bytes()).collect();
+    let (colorspace, pixels): (ColorSpace, Vec<u8>) = match (color.channel_count(), large) {
+        (1, false) => (ColorSpace::Luma, img.to_luma8().into_raw()),
+        (1, true) => (ColorSpace::Luma, natifs(&img.to_luma16())),
+        (2, false) => (ColorSpace::LumaA, img.to_luma_alpha8().into_raw()),
+        (2, true) => (ColorSpace::LumaA, natifs(&img.to_luma_alpha16())),
+        (3, false) => (ColorSpace::RGB, img.to_rgb8().into_raw()),
+        (3, true) => (ColorSpace::RGB, natifs(&img.to_rgb16())),
+        (_, false) => (ColorSpace::RGBA, img.to_rgba8().into_raw()),
+        (_, true) => (ColorSpace::RGBA, natifs(&img.to_rgba16())),
+    };
+    let depth = if large {
+        BitDepth::Sixteen
+    } else {
+        BitDepth::Eight
+    };
+    let opts = EncoderOptions::new(
+        img.width() as usize,
+        img.height() as usize,
+        colorspace,
+        depth,
+    );
     let mut buf: Vec<u8> = Vec::new();
-    match encoder.encode(&mut buf) {
-        Ok(_) => std::fs::write(output, &buf).is_ok(),
-        Err(e) => {
-            crate::log_error(&format!("pic::encoder_jxl JXL encoding failed: {:?}", e));
-            false
-        }
-    }
+    JxlSimpleEncoder::new(&pixels, opts)
+        .encode(&mut buf)
+        .map_err(|e| format!("JXL encoding failed: {e:?}"))?;
+    std::fs::write(output, &buf).map_err(|e| e.to_string())
 }
 
 /// Decodes JXL to DynamicImage via jxl-oxide
-fn decoder_jxl(input: &Path) -> Option<image::DynamicImage> {
-    let data = match std::fs::read(input) {
-        Ok(d) => d,
-        Err(e) => {
-            crate::log_error(&format!(
-                "pic::decoder_jxl could not read {:?} : {}",
-                input, e
-            ));
-            return None;
-        }
-    };
-    let cursor = std::io::Cursor::new(data);
-    let decoder = match jxl_oxide::integration::JxlDecoder::new(cursor) {
-        Ok(d) => d,
-        Err(e) => {
-            crate::log_error(&format!(
-                "pic::decoder_jxl decoder init failed {:?} : {}",
-                input, e
-            ));
-            return None;
-        }
-    };
-    match image::DynamicImage::from_decoder(decoder) {
-        Ok(img) => Some(img),
-        Err(e) => {
-            crate::log_error(&format!(
-                "pic::decoder_jxl decoding failed {:?} : {}",
-                input, e
-            ));
-            None
-        }
-    }
+fn decoder_jxl(input: &Path) -> Result<DynamicImage, String> {
+    let data = std::fs::read(input).map_err(|e| e.to_string())?;
+    let decoder = jxl_oxide::integration::JxlDecoder::new(std::io::Cursor::new(data))
+        .map_err(|e| e.to_string())?;
+    DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())
 }
 
-/// JXL to standard format conversion (PNG, JPG, etc.)
-fn convertir_jxl(input: &Path, output: &Path) -> bool {
-    match decoder_jxl(input) {
-        Some(img) => {
-            if output
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| e.eq_ignore_ascii_case("jxl"))
-                .unwrap_or(false)
-            {
-                return encoder_jxl(&img, output);
-            }
-            img.save(output).is_ok()
-        }
-        None => false,
-    }
-}
-
-/// JXL compression with quality (decodes then re-encodes without resizing)
-fn compresser_jxl_qualite(input: &Path, output: &Path, _qualite: u32) -> bool {
-    match decoder_jxl(input) {
-        Some(img) => {
-            if output
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| e.eq_ignore_ascii_case("jxl"))
-                .unwrap_or(false)
-            {
-                return encoder_jxl(&img, output);
-            }
-            img.save(output).is_ok()
-        }
-        None => false,
-    }
-}
-/// RAW to standard format conversion
-fn convertir_raw(input: &Path, output: &Path) -> bool {
-    let mut file = match File::open(input) {
-        Ok(f) => f,
-        Err(_) => return false,
-    };
-
-    let decoded = match rawloader::decode(&mut file) {
-        Ok(d) => d,
-        Err(_) => return false,
-    };
+/// RAW decoding
+fn decoder_raw(input: &Path) -> Result<DynamicImage, String> {
+    let mut file = File::open(input).map_err(|e| e.to_string())?;
+    let decoded = rawloader::decode(&mut file).map_err(|e| e.to_string())?;
 
     let width = decoded.width;
     let height = decoded.height;
@@ -932,7 +779,7 @@ fn convertir_raw(input: &Path, output: &Path) -> bool {
             .collect(),
     };
     if data_u16.len() != width * height {
-        return false;
+        return Err("unsupported RAW layout".into());
     }
 
     let mut rgb: Vec<u8> = vec![0u8; width * height * 3];
@@ -990,10 +837,8 @@ fn convertir_raw(input: &Path, output: &Path) -> bool {
         }
     }
 
-    let img = match image::RgbImage::from_raw(width as u32, height as u32, rgb) {
-        Some(i) => i,
-        None => return false,
-    };
+    let img = image::RgbImage::from_raw(width as u32, height as u32, rgb)
+        .ok_or("invalid RAW dimensions")?;
 
     // Crop the unusable sensor areas (masked borders).
     let (top, right, bottom, left) = (
@@ -1016,43 +861,19 @@ fn convertir_raw(input: &Path, output: &Path) -> bool {
             img
         };
 
-    image::DynamicImage::ImageRgb8(recadre).save(output).is_ok()
+    Ok(DynamicImage::ImageRgb8(recadre))
 }
 
-/// RAW compression (decodes without resizing)
-fn compresser_raw(input: &Path, output: &Path) -> bool {
-    convertir_raw(input, output)
-}
-
-/// PSD to standard format conversion
-fn convertir_psd(input: &Path, output: &Path) -> bool {
-    let mut file = match File::open(input) {
-        Ok(f) => f,
-        Err(_) => return false,
-    };
-
-    let mut psd_data = Vec::new();
-    if file.read_to_end(&mut psd_data).is_err() {
-        return false;
-    }
-
-    let psd_file = match psd::Psd::from_bytes(&psd_data) {
-        Ok(p) => p,
-        Err(_) => return false,
-    };
-
-    // Get the composite image (flatten)
-    let rgba = match psd_file.flatten_layers_rgba(&|_| true) {
-        Ok(r) => r,
-        Err(_) => return false,
-    };
-
-    let img = match image::RgbaImage::from_raw(psd_file.width(), psd_file.height(), rgba) {
-        Some(i) => i,
-        None => return false,
-    };
-
-    image::DynamicImage::ImageRgba8(img).save(output).is_ok()
+/// PSD decoding (flattened composite)
+fn decoder_psd(input: &Path) -> Result<DynamicImage, String> {
+    let psd_data = std::fs::read(input).map_err(|e| e.to_string())?;
+    let psd_file = psd::Psd::from_bytes(&psd_data).map_err(|e| e.to_string())?;
+    let rgba = psd_file
+        .flatten_layers_rgba(&|_| true)
+        .map_err(|e| e.to_string())?;
+    image::RgbaImage::from_raw(psd_file.width(), psd_file.height(), rgba)
+        .map(DynamicImage::ImageRgba8)
+        .ok_or_else(|| "invalid PSD dimensions".into())
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -1077,13 +898,9 @@ pub fn convertir_jxl_lossless(input: &Path, stem: &str) -> Result<(), String> {
         input, out
     ));
 
-    let img = ouvrir_image(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
+    let img = charger(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
 
-    if encoder_jxl(&img, &out) {
-        Ok(())
-    } else {
-        Err(format!("JXL encoding failed for {:?}", input))
-    }
+    encoder_jxl(&img, &out).map_err(|e| format!("{e} for {:?}", input))
 }
 
 /// Converts to JXL into a separate "{folder} jxl" folder.
@@ -1122,13 +939,9 @@ pub fn convertir_jxl_dossier(input: &Path, stem: &str) -> Result<(), String> {
         input, out
     ));
 
-    let img = ouvrir_image(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
+    let img = charger(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
 
-    if encoder_jxl(&img, &out) {
-        Ok(())
-    } else {
-        Err(format!("JXL encoding failed for {:?}", input))
-    }
+    encoder_jxl(&img, &out).map_err(|e| format!("{e} for {:?}", input))
 }
 
 /// Converts to JXL through a PNG pivot (for problematic files). (oxyjp.ps1)
@@ -1148,7 +961,7 @@ pub fn convertir_jxl_pivot(input: &Path, stem: &str) -> Result<(), String> {
     ));
 
     // Load with the image crate (equivalent of System.Drawing.Bitmap)
-    let img = ouvrir_image(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
+    let img = charger(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
 
     // Save as temporary PNG (clean pivot format)
     let temp_png = std::env::temp_dir().join(format!("oxytools_pivot_{}.png", stem));
@@ -1159,11 +972,7 @@ pub fn convertir_jxl_pivot(input: &Path, stem: &str) -> Result<(), String> {
     let clean_img =
         image::open(&temp_png).map_err(|e| format!("Could not reopen pivot PNG: {}", e))?;
 
-    let result = if encoder_jxl(&clean_img, &out) {
-        Ok(())
-    } else {
-        Err(format!("Pivot JXL encoding failed for {:?}", input))
-    };
+    let result = encoder_jxl(&clean_img, &out).map_err(|e| format!("{e} for {:?}", input));
 
     // Cleanup
     let _ = std::fs::remove_file(&temp_png);
@@ -1230,9 +1039,8 @@ fn rendre_texte_svg(texte: &str, taille: f32, couleur_hex: &str) -> Option<image
         .replace('<', "&lt;")
         .replace('>', "&gt;");
 
-    // Generous estimate of the required canvas size, resvg naturally
-    // clips the empty areas, so a generous estimate is enough.
-    let largeur = (texte.chars().count() as f32 * taille * 0.65)
+    // Wide enough for the widest glyphs, the empty right side is trimmed afterwards
+    let largeur = (texte.chars().count() as f32 * taille * 1.2)
         .ceil()
         .max(1.0) as u32
         + 10;
@@ -1252,15 +1060,31 @@ fn rendre_texte_svg(texte: &str, taille: f32, couleur_hex: &str) -> Option<image
     };
 
     let tree = resvg::usvg::Tree::from_str(&svg, &opt, &resolvers).ok()?;
-    let size = tree.size();
-    let mut pixmap = resvg::tiny_skia::Pixmap::new(size.width() as u32, size.height() as u32)?;
-    resvg::render(
-        &tree,
-        resvg::tiny_skia::Transform::default(),
-        &mut pixmap.as_mut(),
-    );
+    let img = rasteriser(&tree)?;
+    let droite = img
+        .enumerate_pixels()
+        .filter(|(_, _, p)| p[3] > 0)
+        .map(|(x, _, _)| x)
+        .max()
+        .unwrap_or(0);
+    let largeur_utile = (droite + 6).min(img.width());
+    Some(image::imageops::crop_imm(&img, 0, 0, largeur_utile, img.height()).to_image())
+}
 
-    image::RgbaImage::from_raw(pixmap.width(), pixmap.height(), pixmap.data().to_vec())
+/// Renders the text, with a smaller size when it would be wider than `largeur_max`
+fn rendre_texte_ajuste(
+    texte: &str,
+    taille: f32,
+    couleur_hex: &str,
+    largeur_max: u32,
+) -> Option<image::RgbaImage> {
+    let img = rendre_texte_svg(texte, taille, couleur_hex)?;
+    if img.width() <= largeur_max {
+        return Some(img);
+    }
+    // The 10 pixels of padding do not shrink with the text
+    let rapport = largeur_max.saturating_sub(12) as f32 / img.width().saturating_sub(10) as f32;
+    rendre_texte_svg(texte, (taille * rapport).max(1.0), couleur_hex)
 }
 
 /// Composites a text image (transparent background) onto a base image at the
@@ -1298,26 +1122,23 @@ pub fn watermark(input: &Path, output: &Path, texte: &str, taille: f32, opacite:
         input,
         output.display()
     ));
-    let img = match ouvrir_image(input) {
-        Ok(i) => i,
-        Err(e) => {
-            crate::log_error(&format!(
-                "pic::watermark could not open {:?} : {}",
-                input, e
-            ));
-            return false;
-        }
-    };
-    let mut rgba = img.to_rgba8();
+    let res = transformer(input, output, QUALITE_RETOUCHE, |img| {
+        filigraner(img, texte, taille, opacite)
+    });
+    journaliser("watermark", input, res)
+}
+
+fn filigraner(
+    img: DynamicImage,
+    texte: &str,
+    taille: f32,
+    opacite: f32,
+) -> Result<DynamicImage, String> {
+    let mut rgba = img.into_rgba8();
     let (w, h) = (rgba.width(), rgba.height());
 
-    let texte_img = match rendre_texte_svg(texte, taille, "#ffffff") {
-        Some(t) => t,
-        None => {
-            crate::log_error("pic::watermark text rendering failed");
-            return false;
-        }
-    };
+    let texte_img =
+        rendre_texte_ajuste(texte, taille, "#ffffff", w).ok_or("text rendering failed")?;
     let (tw, th) = (texte_img.width(), texte_img.height());
     let start_x = w.saturating_sub(tw) / 2;
     let start_y = h.saturating_sub(th) / 2;
@@ -1340,7 +1161,7 @@ pub fn watermark(input: &Path, output: &Path, texte: &str, taille: f32, opacite:
 
     composer_texte(&mut rgba, &texte_img, start_x, start_y, opacite);
 
-    image::DynamicImage::ImageRgba8(rgba).save(output).is_ok()
+    Ok(DynamicImage::ImageRgba8(rgba))
 }
 
 fn blend_channel(bg: u8, fg: u8, alpha: u8) -> u8 {
@@ -1363,14 +1184,13 @@ pub fn meme(input: &Path, output: &Path, top_text: &str, bottom_text: &str) -> b
         input,
         output.display()
     ));
-    let img = match ouvrir_image(input) {
-        Ok(i) => i,
-        Err(e) => {
-            crate::log_error(&format!("pic::meme could not open {:?} : {}", input, e));
-            return false;
-        }
-    };
+    let res = transformer(input, output, QUALITE_RETOUCHE, |img| {
+        Ok(composer_meme(&img, top_text, bottom_text))
+    });
+    journaliser("meme", input, res)
+}
 
+fn composer_meme(img: &DynamicImage, top_text: &str, bottom_text: &str) -> DynamicImage {
     let (w, h) = (img.width(), img.height());
     let bar_h = (h / 8).max(40);
     let new_h = h
@@ -1394,7 +1214,7 @@ pub fn meme(input: &Path, output: &Path, top_text: &str, bottom_text: &str) -> b
         draw_meme_text(&mut canvas, bottom_text, w, y_start, bar_h);
     }
 
-    image::DynamicImage::ImageRgba8(canvas).save(output).is_ok()
+    DynamicImage::ImageRgba8(canvas)
 }
 
 /// Draws centered text in a band of the image (black background, white text)
@@ -1406,7 +1226,7 @@ fn draw_meme_text(
     bar_height: u32,
 ) {
     let taille = (bar_height as f32 * 0.6).max(10.0);
-    let texte_img = match rendre_texte_svg(text, taille, "#ffffff") {
+    let texte_img = match rendre_texte_ajuste(text, taille, "#ffffff", width) {
         Some(t) => t,
         None => return,
     };
@@ -1430,22 +1250,11 @@ pub fn upscale(input: &Path, output: &Path, factor: u32) -> bool {
         input,
         output.display()
     ));
-    match ouvrir_image(input) {
-        Ok(img) => {
-            let new_w = img.width() * factor;
-            let new_h = img.height() * factor;
-            let upscaled = img.resize_exact(new_w, new_h, FilterType::Lanczos3);
-            let ok = upscaled.save(output).is_ok();
-            if !ok {
-                crate::log_error(&format!("pic::upscale save failed {:?}", output));
-            }
-            ok
-        }
-        Err(e) => {
-            crate::log_error(&format!("pic::upscale could not open {:?} : {}", input, e));
-            false
-        }
-    }
+    let res = transformer(input, output, QUALITE_RETOUCHE, |img| {
+        let (new_w, new_h) = (img.width() * factor, img.height() * factor);
+        Ok(img.resize_exact(new_w, new_h, FilterType::Lanczos3))
+    });
+    journaliser("upscale", input, res)
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -1474,7 +1283,7 @@ pub fn html_to_image(input: &Path, output: &Path, width: u32) -> bool {
     };
 
     // Extract the raw text from the HTML
-    let text = strip_html_tags(&html);
+    let text = crate::modules::doc::html_vers_texte(&html);
     let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
 
     let scale = 2u32;
@@ -1485,23 +1294,10 @@ pub fn html_to_image(input: &Path, output: &Path, width: u32) -> bool {
     let max_chars = ((width - 2 * margin) / char_w) as usize;
 
     // Word-wrap the lines
-    let mut wrapped: Vec<String> = Vec::new();
-    for line in &lines {
-        if line.len() <= max_chars {
-            wrapped.push(line.to_string());
-        } else {
-            let mut remaining = *line;
-            while !remaining.is_empty() {
-                if remaining.len() <= max_chars {
-                    wrapped.push(remaining.to_string());
-                    break;
-                }
-                let cut = remaining[..max_chars].rfind(' ').unwrap_or(max_chars);
-                wrapped.push(remaining[..cut].to_string());
-                remaining = remaining[cut..].trim_start();
-            }
-        }
-    }
+    let wrapped: Vec<String> = lines
+        .iter()
+        .flat_map(|line| couper_ligne(line, max_chars))
+        .collect();
 
     let img_h = (wrapped.len() as u32 * line_h + 2 * margin).max(100);
     let mut canvas = image::RgbaImage::from_pixel(width, img_h, image::Rgba([255, 255, 255, 255]));
@@ -1518,36 +1314,23 @@ pub fn html_to_image(input: &Path, output: &Path, width: u32) -> bool {
     image::DynamicImage::ImageRgba8(canvas).save(output).is_ok()
 }
 
-/// Removes HTML tags and returns the raw text
-fn strip_html_tags(html: &str) -> String {
-    let mut result = String::new();
-    let mut in_tag = false;
-    let mut prev_was_tag = false;
-    for ch in html.chars() {
-        match ch {
-            '<' => {
-                in_tag = true;
-                prev_was_tag = true;
-            }
-            '>' => {
-                in_tag = false;
-                if prev_was_tag {
-                    result.push('\n');
-                    prev_was_tag = false;
-                }
-            }
-            _ if !in_tag => {
-                result.push(ch);
-                prev_was_tag = false;
-            }
-            _ => {}
-        }
+/// Cuts a line at spaces so that no piece is longer than `max` characters
+fn couper_ligne(ligne: &str, max: usize) -> Vec<String> {
+    let max = max.max(1);
+    let mut reste: Vec<char> = ligne.chars().collect();
+    let mut morceaux = Vec::new();
+    while reste.len() > max {
+        let coupe = reste[..=max]
+            .iter()
+            .rposition(|c| *c == ' ')
+            .filter(|p| *p > 0)
+            .unwrap_or(max);
+        morceaux.push(reste.drain(..coupe).collect());
+        let espaces = reste.iter().take_while(|c| c.is_whitespace()).count();
+        reste.drain(..espaces);
     }
-    result
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&nbsp;", " ")
+    if !reste.is_empty() {
+        morceaux.push(reste.into_iter().collect());
+    }
+    morceaux
 }

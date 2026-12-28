@@ -280,34 +280,35 @@ impl OxytoolsApp {
         let img_meme_top = self.img_meme_top.clone();
         let img_meme_bottom = self.img_meme_bottom.clone();
         let img_upscale_factor = self.img_upscale_factor;
-        let ico_sizes: Vec<u32> = {
+        let ico_sizes: Vec<(u32, u32)> = {
             let mut s = Vec::new();
             if self.ico_size_16 {
-                s.push(16);
+                s.push((16, 16));
             }
             if self.ico_size_32 {
-                s.push(32);
+                s.push((32, 32));
             }
             if self.ico_size_64 {
-                s.push(64);
+                s.push((64, 64));
             }
             if self.ico_size_128 {
-                s.push(128);
+                s.push((128, 128));
             }
             if self.ico_size_256 {
-                s.push(256);
+                s.push((256, 256));
             }
             if self.ico_size_512 {
-                s.push(512);
+                s.push((512, 512));
             }
             if self.ico_size_custom
                 && let Ok(w) = self.ico_custom_w.parse::<u32>()
                 && w > 0
             {
-                s.push(w);
+                let h = self.ico_custom_h.parse::<u32>().ok().filter(|h| *h > 0);
+                s.push((w, h.unwrap_or(w)));
             }
             if s.is_empty() {
-                s.push(256);
+                s.push((256, 256));
             }
             s
         };
@@ -347,6 +348,16 @@ impl OxytoolsApp {
                         "mux" => "mkv".to_string(),
                         "sub_extract" => "srt".to_string(),
                         _ => effective_fmt,
+                    }
+                } else {
+                    effective_fmt
+                };
+                let effective_fmt = if module == ModuleType::Image {
+                    match img_action.as_str() {
+                        "html_to_image" => "png".to_string(),
+                        "Convert" | "resize" if !effective_fmt.is_empty() => effective_fmt,
+                        // The other actions have no format picker: the input keeps its own
+                        _ => modules::pic::format_conserve(&input),
                     }
                 } else {
                     effective_fmt
@@ -412,9 +423,12 @@ impl OxytoolsApp {
                 };
                 #[cfg(not(feature = "full"))]
                 let media = false;
+                // ICO and the JXL modes of Convert name their own files
+                let image = module == ModuleType::Image
+                    && !(img_action == "Convert" && matches!(fmt.as_str(), "ico" | "jxl"));
                 let (output, reserved) = if testing {
                     (input.clone(), Ok(()))
-                } else if media {
+                } else if media || image {
                     match modules::archive::reserver(&output, false) {
                         Ok(path) => (path, Ok(())),
                         Err(e) => (output, Err(e)),
@@ -459,6 +473,7 @@ impl OxytoolsApp {
                 let mut produit = (media && reserved.is_ok()).then(|| output.clone());
                 #[cfg(feature = "full")]
                 let mut en_plus: Vec<PathBuf> = Vec::new();
+                let mut ico_written: Vec<PathBuf> = Vec::new();
                 let result: Result<(), String> = match module {
                     ModuleType::Archive => reserved.and_then(|()| {
                         let done = match archive_action.as_str() {
@@ -1034,12 +1049,12 @@ impl OxytoolsApp {
                             }
                         }
                     }
-                    ModuleType::Image => {
+                    ModuleType::Image => reserved.and_then(|()| {
                         log_info(&format!(
                             "Image: action={} fmt={} ratio={} | {:?}",
                             img_action, fmt, ratio, input
                         ));
-                        match img_action.as_str() {
+                        let done = match img_action.as_str() {
                             "Convert" => {
                                 // If JXL format, dispatch according to jxl_mode
                                 if fmt.to_uppercase() == "JXL" {
@@ -1060,22 +1075,31 @@ impl OxytoolsApp {
                                         )),
                                         Some(parent) => {
                                             let mut all_ok = true;
-                                            for &sz in &ico_sizes {
-                                                let ico_out =
-                                                    parent.join(format!("{}_{sz}x{sz}.ico", stem));
+                                            for &(w, h) in &ico_sizes {
+                                                let wanted =
+                                                    parent.join(format!("{stem}_{w}x{h}.ico"));
+                                                let ico_out = match modules::archive::reserver(
+                                                    &wanted, false,
+                                                ) {
+                                                    Ok(path) => path,
+                                                    Err(e) => {
+                                                        log_error(&e);
+                                                        all_ok = false;
+                                                        continue;
+                                                    }
+                                                };
                                                 log_info(&format!(
                                                     "ICO entry: {}x{} -> {:?}",
-                                                    sz, sz, ico_out
+                                                    w, h, ico_out
                                                 ));
-                                                if !modules::pic::generer_ico_multi(
+                                                if modules::pic::generer_ico_multi(
                                                     &input,
                                                     &ico_out,
-                                                    &[sz],
+                                                    &[(w, h)],
                                                 ) {
-                                                    log_error(&format!(
-                                                        "pic::generer_ico_multi failed | {}x{} | {:?}",
-                                                        sz, sz, input
-                                                    ));
+                                                    ico_written.push(ico_out);
+                                                } else {
+                                                    let _ = std::fs::remove_file(&ico_out);
                                                     all_ok = false;
                                                 }
                                             }
@@ -1086,47 +1110,33 @@ impl OxytoolsApp {
                                             }
                                         }
                                     }
-                                } else if convert_resize_w > 0 && convert_resize_h > 0 {
-                                    // Resize before converting
+                                } else if convert_resize_w > 0 || convert_resize_h > 0 {
+                                    // Resize while converting
                                     log_info(&format!(
                                         "Image Convert+resize: {}x{} fmt={}",
                                         convert_resize_w, convert_resize_h, fmt
                                     ));
-                                    let mut temp_name = output.as_os_str().to_os_string();
-                                    temp_name.push("_temp_cvt.png");
-                                    let temp = PathBuf::from(temp_name);
-                                    if modules::pic::redimensionner_pixels(
+                                    if modules::pic::convertir_redimensionne(
                                         &input,
-                                        &temp,
+                                        &output,
                                         convert_resize_w,
                                         convert_resize_h,
+                                        ratio,
                                     ) {
-                                        let result =
-                                            if modules::pic::compresser(&temp, &output, ratio) {
-                                                Ok(())
-                                            } else {
-                                                Err(format!(
-                                                    "pic::compresser after resize failed | {:?}",
-                                                    input
-                                                ))
-                                            };
-                                        let _ = std::fs::remove_file(&temp);
-                                        result
+                                        Ok(())
                                     } else {
                                         Err(format!(
                                             "pic::resize for convert failed | {}x{} | {:?}",
                                             convert_resize_w, convert_resize_h, input
                                         ))
                                     }
+                                } else if modules::pic::compresser(&input, &output, ratio) {
+                                    Ok(())
                                 } else {
-                                    if modules::pic::compresser(&input, &output, ratio) {
-                                        Ok(())
-                                    } else {
-                                        Err(format!(
-                                            "pic::compresser failed | fmt={} ratio={} | {:?}",
-                                            fmt, ratio, input
-                                        ))
-                                    }
+                                    Err(format!(
+                                        "pic::compresser failed | fmt={} ratio={} | {:?}",
+                                        fmt, ratio, input
+                                    ))
                                 }
                             }
                             "resize" => {
@@ -1134,41 +1144,47 @@ impl OxytoolsApp {
                                     "Image resize: w={} h={} kb={}",
                                     resize_w, resize_h, resize_kb
                                 ));
-                                if resize_w > 0 && resize_h > 0 {
+                                if resize_w > 0 || resize_h > 0 {
                                     if resize_kb > 0 {
+                                        // Lossless step before the size search; GIF and the
+                                        // other lossless formats keep their own
+                                        let ext = match modules::pic::format_conserve(&output) {
+                                            e if matches!(e.as_str(), "jpg" | "jpeg" | "webp") => {
+                                                "png".to_string()
+                                            }
+                                            e => e,
+                                        };
                                         let mut temp_name = output.as_os_str().to_os_string();
-                                        temp_name.push(format!("_temp.{}", fmt));
+                                        temp_name.push(format!("_temp.{ext}"));
                                         let temp = PathBuf::from(temp_name);
-                                        if modules::pic::redimensionner_pixels(
+                                        let done = if !modules::pic::redimensionner_pixels(
                                             &input, &temp, resize_w, resize_h,
                                         ) {
-                                            if modules::pic::redimensionner_poids(
-                                                &temp, &output, resize_kb,
-                                            ) {
-                                                Ok(())
-                                            } else {
-                                                Err(format!(
-                                                    "resize by size failed | max_kb={} | file={:?}",
-                                                    resize_kb, input
-                                                ))
-                                            }
-                                        } else {
                                             Err(format!(
                                                 "resize by pixels failed | w={} h={} | file={:?}",
                                                 resize_w, resize_h, input
                                             ))
-                                        }
-                                    } else {
-                                        if modules::pic::redimensionner_pixels(
-                                            &input, &output, resize_w, resize_h,
+                                        } else if modules::pic::redimensionner_poids(
+                                            &temp, &output, resize_kb,
                                         ) {
                                             Ok(())
                                         } else {
                                             Err(format!(
-                                                "resize by pixels failed | w={} h={} | file={:?}",
-                                                resize_w, resize_h, input
+                                                "resize by size failed | max_kb={} | file={:?}",
+                                                resize_kb, input
                                             ))
-                                        }
+                                        };
+                                        let _ = std::fs::remove_file(&temp);
+                                        done
+                                    } else if modules::pic::redimensionner_pixels(
+                                        &input, &output, resize_w, resize_h,
+                                    ) {
+                                        Ok(())
+                                    } else {
+                                        Err(format!(
+                                            "resize by pixels failed | w={} h={} | file={:?}",
+                                            resize_w, resize_h, input
+                                        ))
                                     }
                                 } else if resize_kb > 0 {
                                     if modules::pic::redimensionner_poids(
@@ -1182,16 +1198,11 @@ impl OxytoolsApp {
                                         ))
                                     }
                                 } else {
-                                    log_warn(
-                                        "Image resize: no w/h or kb specified, fallback to compress",
-                                    );
-                                    if modules::pic::compresser(&input, &output, 1) {
+                                    log_warn("Image resize: no size given, converting only");
+                                    if modules::pic::convertir(&input, &output) {
                                         Ok(())
                                     } else {
-                                        Err(format!(
-                                            "pic::compresser fallback failed for {:?}",
-                                            input
-                                        ))
+                                        Err(format!("pic::convertir failed for {:?}", input))
                                     }
                                 }
                             }
@@ -1263,24 +1274,17 @@ impl OxytoolsApp {
                                     Err(format!("pic::upscale failed for {:?}", input))
                                 }
                             }
-                            "html_to_image" => match input.parent() {
-                                None => Err(format!(
-                                    "html_to_image: file has no parent folder | {:?}",
-                                    input
-                                )),
-                                Some(parent) => {
-                                    let png_out = parent.join(format!("{stem}_oxytools.png"));
-                                    log_info(&format!(
-                                        "Image html_to_image: {:?} -> {:?}",
-                                        input, png_out
-                                    ));
-                                    if modules::pic::html_to_image(&input, &png_out, 1024) {
-                                        Ok(())
-                                    } else {
-                                        Err(format!("pic::html_to_image failed for {:?}", input))
-                                    }
+                            "html_to_image" => {
+                                log_info(&format!(
+                                    "Image html_to_image: {:?} -> {:?}",
+                                    input, output
+                                ));
+                                if modules::pic::html_to_image(&input, &output, 1024) {
+                                    Ok(())
+                                } else {
+                                    Err(format!("pic::html_to_image failed for {:?}", input))
                                 }
-                            },
+                            }
                             autre => {
                                 log_warn(&format!(
                                     "Image: unknown action '{}', fallback compresser",
@@ -1292,8 +1296,13 @@ impl OxytoolsApp {
                                     Err(format!("pic::compresser fallback failed for {:?}", input))
                                 }
                             }
-                        }
-                    }
+                        };
+                        done.inspect_err(|_| {
+                            if image {
+                                let _ = std::fs::remove_file(&output);
+                            }
+                        })
+                    }),
                     _ => Ok(()),
                 };
 
@@ -1329,8 +1338,11 @@ impl OxytoolsApp {
                             _ => "",
                         };
                         let written = || {
+                            if !ico_written.is_empty() {
+                                return ico_written.clone();
+                            }
                             crate::workflow::job_outputs(
-                                module, action, &fmt, &jxl_mode, &ico_sizes, &input, &stem, &output,
+                                module, action, &fmt, &jxl_mode, &input, &stem, &output,
                             )
                         };
                         #[cfg(feature = "full")]
