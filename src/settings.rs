@@ -82,6 +82,20 @@ impl OxytoolsApp {
                 self.lang = lang;
                 self.lang_id = lang_id;
             }
+            // A saved format means its box was ticked.
+            let saved = |section: &str| {
+                parsed
+                    .get(section)
+                    .is_some_and(|s| s.get("format").is_some())
+            };
+            self.save_doc_format = saved("doc");
+            self.save_image_format = saved("image");
+            self.save_archive_format = saved("archive");
+            #[cfg(feature = "full")]
+            {
+                self.save_audio_format = saved("audio");
+                self.save_video_format = saved("video");
+            }
             if let Some(doc) = parsed.get("doc")
                 && let Some(fmt) = doc.get("format").and_then(|f| f.as_str())
                 && self.module_actif == ModuleType::Doc

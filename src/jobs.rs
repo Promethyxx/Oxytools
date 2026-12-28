@@ -439,6 +439,8 @@ impl OxytoolsApp {
                 ctx.request_repaint();
 
                 // ── Execution with detailed result ──────────────────────
+                #[cfg(feature = "full")]
+                let mut produit = output.clone();
                 let result: Result<(), String> = match module {
                     ModuleType::Archive => reserved.and_then(|()| {
                         let done = match archive_action.as_str() {
@@ -551,6 +553,7 @@ impl OxytoolsApp {
                                             ext
                                         }
                                     ));
+                                    produit = extract_out.clone();
                                     match modules::audio::extraire(&input, &extract_out) {
                                         Ok(child) => {
                                             let dur = utils::get_duration_secs(&input);
@@ -595,13 +598,12 @@ impl OxytoolsApp {
                             )
                         };
                         match video_action.as_str() {
-                            "trim" => {
-                                let total = utils::get_duration_secs(&input);
-                                let (_, longueur) = modules::video::plage_decoupe(
-                                    &video_trim_start,
-                                    &video_trim_end,
-                                    total,
-                                );
+                            "trim" => modules::video::plage_decoupe(
+                                &video_trim_start,
+                                &video_trim_end,
+                                utils::get_duration_secs(&input),
+                            )
+                            .and_then(|(_, longueur)| {
                                 match modules::video::decouper(
                                     &input,
                                     &output,
@@ -611,7 +613,7 @@ impl OxytoolsApp {
                                     Ok(child) => attendre(child, longueur),
                                     Err(e) => Err(format!("failed to start ffmpeg trim: {}", e)),
                                 }
-                            }
+                            }),
                             "merge" => {
                                 if pdf_merge_list.first() != Some(&input) {
                                     Ok(())
@@ -620,6 +622,7 @@ impl OxytoolsApp {
                                         .parent()
                                         .unwrap_or(Path::new("."))
                                         .join(format!("merged_oxytools.{}", fmt.to_lowercase()));
+                                    produit = sortie.clone();
                                     let dur: f64 = pdf_merge_list
                                         .iter()
                                         .filter_map(|p| utils::get_duration_secs(p))
@@ -1266,6 +1269,12 @@ impl OxytoolsApp {
                     }
                     _ => Ok(()),
                 };
+
+                // A cancelled conversion leaves half a file behind.
+                #[cfg(feature = "full")]
+                if result.as_ref().is_err_and(|e| e == utils::CANCELLED) {
+                    let _ = std::fs::remove_file(&produit);
+                }
 
                 // ── Result + timing ──────────────────────────────────────
                 let elapsed = start.elapsed();

@@ -56,6 +56,9 @@ pub struct OxytoolsApp {
     pub(crate) audio_action: String,
     #[cfg(feature = "full")]
     pub(crate) audio_formats_dispo: Vec<String>,
+    /// File and codec shown after "Detect codec".
+    #[cfg(feature = "full")]
+    pub(crate) audio_codec_detecte: Option<(PathBuf, String)>,
     #[cfg(feature = "full")]
     pub(crate) tag_edit_val: String,
     #[cfg(feature = "full")]
@@ -258,6 +261,8 @@ impl Default for OxytoolsApp {
                 .into_iter()
                 .map(String::from)
                 .collect(),
+            #[cfg(feature = "full")]
+            audio_codec_detecte: None,
             #[cfg(feature = "full")]
             tag_edit_val: String::new(),
             #[cfg(feature = "full")]

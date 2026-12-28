@@ -336,7 +336,10 @@ fn test_audio_mp3_vers_aac() {
     );
     assert_output(&output, "audio mp3→aac");
     assert_audio_codec(&output, "aac", "audio mp3→aac");
-    assert_duree_preservee(&input, &output, "audio mp3→aac");
+    // Raw ADTS stores no duration: decode it into a container which does.
+    let decoded = format!("{out_dir}/audio_mp3_to_aac.wav");
+    ffmpeg_fixture(&["-i", &output, &decoded]);
+    assert_duree_preservee(&input, &decoded, "audio mp3→aac");
     cleanup(&output);
 }
 
@@ -3089,4 +3092,311 @@ fn test_workflow_records_and_runs_rename() {
     assert!(dir.join("new.txt").exists());
     assert!(!app.rename_cfg.replace_enabled);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  AUDIO / VIDEO — regressions
+// ═══════════════════════════════════════════════════════════════
+fn ffmpeg_fixture(args: &[&str]) {
+    setup_tools();
+    let status = crate::modules::binaries::silent_cmd(crate::modules::binaries::get_ffmpeg())
+        .args(["-nostdin", "-v", "error", "-y"])
+        .args(args)
+        .status()
+        .expect("ffmpeg fixture spawn failed");
+    assert!(status.success(), "FAIL fixture {args:?}");
+}
+
+#[test]
+fn test_audio_extraire_pcm_et_alac() {
+    let dir = setup("test_audio_extraire_pcm_alac");
+    for (codec, extension) in [("pcm_s24le", "wav"), ("alac", "m4a")] {
+        let source = format!("{dir}/{codec}.mkv");
+        ffmpeg_fixture(&["-f", "lavfi", "-i", "sine=d=1", "-c:a", codec, &source]);
+        let found = crate::modules::audio::detecter_extension(Path::new(&source));
+        assert_eq!(found, extension);
+        let output = format!("{dir}/{codec}_out.{found}");
+        lancer_et_attendre(
+            crate::modules::audio::extraire(Path::new(&source), Path::new(&output))
+                .expect("extract spawn"),
+            codec,
+        );
+        assert_eq!(
+            probe_stream_field(&output, "a:0", "codec_name").as_deref(),
+            Some(codec)
+        );
+    }
+}
+
+#[test]
+fn test_audio_pochette_et_tags_conserves() {
+    let dir = setup("test_audio_pochette");
+    let cover = format!("{dir}/cover.jpg");
+    ffmpeg_fixture(&[
+        "-f",
+        "lavfi",
+        "-i",
+        "color=red:s=640x640",
+        "-frames:v",
+        "1",
+        &cover,
+    ]);
+    let source = format!("{dir}/source.mp3");
+    ffmpeg_fixture(&[
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=d=1",
+        "-i",
+        &cover,
+        "-map",
+        "0",
+        "-map",
+        "1",
+        "-c:v",
+        "copy",
+        "-disposition:v",
+        "attached_pic",
+        "-metadata",
+        "title=Titre",
+        &source,
+    ]);
+    let mut input = source;
+    // The last round reads the tags and cover back from an Ogg file.
+    for name in ["a.mp3", "a.m4a", "a.flac", "a.ogg", "a.opus"] {
+        let output = format!("{dir}/{name}");
+        lancer_et_attendre(
+            crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 2)
+                .expect("convert spawn"),
+            name,
+        );
+        let streams = crate::utils::probe_streams(Path::new(&output));
+        assert!(
+            streams.iter().any(|s| s.attached_pic && s.codec == "mjpeg"),
+            "FAIL {name} — cover lost"
+        );
+        assert_eq!(streams.len(), 2, "FAIL {name} — unexpected streams");
+        let tags = crate::modules::binaries::silent_cmd(crate::modules::binaries::get_ffprobe())
+            .args([
+                "-v",
+                "error",
+                "-show_entries",
+                "format_tags:stream_tags",
+                &output,
+            ])
+            .output()
+            .expect("ffprobe");
+        assert!(
+            String::from_utf8_lossy(&tags.stdout).contains("Titre"),
+            "FAIL {name} — title lost"
+        );
+        if name == "a.ogg" {
+            input = output;
+        }
+    }
+}
+
+#[test]
+fn test_audio_wav_garde_la_profondeur() {
+    let dir = setup("test_audio_wav_profondeur");
+    let source = format!("{dir}/s24.flac");
+    ffmpeg_fixture(&[
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=d=1",
+        "-sample_fmt",
+        "s32",
+        "-bits_per_raw_sample",
+        "24",
+        &source,
+    ]);
+    let output = format!("{dir}/s24.wav");
+    lancer_et_attendre(
+        crate::modules::audio::convertir(Path::new(&source), Path::new(&output), 2)
+            .expect("convert spawn"),
+        "wav",
+    );
+    assert_eq!(
+        probe_stream_field(&output, "a:0", "codec_name").as_deref(),
+        Some("pcm_s24le")
+    );
+}
+
+#[test]
+fn test_video_audio_51_et_sous_titres_mp4() {
+    let dir = setup("test_video_51");
+    let srt = format!("{dir}/s.srt");
+    fs::write(&srt, "1\n00:00:00,000 --> 00:00:00,800\nBonjour\n").expect("write srt");
+    let source = format!("{dir}/source.mp4");
+    ffmpeg_fixture(&[
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=d=1:s=320x240",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=d=1",
+        "-i",
+        &srt,
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p10le",
+        "-c:a",
+        "ac3",
+        "-ac",
+        "6",
+        "-c:s",
+        "mov_text",
+        &source,
+    ]);
+    for (name, audio) in [("o.mkv", "ac3"), ("o.mp4", "ac3"), ("o.webm", "opus")] {
+        let output = format!("{dir}/{name}");
+        lancer_et_attendre(
+            crate::modules::video::traiter_video_opts(
+                Path::new(&source),
+                Path::new(&output),
+                false,
+                false,
+                8,
+                "h264",
+                "software",
+                false,
+                &Default::default(),
+            )
+            .map(vider_stderr)
+            .expect("convert spawn"),
+            name,
+        );
+        assert_eq!(
+            probe_stream_field(&output, "a:0", "codec_name").as_deref(),
+            Some(audio),
+            "FAIL {name} — audio codec"
+        );
+    }
+    assert_eq!(
+        probe_stream_field(&format!("{dir}/o.mkv"), "v:0", "pix_fmt").as_deref(),
+        Some("yuv420p")
+    );
+    assert_eq!(
+        probe_stream_field(&format!("{dir}/o.mkv"), "s:0", "codec_name").as_deref(),
+        Some("subrip")
+    );
+
+    let burned = format!("{dir}/L'été [1], a;b.mkv");
+    fs::copy(format!("{dir}/o.mkv"), &burned).expect("copy");
+    let output = format!("{dir}/burned.mp4");
+    lancer_et_attendre(
+        crate::modules::video::incruster_sous_titres(Path::new(&burned), Path::new(&output))
+            .map(vider_stderr)
+            .expect("burn spawn"),
+        "burn with punctuation",
+    );
+}
+
+/// ffmpeg blocks once its stderr pipe is full and nobody reads it.
+fn vider_stderr(mut child: std::process::Child) -> std::process::Child {
+    if let Some(mut stderr) = child.stderr.take() {
+        std::thread::spawn(move || std::io::copy(&mut stderr, &mut std::io::sink()));
+    }
+    child
+}
+
+#[test]
+fn test_video_refus_explicites() {
+    let dir = setup("test_video_refus");
+    let source = format!("{dir}/src_multi.mkv");
+    creer_mkv_multi_audio(&source);
+    let input = std::path::PathBuf::from(&source);
+
+    use crate::modules::video::{ConvertOpts, apercu_commande, fusionner, plage_decoupe};
+    assert!(plage_decoupe("1h30", "", None).is_err());
+    assert!(plage_decoupe("10", "5", None).is_err());
+    assert_eq!(plage_decoupe("1:00", "90", None), Ok((60.0, Some(30.0))));
+
+    let other = format!("{dir}/other.webm");
+    ffmpeg_fixture(&[
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=d=1:s=64x64",
+        "-c:v",
+        "libvpx-vp9",
+        &other,
+    ]);
+    assert!(
+        fusionner(
+            &[input.clone(), other.into()],
+            Path::new(&format!("{dir}/m.mkv"))
+        )
+        .is_err()
+    );
+
+    let tagged = format!("{dir}/tagged.mkv");
+    ffmpeg_fixture(&[
+        "-i",
+        &source,
+        "-map",
+        "0",
+        "-c",
+        "copy",
+        "-metadata:s:a:0",
+        "language=fre",
+        "-metadata:s:a:1",
+        "language=eng",
+        &tagged,
+    ]);
+    let preview = |langs: &str| {
+        apercu_commande(
+            Path::new(&tagged),
+            Path::new("o.mp4"),
+            true,
+            4,
+            "auto",
+            "software",
+            false,
+            &ConvertOpts {
+                audio_langs: langs.into(),
+                ..Default::default()
+            },
+        )
+    };
+    assert!(preview("fr").contains("-map 0:1"));
+    assert!(!preview("fr").contains("-map 0:2"));
+    assert!(preview("de").contains("no audio track matches"));
+}
+
+#[test]
+fn test_ffmpeg_erreur_et_annulation() {
+    let dir = setup("test_ffmpeg_erreur");
+    let progress = std::sync::Arc::new(std::sync::Mutex::new(-1.0));
+    let pids = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let child = crate::modules::audio::extraire(
+        Path::new(&format!("{dir}/absent.mkv")),
+        Path::new(&format!("{dir}/o.mka")),
+    )
+    .expect("spawn");
+    let error = crate::utils::wait_ffmpeg_with_progress(child, None, &progress, &pids)
+        .expect_err("missing input");
+    assert!(error.contains("No such file"), "FAIL error detail: {error}");
+
+    let child = crate::modules::audio::extraire(
+        Path::new(&format!("{TEST_VIDEO}/mkv.mkv")),
+        Path::new(&format!("{dir}/o.mka")),
+    )
+    .expect("spawn");
+    let cancel = {
+        let pids = std::sync::Arc::clone(&pids);
+        std::thread::spawn(move || {
+            while pids.lock().expect("pids").is_empty() {
+                std::thread::yield_now();
+            }
+            pids.lock().expect("pids").clear();
+        })
+    };
+    let result = crate::utils::wait_ffmpeg_with_progress(child, None, &progress, &pids);
+    cancel.join().expect("cancel thread");
+    assert_eq!(result, Err(crate::utils::CANCELLED.to_string()));
 }

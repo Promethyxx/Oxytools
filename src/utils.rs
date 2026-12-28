@@ -2,7 +2,7 @@
 //  OXYTOOLS — Pure utility functions (no dependency on OxytoolsApp)
 // ═══════════════════════════════════════════════════════════════
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -130,6 +130,80 @@ pub fn get_duration_secs(path: &std::path::Path) -> Option<f64> {
     json["format"]["duration"].as_str()?.parse().ok()
 }
 
+/// One stream of a media file, as reported by ffprobe.
+#[derive(Clone, Default)]
+pub struct MediaStream {
+    pub index: u32,
+    /// "video", "audio", "subtitle", "attachment" or "data".
+    pub kind: String,
+    pub codec: String,
+    pub language: String,
+    pub channels: u32,
+    pub sample_rate: String,
+    pub sample_fmt: String,
+    pub bits_per_raw_sample: u32,
+    pub width: u64,
+    pub height: u64,
+    pub attached_pic: bool,
+}
+
+type ProbeKey = (PathBuf, Option<std::time::SystemTime>, u64);
+
+/// Streams of a media file, empty when it cannot be read. The last answer is
+/// kept: the command preview asks again on every frame.
+pub fn probe_streams(path: &Path) -> Vec<MediaStream> {
+    static LAST: Mutex<Option<(ProbeKey, Vec<MediaStream>)>> = Mutex::new(None);
+    let Ok(meta) = std::fs::metadata(path) else {
+        return Vec::new();
+    };
+    let key = (path.to_path_buf(), meta.modified().ok(), meta.len());
+    if let Some((last, streams)) = LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+        && *last == key
+    {
+        return streams.clone();
+    }
+    let out = crate::modules::binaries::silent_cmd(crate::modules::binaries::get_ffprobe())
+        .stdin(std::process::Stdio::null())
+        .args(["-v", "error", "-print_format", "json", "-show_streams"])
+        .arg(path)
+        .output();
+    let json: serde_json::Value = out
+        .ok()
+        .and_then(|o| serde_json::from_slice(&o.stdout).ok())
+        .unwrap_or_default();
+    let text = |v: &serde_json::Value| v.as_str().unwrap_or_default().to_string();
+    let number = |v: &serde_json::Value| v.as_u64().unwrap_or_default();
+    let streams: Vec<MediaStream> = json["streams"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|v| MediaStream {
+            index: number(&v["index"]) as u32,
+            kind: text(&v["codec_type"]),
+            codec: text(&v["codec_name"]),
+            language: text(&v["tags"]["language"]),
+            channels: number(&v["channels"]) as u32,
+            sample_rate: text(&v["sample_rate"]),
+            sample_fmt: text(&v["sample_fmt"]),
+            bits_per_raw_sample: v["bits_per_raw_sample"]
+                .as_str()
+                .and_then(|b| b.parse().ok())
+                .unwrap_or_default(),
+            width: number(&v["width"]),
+            height: number(&v["height"]),
+            attached_pic: v["disposition"]["attached_pic"] == 1,
+        })
+        .collect();
+    *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some((key, streams.clone()));
+    streams
+}
+
+/// Channel layouts libopus accepts: others, like 5.1(side), are remapped to one of them.
+pub const OPUS_LAYOUTS: &str = "aformat=channel_layouts=7.1|6.1|5.1|5.0|quad|3.0|stereo|mono";
+
+/// Error of a job whose process was stopped with the Cancel button.
+pub const CANCELLED: &str = "cancelled";
+
 /// Parses "HH:MM:SS.ss" or "MM:SS.ss" into seconds.
 pub fn parse_time_to_secs(t: &str) -> Option<f64> {
     let parts: Vec<&str> = t.split(':').collect();
@@ -143,6 +217,24 @@ pub fn parse_time_to_secs(t: &str) -> Option<f64> {
         [m, s] => Some(m.parse::<f64>().ok()? * 60.0 + s.parse::<f64>().ok()?),
         _ => None,
     }
+}
+
+fn keep_line(line: &str, tail: &mut VecDeque<String>) {
+    if line.is_empty() || line.contains("time=") {
+        return;
+    }
+    if tail.len() == 6 {
+        tail.pop_front();
+    }
+    tail.push_back(line.to_string());
+}
+
+/// Forgets a finished process. True when Cancel had already removed it.
+fn release_pid(pid: u32, active_pids: &Arc<Mutex<Vec<u32>>>) -> bool {
+    let mut pids = active_pids.lock().unwrap_or_else(|e| e.into_inner());
+    let cancelled = !pids.contains(&pid);
+    pids.retain(|&p| p != pid);
+    cancelled
 }
 
 /// Runs an ffmpeg Child and reads its stderr in real time to update conv_progress.
@@ -165,26 +257,30 @@ pub fn wait_ffmpeg_with_progress(
     let stderr = child.stderr.take();
     let (tx, rx) = std::sync::mpsc::channel::<String>();
 
-    if let Some(mut stderr) = stderr {
+    // Returns the last lines which are not progress: they explain a failure.
+    let reader = stderr.map(|mut stderr| {
         std::thread::spawn(move || {
             let mut buf = [0u8; 512];
             let mut accum = String::new();
+            let mut tail = VecDeque::new();
             loop {
                 match stderr.read(&mut buf) {
                     Ok(0) | Err(_) => break,
                     Ok(n) => {
                         accum.push_str(&String::from_utf8_lossy(&buf[..n]));
                         // ffmpeg separates its progress lines with \r
-                        while let Some(pos) = accum.find('\r') {
-                            let line = accum[..pos].to_string();
-                            accum = accum[pos + 1..].to_string();
+                        while let Some(pos) = accum.find(['\r', '\n']) {
+                            let line: String = accum.drain(..=pos).collect();
+                            keep_line(line.trim(), &mut tail);
                             let _ = tx.send(line);
                         }
                     }
                 }
             }
-        });
-    }
+            keep_line(accum.trim(), &mut tail);
+            Vec::from(tail).join(" | ")
+        })
+    });
 
     *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = 0.0;
 
@@ -203,23 +299,22 @@ pub fn wait_ffmpeg_with_progress(
         match child.try_wait() {
             Ok(Some(status)) => {
                 *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = -1.0;
-                active_pids
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .retain(|&p| p != pid);
-                return if status.success() {
-                    Ok(())
-                } else {
-                    Err(format!("ffmpeg exited with code {:?}", status.code()))
-                };
+                if release_pid(pid, active_pids) {
+                    return Err(CANCELLED.into());
+                }
+                if status.success() {
+                    return Ok(());
+                }
+                let detail = reader.and_then(|r| r.join().ok()).unwrap_or_default();
+                return Err(format!(
+                    "ffmpeg exited with code {:?}: {detail}",
+                    status.code()
+                ));
             }
             Ok(None) => std::thread::sleep(std::time::Duration::from_millis(100)),
             Err(e) => {
                 *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = -1.0;
-                active_pids
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .retain(|&p| p != pid);
+                release_pid(pid, active_pids);
                 return Err(format!("wait error: {}", e));
             }
         }
@@ -244,6 +339,7 @@ pub fn wait_mkvmerge_with_progress(
 
     *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = 0.0;
 
+    let mut errors = VecDeque::new();
     if let Some(stdout) = child.stdout.take() {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             if let Some(rest) = line.strip_prefix("#GUI#progress ")
@@ -251,20 +347,25 @@ pub fn wait_mkvmerge_with_progress(
             {
                 *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) =
                     (pct / 100.0).clamp(0.0, 1.0);
+            } else if let Some(message) = line.strip_prefix("#GUI#error ") {
+                keep_line(message, &mut errors);
             }
         }
     }
 
     let result = child.wait();
     *conv_progress.lock().unwrap_or_else(|e| e.into_inner()) = -1.0;
-    active_pids
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .retain(|&p| p != pid);
+    if release_pid(pid, active_pids) {
+        return Err(CANCELLED.into());
+    }
 
     match result {
         Ok(status) if matches!(status.code(), Some(0) | Some(1)) => Ok(()),
-        Ok(status) => Err(format!("mkvmerge exited with code {:?}", status.code())),
+        Ok(status) => Err(format!(
+            "mkvmerge exited with code {:?}: {}",
+            status.code(),
+            Vec::from(errors).join(" | ")
+        )),
         Err(e) => Err(format!("wait error: {}", e)),
     }
 }

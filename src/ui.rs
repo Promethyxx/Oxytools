@@ -78,29 +78,7 @@ impl eframe::App for OxytoolsApp {
         #[cfg(not(feature = "screenshots"))]
         crate::window::save(self.window_geometry);
         // Kill all running ffmpeg processes on exit
-        let pids = self
-            .active_pids
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
-        for pid in pids {
-            #[cfg(unix)]
-            {
-                let _ = std::process::Command::new("kill")
-                    .arg(pid.to_string())
-                    .status();
-            }
-            #[cfg(windows)]
-            {
-                let _ = std::process::Command::new("taskkill")
-                    .args(["/PID", &pid.to_string(), "/F"])
-                    .status();
-            }
-        }
-        self.active_pids
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
+        self.kill_processes();
     }
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
@@ -218,6 +196,7 @@ impl eframe::App for OxytoolsApp {
                 });
             }
             ui.separator();
+            let shown = (self.module_actif, self.format_choisi.clone());
             match self.module_actif {
                 ModuleType::Archive => self.ui_archive(ui, ctx),
                 ModuleType::Doc => self.ui_doc(ui),
@@ -233,6 +212,9 @@ impl eframe::App for OxytoolsApp {
                 ModuleType::Rename => self.ui_rename(ui),
                 ModuleType::Workflow => self.ui_workflow(ui, ctx),
                 ModuleType::Settings => self.ui_settings(ui, ctx),
+            }
+            if shown.0 == self.module_actif && shown.1 != self.format_choisi {
+                self.save_config();
             }
             self.ui_edit_buttons(ui);
             #[cfg(not(feature = "full"))]
@@ -310,6 +292,17 @@ impl eframe::App for OxytoolsApp {
                 } else {
                     ui.heading(&*self.status.lock().unwrap_or_else(|e| e.into_inner()));
                 }
+                let converting = !self
+                    .active_pids
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .is_empty();
+                if converting
+                    && self.workflow.run.is_none()
+                    && ui.button(self.lang.wf_cancel).clicked()
+                {
+                    self.cancel_conversions();
+                }
                 if ff_progress >= 0.0 {
                     ctx.request_repaint_after(std::time::Duration::from_millis(100));
                 }
@@ -327,6 +320,37 @@ impl eframe::App for OxytoolsApp {
 }
 
 impl OxytoolsApp {
+    /// Stops the running ffmpeg and mkvmerge processes.
+    fn kill_processes(&self) {
+        let pids = std::mem::take(&mut *self.active_pids.lock().unwrap_or_else(|e| e.into_inner()));
+        for pid in pids {
+            #[cfg(unix)]
+            {
+                let _ = std::process::Command::new("kill")
+                    .arg(pid.to_string())
+                    .status();
+            }
+            #[cfg(windows)]
+            {
+                let _ = crate::modules::binaries::silent_cmd("taskkill".into())
+                    .args(["/PID", &pid.to_string(), "/F"])
+                    .status();
+            }
+        }
+    }
+
+    /// Drops the waiting files and stops the conversions in progress.
+    pub(crate) fn cancel_conversions(&mut self) {
+        let mut queue = self.job_queue.lock().unwrap_or_else(|e| e.into_inner());
+        let dropped = queue.len();
+        queue.clear();
+        let mut total = self.total_jobs.lock().unwrap_or_else(|e| e.into_inner());
+        *total = total.saturating_sub(dropped);
+        drop(total);
+        drop(queue);
+        self.kill_processes();
+    }
+
     /// Bytes handled by the running archive work, with a button to stop it.
     fn ui_archive_progress(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let (done, expected) = self.archive_progress.bytes();

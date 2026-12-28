@@ -1,4 +1,5 @@
 use crate::modules::binaries;
+use crate::utils::{MediaStream, OPUS_LAYOUTS, probe_streams};
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -260,7 +261,8 @@ pub fn traiter_video_opts(
         accel,
         garder_qualite,
         opts,
-    );
+    )
+    .map_err(std::io::Error::other)?;
     crate::log_info(&format!(
         "video::traiter_video | {:?} {:?}",
         programme, args
@@ -292,7 +294,7 @@ pub fn apercu_commande(
     garder_qualite: bool,
     opts: &ConvertOpts,
 ) -> String {
-    let (programme, args) = construire_commande(
+    let commande = construire_commande(
         input,
         output,
         copie_flux,
@@ -303,6 +305,10 @@ pub fn apercu_commande(
         garder_qualite,
         opts,
     );
+    let (programme, args) = match commande {
+        Ok(commande) => commande,
+        Err(e) => return e,
+    };
     let nom = programme
         .file_stem()
         .and_then(|n| n.to_str())
@@ -332,7 +338,7 @@ fn construire_commande(
     accel: &str,
     garder_qualite: bool,
     opts: &ConvertOpts,
-) -> (PathBuf, Vec<OsString>) {
+) -> Result<(PathBuf, Vec<OsString>), String> {
     let ext = extension_minuscule(output);
     let est_gif = ext == "gif";
     let copie_flux = copie_flux && !est_gif;
@@ -345,7 +351,7 @@ fn construire_commande(
         args.push("-o".into());
         args.push(output.as_os_str().to_os_string());
         args.push(input.as_os_str().to_os_string());
-        return (binaries::get_mkvmerge(), args);
+        return Ok((binaries::get_mkvmerge(), args));
     }
 
     let speed = if garder_qualite { 0 } else { speed };
@@ -376,20 +382,27 @@ fn construire_commande(
             .map(OsString::from),
         );
     } else if copie_flux {
-        args.extend(mapping_pistes(&ext, opts, input));
+        let flux = probe_streams(input);
+        let pistes = mapping_pistes(&ext, opts, &flux)?;
+        args.extend(pistes.maps);
         args.extend(["-c", "copy"].map(OsString::from));
+        args.extend(pistes.sous_titres);
     } else {
-        args.extend(mapping_pistes(&ext, opts, input));
+        let flux = probe_streams(input);
+        let pistes = mapping_pistes(&ext, opts, &flux)?;
+        args.extend(pistes.maps);
+        args.extend(pistes.sous_titres);
+        args.extend(codecs_audio(&ext, &pistes.audio));
 
         // "auto" keeps the historical per-container behavior; an explicit user
-        // choice (h264/hevc/av1/vp9) always takes precedence.
-        let codec_effectif = if codec == "auto" {
+        // choice (h264/hevc/av1/vp9) takes precedence if the container holds it.
+        let codec_effectif = if codecs_pour_conteneur(&ext).contains(&codec) {
+            codec
+        } else {
             match ext.as_str() {
                 "webm" => "vp9",
                 _ => "h264",
             }
-        } else {
-            codec
         };
 
         let (encodeur, est_materiel) = resoudre_encodeur(codec_effectif, accel);
@@ -406,6 +419,10 @@ fn construire_commande(
         }
         if opts.height > 0 {
             filtres.push(format!("scale=-2:{}", opts.height));
+        }
+        // H.264 players rarely read anything but 8 bit 4:2:0.
+        if codec_effectif == "h264" {
+            filtres.push("format=yuv420p".to_string());
         }
         if !filtres.is_empty() {
             args.extend(["-vf".into(), OsString::from(filtres.join(","))]);
@@ -430,10 +447,7 @@ fn construire_commande(
         };
 
         if est_materiel {
-            // Hardware encoders each have their own presets/options (often
-            // incompatible with each other), let ffmpeg use its defaults rather
-            // than guessing vendor specific flags (Nvidia/Intel/AMD) without
-            // being able to test them here. Only the bitrate is universal.
+            args.extend(options_materielles(&encodeur, codec_effectif, speed, crf));
             if let Some(kbps) = debit {
                 args.extend(["-b:v".into(), OsString::from(format!("{kbps}k"))]);
             }
@@ -478,7 +492,112 @@ fn construire_commande(
     }
 
     args.extend(["-y".into(), output.as_os_str().to_os_string()]);
-    (binaries::get_ffmpeg(), args)
+    Ok((binaries::get_ffmpeg(), args))
+}
+
+/// Video codecs the output container can hold.
+pub fn codecs_pour_conteneur(ext: &str) -> &'static [&'static str] {
+    match ext {
+        "webm" => &["vp9", "av1"],
+        "mov" | "ts" => &["h264", "hevc"],
+        _ => &["h264", "hevc", "av1", "vp9"],
+    }
+}
+
+/// Speed and constant quality options, named differently by every vendor.
+/// Without a CRF the encoder keeps its own rate control.
+fn options_materielles(encodeur: &str, codec: &str, speed: u32, crf: Option<u32>) -> Vec<OsString> {
+    let niveau = |choix: [&'static str; 4]| match speed {
+        0..=1 => choix[0],
+        2..=4 => choix[1],
+        5..=6 => choix[2],
+        _ => choix[3],
+    };
+    let mut args: Vec<String> = Vec::new();
+    let mut option = |nom: &str, valeur: &str| args.extend([nom.to_string(), valeur.to_string()]);
+    if encodeur.ends_with("_nvenc") {
+        option("-preset", niveau(["p7", "p5", "p3", "p1"]));
+        if let Some(c) = crf {
+            option("-rc", "vbr");
+            option("-cq", &c.to_string());
+            option("-b:v", "0");
+        }
+    } else if encodeur.ends_with("_qsv") {
+        option("-preset", niveau(["slow", "medium", "fast", "veryfast"]));
+        if let Some(c) = crf {
+            option("-global_quality", &c.max(1).to_string());
+        }
+    } else if encodeur.ends_with("_amf") {
+        option(
+            "-quality",
+            niveau(["quality", "balanced", "speed", "speed"]),
+        );
+        if let Some(c) = crf {
+            // AV1 quantizers go up to 255 instead of 51.
+            let qp = if codec == "av1" { (c * 4).min(255) } else { c }.to_string();
+            option("-rc", "cqp");
+            option("-qp_i", &qp);
+            option("-qp_p", &qp);
+            if codec == "h264" {
+                option("-qp_b", &qp);
+            }
+        }
+    } else if encodeur.ends_with("_videotoolbox")
+        && let Some(c) = crf
+    {
+        // VideoToolbox rates quality from 1 to 100, higher being better.
+        option("-q:v", &100u32.saturating_sub(c * 2).max(1).to_string());
+    }
+    args.into_iter().map(OsString::from).collect()
+}
+
+/// Audio codecs a container takes untouched, None meaning any.
+fn audio_accepte(ext: &str) -> Option<&'static [&'static str]> {
+    match ext {
+        "mp4" => Some(&["aac", "mp3", "ac3", "eac3", "alac", "opus", "flac"]),
+        "mov" => Some(&[
+            "aac",
+            "mp3",
+            "ac3",
+            "eac3",
+            "alac",
+            "pcm_s16le",
+            "pcm_s24le",
+        ]),
+        "ts" => Some(&["aac", "mp3", "mp2", "ac3", "eac3", "dts", "opus"]),
+        "avi" => Some(&["mp3", "mp2", "ac3", "pcm_s16le"]),
+        "webm" => Some(&["opus", "vorbis"]),
+        _ => None,
+    }
+}
+
+/// Copies each audio track the container holds and converts only the others.
+fn codecs_audio(ext: &str, pistes: &[&MediaStream]) -> Vec<OsString> {
+    let mut args: Vec<String> = Vec::new();
+    for (i, piste) in pistes.iter().enumerate() {
+        let copie = audio_accepte(ext).is_none_or(|codecs| codecs.contains(&piste.codec.as_str()));
+        let encodeur = match ext {
+            _ if copie => "copy",
+            "webm" => "libopus",
+            "avi" => "ac3",
+            _ => "aac",
+        };
+        args.extend([format!("-c:a:{i}"), encodeur.to_string()]);
+        if copie {
+            continue;
+        }
+        let debit = (64 * piste.channels.max(2)).min(640);
+        args.extend([format!("-b:a:{i}"), format!("{debit}k")]);
+        if encodeur == "libopus" {
+            args.extend([format!("-filter:a:{i}"), OPUS_LAYOUTS.to_string()]);
+        } else if encodeur == "ac3" && piste.channels > 6 {
+            args.extend([
+                format!("-filter:a:{i}"),
+                "aformat=channel_layouts=5.1".to_string(),
+            ]);
+        }
+    }
+    args.into_iter().map(OsString::from).collect()
 }
 
 /// Input extensions mkvmerge can read; anything else falls back to ffmpeg.
@@ -509,29 +628,47 @@ pub fn utilise_mkvmerge(
         && ENTREES_MKVMERGE.contains(&extension_minuscule(input).as_str())
 }
 
+struct Pistes<'a> {
+    maps: Vec<OsString>,
+    /// Audio tracks in output order.
+    audio: Vec<&'a MediaStream>,
+    /// Codec overrides to place after the generic codec options.
+    sous_titres: Vec<OsString>,
+}
+
 /// Streams kept by ffmpeg: everything MKV can hold, only video and audio for
 /// containers that reject subtitle, attachment and data streams.
-fn mapping_pistes(ext: &str, opts: &ConvertOpts, input: &Path) -> Vec<OsString> {
+fn mapping_pistes<'a>(
+    ext: &str,
+    opts: &ConvertOpts,
+    flux: &'a [MediaStream],
+) -> Result<Pistes<'a>, String> {
     let langues: Vec<&str> = opts
         .audio_langs
         .split(',')
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .collect();
+    let mut audio: Vec<&MediaStream> = flux.iter().filter(|f| f.kind == "audio").collect();
     let mut args: Vec<String> = Vec::new();
     if ext == "mkv" && langues.is_empty() && !opts.no_subs {
         args.extend(["-map", "0", "-map", "-0:d", "-c:s", "copy"].map(String::from));
     } else {
         args.extend(["-map", "0:v?"].map(String::from));
-        if langues.is_empty() {
+        if langues.is_empty() || audio.is_empty() {
             args.extend(["-map", "0:a?"].map(String::from));
         } else {
-            let indices = pistes_audio_par_langue(input, &langues);
-            if indices.is_empty() {
-                args.extend(["-map", "0:a?"].map(String::from));
+            let presentes: Vec<&str> = audio.iter().map(|f| langue_de(f)).collect();
+            let presentes = presentes.join(", ");
+            audio.retain(|f| langues.iter().any(|l| meme_langue(l, langue_de(f))));
+            if audio.is_empty() {
+                return Err(format!(
+                    "no audio track matches '{}' (tracks: {presentes})",
+                    opts.audio_langs.trim()
+                ));
             }
-            for i in indices {
-                args.extend(["-map".to_string(), format!("0:{i}")]);
+            for f in &audio {
+                args.extend(["-map".to_string(), format!("0:{}", f.index)]);
             }
         }
         if ext == "mkv" {
@@ -541,42 +678,77 @@ fn mapping_pistes(ext: &str, opts: &ConvertOpts, input: &Path) -> Vec<OsString> 
             args.extend(["-map", "0:t?", "-c:s", "copy"].map(String::from));
         }
     }
-    args.into_iter().map(OsString::from).collect()
+    // Matroska has no room for the MP4 text subtitles: they become SRT.
+    let mut sous_titres = Vec::new();
+    if ext == "mkv" && !opts.no_subs {
+        for (i, f) in flux.iter().filter(|f| f.kind == "subtitle").enumerate() {
+            if f.codec == "mov_text" {
+                sous_titres.extend([format!("-c:s:{i}"), "srt".to_string()]);
+            }
+        }
+    }
+    Ok(Pistes {
+        maps: args.into_iter().map(OsString::from).collect(),
+        audio,
+        sous_titres: sous_titres.into_iter().map(OsString::from).collect(),
+    })
 }
 
-/// Indexes of the audio streams whose language is in `langues` (a stream with
-/// no language tag counts as "und"). Empty when nothing matches or on error.
-fn pistes_audio_par_langue(input: &Path, langues: &[&str]) -> Vec<u32> {
-    let sortie = binaries::silent_cmd(binaries::get_ffprobe())
-        .stdin(Stdio::null())
-        .args([
-            "-v",
-            "error",
-            "-select_streams",
-            "a",
-            "-show_entries",
-            "stream=index:stream_tags=language",
-            "-of",
-            "csv=p=0",
-        ])
-        .arg(input)
-        .output();
-    let Ok(sortie) = sortie else {
-        return Vec::new();
-    };
-    String::from_utf8_lossy(&sortie.stdout)
-        .lines()
-        .filter_map(|ligne| {
-            let mut champs = ligne.trim().split(',');
-            let index = champs.next()?.trim().parse::<u32>().ok()?;
-            let langue = champs.next().map(str::trim).unwrap_or("");
-            let langue = if langue.is_empty() { "und" } else { langue };
-            langues
-                .iter()
-                .any(|l| l.eq_ignore_ascii_case(langue))
-                .then_some(index)
+/// A stream with no language tag counts as "und".
+fn langue_de(flux: &MediaStream) -> &str {
+    if flux.language.is_empty() {
+        "und"
+    } else {
+        &flux.language
+    }
+}
+
+/// ISO 639-1 code first, then the 639-2 codes found in media files.
+const LANGUES: &[&[&str]] = &[
+    &["am", "amh"],
+    &["ar", "ara"],
+    &["bn", "ben"],
+    &["cs", "cze", "ces"],
+    &["da", "dan"],
+    &["de", "ger", "deu"],
+    &["el", "gre", "ell"],
+    &["en", "eng"],
+    &["es", "spa"],
+    &["fi", "fin"],
+    &["fr", "fre", "fra"],
+    &["ha", "hau"],
+    &["he", "heb"],
+    &["hi", "hin"],
+    &["hu", "hun"],
+    &["id", "ind"],
+    &["it", "ita"],
+    &["ja", "jpn"],
+    &["ko", "kor"],
+    &["mr", "mar"],
+    &["nl", "dut", "nld"],
+    &["no", "nor"],
+    &["pl", "pol"],
+    &["pt", "por"],
+    &["ro", "rum", "ron"],
+    &["ru", "rus"],
+    &["sv", "swe"],
+    &["sw", "swa"],
+    &["ta", "tam"],
+    &["te", "tel"],
+    &["th", "tha"],
+    &["tl", "tgl"],
+    &["tr", "tur"],
+    &["uk", "ukr"],
+    &["vi", "vie"],
+    &["zh", "chi", "zho"],
+];
+
+fn meme_langue(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b)
+        || LANGUES.iter().any(|codes| {
+            codes.iter().any(|c| c.eq_ignore_ascii_case(a))
+                && codes.iter().any(|c| c.eq_ignore_ascii_case(b))
         })
-        .collect()
 }
 
 fn lancer_ffmpeg(args: Vec<OsString>) -> Result<Child, std::io::Error> {
@@ -593,23 +765,35 @@ fn lancer_ffmpeg(args: Vec<OsString>) -> Result<Child, std::io::Error> {
     child
 }
 
-/// Seconds from "90", "1:30" or "00:01:30.5".
-fn parse_instant(texte: &str) -> Option<f64> {
+/// Seconds from "90", "1:30" or "00:01:30.5", None when the field is empty.
+fn parse_instant(texte: &str) -> Result<Option<f64>, String> {
     let t = texte.trim();
     if t.is_empty() {
-        None
-    } else if t.contains(':') {
+        return Ok(None);
+    }
+    let secondes = if t.contains(':') {
         crate::utils::parse_time_to_secs(t)
     } else {
         t.parse::<f64>().ok()
-    }
+    };
+    secondes
+        .filter(|s| s.is_finite() && *s >= 0.0)
+        .map(Some)
+        .ok_or_else(|| format!("invalid time '{t}' (expected 90, 1:30 or 00:01:30.5)"))
 }
 
 /// Start and length (seconds) of a trim; the length is None up to the end.
-pub fn plage_decoupe(debut: &str, fin: &str, duree_totale: Option<f64>) -> (f64, Option<f64>) {
-    let start = parse_instant(debut).unwrap_or(0.0).max(0.0);
-    let end = parse_instant(fin).or(duree_totale);
-    (start, end.map(|e| (e - start).max(0.0)))
+pub fn plage_decoupe(
+    debut: &str,
+    fin: &str,
+    duree_totale: Option<f64>,
+) -> Result<(f64, Option<f64>), String> {
+    let start = parse_instant(debut)?.unwrap_or(0.0);
+    let end = parse_instant(fin)?.or(duree_totale);
+    match end {
+        Some(e) if e <= start => Err(format!("nothing to keep between {start} s and {e} s")),
+        _ => Ok((start, end.map(|e| e - start))),
+    }
 }
 
 /// Cuts a time range without re-encoding (the cut snaps to the nearest keyframe).
@@ -619,18 +803,18 @@ pub fn decouper(
     debut: &str,
     fin: &str,
 ) -> Result<Child, std::io::Error> {
-    let (start, longueur) = plage_decoupe(debut, fin, None);
+    let (start, longueur) = plage_decoupe(debut, fin, None).map_err(std::io::Error::other)?;
     let mut args: Vec<OsString> = vec!["-nostdin".into(), "-ss".into(), start.to_string().into()];
     args.extend(["-i".into(), input.as_os_str().to_os_string()]);
     if let Some(l) = longueur {
         args.extend(["-t".into(), l.to_string().into()]);
     }
-    args.extend(mapping_pistes(
-        &extension_minuscule(output),
-        &ConvertOpts::default(),
-        input,
-    ));
+    let flux = probe_streams(input);
+    let pistes = mapping_pistes(&extension_minuscule(output), &ConvertOpts::default(), &flux)
+        .map_err(std::io::Error::other)?;
+    args.extend(pistes.maps);
     args.extend(["-c", "copy", "-avoid_negative_ts", "make_zero"].map(OsString::from));
+    args.extend(pistes.sous_titres);
     args.extend(["-y".into(), output.as_os_str().to_os_string()]);
     lancer_ffmpeg(args)
 }
@@ -638,6 +822,7 @@ pub fn decouper(
 /// Joins files end to end without re-encoding. Returns the child and the
 /// temporary list file to delete once it has finished.
 pub fn fusionner(inputs: &[PathBuf], output: &Path) -> Result<(Child, PathBuf), std::io::Error> {
+    verifier_fusion(inputs).map_err(std::io::Error::other)?;
     let liste = std::env::temp_dir().join(format!("oxytools_concat_{}.txt", std::process::id()));
     let mut contenu = String::new();
     for p in inputs {
@@ -658,14 +843,45 @@ pub fn fusionner(inputs: &[PathBuf], output: &Path) -> Result<(Child, PathBuf), 
         "-i".into(),
         liste.as_os_str().to_os_string(),
     ];
-    args.extend(mapping_pistes(
-        &extension_minuscule(output),
-        &ConvertOpts::default(),
-        Path::new(""),
-    ));
+    let flux = inputs.first().map(|p| probe_streams(p)).unwrap_or_default();
+    let pistes = mapping_pistes(&extension_minuscule(output), &ConvertOpts::default(), &flux)
+        .map_err(std::io::Error::other)?;
+    args.extend(pistes.maps);
     args.extend(["-c", "copy"].map(OsString::from));
+    args.extend(pistes.sous_titres);
     args.extend(["-y".into(), output.as_os_str().to_os_string()]);
     lancer_ffmpeg(args).map(|c| (c, liste))
+}
+
+/// Joining without re-encoding only works between files built the same way.
+fn verifier_fusion(inputs: &[PathBuf]) -> Result<(), String> {
+    let signature = |p: &Path| -> Vec<(String, String, u64, u64, String, u32)> {
+        probe_streams(p)
+            .into_iter()
+            .filter(|f| (f.kind == "video" && !f.attached_pic) || f.kind == "audio")
+            .map(|f| {
+                (
+                    f.kind,
+                    f.codec,
+                    f.width,
+                    f.height,
+                    f.sample_rate,
+                    f.channels,
+                )
+            })
+            .collect()
+    };
+    let Some((premier, autres)) = inputs.split_first() else {
+        return Ok(());
+    };
+    let attendue = signature(premier);
+    match autres.iter().find(|p| signature(p) != attendue) {
+        Some(autre) => Err(format!(
+            "{autre:?} cannot be joined to {premier:?} without re-encoding: \
+             codecs, sizes or audio tracks differ. Convert them to the same settings first"
+        )),
+        None => Ok(()),
+    }
 }
 
 const PISTES_EXTERNES: &[&str] = &[
@@ -728,44 +944,45 @@ pub fn extraire_sous_titres(input: &Path, output: &Path) -> Result<Child, std::i
 
 /// Draws the first subtitle track onto the picture (re-encodes the video).
 pub fn incruster_sous_titres(input: &Path, output: &Path) -> Result<Child, std::io::Error> {
-    let chemin = input
-        .to_string_lossy()
-        .replace('\\', "/")
-        .replace(':', "\\:")
-        .replace('\'', "\\'");
-    let est_webm = extension_minuscule(output) == "webm";
+    let chemin = echapper_filtre(&input.to_string_lossy().replace('\\', "/"));
+    let ext = extension_minuscule(output);
+    let flux = probe_streams(input);
+    let audio: Vec<&MediaStream> = flux.iter().filter(|f| f.kind == "audio").collect();
     let mut args: Vec<OsString> = vec!["-nostdin".into(), "-i".into(), input.as_os_str().into()];
     args.extend(["-map", "0:v:0", "-map", "0:a?"].map(OsString::from));
-    args.extend(["-vf".into(), format!("subtitles='{chemin}':si=0").into()]);
-    if est_webm {
-        args.extend(
-            [
-                "-c:v",
-                "libvpx-vp9",
-                "-crf",
-                "20",
-                "-b:v",
-                "0",
-                "-c:a",
-                "libopus",
-            ]
-            .map(OsString::from),
-        );
+    args.extend([
+        "-vf".into(),
+        format!("subtitles={chemin}:si=0,format=yuv420p").into(),
+    ]);
+    if ext == "webm" {
+        args.extend(["-c:v", "libvpx-vp9", "-crf", "20", "-b:v", "0"].map(OsString::from));
     } else {
-        args.extend(
-            [
-                "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-c:a", "copy",
-            ]
-            .map(OsString::from),
-        );
+        args.extend(["-c:v", "libx264", "-crf", "18", "-preset", "medium"].map(OsString::from));
     }
+    args.extend(codecs_audio(&ext, &audio));
     args.extend(["-y".into(), output.as_os_str().to_os_string()]);
     lancer_ffmpeg(args)
 }
 
+/// Escapes a filter option value twice: for the option list, then for the graph.
+fn echapper_filtre(valeur: &str) -> String {
+    let echapper = |texte: &str, speciaux: &str| {
+        texte.chars().fold(String::new(), |mut sortie, c| {
+            if speciaux.contains(c) {
+                sortie.push('\\');
+            }
+            sortie.push(c);
+            sortie
+        })
+    };
+    echapper(&echapper(valeur, "\\':"), "\\'[],;")
+}
+
 /// Saves one frame as an image.
 pub fn miniature(input: &Path, output: &Path, instant: &str) -> Result<Child, std::io::Error> {
-    let t = parse_instant(instant).unwrap_or(5.0).max(0.0);
+    let t = parse_instant(instant)
+        .map_err(std::io::Error::other)?
+        .unwrap_or(5.0);
     let mut args: Vec<OsString> = vec!["-nostdin".into(), "-ss".into(), t.to_string().into()];
     args.extend(["-i".into(), input.as_os_str().to_os_string()]);
     args.extend(["-frames:v", "1", "-q:v", "2"].map(OsString::from));

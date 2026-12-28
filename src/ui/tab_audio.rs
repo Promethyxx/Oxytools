@@ -39,6 +39,15 @@ impl OxytoolsApp {
                         "Audio: codec detected='{}' | formats compatibles={:?}",
                         codec, self.audio_formats_dispo
                     ));
+                    self.audio_codec_detecte = Some((f.clone(), codec));
+                }
+                if let Some((file, codec)) = &self.audio_codec_detecte
+                    && self.current_files.first() == Some(file)
+                {
+                    ui.label(if codec.is_empty() { "?" } else { codec });
+                }
+                if !self.audio_formats_dispo.contains(&self.format_choisi) {
+                    self.format_choisi = "mp3".into();
                 }
                 ui.horizontal(|ui| {
                     ui.label(self.lang.format_label);
@@ -50,10 +59,11 @@ impl OxytoolsApp {
                             }
                         });
                 });
+                // WAV is uncompressed: there is no quality to choose.
                 ui.horizontal(|ui| {
                     if ui
                         .add_enabled(
-                            !self.keep_quality_audio,
+                            !self.keep_quality_audio && self.format_choisi != "wav",
                             egui::Slider::new(&mut self.audio_qualite, 0..=9)
                                 .text(self.lang.audio_vbr_slider),
                         )

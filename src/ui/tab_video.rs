@@ -62,6 +62,7 @@ impl OxytoolsApp {
     }
 
     fn video_format_row(&mut self, ui: &mut egui::Ui, formats: &[&str]) {
+        self.keep_format_among(formats);
         ui.horizontal(|ui| {
             ui.label(self.lang.format_label);
             egui::ComboBox::from_id_salt("vfmt")
@@ -74,13 +75,24 @@ impl OxytoolsApp {
         });
     }
 
+    /// The format may come from another action or tab which offered more of them.
+    fn keep_format_among(&mut self, formats: &[&str]) {
+        if let Some(first) = formats.first()
+            && !formats.contains(&self.format_choisi.as_str())
+        {
+            self.format_choisi = (*first).into();
+        }
+    }
+
     fn ui_video_convert(&mut self, ui: &mut egui::Ui) {
+        const FORMATS: [&str; 7] = ["mkv", "mp4", "webm", "mov", "ts", "avi", "gif"];
+        self.keep_format_among(&FORMATS);
         ui.horizontal(|ui| {
             ui.label(self.lang.format_label);
             egui::ComboBox::from_id_salt("vfmt")
                 .selected_text(&self.format_choisi)
                 .show_ui(ui, |ui| {
-                    for f in ["mkv", "mp4", "webm", "mov", "ts", "avi", "gif"] {
+                    for f in FORMATS {
                         ui.selectable_value(&mut self.format_choisi, f.into(), f);
                     }
                 });
@@ -94,7 +106,12 @@ impl OxytoolsApp {
         // Codec/acceleration have no effect in stream copy mode
         // (-c copy keeps the source codec as is).
         ui.add_enabled_ui(!self.copie_flux, |ui| {
-            let dispo = modules::video::codecs_et_accelerations_disponibles();
+            let conteneur = modules::video::codecs_pour_conteneur(&self.format_choisi);
+            let mut dispo = modules::video::codecs_et_accelerations_disponibles();
+            dispo.retain(|(codec, _)| conteneur.contains(codec));
+            if self.video_codec != "auto" && !conteneur.contains(&self.video_codec.as_str()) {
+                self.video_codec = "auto".into();
+            }
             ui.horizontal(|ui| {
                 ui.label(self.lang.video_codec_label);
                 egui::ComboBox::from_id_salt("vcodec")
