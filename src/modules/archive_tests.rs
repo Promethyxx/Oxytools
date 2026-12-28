@@ -190,9 +190,17 @@ fn a_damaged_archive_fails_the_test() -> Outcome {
 fn the_level_changes_the_size_of_a_7z() -> Outcome {
     let dir = folder("level")?;
     let input = dir.join("data.txt");
-    let data: String = (0..40_000u32)
-        .map(|i| format!("{} ", i * 7919 % 10_007))
+    // Only a dictionary larger than the block can reuse its second copy.
+    let mut state = 1u32;
+    let mut data: Vec<u8> = (0..2_000_000)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            state.to_le_bytes()[0]
+        })
         .collect();
+    data.extend_from_within(..);
     fs::write(&input, data)?;
     let size = |level: u32| -> io::Result<u64> {
         let output = dir.join(format!("{level}.7z"));
