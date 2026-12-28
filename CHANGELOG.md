@@ -1,3 +1,8 @@
+## [1.19.1] - 2026-12-28
+
+### 🐛 Bug Fixes
+
+- *(media)* Keep embedded covers, mux languages and every text subtitle, and never overwrite results
 ## [1.19.0] - 2026-12-28
 
 ### 🐛 Bug Fixes
