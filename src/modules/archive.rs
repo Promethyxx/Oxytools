@@ -108,7 +108,8 @@ pub fn liberer(path: &Path) {
 /// Name of the folder an archive extracts to: `photos.tar` (from `photos.tar.gz`) gives `photos`.
 pub fn folder_stem(stem: &str) -> &str {
     match split_suffix(stem) {
-        Some((base, Kind::Tar(None))) if !base.is_empty() => base,
+        // `photos.zip` is what is left of the first volume `photos.zip.001`.
+        Some((base, Kind::Zip | Kind::SevenZ | Kind::Tar(_))) if !base.is_empty() => base,
         _ => stem,
     }
 }
@@ -705,6 +706,118 @@ fn extraire_tar(input: &Path, destination: &Path, codec: Option<Codec>) -> Resul
 }
 
 // ════════════════════════════════════════════════════════════════════════
+//  VOLUMES: name.zip.001, name.zip.002... as 7-Zip writes them
+// ════════════════════════════════════════════════════════════════════════
+
+fn volume(base: &Path, number: u32) -> PathBuf {
+    let mut name = base.as_os_str().to_owned();
+    name.push(format!(".{number:03}"));
+    PathBuf::from(name)
+}
+
+/// `path` itself, or `name_2`, `name_3`... if volumes already exist under that name.
+fn base_de_volumes(path: &Path) -> Result<PathBuf, String> {
+    let name = file_name_of(path);
+    let stem = split_suffix(&name).map_or(name.as_str(), |(base, _)| base);
+    let extensions = &name[stem.len()..];
+    (1..10_000)
+        .map(|number| match number {
+            1 => path.to_path_buf(),
+            _ => path.with_file_name(format!("{stem}_{number}{extensions}")),
+        })
+        .find(|candidate| {
+            !volume(candidate, 1).exists() && (candidate == path || !candidate.exists())
+        })
+        .ok_or_else(|| format!("No free name for the volumes of {name}"))
+}
+
+/// Cuts an archive into volumes of `size` bytes and removes the whole file.
+/// Returns the first volume, or the archive itself when it is small enough.
+pub fn decouper(archive: &Path, size: u64) -> Result<PathBuf, String> {
+    let error = |e: io::Error| format!("Volume error: {e}");
+    let length = fs::metadata(archive).map_err(error)?.len();
+    if size == 0 || length <= size {
+        return Ok(archive.to_path_buf());
+    }
+    let count = length.div_ceil(size);
+    if count > 999 {
+        return Err(format!("{count} volumes would be needed, the limit is 999"));
+    }
+    let base = base_de_volumes(archive)?;
+    let mut source = fs::File::open(archive).map_err(error)?;
+    let mut written = Vec::new();
+    let done = (1..=count as u32).try_for_each(|number| {
+        let path = volume(&base, number);
+        let mut target = fs::File::create_new(&path)?;
+        written.push(path);
+        io::copy(&mut (&mut source).take(size), &mut target).map(drop)
+    });
+    if let Err(e) = done {
+        for path in written {
+            let _ = fs::remove_file(path);
+        }
+        return Err(error(e));
+    }
+    drop(source);
+    fs::remove_file(archive).map_err(error)?;
+    Ok(volume(&base, 1))
+}
+
+/// An archive ready to be read: volumes are joined in a temporary folder first.
+struct Source {
+    path: PathBuf,
+    temporary: Option<PathBuf>,
+}
+
+impl Drop for Source {
+    fn drop(&mut self) {
+        if let Some(folder) = &self.temporary
+            && let Err(e) = fs::remove_dir_all(folder)
+        {
+            crate::log_warn(&format!("archive: cleanup | {folder:?}: {e}"));
+        }
+    }
+}
+
+fn dossier_temporaire(purpose: &str) -> Result<PathBuf, String> {
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+    let folder = std::env::temp_dir().join(format!(
+        "oxytools_archive_{purpose}_{}_{}",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&folder).map_err(|e| format!("Folder creation error: {e}"))?;
+    Ok(folder)
+}
+
+fn ouvrir_volumes(input: &Path) -> Result<Source, String> {
+    let base = input.with_extension("");
+    let name = file_name_of(&base);
+    if input.extension().is_none_or(|e| e != "001") || split_suffix(&name).is_none() {
+        return Ok(Source {
+            path: input.to_path_buf(),
+            temporary: None,
+        });
+    }
+    let folder = dossier_temporaire("volumes")?;
+    let source = Source {
+        path: folder.join(&name),
+        temporary: Some(folder),
+    };
+    let error = |e: io::Error| format!("Volume error: {e}");
+    let mut joined = fs::File::create(&source.path).map_err(error)?;
+    for number in 1..1000 {
+        let part = volume(&base, number);
+        if !part.is_file() {
+            break;
+        }
+        let mut part = fs::File::open(part).map_err(error)?;
+        io::copy(&mut part, &mut joined).map_err(error)?;
+    }
+    Ok(source)
+}
+
+// ════════════════════════════════════════════════════════════════════════
 //  CONTENTS, for any format
 // ════════════════════════════════════════════════════════════════════════
 
@@ -787,12 +900,39 @@ fn ouvrir_rar(input: &Path, password: Option<&str>) -> Result<rars::Archive, Str
         .map_err(|e| format!("RAR read error: {e}"))
 }
 
+/// The archive and, for a split RAR, the volumes that follow it.
+fn volumes_rar(input: &Path, password: Option<&str>) -> Result<Vec<rars::Archive>, String> {
+    let first = ouvrir_rar(input, password)?;
+    if first.is_first_volume() == Some(false) {
+        return Err("Start from the first volume of the set".to_string());
+    }
+    let mut paths = Vec::new();
+    if first.is_volume() {
+        for index in 1.. {
+            match first.volume_path(input, index) {
+                Some(path) if path.is_file() => paths.push(path),
+                _ => break,
+            }
+        }
+    }
+    let mut volumes = vec![first];
+    for path in paths {
+        volumes.push(ouvrir_rar(&path, password)?);
+    }
+    Ok(volumes)
+}
+
 fn parcourir_rar(input: &Path, password: Option<&str>, sink: &mut Sink) -> Result<(), String> {
-    ouvrir_rar(input, password)?
-        .extract_to(password.map(str::as_bytes), |entry| {
-            sink(&entry.name_lossy(), entry.is_directory).map_err(|e| io::Error::other(e).into())
-        })
-        .map_err(|e| format!("RAR extraction error: {e}"))
+    let volumes = volumes_rar(input, password)?;
+    let open = |entry: &rars::ExtractedEntryMeta| {
+        sink(&entry.name_lossy(), entry.is_directory).map_err(|e| io::Error::other(e).into())
+    };
+    let secret = password.map(str::as_bytes);
+    match volumes.as_slice() {
+        [single] => single.extract_to(secret, open),
+        _ => rars::extract_volumes_to(&volumes, secret, open),
+    }
+    .map_err(|e| format!("RAR extraction error: {e}"))
 }
 
 /// Decompresses every entry, in archive order, into what `sink` returns for it.
@@ -815,6 +955,8 @@ fn parcourir_archive(input: &Path, password: Option<&str>, sink: &mut Sink) -> R
 /// Files held by an archive, folders left out.
 pub fn lister(input: &Path, password: Option<&str>) -> Result<Vec<Entry>, String> {
     let password = password.filter(|p| !p.is_empty());
+    let source = ouvrir_volumes(input)?;
+    let input = source.path.as_path();
     let mut entries = Vec::new();
     match split_suffix(&file_name_of(input)) {
         Some((_, Kind::Zip)) => {
@@ -843,15 +985,23 @@ pub fn lister(input: &Path, password: Option<&str>) -> Result<Vec<Entry>, String
                     size: f.size(),
                 }),
         ),
-        Some((_, Kind::Rar)) => entries.extend(
-            ouvrir_rar(input, password)?
-                .members()
-                .filter(|m| !m.meta.is_directory && !m.meta.is_redirection)
-                .map(|m| Entry {
-                    name: String::from_utf8_lossy(&m.meta.name).into_owned(),
-                    size: m.meta.unpacked_size,
-                }),
-        ),
+        Some((_, Kind::Rar)) => {
+            for volume in volumes_rar(input, password)? {
+                entries.extend(
+                    volume
+                        .members()
+                        .filter(|m| {
+                            !(m.meta.is_directory
+                                || m.meta.is_redirection
+                                || m.meta.is_split_before)
+                        })
+                        .map(|m| Entry {
+                            name: String::from_utf8_lossy(&m.meta.name).into_owned(),
+                            size: m.meta.unpacked_size,
+                        }),
+                );
+            }
+        }
         Some((_, Kind::Tar(codec))) => entrees_tar(input, codec, &mut |name, is_dir, size, _| {
             if !is_dir {
                 entries.push(Entry {
@@ -874,7 +1024,8 @@ pub fn lister(input: &Path, password: Option<&str>) -> Result<Vec<Entry>, String
 /// a bad checksum or a wrong password is reported.
 pub fn tester(input: &Path, password: Option<&str>) -> Result<(), String> {
     let password = password.filter(|p| !p.is_empty());
-    parcourir_archive(input, password, &mut |_, _| Ok(Box::new(io::sink())))
+    let source = ouvrir_volumes(input)?;
+    parcourir_archive(&source.path, password, &mut |_, _| Ok(Box::new(io::sink())))
 }
 
 /// Extracts only the files named in `wanted`.
@@ -888,12 +1039,14 @@ pub fn extraire_selection(
     let done = if wanted.is_empty() {
         Err("Nothing selected".to_string())
     } else {
-        parcourir_archive(input, password, &mut |name, is_dir| {
-            if !is_dir && wanted.contains(name) {
-                vers_dossier(destination, name, false)
-            } else {
-                Ok(Box::new(io::sink()))
-            }
+        ouvrir_volumes(input).and_then(|source| {
+            parcourir_archive(&source.path, password, &mut |name, is_dir| {
+                if !is_dir && wanted.contains(name) {
+                    vers_dossier(destination, name, false)
+                } else {
+                    Ok(Box::new(io::sink()))
+                }
+            })
         })
     };
     if let Err(e) = &done {
@@ -980,6 +1133,14 @@ pub fn extraire(input: &Path, destination: &Path) -> bool {
 }
 
 pub fn extraire_avec(input: &Path, destination: &Path, password: Option<&str>) -> bool {
+    let source = match ouvrir_volumes(input) {
+        Ok(source) => source,
+        Err(e) => {
+            crate::log_error(&format!("archive::extraire FAILED | {input:?} | {e}"));
+            return false;
+        }
+    };
+    let input = source.path.as_path();
     let password = password.filter(|p| !p.is_empty());
     let ext = input
         .extension()

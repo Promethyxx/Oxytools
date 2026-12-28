@@ -32,13 +32,15 @@ The tutorial can be reopened at any time from the settings.
 
 Tick **One archive for all items** to put everything loaded into a single archive, named after the folder of the first item.
 
-Folders and files can be packed as `zip`, `7z`, `tar`, `tar.gz`, `tar.bz2`, `tar.xz`, `tar.lz4` or `tar.zst`. `rar` archives can be extracted, listed, tested and converted, but not created. Archives split into several volumes are not supported.
+Folders and files can be packed as `zip`, `7z`, `tar`, `tar.gz`, `tar.bz2`, `tar.xz`, `tar.lz4` or `tar.zst`. `rar` archives can be extracted, listed, tested and converted, but not created.
 
 `gz`, `bz2`, `xz`, `lz4` and `zst` hold a single file and are offered only when no folder is selected. The compression level does not apply to `zst`.
 
 `zip` and `7z` archives can be protected with a password (AES-256), which is never saved. Fill the same field to extract or convert a protected archive.
 
 When extracting, **Show contents** lists the files of the first archive loaded so that only the ticked ones are extracted.
+
+An archive can be cut into volumes (`name.zip.001`, `name.zip.002`...) by giving their size. To read it back, load the `.001`. Split RAR archives are read from their first volume.
 
 An archive operation never overwrites an existing file or folder: it adds a number to the name (`photos_2.zip`). Symbolic links found inside a folder are not followed. Backups are named `Backup_YYYYMMDD_HHMMSS.zip` and never include themselves.
 

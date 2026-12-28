@@ -240,6 +240,7 @@ impl OxytoolsApp {
         let convert_resize_w = self.resize_width.parse::<u32>().unwrap_or(0);
         let convert_resize_h = self.resize_height.parse::<u32>().unwrap_or(0);
         let selection = self.archive_selection();
+        let volume_size = u64::from(self.archive_volume) * 1024 * 1024;
         let stems = utils::output_stems(&self.current_files);
         let grouped = self
             .groups_into_one_archive()
@@ -412,7 +413,7 @@ impl OxytoolsApp {
                                     archive_niveau,
                                     archive_password.as_deref(),
                                 ) {
-                                    Ok(())
+                                    modules::archive::decouper(&output, volume_size).map(drop)
                                 } else {
                                     Err(format!(
                                         "compresser() returned false | fmt={} | file={:?}",

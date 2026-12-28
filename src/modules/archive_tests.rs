@@ -239,3 +239,53 @@ fn a_rar_is_listed_tested_and_extracted() -> Outcome {
     assert!(!dir.join("escape.txt").exists());
     Ok(())
 }
+
+#[test]
+fn an_archive_is_cut_into_volumes_and_read_back() -> Outcome {
+    let dir = folder("volumes")?;
+    let inputs = sample(&dir)?;
+    let mut state = 1u32;
+    let noise: Vec<u8> = (0..4000)
+        .map(|_| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 24) as u8
+        })
+        .collect();
+    fs::write(dir.join("photos/noise.bin"), noise)?;
+    for round in ["all.zip.001", "all_2.zip.001"] {
+        let output = dir.join("all.zip");
+        assert!(compresser_ensemble(&inputs, &output, "zip", 6, None));
+        let first = decouper(&output, 1000)?;
+        assert_eq!(first, dir.join(round));
+        assert!(!output.exists());
+        assert_eq!(tester(&first, None), Ok(()));
+        assert_eq!(lister(&first, None)?.len(), 3);
+        let out = dir.join(format!("out_{round}"));
+        assert!(extraire(&first, &out));
+        assert_eq!(fs::read_to_string(out.join("notes.txt"))?, "notes");
+    }
+    assert_eq!(folder_stem("all.zip"), "all");
+    Ok(())
+}
+
+#[test]
+fn a_split_rar_is_read_from_its_first_volume() -> Outcome {
+    let dir = folder("rarvolumes")?;
+    let data: Vec<u8> = (0..5000u32).flat_map(u32::to_le_bytes).collect();
+    let mut builder = rars::Builder::new(rars::ArchiveVersion::Rar50)
+        .store(true)
+        .volume_size(Some(6000));
+    builder.add_bytes(b"big.bin".to_vec(), data.clone(), None, None)?;
+    let volumes = builder.build_volumes(None)?;
+    assert!(volumes.len() > 1);
+    for (index, bytes) in volumes.iter().enumerate() {
+        fs::write(dir.join(format!("set.part{}.rar", index + 1)), bytes)?;
+    }
+    let first = dir.join("set.part1.rar");
+    assert_eq!(tester(&first, None), Ok(()));
+    assert_eq!(lister(&first, None)?.len(), 1);
+    assert!(extraire(&first, &dir.join("out")));
+    assert_eq!(fs::read(dir.join("out/big.bin"))?, data);
+    assert!(!extraire(&dir.join("set.part2.rar"), &dir.join("no")));
+    Ok(())
+}

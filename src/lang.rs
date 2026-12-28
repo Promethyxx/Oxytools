@@ -266,6 +266,7 @@ lang_keys! {
         arc_parent,
         arc_multi_hint,
         arc_single,
+        arc_volume,
         arc_password,
         arc_show,
         arc_select_all,
