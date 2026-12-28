@@ -1,3 +1,8 @@
+## [1.20.0] - 2026-12-28
+
+### 🚀 Features
+
+- *(image)* Show and remove EXIF metadata, keep it when editing, and apply the RAW orientation
 ## [1.19.3] - 2026-12-28
 
 ### 🐛 Bug Fixes
