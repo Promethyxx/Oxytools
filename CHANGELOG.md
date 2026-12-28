@@ -1,3 +1,8 @@
+## [1.21.0] - 2026-12-28
+
+### 🚀 Features
+
+- *(image)* Add HEIC input, lossy WebP, WebP and PNG animations, and keep colour profiles
 ## [1.20.0] - 2026-12-28
 
 ### 🚀 Features
