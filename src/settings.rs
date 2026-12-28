@@ -253,6 +253,46 @@ impl OxytoolsApp {
         if let Ok(k) = std::env::var("FANART_API_KEY") {
             self.fanart_api_key = k;
         }
+        if let Some(ref p) = custom_env_path {
+            self.read_keys_file(p);
+        }
+    }
+    fn read_keys_file(&mut self, path: &std::path::Path) -> bool {
+        let Ok(content) = std::fs::read_to_string(path) else {
+            return false;
+        };
+        for line in content.trim_start_matches('\u{feff}').lines() {
+            let line = line.trim();
+            if line.starts_with('#') {
+                continue;
+            }
+            let Some((raw_key, raw_val)) = line.split_once('=') else {
+                continue;
+            };
+            let key = raw_key.trim().replace([' ', '_'], "").to_lowercase();
+            let val = raw_val
+                .trim()
+                .trim_matches('"')
+                .trim_matches('\'')
+                .trim()
+                .to_string();
+            if key.contains("tmdb") {
+                self.tmdb_api_key = val;
+            } else if key.contains("fanart") {
+                self.fanart_api_key = val;
+            }
+        }
+        true
+    }
+    #[cfg(feature = "full")]
+    pub(crate) fn import_keys_file(&mut self, path: PathBuf) {
+        if self.read_keys_file(&path) {
+            self.scrap_status = format!("📂 {}", path.to_string_lossy());
+            self.keys_env_path = Some(path);
+            self.save_config();
+        } else {
+            self.scrap_status = format!("⚠️ {}", path.to_string_lossy());
+        }
     }
     pub(crate) fn save_config(&self) {
         let mut parsed =

@@ -1687,6 +1687,21 @@ fn the_tag_tab_buttons_tag_the_queued_file() -> Outcome {
 }
 
 #[test]
+fn a_keys_file_outside_the_config_folder_is_remembered() -> Outcome {
+    let dir = folder("keys_outside")?;
+    let outside = folder("keys_outside_file")?.join("my keys.env");
+    std::fs::write(&outside, "tmdb key = \"abc\"\nFANART_API_KEY=def\n")?;
+    let mut first = app(&dir);
+    first.import_keys_file(outside.clone());
+    let mut second = app(&dir);
+    second.load_config();
+    assert_eq!(second.keys_env_path, Some(outside));
+    assert_eq!(second.tmdb_api_key, "abc");
+    assert_eq!(second.fanart_api_key, "def");
+    Ok(())
+}
+
+#[test]
 fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome {
     use crate::app_state::ScrapeEntry;
     let dir = folder("scrap_tab")?;

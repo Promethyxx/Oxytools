@@ -71,37 +71,7 @@ impl OxytoolsApp {
                     .add_filter("env", &["env", "txt"])
                     .pick_file()
             {
-                if let Ok(content) = std::fs::read_to_string(&p) {
-                    for line in content.lines() {
-                        let line = line.trim().trim_matches('\r');
-                        if line.starts_with('#') {
-                            continue;
-                        }
-                        let Some((raw_key, raw_val)) = line.split_once('=') else {
-                            continue;
-                        };
-                        let key = raw_key
-                            .trim()
-                            .trim_matches('\r')
-                            .replace([' ', '_'], "")
-                            .to_lowercase();
-                        let val = raw_val
-                            .trim()
-                            .trim_matches('\r')
-                            .trim_matches('"')
-                            .trim_matches('\'')
-                            .trim()
-                            .to_string();
-                        if key.contains("tmdb") {
-                            self.tmdb_api_key = val;
-                        } else if key.contains("fanart") {
-                            self.fanart_api_key = val;
-                        }
-                    }
-                    self.scrap_status = format!("📂 {}", p.to_string_lossy());
-                } else {
-                    self.scrap_status = format!("⚠️ {}", p.to_string_lossy());
-                }
+                self.import_keys_file(p);
             }
         });
         // ── Save/load status ─────────────────────────────────────
