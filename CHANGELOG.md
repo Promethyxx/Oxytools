@@ -1,3 +1,8 @@
+## [1.18.0] - 2026-12-28
+
+### 🚀 Features
+
+- *(doc)* Keep lists, images, styles and page layout across conversions
 ## [1.17.0] - 2026-12-28
 
 ### 🚀 Features
