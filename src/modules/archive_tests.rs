@@ -71,3 +71,73 @@ fn entry_names_cannot_leave_the_destination() {
         Some(destination.join("a").join("b"))
     );
 }
+
+#[test]
+fn zip_entries_of_other_methods_are_extracted() -> Outcome {
+    use zip::CompressionMethod::{Bzip2, Ppmd, Xz};
+    let dir = folder("methods")?;
+    let data = "gamma ".repeat(400);
+    for (name, method) in [("bz2", Bzip2), ("ppmd", Ppmd), ("xz", Xz)] {
+        let path = dir.join(format!("{name}.zip"));
+        let mut writer = zip::ZipWriter::new(fs::File::create(&path)?);
+        let options = zip::write::SimpleFileOptions::default().compression_method(method);
+        writer.start_file("a.txt", options)?;
+        writer.write_all(data.as_bytes())?;
+        writer.finish()?;
+        let out = dir.join(name);
+        assert!(extraire(&path, &out), "{name}");
+        assert_eq!(fs::read_to_string(out.join("a.txt"))?, data);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_zstd_zip_entry_is_extracted() -> Outcome {
+    let dir = folder("zipzstd")?;
+    let data = "delta ".repeat(400);
+    let mut packed = Vec::new();
+    ruzstd::encoding::compress(
+        data.as_bytes(),
+        &mut packed,
+        ruzstd::encoding::CompressionLevel::Fastest,
+    );
+    let mut crc = flate2::Crc::new();
+    crc.update(data.as_bytes());
+    let (crc, small, large) = (
+        crc.sum(),
+        u32::try_from(packed.len())?,
+        u32::try_from(data.len())?,
+    );
+    let header = |signature: &[u8], made_by: bool| {
+        let mut bytes = signature.to_vec();
+        if made_by {
+            bytes.extend(63u16.to_le_bytes());
+        }
+        for value in [63u16, 0, 93, 0, 33] {
+            bytes.extend(value.to_le_bytes());
+        }
+        for value in [crc, small, large] {
+            bytes.extend(value.to_le_bytes());
+        }
+        bytes.extend([5, 0, 0, 0]);
+        bytes
+    };
+    let mut zip = header(b"PK\x03\x04", false);
+    zip.extend(b"a.txt");
+    zip.extend(&packed);
+    let start = u32::try_from(zip.len())?;
+    let mut central = header(b"PK\x01\x02", true);
+    central.extend([0; 14]);
+    central.extend(b"a.txt");
+    let size = u32::try_from(central.len())?;
+    zip.extend(central);
+    zip.extend(b"PK\x05\x06\0\0\0\0\x01\0\x01\0");
+    zip.extend(size.to_le_bytes());
+    zip.extend(start.to_le_bytes());
+    zip.extend([0, 0]);
+    let path = dir.join("z.zip");
+    fs::write(&path, zip)?;
+    assert!(extraire(&path, &dir.join("out")));
+    assert_eq!(fs::read_to_string(dir.join("out/a.txt"))?, data);
+    Ok(())
+}

@@ -50,7 +50,7 @@ tar = "0.4"
 toml = "1.2"
 which = "8"
 winit = "0.30"
-zip = { version = "9", default-features = false, features = ["aes-crypto", "deflate"] }
+zip = { version = "9", default-features = false, features = ["aes-crypto", "bzip2", "deflate", "deflate64", "lzma", "ppmd", "xz"] }
 zune-core = "0.5"
 zune-jpegxl = "0.5"
 

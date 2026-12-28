@@ -486,13 +486,38 @@ fn ouvrir_zip(input: &Path) -> Result<zip::ZipArchive<fs::File>, String> {
     zip::ZipArchive::new(file).map_err(|e| format!("Zip read error: {}", e))
 }
 
+/// Zstandard entries are read with ruzstd: the zip crate would need C code for them.
+const ZIP_ZSTD: [zip::CompressionMethod; 1] = [zip::CompressionMethod::ZSTD];
+
+fn copier_zip_zstd(
+    archive: &mut zip::ZipArchive<fs::File>,
+    index: usize,
+    target: &mut dyn Write,
+) -> Result<(), String> {
+    let entry = archive
+        .by_index_raw(index)
+        .map_err(|e| format!("Zip read error: {}", e))?;
+    let expected = entry.crc32();
+    let source = ZstdReader {
+        source: Some(BufReader::new(entry)),
+        frame: None,
+    };
+    let mut source = flate2::CrcReader::new(source);
+    copier(&mut source, target)?;
+    if source.crc().sum() == expected {
+        Ok(())
+    } else {
+        Err("Checksum mismatch".to_string())
+    }
+}
+
 /// Whether the zip crate can extract every entry by itself.
 fn zip_ordinaire(archive: &mut zip::ZipArchive<fs::File>) -> Result<bool, String> {
     for index in 0..archive.len() {
         let entry = archive
             .by_index_raw(index)
             .map_err(|e| format!("Zip read error: {}", e))?;
-        if entry.encrypted() {
+        if entry.encrypted() || ZIP_ZSTD.contains(&entry.compression()) {
             return Ok(false);
         }
     }
@@ -502,15 +527,28 @@ fn zip_ordinaire(archive: &mut zip::ZipArchive<fs::File>) -> Result<bool, String
 fn parcourir_zip(input: &Path, password: Option<&str>, sink: &mut Sink) -> Result<(), String> {
     let mut archive = ouvrir_zip(input)?;
     for index in 0..archive.len() {
-        let (name, is_dir, encrypted) = {
+        let (name, is_dir, encrypted, zstd) = {
             let entry = archive
                 .by_index_raw(index)
                 .map_err(|e| format!("Zip read error: {}", e))?;
             let name = entry.name().map_err(|e| format!("Zip name error: {}", e))?;
-            (name.into_owned(), entry.is_dir(), entry.encrypted())
+            (
+                name.into_owned(),
+                entry.is_dir(),
+                entry.encrypted(),
+                ZIP_ZSTD.contains(&entry.compression()),
+            )
         };
         let mut target = sink(&name, is_dir)?;
         if is_dir {
+            continue;
+        }
+        if zstd {
+            if encrypted {
+                return Err(format!("Encrypted zstd entry is not supported: {name}"));
+            }
+            copier_zip_zstd(&mut archive, index, &mut target)
+                .map_err(|e| format!("Zip entry {name}: {e}"))?;
             continue;
         }
         let mut entry = match (encrypted, password) {
