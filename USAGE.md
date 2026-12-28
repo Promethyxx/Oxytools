@@ -32,19 +32,19 @@ The tutorial can be reopened at any time from the settings.
 
 Tick **One archive for all items** to put everything loaded into a single archive, named after the folder of the first item.
 
-Folders and files can be packed as `zip`, `7z`, `tar`, `tar.gz`, `tar.bz2`, `tar.xz`, `tar.lz4` or `tar.zst`. `rar` archives can be extracted, listed, tested and converted, but not created.
+Folders and files can be packed as `zip`, `7z`, `tar`, `tar.gz`, `tar.bz2`, `tar.xz`, `rar`, `tar.lz4` or `tar.zst`. A `rar` is written in the RAR 5 format; `zip`, `7z` and `rar` can be protected by a password.
 
 `gz`, `bz2`, `xz`, `lz4` and `zst` hold a single file and are offered only when no folder is selected. The compression level applies to every format but `tar`. For `zst`, the default position is the usual zstd level 3 and 9 is its level 19, much slower. For `lz4`, positions 7 to 9 use the high compression mode.
 
-`zip` and `7z` archives can be protected with a password (AES-256), which is never saved. Fill the same field to extract or convert a protected archive.
+`zip`, `7z` and `rar` archives can be protected with a password (AES-256), which is never saved. Fill the same field to extract or convert a protected archive.
 
 When extracting, **Show contents** lists the files of the first archive loaded so that only the ticked ones are extracted.
 
-An archive can be cut into volumes by giving their size. A `zip` gets the usual `name.z01`, `name.z02`... `name.zip`: load the `.zip` to read it back. Other formats get `name.7z.001`, `name.7z.002`...: load the `.001`. Split RAR archives are read from their first volume.
+An archive can be cut into volumes by giving their size. A `zip` gets the usual `name.z01`, `name.z02`... `name.zip`: load the `.zip` to read it back. Other formats get `name.7z.001`, `name.7z.002`...: load the `.001`. A `rar` makes its own volumes, `name.part1.rar`, `name.part2.rar`...: split RAR archives are read from their first volume.
 
 While an archive job or a backup runs, a bar shows the bytes handled, with a button to cancel: what was half written is removed.
 
-**Modify** changes an archive without unpacking it: show its contents, untick what to remove, add files or folders (they go to the root and replace those of the same name), then run. The archive itself is rewritten, and only replaced once the new one has been checked, so a failure or a cancellation leaves it as it was. It works for `zip`, `7z` and `tar` archives, not for `rar`.
+**Modify** changes an archive without unpacking it: show its contents, untick what to remove, add files or folders (they go to the root and replace those of the same name), then run. The archive itself is rewritten, and only replaced once the new one has been checked, so a failure or a cancellation leaves it as it was. It works for `zip`, `7z`, `rar` and `tar` archives. A split `rar` is written again as RAR 5, and a `rar` using settings that cannot be kept is refused.
 
 An archive operation never overwrites an existing file or folder: it adds a number to the name (`photos_2.zip`). Symbolic links found inside a folder are not followed. Backups are named `Backup_YYYYMMDD_HHMMSS.zip` and never include themselves.
 

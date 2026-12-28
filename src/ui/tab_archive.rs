@@ -34,7 +34,7 @@ impl OxytoolsApp {
         {
             self.format_choisi = "zip".into();
         }
-        let protectable = matches!(self.format_choisi.as_str(), "zip" | "7z");
+        let protectable = matches!(self.format_choisi.as_str(), "zip" | "7z" | "rar");
         if matches!(
             self.archive_action.as_str(),
             "extract" | "convert" | "test" | "modify"

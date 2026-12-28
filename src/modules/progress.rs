@@ -44,7 +44,7 @@ pub fn follow(progress: Arc<Progress>) {
     FOLLOWED.with(|followed| *followed.borrow_mut() = Some(progress));
 }
 
-fn current() -> Option<Arc<Progress>> {
+pub fn current() -> Option<Arc<Progress>> {
     FOLLOWED.with(|followed| followed.borrow().clone())
 }
 
@@ -87,6 +87,11 @@ impl<T> Counted<T> {
             inner,
             progress: current(),
         }
+    }
+
+    /// Same as `new` for a stream opened on another thread than the job's.
+    pub fn following(inner: T, progress: Option<Arc<Progress>>) -> Self {
+        Self { inner, progress }
     }
 
     fn check(&self) -> io::Result<()> {

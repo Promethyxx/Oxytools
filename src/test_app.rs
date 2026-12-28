@@ -1820,7 +1820,7 @@ fn archives_keep_their_folder_tree_in_every_format() -> Outcome {
     assert!(!archive::extraire(&plain, &dir.join("out_broken")));
     let unknown = dir.join("x.rar");
     std::fs::write(&unknown, b"x")?;
-    assert!(!archive::compresser(&tree, &unknown, "rar", 5));
+    assert!(!archive::compresser(&tree, &unknown, "cab", 5));
     assert!(!archive::extraire(&unknown, &dir.join("none")));
     let odd = dir.join("noext");
     std::fs::write(&odd, b"x")?;

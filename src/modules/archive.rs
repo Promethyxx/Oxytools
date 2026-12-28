@@ -4,8 +4,8 @@ use std::io::{self, BufRead, BufReader, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub const CONTAINER_FORMATS: [&str; 8] = [
-    "zip", "7z", "tar", "tar.gz", "tar.bz2", "tar.xz", "tar.lz4", "tar.zst",
+pub const CONTAINER_FORMATS: [&str; 9] = [
+    "zip", "7z", "rar", "tar", "tar.gz", "tar.bz2", "tar.xz", "tar.lz4", "tar.zst",
 ];
 pub const SINGLE_FILE_FORMATS: [&str; 5] = ["gz", "bz2", "xz", "lz4", "zst"];
 
@@ -1106,6 +1106,18 @@ pub fn compresser_ensemble(
     niveau: u32,
     password: Option<&str>,
 ) -> bool {
+    compresser_en_volumes(inputs, output, format_archive, niveau, password, 0)
+}
+
+/// Same as `compresser_ensemble`, cut into volumes of `volume` bytes if not zero.
+pub fn compresser_en_volumes(
+    inputs: &[PathBuf],
+    output: &Path,
+    format_archive: &str,
+    niveau: u32,
+    password: Option<&str>,
+    volume: u64,
+) -> bool {
     let password = password.filter(|p| !p.is_empty());
     let Some(input) = inputs.first().map(PathBuf::as_path) else {
         return false;
@@ -1140,7 +1152,7 @@ pub fn compresser_ensemble(
         }
         Some(Kind::Zip) => compresser_zip(inputs, output, niveau, password, &|_, _| false),
         Some(Kind::SevenZ) => compresser_7z(inputs, output, niveau, password),
-        Some(Kind::Rar) => Err("RAR archives can only be read".to_string()),
+        Some(Kind::Rar) => rar::compresser_rar(inputs, output, niveau, password, volume),
         Some(Kind::Tar(codec)) => compresser_tar(inputs, output, codec, niveau),
         Some(Kind::Single(_)) if inputs.len() > 1 => Err(format!(
             "{format_archive} only holds one file: use tar.{format_archive} for several"
@@ -1152,6 +1164,11 @@ pub fn compresser_ensemble(
         Some(Kind::Single(codec)) => compresser_fichier(input, output, codec, niveau),
         None => Err(format!("Unsupported archive format: {}", format_archive)),
     };
+    // RAR makes its own volumes, the other formats are cut once written.
+    let result = result.and_then(|()| match kind_of_format(&format_archive.to_lowercase()) {
+        Some(Kind::Rar) => Ok(()),
+        _ => decouper(output, volume).map(drop),
+    });
     match &result {
         Ok(()) => crate::log_info(&format!("archive::compresser OK | {}", output.display())),
         Err(e) => crate::log_error(&format!(
@@ -1418,6 +1435,9 @@ pub fn convertir_avec(
     }
     success
 }
+
+#[path = "archive_rar.rs"]
+mod rar;
 
 #[path = "archive_zip_split.rs"]
 mod zip_split;

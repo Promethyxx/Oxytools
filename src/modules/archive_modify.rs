@@ -12,7 +12,7 @@ pub fn format_modifiable(input: &Path) -> Option<String> {
     }
     let (stem, kind) = split_suffix(&name)?;
     match kind {
-        Kind::Rar | Kind::Single(_) => None,
+        Kind::Single(_) => None,
         _ => Some(name[stem.len() + 1..].to_string()),
     }
 }
@@ -21,10 +21,10 @@ fn normalised(name: &str) -> &str {
     name.trim_start_matches("./").trim_end_matches('/')
 }
 
-struct Addition {
-    source: PathBuf,
-    name: String,
-    is_dir: bool,
+pub(super) struct Addition {
+    pub(super) source: PathBuf,
+    pub(super) name: String,
+    pub(super) is_dir: bool,
 }
 
 /// Every file and folder to add, under the name it gets in the archive.
@@ -52,7 +52,7 @@ fn additions(added: &[PathBuf]) -> Result<Vec<Addition>, String> {
 }
 
 /// Which of the existing entries stay.
-struct Plan<'a> {
+pub(super) struct Plan<'a> {
     removed: &'a HashSet<String>,
     /// Names taken over by an added item.
     replaced: HashSet<String>,
@@ -98,7 +98,7 @@ impl<'a> Plan<'a> {
         })
     }
 
-    fn keeps(&self, name: &str, is_dir: bool) -> bool {
+    pub(super) fn keeps(&self, name: &str, is_dir: bool) -> bool {
         !self.removed.contains(name)
             && !self.replaced.contains(normalised(name))
             && !(is_dir && self.emptied.contains(normalised(name)))
@@ -362,9 +362,12 @@ fn remplacer(old: &[PathBuf], new: &[PathBuf], work: &Path) -> Result<(), String
 }
 
 /// The files an archive is made of.
-fn fichiers_de(input: &Path) -> Vec<PathBuf> {
+fn fichiers_de(input: &Path, password: Option<&str>) -> Vec<PathBuf> {
     if let Some(parts) = zip_split::parts(input) {
         return parts;
+    }
+    if let Some((_, Kind::Rar)) = split_suffix(&file_name_of(input)) {
+        return fichiers_rar(input, password);
     }
     if input.extension().is_none_or(|e| e != "001") {
         return vec![input.to_path_buf()];
@@ -374,6 +377,22 @@ fn fichiers_de(input: &Path) -> Vec<PathBuf> {
         .map(|number| volume(&base, number))
         .take_while(|path| path.is_file())
         .collect()
+}
+
+/// The volumes of a RAR set from its first one, or the archive alone.
+fn fichiers_rar(input: &Path, password: Option<&str>) -> Vec<PathBuf> {
+    let mut files = vec![input.to_path_buf()];
+    // Encrypted headers only open with the password.
+    if let Ok(first) = ouvrir_rar(input, password)
+        && first.is_volume()
+    {
+        files.extend(
+            (1..)
+                .map_while(|index| first.volume_path(input, index))
+                .take_while(|path| path.is_file()),
+        );
+    }
+    files
 }
 
 /// Removes the `removed` entries of an archive and adds the `added` files and
@@ -399,7 +418,7 @@ pub fn modifier(
     } else {
         input.to_path_buf()
     };
-    let old = fichiers_de(&input);
+    let old = fichiers_de(&input, password);
     let adds = additions(added)?;
     let source = ouvrir_volumes(&input)?;
     let plan = Plan::new(&lister(&input, password)?, removed, &adds)?;
@@ -412,7 +431,21 @@ pub fn modifier(
         .ok_or("Could not create a work folder next to the archive")?;
     let mut keep_work = false;
     let done = (|| {
-        let target = work.join(file_name_of(&source.path));
+        let data = old
+            .first()
+            .and_then(|p| fs::metadata(p).ok())
+            .ok_or("No archive to replace")?;
+        let rar = matches!(kind_of_format(&format), Some(Kind::Rar));
+        // RAR writes its own volumes, named after the set rather than its first one.
+        let name = file_name_of(&source.path);
+        let name = match split_suffix(&name) {
+            Some((base, Kind::Rar)) if rar && old.len() > 1 => {
+                let base = base.rsplit_once(".part").map_or(base, |(base, _)| base);
+                format!("{base}.rar")
+            }
+            _ => name,
+        };
+        let target = work.join(name);
         progress::expect(
             progress::size_of(&source.path)
                 + added.iter().map(|p| progress::size_of(p)).sum::<u64>(),
@@ -425,17 +458,34 @@ pub fn modifier(
             Some(Kind::Tar(codec)) => {
                 modifier_tar(&source.path, &target, codec, &plan, &adds, niveau)?
             }
+            Some(Kind::Rar) => {
+                let volume = if old.len() > 1 { data.len() } else { 0 };
+                rar::modifier_rar(
+                    &source.path,
+                    &target,
+                    &plan,
+                    &adds,
+                    niveau,
+                    password,
+                    volume,
+                )?
+            }
             _ => return Err("This archive format cannot be modified".to_string()),
         }
+        // A RAR set was written directly, under the name of its first volume.
+        let target = match target.is_file() {
+            true => target,
+            false => rar::first_written(&work).ok_or("The new archive was not written")?,
+        };
         parcourir_archive(&target, password, &mut |_, _| Ok(Box::new(io::sink())))
             .map_err(|e| format!("The new archive does not read back: {e}"))?;
         // A split archive is split again, into volumes of the size of its first one.
-        let first_old = old.first().ok_or("No archive to replace")?;
-        let data = fs::metadata(first_old).map_err(|e| format!("Read error: {e}"))?;
         if let Err(e) = fs::set_permissions(&target, data.permissions()) {
             crate::log_warn(&format!("archive::modifier permissions | {e}"));
         }
-        let new = if old.len() == 1 {
+        let new = if rar && old.len() > 1 {
+            fichiers_de(&target, password)
+        } else if old.len() == 1 {
             vec![target]
         } else {
             let first = decouper(&target, data.len())?;
@@ -444,7 +494,7 @@ pub fn modifier(
                 fs::rename(&target, &numbered).map_err(|e| format!("Volume error: {e}"))?;
                 vec![numbered]
             } else {
-                fichiers_de(&first)
+                fichiers_de(&first, password)
             }
         };
         remplacer(&old, &new, &work).inspect_err(|_| keep_work = work.join("previous").exists())

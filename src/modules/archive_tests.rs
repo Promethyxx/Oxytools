@@ -462,7 +462,10 @@ fn a_split_archive_is_modified_and_stays_split() -> Outcome {
     modifier(&first, &none, &[dir.join("new.txt")], 6, None)?;
     assert_eq!(names_of(&first, None)?, ["big.bin", "new.txt"]);
     assert_eq!(fs::metadata(&first)?.len(), 4000);
-    assert_eq!(format_modifiable(Path::new("a.rar")), None);
+    assert_eq!(
+        format_modifiable(Path::new("a.rar")).as_deref(),
+        Some("rar")
+    );
     assert_eq!(format_modifiable(Path::new("a.txt.gz")), None);
     Ok(())
 }
@@ -553,5 +556,100 @@ fn a_split_zip_is_modified_and_stays_split() -> Outcome {
     let out = dir.join("out");
     assert!(extraire(&archive, &out));
     assert_eq!(fs::read(out.join("big.bin"))?, data);
+    Ok(())
+}
+
+fn noise(length: usize) -> Vec<u8> {
+    let mut state = 7u32;
+    (0..length)
+        .map(|_| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 24) as u8
+        })
+        .collect()
+}
+
+#[test]
+fn a_rar_is_created_with_a_password_and_modified() -> Outcome {
+    let dir = folder("rarwrite")?;
+    fs::create_dir_all(dir.join("in/sub"))?;
+    fs::create_dir(dir.join("in/hollow"))?;
+    fs::write(dir.join("in/café.txt"), "text ".repeat(500))?;
+    fs::write(dir.join("in/sub/noise.bin"), noise(30_000))?;
+    fs::write(dir.join("in/empty"), "")?;
+    fs::write(dir.join("new.txt"), "new")?;
+    for password in [None, Some("secret")] {
+        let archive = dir.join(format!("out{}.rar", password.is_some()));
+        assert!(compresser_ensemble(
+            &[dir.join("in")],
+            &archive,
+            "rar",
+            6,
+            password
+        ));
+        let out = dir.join(format!("plain{}", password.is_some()));
+        assert!(extraire_avec(&archive, &out, password));
+        assert_eq!(
+            fs::read(out.join("sub/noise.bin"))?,
+            fs::read(dir.join("in/sub/noise.bin"))?
+        );
+        assert!(out.join("hollow").is_dir());
+        let removed = std::collections::HashSet::from(["café.txt".to_string()]);
+        modifier(&archive, &removed, &[dir.join("new.txt")], 6, password)?;
+        let names = names_of(&archive, password)?;
+        assert!(names.contains(&"new.txt".to_string()), "{names:?}");
+        assert!(!names.contains(&"café.txt".to_string()), "{names:?}");
+        let out = dir.join(format!("changed{}", password.is_some()));
+        assert!(extraire_avec(&archive, &out, password));
+        assert_eq!(
+            fs::read(out.join("sub/noise.bin"))?,
+            fs::read(dir.join("in/sub/noise.bin"))?
+        );
+        if password.is_some() {
+            assert!(tester(&archive, None).is_err());
+            let none = std::collections::HashSet::new();
+            assert!(modifier(&archive, &none, &[dir.join("new.txt")], 6, Some("no")).is_err());
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_split_rar_is_created_and_stays_split_when_modified() -> Outcome {
+    let dir = folder("rarmade")?;
+    let data = noise(20_000);
+    fs::write(dir.join("big.bin"), &data)?;
+    fs::write(dir.join("new.txt"), "new")?;
+    for password in [None, Some("secret")] {
+        let name = format!("all{}", password.is_some());
+        let output = dir.join(format!("{name}.rar"));
+        fs::write(&output, "")?;
+        assert!(compresser_en_volumes(
+            &[dir.join("big.bin")],
+            &output,
+            "rar",
+            6,
+            password,
+            6000
+        ));
+        assert!(!output.exists());
+        let mut volumes: Vec<PathBuf> = fs::read_dir(&dir)?
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| {
+                let file = path.file_name().unwrap_or_default().to_string_lossy();
+                file.starts_with(&format!("{name}.part"))
+            })
+            .collect();
+        volumes.sort();
+        assert!(volumes.len() > 1, "{volumes:?}");
+        let first = volumes.first().ok_or("no volume")?.clone();
+        let none = std::collections::HashSet::new();
+        modifier(&first, &none, &[dir.join("new.txt")], 6, password)?;
+        assert_eq!(names_of(&first, password)?, ["big.bin", "new.txt"]);
+        let out = dir.join(format!("out{}", password.is_some()));
+        assert!(extraire_avec(&first, &out, password));
+        assert_eq!(fs::read(out.join("big.bin"))?, data);
+    }
     Ok(())
 }

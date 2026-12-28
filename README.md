@@ -93,7 +93,7 @@ Usage: [USAGE.md](USAGE.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.
 
 | Differences | Oxytools | Oxytools_Pro |
 |--------|:-----:|:----------:|
-| Archives (7Z, ZIP, TAR, gz, bz2, xz, lz4, zstd, RAR read-only) | ✅ | ✅ |
+| Archives (7Z, ZIP, TAR, gz, bz2, xz, lz4, zstd, RAR) | ✅ | ✅ |
 | Audio (AAC, FLAC, MP3, OGG) | ✅ | ❌ |
 | Documents (DOCX, HTML, MD, LaTeX, ODT, PDF...) | ✅ | ✅ |
 | File renamer (case, find, insert, numbering, replace...) | ✅ | ✅ |

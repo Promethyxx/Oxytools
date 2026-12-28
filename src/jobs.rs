@@ -232,7 +232,7 @@ impl OxytoolsApp {
                 && (matches!(
                     self.archive_action.as_str(),
                     "extract" | "convert" | "test" | "modify"
-                ) || matches!(fmt.as_str(), "zip" | "7z"))
+                ) || matches!(fmt.as_str(), "zip" | "7z" | "rar"))
         });
         let img_action = self.image_action.clone();
         let jxl_mode = self.jxl_mode.clone();
@@ -505,14 +505,15 @@ impl OxytoolsApp {
                                     fmt, archive_niveau, input, output
                                 ));
                                 let inputs = grouped.clone().unwrap_or_else(|| vec![input.clone()]);
-                                if modules::archive::compresser_ensemble(
+                                if modules::archive::compresser_en_volumes(
                                     &inputs,
                                     &output,
                                     &fmt,
                                     archive_niveau,
                                     archive_password.as_deref(),
+                                    volume_size,
                                 ) {
-                                    modules::archive::decouper(&output, volume_size).map(drop)
+                                    Ok(())
                                 } else {
                                     Err(format!(
                                         "compresser() returned false | fmt={} | file={:?}",

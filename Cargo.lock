@@ -5642,6 +5642,7 @@ dependencies = [
  "libc",
  "memchr",
  "memmap2",
+ "rayon",
  "rustix 1.1.7",
  "sha1",
  "sha2 0.11.3",
