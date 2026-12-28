@@ -31,6 +31,15 @@ impl OxytoolsApp {
         {
             self.format_choisi = "zip".into();
         }
+        let protectable = matches!(self.format_choisi.as_str(), "zip" | "7z");
+        if matches!(self.archive_action.as_str(), "extract" | "convert")
+            || (matches!(self.archive_action.as_str(), "compress" | "multi") && protectable)
+        {
+            ui.horizontal(|ui| {
+                ui.label(self.lang.arc_password);
+                ui.add(egui::TextEdit::singleline(&mut self.archive_password).password(true));
+            });
+        }
         match self.archive_action.as_str() {
             "compress" => {
                 ui.horizontal(|ui| {

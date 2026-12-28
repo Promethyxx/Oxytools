@@ -133,6 +133,12 @@ impl OxytoolsApp {
             self.archive_niveau
         };
         let archive_action = self.archive_action.clone();
+        // A password left in the field must not apply to a format that hides the field.
+        let archive_password = Some(self.archive_password.clone()).filter(|p| {
+            !p.is_empty()
+                && (matches!(self.archive_action.as_str(), "extract" | "convert")
+                    || matches!(fmt.as_str(), "zip" | "7z"))
+        });
         let img_action = self.image_action.clone();
         let jxl_mode = self.jxl_mode.clone();
         let angle = self.rotation_angle;
@@ -333,7 +339,11 @@ impl OxytoolsApp {
                                     "Archive: extraction | {:?} -> {:?}",
                                     input, output
                                 ));
-                                if modules::archive::extraire(&input, &output) {
+                                if modules::archive::extraire_avec(
+                                    &input,
+                                    &output,
+                                    archive_password.as_deref(),
+                                ) {
                                     Ok(())
                                 } else {
                                     Err(format!("extraire() failed | file={:?}", input))
@@ -341,7 +351,12 @@ impl OxytoolsApp {
                             }
                             "convert" => {
                                 log_info(&format!("Archive: convert fmt={} | {:?}", fmt, input));
-                                if modules::archive::convertir(&input, &output, &fmt) {
+                                if modules::archive::convertir_avec(
+                                    &input,
+                                    &output,
+                                    &fmt,
+                                    archive_password.as_deref(),
+                                ) {
                                     Ok(())
                                 } else {
                                     Err(format!(
@@ -362,6 +377,7 @@ impl OxytoolsApp {
                                     &output,
                                     &fmt,
                                     archive_niveau,
+                                    archive_password.as_deref(),
                                 ) {
                                     Ok(())
                                 } else {

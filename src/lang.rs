@@ -265,6 +265,7 @@ lang_keys! {
         arc_parent,
         arc_multi_hint,
         arc_single,
+        arc_password,
         arc_multi_run,
         arc_no_subfolders,
         doc_pdf_annotate,

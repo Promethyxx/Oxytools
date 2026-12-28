@@ -361,7 +361,7 @@ fn ajouter_fichier_zip<W: Write + Seek>(
     zip_writer: &mut zip::ZipWriter<W>,
     path: &Path,
     name: &str,
-    options: zip::write::SimpleFileOptions,
+    options: zip::write::FileOptions<'_, '_, ()>,
 ) -> Result<(), String> {
     let mut source = fs::File::open(path).map_err(|e| format!("Read error: {}", e))?;
     let size = source
@@ -390,6 +390,7 @@ fn compresser_zip(
     inputs: &[PathBuf],
     output: &Path,
     niveau: u32,
+    password: Option<&str>,
     exclude: &dyn Fn(&Path, &str) -> bool,
 ) -> Result<(), String> {
     ecrire_archive(output, |file| {
@@ -397,6 +398,10 @@ fn compresser_zip(
         let options = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
             .compression_level(Some(niveau as i64));
+        let options = match password {
+            Some(password) => options.with_aes_encryption(zip::AesMode::Aes256, password),
+            None => options,
+        };
 
         for (input, root) in inputs.iter().zip(noms_racine(inputs)?) {
             // A lone folder is stored without its own name, several items keep theirs.
@@ -431,13 +436,104 @@ fn compresser_zip(
     })
 }
 
-fn extraire_zip(input: &Path, destination: &Path) -> Result<(), String> {
+/// Path of an entry below `destination`, or `None` for names that would leave it.
+fn chemin_sur(destination: &Path, name: &str) -> Option<PathBuf> {
+    let mut path = destination.to_path_buf();
+    let mut parts = 0;
+    for part in name.split(['/', '\\']) {
+        match Path::new(part).components().next() {
+            None | Some(std::path::Component::CurDir) => {}
+            Some(std::path::Component::Normal(normal)) if normal == part => {
+                path.push(part);
+                parts += 1;
+            }
+            _ => return None,
+        }
+    }
+    (parts > 0).then_some(path)
+}
+
+/// Gives the content of an entry of an archive to where it has to be written.
+type Sink<'a> = dyn FnMut(&str, bool) -> Result<Box<dyn Write>, String> + 'a;
+
+/// Writes the entries chosen by `wanted` below `destination`.
+fn vers_dossier(destination: &Path, name: &str, is_dir: bool) -> Result<Box<dyn Write>, String> {
+    let path =
+        chemin_sur(destination, name).ok_or_else(|| format!("Unsafe name in archive: {name}"))?;
+    let folder = if is_dir {
+        Some(path.as_path())
+    } else {
+        path.parent()
+    };
+    if let Some(folder) = folder {
+        fs::create_dir_all(folder).map_err(|e| format!("Folder creation error: {e}"))?;
+    }
+    if is_dir {
+        return Ok(Box::new(io::sink()));
+    }
+    let file = fs::File::create(&path).map_err(|e| format!("Creation error: {e}"))?;
+    Ok(Box::new(file))
+}
+
+fn copier(source: &mut dyn Read, target: &mut dyn Write) -> Result<(), String> {
+    io::copy(source, target)
+        .and_then(|_| target.flush())
+        .map_err(|e| format!("Decompression error: {e}"))
+}
+
+fn ouvrir_zip(input: &Path) -> Result<zip::ZipArchive<fs::File>, String> {
     let file = fs::File::open(input).map_err(|e| format!("Zip open error: {}", e))?;
-    let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("Zip read error: {}", e))?;
-    archive
-        .extract(destination)
-        .map_err(|e| format!("Zip extraction error: {}", e))?;
+    zip::ZipArchive::new(file).map_err(|e| format!("Zip read error: {}", e))
+}
+
+/// Whether the zip crate can extract every entry by itself.
+fn zip_ordinaire(archive: &mut zip::ZipArchive<fs::File>) -> Result<bool, String> {
+    for index in 0..archive.len() {
+        let entry = archive
+            .by_index_raw(index)
+            .map_err(|e| format!("Zip read error: {}", e))?;
+        if entry.encrypted() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn parcourir_zip(input: &Path, password: Option<&str>, sink: &mut Sink) -> Result<(), String> {
+    let mut archive = ouvrir_zip(input)?;
+    for index in 0..archive.len() {
+        let (name, is_dir, encrypted) = {
+            let entry = archive
+                .by_index_raw(index)
+                .map_err(|e| format!("Zip read error: {}", e))?;
+            let name = entry.name().map_err(|e| format!("Zip name error: {}", e))?;
+            (name.into_owned(), entry.is_dir(), entry.encrypted())
+        };
+        let mut target = sink(&name, is_dir)?;
+        if is_dir {
+            continue;
+        }
+        let mut entry = match (encrypted, password) {
+            (false, _) => archive.by_index(index),
+            (true, Some(password)) => archive.by_index_decrypt(index, password.as_bytes()),
+            (true, None) => return Err("Password required".to_string()),
+        }
+        .map_err(|e| format!("Zip entry {name}: {e}"))?;
+        copier(&mut entry, &mut target)?;
+    }
     Ok(())
+}
+
+fn extraire_zip(input: &Path, destination: &Path, password: Option<&str>) -> Result<(), String> {
+    let mut archive = ouvrir_zip(input)?;
+    if zip_ordinaire(&mut archive)? {
+        return archive
+            .extract(destination)
+            .map_err(|e| format!("Zip extraction error: {}", e));
+    }
+    parcourir_zip(input, password, &mut |name, is_dir| {
+        vers_dossier(destination, name, is_dir)
+    })
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -462,10 +558,21 @@ fn ajouter_entree_7z<W: Write + Seek>(
     Ok(())
 }
 
-fn compresser_7z(inputs: &[PathBuf], output: &Path, _niveau: u32) -> Result<(), String> {
+fn compresser_7z(
+    inputs: &[PathBuf],
+    output: &Path,
+    _niveau: u32,
+    password: Option<&str>,
+) -> Result<(), String> {
     ecrire_archive(output, |file| {
         let mut archive = sevenz_rust2::ArchiveWriter::new(file)
             .map_err(|e| format!("7z creation error: {}", e))?;
+        if let Some(password) = password {
+            archive.set_content_methods(vec![
+                sevenz_rust2::encoder_options::AesEncoderOptions::new(password.into()).into(),
+                sevenz_rust2::EncoderMethod::LZMA2.into(),
+            ]);
+        }
         for (input, root) in inputs.iter().zip(noms_racine(inputs)?) {
             let prefix = if inputs.len() > 1 && input.is_dir() {
                 ajouter_entree_7z(&mut archive, input, &root, true)?;
@@ -488,8 +595,8 @@ fn compresser_7z(inputs: &[PathBuf], output: &Path, _niveau: u32) -> Result<(), 
     })
 }
 
-fn extraire_7z(input: &Path, destination: &Path) -> Result<(), String> {
-    sevenz_rust2::decompress_file(input, destination)
+fn extraire_7z(input: &Path, destination: &Path, password: Option<&str>) -> Result<(), String> {
+    sevenz_rust2::decompress_file_with_password(input, destination, password.unwrap_or("").into())
         .map_err(|e| format!("7z extraction error: {}", e))
 }
 
@@ -561,7 +668,7 @@ fn extraire_tar(input: &Path, destination: &Path, codec: Option<Codec>) -> Resul
 
 /// Compression: creates an archive (7z, zip, tar)
 pub fn compresser(input: &Path, output: &Path, format_archive: &str, niveau: u32) -> bool {
-    compresser_ensemble(&[input.to_path_buf()], output, format_archive, niveau)
+    compresser_ensemble(&[input.to_path_buf()], output, format_archive, niveau, None)
 }
 
 /// Compression of one or several files and folders into a single archive.
@@ -570,7 +677,9 @@ pub fn compresser_ensemble(
     output: &Path,
     format_archive: &str,
     niveau: u32,
+    password: Option<&str>,
 ) -> bool {
+    let password = password.filter(|p| !p.is_empty());
     let Some(input) = inputs.first().map(PathBuf::as_path) else {
         return false;
     };
@@ -601,8 +710,8 @@ pub fn compresser_ensemble(
         _ if inputs.iter().any(|i| i.is_dir() && output.starts_with(i)) => {
             Err("The archive cannot be created inside a folder it contains".to_string())
         }
-        Some(Kind::Zip) => compresser_zip(inputs, output, niveau, &|_, _| false),
-        Some(Kind::SevenZ) => compresser_7z(inputs, output, niveau),
+        Some(Kind::Zip) => compresser_zip(inputs, output, niveau, password, &|_, _| false),
+        Some(Kind::SevenZ) => compresser_7z(inputs, output, niveau, password),
         Some(Kind::Tar(codec)) => compresser_tar(inputs, output, codec, niveau),
         Some(Kind::Single(_)) if inputs.len() > 1 => Err(format!(
             "{format_archive} only holds one file: use tar.{format_archive} for several"
@@ -626,6 +735,11 @@ pub fn compresser_ensemble(
 
 /// Extraction: decompresses an archive
 pub fn extraire(input: &Path, destination: &Path) -> bool {
+    extraire_avec(input, destination, None)
+}
+
+pub fn extraire_avec(input: &Path, destination: &Path, password: Option<&str>) -> bool {
+    let password = password.filter(|p| !p.is_empty());
     let ext = input
         .extension()
         .and_then(|e| e.to_str())
@@ -641,8 +755,8 @@ pub fn extraire(input: &Path, destination: &Path) -> bool {
     ));
 
     let result = match split_suffix(&file_name_of(input)) {
-        Some((_, Kind::Zip)) => extraire_zip(input, destination),
-        Some((_, Kind::SevenZ)) => extraire_7z(input, destination),
+        Some((_, Kind::Zip)) => extraire_zip(input, destination, password),
+        Some((_, Kind::SevenZ)) => extraire_7z(input, destination, password),
         Some((_, Kind::Tar(codec))) => extraire_tar(input, destination, codec),
         Some((_, Kind::Single(codec))) => extraire_fichier(input, destination, codec),
         None => Err(format!("Unrecognized archive format: .{}", ext)),
@@ -718,7 +832,7 @@ pub fn backup_zip(source: &Path, dest_dir: &Path, exclusions: &[&str]) -> Result
             || (backups == root && path.parent() == Some(root.as_path()) && is_backup())
             || (backups != root && path == backups)
     };
-    if let Err(e) = compresser_zip(std::slice::from_ref(&root), &zip_path, 9, &exclude) {
+    if let Err(e) = compresser_zip(std::slice::from_ref(&root), &zip_path, 9, None, &exclude) {
         liberer(&zip_path);
         return Err(e);
     }
@@ -807,6 +921,16 @@ pub fn compresser_multi(parent: &Path, format_archive: &str, niveau: u32) -> (us
 
 /// Conversion: changes the format through a temporary folder
 pub fn convertir(input: &Path, output: &Path, format_cible: &str) -> bool {
+    convertir_avec(input, output, format_cible, None)
+}
+
+/// A protected archive stays protected when the new format allows it.
+pub fn convertir_avec(
+    input: &Path,
+    output: &Path,
+    format_cible: &str,
+    password: Option<&str>,
+) -> bool {
     // One folder per conversion: several run in parallel.
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
     let work_dir = std::env::temp_dir().join(format!(
@@ -819,8 +943,14 @@ pub fn convertir(input: &Path, output: &Path, format_cible: &str) -> bool {
     let content_dir = work_dir.join(folder_stem(&stem));
 
     // 1. Extract, 2. Recompress
-    let success =
-        extraire(input, &content_dir) && compresser(&content_dir, output, format_cible, 6);
+    let success = extraire_avec(input, &content_dir, password)
+        && compresser_ensemble(
+            std::slice::from_ref(&content_dir),
+            output,
+            format_cible,
+            6,
+            password,
+        );
     // 3. Clean up
     if work_dir.exists()
         && let Err(e) = fs::remove_dir_all(&work_dir)
