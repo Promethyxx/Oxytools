@@ -247,7 +247,7 @@ arc_multi_hint = "እያንዳንዱ ቀጥተኛ ንዑስ አቃፊ ለብቻ�
 arc_single = "ለሁሉም አንድ ማኅደር"
 arc_volume = "የክፍል መጠን በMB (0 = አንድ ፋይል)፦"
 act_modify = "አሻሽል"
-arc_modify_hint = "ይዘቱን አሳይ፣ የሚወገዱትን ምልክት አንሳ፣ ፋይሎች ጨምር። አዲስ ማህደር ይጻፋል፣ ዋናው ይቀራል።"
+arc_modify_hint = "ይዘቱን አሳይ፣ የሚወገዱትን ምልክት አንሳ፣ ፋይሎች ጨምር። ዋናው ማህደር ራሱ ይሻሻላል።"
 arc_add_files = "➕ ፋይሎች ጨምር"
 arc_add_folder = "📁 አቃፊ ጨምር"
 arc_password = "የይለፍ ቃል፦"

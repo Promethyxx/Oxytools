@@ -247,7 +247,7 @@ arc_multi_hint = "Ogni sottocartella diretta sarà compressa in un archivio a s�
 arc_single = "Un solo archivio per tutto"
 arc_volume = "Dimensione volumi in MB (0 = un file):"
 act_modify = "Modifica"
-arc_modify_hint = "Mostra il contenuto, deseleziona ciò che va rimosso, aggiungi file. Viene scritto un nuovo archivio, l’originale resta."
+arc_modify_hint = "Mostra il contenuto, deseleziona ciò che va rimosso, aggiungi file. Viene modificato l’archivio stesso."
 arc_add_files = "➕ Aggiungi file"
 arc_add_folder = "📁 Aggiungi cartella"
 arc_password = "Password:"

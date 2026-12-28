@@ -250,7 +250,7 @@ arc_multi_hint = "Each direct subfolder will be compressed as an individual arch
 arc_single = "One archive for all items"
 arc_volume = "Volume size in MB (0 = one file):"
 act_modify = "Modify"
-arc_modify_hint = "Show the contents, untick what to remove, add files. A new archive is written, the original stays."
+arc_modify_hint = "Show the contents, untick what to remove, add files. The archive itself is modified."
 arc_add_files = "➕ Add files"
 arc_add_folder = "📁 Add a folder"
 arc_password = "Password:"

@@ -282,6 +282,7 @@ impl OxytoolsApp {
             .groups_into_one_archive()
             .then(|| self.current_files.clone());
         let progress = Arc::clone(&self.archive_progress);
+        let listing = Arc::clone(&self.archive_listing);
         std::thread::spawn(move || {
             modules::progress::follow(progress);
             loop {
@@ -358,7 +359,9 @@ impl OxytoolsApp {
 
                 // Archive jobs never overwrite an existing file or folder.
                 // A test writes nothing: its input stands for the output, and must never be freed.
-                let testing = module == ModuleType::Archive && archive_action == "test";
+                // Modifying rewrites the input itself, which must not be freed either.
+                let testing = module == ModuleType::Archive
+                    && matches!(archive_action.as_str(), "test" | "modify");
                 let (output, reserved) = if testing {
                     (input.clone(), Ok(()))
                 } else if module == ModuleType::Archive {
@@ -368,13 +371,6 @@ impl OxytoolsApp {
                             "{}.{fmt}",
                             input.file_name().unwrap_or_default().to_string_lossy()
                         )),
-                        "modify" => match modules::archive::format_modifiable(&input) {
-                            Some(ext) => output.with_file_name(format!(
-                                "{}_oxytools.{ext}",
-                                modules::archive::folder_stem(&stem)
-                            )),
-                            None => output,
-                        },
                         _ => output,
                     };
                     match modules::archive::reserver(&wanted, archive_action == "extract") {
@@ -434,12 +430,15 @@ impl OxytoolsApp {
                                 };
                                 modules::archive::modifier(
                                     &input,
-                                    &output,
                                     removed,
                                     &additions,
                                     archive_niveau,
                                     archive_password.as_deref(),
                                 )
+                                .inspect(|()| {
+                                    // The listed content is no longer what the archive holds.
+                                    *listing.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                                })
                             }
                             "test" => modules::archive::tester(&input, archive_password.as_deref())
                                 .map_err(|e| format!("Archive test failed: {e}")),

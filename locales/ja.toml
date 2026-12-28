@@ -247,7 +247,7 @@ arc_multi_hint = "直下の各サブフォルダーを個別の圧縮ファイ�
 arc_single = "すべてを1つのアーカイブに"
 arc_volume = "分割サイズ MB（0 = 1ファイル）："
 act_modify = "変更"
-arc_modify_hint = "内容を表示し、削除する項目のチェックを外してファイルを追加します。新しいアーカイブが作られ、元は残ります。"
+arc_modify_hint = "内容を表示し、削除する項目のチェックを外してファイルを追加します。元のアーカイブが変更されます。"
 arc_add_files = "➕ ファイルを追加"
 arc_add_folder = "📁 フォルダーを追加"
 arc_password = "パスワード："

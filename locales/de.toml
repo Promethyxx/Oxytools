@@ -247,7 +247,7 @@ arc_multi_hint = "Jeder direkte Unterordner wird als eigenes Archiv komprimiert.
 arc_single = "Ein Archiv für alle Elemente"
 arc_volume = "Volumegröße in MB (0 = eine Datei):"
 act_modify = "Ändern"
-arc_modify_hint = "Inhalt anzeigen, zu Entfernendes abwählen, Dateien hinzufügen. Es wird ein neues Archiv geschrieben, das Original bleibt."
+arc_modify_hint = "Inhalt anzeigen, zu Entfernendes abwählen, Dateien hinzufügen. Das Archiv selbst wird geändert."
 arc_add_files = "➕ Dateien hinzufügen"
 arc_add_folder = "📁 Ordner hinzufügen"
 arc_password = "Passwort:"

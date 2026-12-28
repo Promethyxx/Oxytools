@@ -44,7 +44,7 @@ An archive can be cut into volumes (`name.zip.001`, `name.zip.002`...) by giving
 
 While an archive job runs, a second bar shows the bytes handled, with a button to cancel: what was half written is removed.
 
-**Modify** changes an archive without unpacking it by hand: show its contents, untick what to remove, add files or folders (they go to the root and replace those of the same name), then run. A new `_oxytools` archive is written and the original stays. It works for `zip`, `7z` and `tar` archives, not for `rar`.
+**Modify** changes an archive without unpacking it: show its contents, untick what to remove, add files or folders (they go to the root and replace those of the same name), then run. The archive itself is rewritten, and only replaced once the new one has been checked, so a failure or a cancellation leaves it as it was. It works for `zip`, `7z` and `tar` archives, not for `rar`.
 
 An archive operation never overwrites an existing file or folder: it adds a number to the name (`photos_2.zip`). Symbolic links found inside a folder are not followed. Backups are named `Backup_YYYYMMDD_HHMMSS.zip` and never include themselves.
 
