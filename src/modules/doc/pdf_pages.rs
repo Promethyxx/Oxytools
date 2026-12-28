@@ -487,7 +487,9 @@ pub(super) fn pdf_crop_interne(
         );
 
         if let Ok(Object::Dictionary(dict)) = doc.get_object_mut(page_id) {
-            let boite = coins.iter().map(|v| Object::Real((v * 100.0).round() / 100.0));
+            let boite = coins
+                .iter()
+                .map(|v| Object::Real((v * 100.0).round() / 100.0));
             dict.set("CropBox", Object::Array(boite.collect()));
         }
     }

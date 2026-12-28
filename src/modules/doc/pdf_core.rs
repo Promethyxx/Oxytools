@@ -15,14 +15,18 @@ pub(super) fn est_pdf(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Converts a non-PDF file to a temporary PDF (pure Rust)
-pub(super) fn vers_pdf_temp(input: &Path) -> Result<PathBuf, String> {
-    let tmp = std::env::temp_dir().join(format!(
-        "oxytools_tmp_{}_{}_{}.pdf",
+pub(super) fn chemin_temporaire(input: &Path, extension: &str) -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "oxytools_tmp_{}_{}_{}.{extension}",
         std::process::id(),
         COMPTEUR_TEMP.fetch_add(1, Ordering::Relaxed),
         input.file_stem().unwrap_or_default().to_string_lossy()
-    ));
+    ))
+}
+
+/// Converts a non-PDF file to a temporary PDF (pure Rust)
+pub(super) fn vers_pdf_temp(input: &Path) -> Result<PathBuf, String> {
+    let tmp = chemin_temporaire(input, "pdf");
     crate::log_info(&format!("vers_pdf_temp | {:?} -> {}", input, tmp.display()));
     if convertir(input, &tmp) {
         Ok(tmp)

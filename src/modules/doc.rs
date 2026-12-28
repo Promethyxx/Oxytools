@@ -10,6 +10,7 @@ use lopdf::{Document, Object, ObjectId, SaveOptions, Stream, dictionary};
 
 mod convert;
 mod helvetica_metrics;
+mod office;
 mod pdf_core;
 mod pdf_document;
 mod pdf_gen;
@@ -18,6 +19,7 @@ mod pdf_pages;
 mod text;
 
 pub use convert::*;
+use office::*;
 use pdf_core::*;
 pub use pdf_document::*;
 use pdf_gen::*;

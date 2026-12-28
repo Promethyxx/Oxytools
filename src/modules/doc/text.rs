@@ -55,6 +55,8 @@ pub(super) enum Inline {
 pub(super) enum Block {
     Heading(u8, Vec<Inline>),
     Paragraph(Vec<Inline>),
+    /// Rows of cells
+    Table(Vec<Vec<Vec<Inline>>>),
 }
 
 /// Parses Markdown into a list of formatted blocks (headings, bold, italic)
@@ -75,7 +77,9 @@ pub(super) fn md_vers_blocs(texte: &str) -> Vec<Block> {
     let mut italic_depth = 0u32;
     let mut puce = false;
     let mut code: Option<String> = None;
-    let mut cellule = 0usize;
+    let mut tableau: Vec<Vec<Vec<Inline>>> = Vec::new();
+    let mut ligne: Vec<Vec<Inline>> = Vec::new();
+    let mut html: Option<String> = None;
 
     for event in parser {
         match event {
@@ -112,15 +116,35 @@ pub(super) fn md_vers_blocs(texte: &str) -> Vec<Block> {
                     }
                 }
             }
-            Event::Start(Tag::TableHead | Tag::TableRow) => cellule = 0,
-            Event::Start(Tag::TableCell) => {
-                if cellule > 0 {
-                    current.push(Inline::Text(" | ".to_string()));
-                }
-                cellule += 1;
-            }
+            Event::Start(Tag::TableCell) => current.clear(),
+            Event::End(TagEnd::TableCell) => ligne.push(std::mem::take(&mut current)),
             Event::End(TagEnd::TableHead | TagEnd::TableRow) => {
-                blocks.push(Block::Paragraph(std::mem::take(&mut current)));
+                tableau.push(std::mem::take(&mut ligne));
+            }
+            Event::End(TagEnd::Table) => {
+                blocks.push(Block::Table(std::mem::take(&mut tableau)));
+            }
+            Event::Start(Tag::HtmlBlock) => {
+                vider_paragraphe(&mut blocks, &mut current, &mut puce);
+                html = Some(String::new());
+            }
+            Event::Html(t) => {
+                if let Some(contenu) = html.as_mut() {
+                    contenu.push_str(&t);
+                }
+            }
+            Event::End(TagEnd::HtmlBlock) => {
+                if let Some(contenu) = html.take() {
+                    for ligne in html_vers_texte(&contenu).lines() {
+                        if !ligne.trim().is_empty() {
+                            let ligne = Inline::Text(ligne.trim().to_string());
+                            blocks.push(Block::Paragraph(vec![ligne]));
+                        }
+                    }
+                }
+            }
+            Event::InlineHtml(t) if t.to_ascii_lowercase().starts_with("<br") => {
+                current.push(Inline::Text(" ".to_string()));
             }
             Event::Start(Tag::Strong) => bold_depth += 1,
             Event::End(TagEnd::Strong) => bold_depth = bold_depth.saturating_sub(1),
@@ -170,7 +194,10 @@ pub(super) fn blocs_vers_docx_xml(blocks: &[Block]) -> String {
         match block {
             Block::Heading(level, inlines) => {
                 let taille = (44i32 - (*level as i32 - 1) * 6).max(20);
-                xml.push_str("\n    <w:p><w:pPr><w:rPr><w:b/><w:sz w:val=\"");
+                xml.push_str(&format!(
+                    "\n    <w:p><w:pPr><w:outlineLvl w:val=\"{}\"/><w:rPr><w:b/><w:sz w:val=\"",
+                    level.saturating_sub(1)
+                ));
                 xml.push_str(&taille.to_string());
                 xml.push_str("\"/></w:rPr></w:pPr>");
                 for inline in inlines {
@@ -185,8 +212,43 @@ pub(super) fn blocs_vers_docx_xml(blocks: &[Block]) -> String {
                 }
                 xml.push_str("</w:p>");
             }
+            Block::Table(lignes) => xml.push_str(&tableau_docx(lignes)),
         }
     }
+    // Word wants a paragraph between a table and the end of the body
+    if matches!(blocks.last(), Some(Block::Table(_))) {
+        xml.push_str("\n    <w:p/>");
+    }
+    xml
+}
+
+fn colonnes(lignes: &[Vec<Vec<Inline>>]) -> usize {
+    lignes.iter().map(Vec::len).max().unwrap_or(0).max(1)
+}
+
+fn tableau_docx(lignes: &[Vec<Vec<Inline>>]) -> String {
+    let nombre = colonnes(lignes);
+    let largeur = 9000 / nombre;
+    let mut xml =
+        String::from("\n    <w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:tblBorders>");
+    for bord in ["top", "left", "bottom", "right", "insideH", "insideV"] {
+        xml.push_str(&format!("<w:{bord} w:val=\"single\" w:sz=\"4\"/>"));
+    }
+    xml.push_str("</w:tblBorders></w:tblPr><w:tblGrid>");
+    xml.push_str(&format!("<w:gridCol w:w=\"{largeur}\"/>").repeat(nombre));
+    xml.push_str("</w:tblGrid>");
+    for ligne in lignes {
+        xml.push_str("<w:tr>");
+        for i in 0..nombre {
+            xml.push_str("<w:tc><w:p>");
+            for inline in ligne.get(i).into_iter().flatten() {
+                xml.push_str(&docx_run(inline, false, "22"));
+            }
+            xml.push_str("</w:p></w:tc>");
+        }
+        xml.push_str("</w:tr>");
+    }
+    xml.push_str("</w:tbl>");
     xml
 }
 
@@ -237,6 +299,24 @@ pub(super) fn blocs_vers_odt_xml(blocks: &[Block]) -> String {
                     xml.push_str(&odt_span(inline, false));
                 }
                 xml.push_str("</text:p>");
+            }
+            Block::Table(lignes) => {
+                let nombre = colonnes(lignes);
+                xml.push_str(&format!(
+                    "\n      <table:table><table:table-column table:number-columns-repeated=\"{nombre}\"/>"
+                ));
+                for ligne in lignes {
+                    xml.push_str("<table:table-row>");
+                    for i in 0..nombre {
+                        xml.push_str("<table:table-cell table:style-name=\"OxyCell\"><text:p>");
+                        for inline in ligne.get(i).into_iter().flatten() {
+                            xml.push_str(&odt_span(inline, false));
+                        }
+                        xml.push_str("</text:p></table:table-cell>");
+                    }
+                    xml.push_str("</table:table-row>");
+                }
+                xml.push_str("</table:table>");
             }
         }
     }
@@ -307,6 +387,26 @@ pub(super) fn blocs_vers_rtf(blocks: &[Block]) -> String {
                     rtf.push_str(&rtf_run(inline, false));
                 }
                 rtf.push_str(r"\par");
+            }
+            Block::Table(lignes) => {
+                let nombre = colonnes(lignes);
+                for ligne in lignes {
+                    rtf.push_str(r"\trowd");
+                    for i in 1..=nombre {
+                        rtf.push_str(r"\clbrdrt\brdrs\clbrdrl\brdrs\clbrdrb\brdrs\clbrdrr\brdrs");
+                        rtf.push_str(&format!(r"\cellx{}", 9000 * i / nombre));
+                    }
+                    rtf.push(' ');
+                    for i in 0..nombre {
+                        rtf.push_str(r"\intbl ");
+                        for inline in ligne.get(i).into_iter().flatten() {
+                            rtf.push_str(&rtf_run(inline, false));
+                        }
+                        rtf.push_str(r"\cell ");
+                    }
+                    rtf.push_str(r"\row");
+                }
+                rtf.push_str(r"\pard");
             }
         }
         rtf.push('\n');
@@ -513,44 +613,6 @@ pub(super) fn texte_vers_html(texte: &str) -> String {
     )
 }
 
-/// Extracts the text of a DOCX file (zip containing word/document.xml)
-pub(super) fn lire_docx_texte(path: &Path) -> Result<String, String> {
-    let file = std::fs::File::open(path).map_err(|e| format!("DOCX open error: {}", e))?;
-    let mut archive =
-        zip::ZipArchive::new(file).map_err(|e| format!("DOCX ZIP read error: {}", e))?;
-
-    let mut xml_content = String::new();
-    {
-        let mut doc_file = archive
-            .by_name("word/document.xml")
-            .map_err(|e| format!("word/document.xml not found: {}", e))?;
-        doc_file
-            .read_to_string(&mut xml_content)
-            .map_err(|e| format!("XML read error: {}", e))?;
-    }
-
-    extraire_texte_xml(&xml_content, &["w:t"])
-}
-
-/// Extracts the text of an ODT file (zip containing content.xml)
-pub(super) fn lire_odt_texte(path: &Path) -> Result<String, String> {
-    let file = std::fs::File::open(path).map_err(|e| format!("ODT open error: {}", e))?;
-    let mut archive =
-        zip::ZipArchive::new(file).map_err(|e| format!("ODT ZIP read error: {}", e))?;
-
-    let mut xml_content = String::new();
-    {
-        let mut content_file = archive
-            .by_name("content.xml")
-            .map_err(|e| format!("content.xml not found: {}", e))?;
-        content_file
-            .read_to_string(&mut xml_content)
-            .map_err(|e| format!("XML read error: {}", e))?;
-    }
-
-    extraire_texte_xml(&xml_content, &["text:p", "text:h", "text:span"])
-}
-
 /// Extracts the text of a PDF file via lopdf
 pub(super) fn lire_pdf_texte(path: &Path) -> Result<String, String> {
     let doc = Document::load(path).map_err(|e| format!("PDF load error: {}", e))?;
@@ -581,84 +643,4 @@ pub(super) fn lire_pdf_texte(path: &Path) -> Result<String, String> {
         return Err(format!("PDF text extraction error: {}", derniere_erreur));
     }
     Ok(texte)
-}
-
-/// Extracts text from XML by looking for the given tags
-pub(super) fn extraire_texte_xml(xml: &str, balises_texte: &[&str]) -> Result<String, String> {
-    use quick_xml::events::Event;
-    use quick_xml::reader::Reader;
-
-    let mut reader = Reader::from_str(xml);
-    let mut texte = String::new();
-    let mut dans_balise_texte = false;
-    let mut profondeur_para: u32 = 0;
-
-    loop {
-        match reader.read_event() {
-            Ok(Event::Start(ref e)) => {
-                // quick-xml 0.42+: QName is now backed by &str,
-                // no more need to go through bytes/from_utf8.
-                let nom = e.name().into_inner();
-                if balises_texte.contains(&nom) {
-                    dans_balise_texte = true;
-                }
-                // Detect paragraphs to add line breaks
-                if nom == "w:p" || nom == "text:p" || nom == "text:h" {
-                    profondeur_para += 1;
-                    if !texte.is_empty() && !texte.ends_with('\n') {
-                        texte.push('\n');
-                    }
-                }
-            }
-            Ok(Event::End(ref e)) => {
-                let nom = e.name().into_inner();
-                if balises_texte.contains(&nom) {
-                    dans_balise_texte = false;
-                }
-                if nom == "w:p" || nom == "text:p" || nom == "text:h" {
-                    profondeur_para = profondeur_para.saturating_sub(1);
-                    if !texte.ends_with('\n') {
-                        texte.push('\n');
-                    }
-                }
-            }
-            Ok(Event::Text(e)) => {
-                if dans_balise_texte || profondeur_para > 0 {
-                    // BytesText is now backed by &str (content still escaped);
-                    // XML entities (&amp; etc.) are resolved via unescape().
-                    let brut = e.into_inner();
-                    let t = match quick_xml::escape::unescape(&brut) {
-                        Ok(u) => u,
-                        Err(_) => brut,
-                    };
-                    texte.push_str(&t);
-                }
-            }
-            Ok(Event::GeneralRef(e)) => {
-                if dans_balise_texte || profondeur_para > 0 {
-                    let brut = format!("&{};", &*e);
-                    match quick_xml::escape::unescape(&brut) {
-                        Ok(u) => texte.push_str(&u),
-                        Err(_) => texte.push_str(&brut),
-                    }
-                }
-            }
-            Ok(Event::Empty(ref e)) => {
-                if profondeur_para > 0 && e.name().into_inner() == "text:s" {
-                    let nombre = e
-                        .try_get_attribute("text:c")
-                        .ok()
-                        .flatten()
-                        .and_then(|a| a.value.parse::<usize>().ok())
-                        .unwrap_or(1);
-                    texte.extend(std::iter::repeat_n(' ', nombre.min(1000)));
-                }
-            }
-            Ok(Event::Eof) => break,
-            Err(e) => return Err(format!("XML parsing error: {}", e)),
-            _ => {}
-        }
-    }
-
-    Ok(texte.trim().to_string())
 }

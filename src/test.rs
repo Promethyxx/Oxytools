@@ -1193,7 +1193,13 @@ fn test_doc_markdown_keeps_tables_code_and_nested_lists() -> Result<(), String> 
         assert_eq!(text.trim(), expected, "{via}");
     }
     let rtf = doc_round_trip("blocks_rtf", source, "rtf")?;
-    for part in ["parent", "child", "a | b", "    a  &  b"] {
+    for part in [
+        "parent",
+        "child",
+        "\\trowd",
+        "\\intbl a\\cell",
+        "    a  &  b",
+    ] {
         assert!(rtf.contains(part), "rtf lost {part:?}");
     }
     Ok(())
@@ -1246,23 +1252,85 @@ fn test_doc_pdf_tools_follow_rotation_and_keep_annotations() -> Result<(), Strin
         doc.get_dictionary(id).cloned().map_err(|e| e.to_string())
     };
     let numbers = |dict: &lopdf::Dictionary, key: &[u8]| -> Result<Vec<f32>, String> {
-        let array = dict.get(key).and_then(Object::as_array).map_err(|e| e.to_string())?;
-        array.iter().map(|o| o.as_float().map_err(|e| e.to_string())).collect()
+        let array = dict
+            .get(key)
+            .and_then(Object::as_array)
+            .map_err(|e| e.to_string())?;
+        array
+            .iter()
+            .map(|o| o.as_float().map_err(|e| e.to_string()))
+            .collect()
     };
 
     doc::pdf_rotate(&file("in.pdf"), &file("turned.pdf"), 90, None)?;
     let turned = page_of("turned.pdf")?;
-    assert_eq!(turned.get(b"Rotate").and_then(Object::as_i64).ok(), Some(180));
+    assert_eq!(
+        turned.get(b"Rotate").and_then(Object::as_i64).ok(),
+        Some(180)
+    );
 
     // Displayed page is 400 x 200: the left half is the bottom half of the sheet
-    doc::pdf_crop(&file("in.pdf"), &file("cropped.pdf"), 0.0, 0.0, 50.0, 100.0, None)?;
-    assert_eq!(numbers(&page_of("cropped.pdf")?, b"CropBox")?, [0.0, 0.0, 200.0, 200.0]);
+    doc::pdf_crop(
+        &file("in.pdf"),
+        &file("cropped.pdf"),
+        0.0,
+        0.0,
+        50.0,
+        100.0,
+        None,
+    )?;
+    assert_eq!(
+        numbers(&page_of("cropped.pdf")?, b"CropBox")?,
+        [0.0, 0.0, 200.0, 200.0]
+    );
 
-    let rect = RectPct { x: 0.0, y: 0.0, largeur: 50.0, hauteur: 10.0 };
+    let rect = RectPct {
+        x: 0.0,
+        y: 0.0,
+        largeur: 50.0,
+        hauteur: 10.0,
+    };
     doc::pdf_annoter(&file("in.pdf"), &file("noted.pdf"), "n", rect, None)?;
     let noted = page_of("noted.pdf")?;
-    let annots = noted.get(b"Annots").and_then(Object::as_array).map_err(|e| e.to_string())?;
+    let annots = noted
+        .get(b"Annots")
+        .and_then(Object::as_array)
+        .map_err(|e| e.to_string())?;
     assert_eq!(annots.len(), 2);
+    std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
+}
+
+#[test]
+fn test_doc_docx_and_odt_keep_formatting() -> Result<(), String> {
+    use crate::modules::doc::convertir;
+    let dir = std::env::temp_dir().join(format!("oxytools_office_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = |name: &str| dir.join(name);
+    let source = "# Title\n\nSome **bold** and *italic* & more.\n\n- one\n- two\n\n| a | b |\n|---|---|\n| 1 | **2** |\n\n<div>kept</div>\n";
+    let expected = "# Title\n\nSome **bold** and *italic* & more.\n\n- one\n- two\n\n| a | b |\n|---|---|\n| 1 | **2** |\n\nkept\n";
+    std::fs::write(file("in.md"), source).map_err(|e| e.to_string())?;
+    let read = |name: &str| std::fs::read_to_string(file(name)).map_err(|e| e.to_string());
+
+    for (from, via) in [("docx", "odt"), ("odt", "docx")] {
+        let first = file(&format!("first.{from}"));
+        let second = file(&format!("second.{via}"));
+        assert!(convertir(&file("in.md"), &first));
+        assert!(convertir(&first, &second));
+        assert!(convertir(&second, &file("out.md")));
+        assert_eq!(read("out.md")?, expected, "{from} -> {via}");
+        assert!(convertir(&first, &file("out.html")));
+        let html = read("out.html")?;
+        for part in [
+            "<h1>Title</h1>",
+            "<strong>bold</strong>",
+            "<li>one</li>",
+            "<td>a</td>",
+        ] {
+            assert!(html.contains(part), "{from}: {part}");
+        }
+        assert!(convertir(&first, &file("out.pdf")), "{from} -> pdf");
+        assert!(pdf_page_count(file("out.pdf").to_str().ok_or("path")?) > 0);
+    }
     std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
 }
 

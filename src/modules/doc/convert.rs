@@ -35,13 +35,13 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
          Some(FormatEntree::Rst) | Some(FormatEntree::Typst), Some(FormatSortie::Pdf)) => {
             lire_texte(input).and_then(|t| texte_vers_pdf(&t, output))
         }
-        (Some(FormatEntree::Docx) | Some(FormatEntree::Dotx), Some(FormatSortie::Pdf)) => {
-            lire_docx_texte(input).and_then(|t| texte_vers_pdf(&t, output))
+        // ── From DOCX / ODT, keeping formatting ────
+        (Some(entree @ (FormatEntree::Docx | FormatEntree::Dotx | FormatEntree::Odt)), Some(sortie)) => {
+            convertir_bureautique(input, output, entree, sortie)
         }
-        (Some(FormatEntree::Odt), Some(FormatSortie::Pdf)) => {
-            lire_odt_texte(input).and_then(|t| texte_vers_pdf(&t, output))
+        (Some(FormatEntree::Pptx), Some(FormatSortie::Pdf)) => {
+            office_vers_pdf(input, output, office2pdf::config::Format::Pptx)
         }
-        (Some(FormatEntree::Pptx), Some(FormatSortie::Pdf)) => pptx_vers_pdf(input, output),
 
         // ── To HTML ────
         (Some(FormatEntree::Md), Some(FormatSortie::Html)) => {
@@ -60,18 +60,6 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
                 std::fs::write(output, html).map_err(|e| format!("Write error: {}", e))
             })
         }
-        (Some(FormatEntree::Docx) | Some(FormatEntree::Dotx), Some(FormatSortie::Html)) => {
-            lire_docx_texte(input).and_then(|t| {
-                let html = texte_vers_html(&t);
-                std::fs::write(output, html).map_err(|e| format!("Write error: {}", e))
-            })
-        }
-        (Some(FormatEntree::Odt), Some(FormatSortie::Html)) => {
-            lire_odt_texte(input).and_then(|t| {
-                let html = texte_vers_html(&t);
-                std::fs::write(output, html).map_err(|e| format!("Write error: {}", e))
-            })
-        }
         (Some(FormatEntree::Pdf), Some(FormatSortie::Html)) => {
             lire_pdf_texte(input).and_then(|t| {
                 let html = texte_vers_html(&t);
@@ -84,11 +72,6 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             lire_texte(input).and_then(|html| {
                 let md = html_vers_md(&html)?;
                 std::fs::write(output, md).map_err(|e| format!("Write error: {}", e))
-            })
-        }
-        (Some(FormatEntree::Docx) | Some(FormatEntree::Dotx), Some(FormatSortie::Md)) => {
-            lire_docx_texte(input).and_then(|t| {
-                std::fs::write(output, t).map_err(|e| format!("Write error: {}", e))
             })
         }
         (Some(FormatEntree::Pdf), Some(FormatSortie::Md)) => {
@@ -109,16 +92,6 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
                 let html = md_vers_html(&md);
                 let texte = html_vers_texte(&html);
                 std::fs::write(output, texte).map_err(|e| format!("Write error: {}", e))
-            })
-        }
-        (Some(FormatEntree::Docx) | Some(FormatEntree::Dotx), Some(FormatSortie::Plain | FormatSortie::Tex)) => {
-            lire_docx_texte(input).and_then(|t| {
-                std::fs::write(output, t).map_err(|e| format!("Write error: {}", e))
-            })
-        }
-        (Some(FormatEntree::Odt), Some(FormatSortie::Md | FormatSortie::Plain | FormatSortie::Tex)) => {
-            lire_odt_texte(input).and_then(|t| {
-                std::fs::write(output, t).map_err(|e| format!("Write error: {}", e))
             })
         }
         (Some(FormatEntree::Pdf), Some(FormatSortie::Plain | FormatSortie::Tex)) => {
@@ -144,8 +117,6 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
         (_, Some(FormatSortie::Docx)) => {
             let texte = match fmt_in {
                 Some(FormatEntree::Html) => lire_texte(input).map(|h| html_vers_texte(&h)),
-                Some(FormatEntree::Docx) | Some(FormatEntree::Dotx) => lire_docx_texte(input),
-                Some(FormatEntree::Odt) => lire_odt_texte(input),
                 Some(FormatEntree::Pdf) => lire_pdf_texte(input),
                 _ => lire_texte(input),
             };
@@ -156,8 +127,6 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
         (_, Some(FormatSortie::Odt)) => {
             let texte = match fmt_in {
                 Some(FormatEntree::Html) => lire_texte(input).map(|h| html_vers_texte(&h)),
-                Some(FormatEntree::Docx) | Some(FormatEntree::Dotx) => lire_docx_texte(input),
-                Some(FormatEntree::Odt) => lire_odt_texte(input),
                 Some(FormatEntree::Pdf) => lire_pdf_texte(input),
                 _ => lire_texte(input),
             };
@@ -168,8 +137,6 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
         (_, Some(FormatSortie::Rtf)) => {
             let texte = match fmt_in {
                 Some(FormatEntree::Html) => lire_texte(input).map(|h| html_vers_texte(&h)),
-                Some(FormatEntree::Docx) | Some(FormatEntree::Dotx) => lire_docx_texte(input),
-                Some(FormatEntree::Odt) => lire_odt_texte(input),
                 Some(FormatEntree::Pdf) => lire_pdf_texte(input),
                 _ => lire_texte(input),
             };
@@ -181,8 +148,6 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
             let texte = match fmt_in {
                 Some(FormatEntree::Md) => lire_texte(input).map(|t| { let h = md_vers_html(&t); html_vers_texte(&h) }),
                 Some(FormatEntree::Html) => lire_texte(input).map(|h| html_vers_texte(&h)),
-                Some(FormatEntree::Docx) | Some(FormatEntree::Dotx) => lire_docx_texte(input),
-                Some(FormatEntree::Odt) => lire_odt_texte(input),
                 Some(FormatEntree::Pdf) => lire_pdf_texte(input),
                 _ => lire_texte(input),
             };
@@ -206,9 +171,7 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
                 | FormatEntree::Typst,
             ),
             Some(FormatSortie::Md | FormatSortie::Plain | FormatSortie::Tex),
-        ) => std::fs::copy(input, output)
-            .map(|_| ())
-            .map_err(|e| format!("Copy error: {}", e)),
+        ) => copier(input, output),
 
         _ => Err(format!("Unsupported conversion: {:?} -> {}", input, output.display())),
     };
@@ -229,23 +192,78 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
     }
 }
 
-/// PPTX → PDF with layout, images, tables and charts (office2pdf)
-fn pptx_vers_pdf(input: &Path, output: &Path) -> Result<(), String> {
+/// PPTX or DOCX → PDF with layout, images, tables and charts (office2pdf)
+fn office_vers_pdf(
+    input: &Path,
+    output: &Path,
+    format: office2pdf::config::Format,
+) -> Result<(), String> {
     let data = std::fs::read(input).map_err(|e| format!("Read error {:?}: {}", input, e))?;
     // A malformed file must not take the job thread down with it
     let converted = std::panic::catch_unwind(|| {
         office2pdf::convert_bytes(
             &data,
-            office2pdf::config::Format::Pptx,
+            format,
             &office2pdf::config::ConvertOptions::default(),
         )
     })
-    .map_err(|_| format!("PPTX conversion crashed: {:?}", input))?
-    .map_err(|e| format!("PPTX conversion failed: {}", e))?;
+    .map_err(|_| format!("Office conversion crashed: {:?}", input))?
+    .map_err(|e| format!("Office conversion failed: {}", e))?;
     for warning in &converted.warnings {
-        crate::log_warn(&format!("doc::pptx_vers_pdf | {:?}", warning));
+        crate::log_warn(&format!("doc::office_vers_pdf | {:?}", warning));
     }
     std::fs::write(output, converted.pdf).map_err(|e| format!("Write error: {}", e))
+}
+
+fn convertir_bureautique(
+    input: &Path,
+    output: &Path,
+    entree: FormatEntree,
+    sortie: FormatSortie,
+) -> Result<(), String> {
+    let odt = matches!(entree, FormatEntree::Odt);
+    let blocs = || {
+        if odt {
+            lire_odt_blocs(input)
+        } else {
+            lire_docx_blocs(input)
+        }
+    };
+    let ecrire = |contenu: String| {
+        std::fs::write(output, contenu).map_err(|e| format!("Write error: {}", e))
+    };
+    match sortie {
+        FormatSortie::Pdf if !odt => {
+            office_vers_pdf(input, output, office2pdf::config::Format::Docx)
+        }
+        // office2pdf does not read ODT: it goes through a temporary DOCX
+        FormatSortie::Pdf => {
+            let tmp = chemin_temporaire(input, "docx");
+            let result = blocs()
+                .and_then(|b| ecrire_docx_riche(&b, &tmp))
+                .and_then(|()| office_vers_pdf(&tmp, output, office2pdf::config::Format::Docx));
+            nettoyer_temp(&tmp);
+            result
+        }
+        FormatSortie::Docx if !odt => copier(input, output),
+        FormatSortie::Odt if odt => copier(input, output),
+        FormatSortie::Docx => ecrire_docx_riche(&blocs()?, output),
+        FormatSortie::Odt => ecrire_odt_riche(&blocs()?, output),
+        FormatSortie::Rtf => ecrire_rtf_riche(&blocs()?, output),
+        FormatSortie::Epub => ecrire_epub(&blocs_vers_html(&blocs()?), output),
+        FormatSortie::Html => ecrire(format!(
+            "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"></head><body>\n{}</body></html>",
+            blocs_vers_html(&blocs()?)
+        )),
+        FormatSortie::Md => ecrire(blocs_vers_md(&blocs()?)),
+        FormatSortie::Plain | FormatSortie::Tex => ecrire(blocs_vers_texte(&blocs()?)),
+    }
+}
+
+fn copier(input: &Path, output: &Path) -> Result<(), String> {
+    std::fs::copy(input, output)
+        .map(|_| ())
+        .map_err(|e| format!("Copy error: {}", e))
 }
 
 /// Conversion with explicit formats
@@ -262,8 +280,10 @@ pub fn convertir_avec_formats(
 /// Extracts the plain text of a document
 pub fn extraire_texte(input: &Path, output: &Path) -> bool {
     let result = match detecter_format_entree(input) {
-        Some(FormatEntree::Docx) | Some(FormatEntree::Dotx) => lire_docx_texte(input),
-        Some(FormatEntree::Odt) => lire_odt_texte(input),
+        Some(FormatEntree::Docx) | Some(FormatEntree::Dotx) => {
+            lire_docx_blocs(input).map(|b| blocs_vers_texte(&b))
+        }
+        Some(FormatEntree::Odt) => lire_odt_blocs(input).map(|b| blocs_vers_texte(&b)),
         Some(FormatEntree::Html) => lire_texte(input).map(|h| html_vers_texte(&h)),
         Some(FormatEntree::Md) => lire_texte(input).map(|t| {
             let html = md_vers_html(&t);
@@ -384,7 +404,8 @@ pub(super) fn ecrire_odt_riche(blocks: &[Block], output: &Path) -> Result<(), St
     let styles = r#"
     <style:style style:name="OxyBold" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
     <style:style style:name="OxyItalic" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
-    <style:style style:name="OxyBoldItalic" style:family="text"><style:text-properties fo:font-weight="bold" fo:font-style="italic"/></style:style>"#;
+    <style:style style:name="OxyBoldItalic" style:family="text"><style:text-properties fo:font-weight="bold" fo:font-style="italic"/></style:style>
+    <style:style style:name="OxyCell" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #000000" fo:padding="0.1cm"/></style:style>"#;
     ecrire_odt_avec_corps(&blocs_vers_odt_xml(blocks), styles, output)
 }
 
@@ -432,6 +453,7 @@ pub(super) fn ecrire_odt_avec_corps(
          xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" \
          xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" \
          xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" \
+         xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" \
          office:version=\"1.2\">",
     );
     if !styles_xml.is_empty() {
@@ -478,6 +500,14 @@ pub(super) fn ecrire_rtf_riche(blocks: &[Block], output: &Path) -> Result<(), St
 
 /// Writes a minimal EPUB (a single XHTML chapter)
 pub(super) fn ecrire_epub_simple(texte: &str, output: &Path) -> Result<(), String> {
+    let corps: String = texte
+        .lines()
+        .map(|ligne| format!("\n  <p>{}</p>", xml_escape(ligne)))
+        .collect();
+    ecrire_epub(&corps, output)
+}
+
+fn ecrire_epub(corps: &str, output: &Path) -> Result<(), String> {
     use std::io::Write;
     let file = std::fs::File::create(output).map_err(|e| format!("EPUB creation error: {}", e))?;
     let mut zip_writer = zip::ZipWriter::new(file);
@@ -564,13 +594,7 @@ pub(super) fn ecrire_epub_simple(texte: &str, output: &Path) -> Result<(), Strin
          <html xmlns=\"http://www.w3.org/1999/xhtml\">\n\
          <head><title>Document</title><meta charset=\"utf-8\"/></head>\n<body>",
     );
-    for ligne in texte.lines() {
-        let escaped = ligne
-            .replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;");
-        xhtml.push_str(&format!("\n  <p>{}</p>", escaped));
-    }
+    xhtml.push_str(corps);
     xhtml.push_str("\n</body>\n</html>");
     zip_writer
         .write_all(xhtml.as_bytes())
