@@ -1,3 +1,8 @@
+## [1.19.0] - 2026-12-28
+
+### 🐛 Bug Fixes
+
+- *(media)* Repair audio and video conversions and let them be cancelled
 ## [1.18.0] - 2026-12-28
 
 ### 🚀 Features
