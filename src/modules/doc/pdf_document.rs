@@ -266,25 +266,25 @@ pub(super) fn pdf_annoter_interne(
             continue;
         }
 
-        let mediabox = obtenir_mediabox(&doc, page_id).unwrap_or([0.0, 0.0, 595.0, 842.0]);
-        let page_w = mediabox[2] - mediabox[0];
-        let page_h = mediabox[3] - mediabox[1];
-
-        // Convert percentages to points
-        let abs_x = mediabox[0] + (page_w * rect.x / 100.0);
-        let abs_y = mediabox[1] + (page_h * rect.y / 100.0);
-        let abs_w = page_w * rect.largeur / 100.0;
-        let abs_h = page_h * rect.hauteur / 100.0;
+        // Percentages apply to the page as displayed, rotation and crop included
+        let geo = geometrie_page(&doc, page_id);
+        let coins = rect_utilisateur(
+            &geo.matrice,
+            geo.largeur * rect.x / 100.0,
+            geo.hauteur * rect.y / 100.0,
+            geo.largeur * rect.largeur / 100.0,
+            geo.hauteur * rect.hauteur / 100.0,
+        );
+        let rotation = match attribut_herite(&doc, page_id, b"Rotate") {
+            Some(Object::Integer(r)) => r.rem_euclid(360),
+            _ => 0,
+        };
 
         let annot_dict = dictionary! {
             "Type" => "Annot",
             "Subtype" => "FreeText",
-            "Rect" => vec![
-                Object::Real(abs_x),
-                Object::Real(abs_y),
-                Object::Real(abs_x + abs_w),
-                Object::Real(abs_y + abs_h),
-            ],
+            "Rect" => coins.iter().map(|&v| Object::Real(v)).collect::<Vec<_>>(),
+            "Rotate" => rotation,
             "Contents" => texte_pdf(texte),
             "DA" => Object::string_literal("/Helv 12 Tf 0 0 0 rg".to_string()),
             "C" => vec![Object::Real(1.0), Object::Real(1.0), Object::Real(0.8)],
@@ -292,18 +292,18 @@ pub(super) fn pdf_annoter_interne(
         };
         let annot_id = doc.add_object(annot_dict);
 
+        // The existing list may be written directly or behind a reference
+        let mut annots = match doc.get_dictionary(page_id).and_then(|d| d.get(b"Annots")) {
+            Ok(Object::Array(arr)) => arr.clone(),
+            Ok(Object::Reference(ref_id)) => doc
+                .get_object(*ref_id)
+                .and_then(Object::as_array)
+                .cloned()
+                .map_err(|e| format!("Unreadable annotations on page {}: {}", page_num, e))?,
+            _ => Vec::new(),
+        };
+        annots.push(Object::Reference(annot_id));
         if let Ok(Object::Dictionary(dict)) = doc.get_object_mut(page_id) {
-            let annots = match dict.get(b"Annots") {
-                Ok(Object::Array(arr)) => {
-                    let mut arr = arr.clone();
-                    arr.push(Object::Reference(annot_id));
-                    arr
-                }
-                Ok(Object::Reference(ref_id)) => {
-                    vec![Object::Reference(*ref_id), Object::Reference(annot_id)]
-                }
-                _ => vec![Object::Reference(annot_id)],
-            };
             dict.set("Annots", Object::Array(annots));
         }
     }

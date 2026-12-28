@@ -1216,6 +1216,57 @@ fn test_doc_html_to_text_decodes_entities() -> Result<(), String> {
 }
 
 #[test]
+fn test_doc_pdf_tools_follow_rotation_and_keep_annotations() -> Result<(), String> {
+    use crate::modules::doc::{self, RectPct};
+    use lopdf::{Object, dictionary};
+    let dir = std::env::temp_dir().join(format!("oxytools_rotated_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = |name: &str| dir.join(name);
+    let mut doc = lopdf::Document::with_version("1.5");
+    let pages_id = doc.new_object_id();
+    let old = doc.add_object(dictionary! { "Type" => "Annot", "Subtype" => "Text" });
+    let list = doc.add_object(vec![Object::Reference(old)]);
+    let page = doc.add_object(dictionary! {
+        "Type" => "Page", "Parent" => pages_id, "Annots" => list,
+    });
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1,
+            "MediaBox" => vec![0.into(), 0.into(), 200.into(), 400.into()], "Rotate" => 90,
+        }),
+    );
+    let root = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", root);
+    doc.save(file("in.pdf")).map_err(|e| e.to_string())?;
+
+    let page_of = |name: &str| -> Result<lopdf::Dictionary, String> {
+        let doc = lopdf::Document::load(file(name)).map_err(|e| e.to_string())?;
+        let id = *doc.get_pages().get(&1).ok_or("no page")?;
+        doc.get_dictionary(id).cloned().map_err(|e| e.to_string())
+    };
+    let numbers = |dict: &lopdf::Dictionary, key: &[u8]| -> Result<Vec<f32>, String> {
+        let array = dict.get(key).and_then(Object::as_array).map_err(|e| e.to_string())?;
+        array.iter().map(|o| o.as_float().map_err(|e| e.to_string())).collect()
+    };
+
+    doc::pdf_rotate(&file("in.pdf"), &file("turned.pdf"), 90, None)?;
+    let turned = page_of("turned.pdf")?;
+    assert_eq!(turned.get(b"Rotate").and_then(Object::as_i64).ok(), Some(180));
+
+    // Displayed page is 400 x 200: the left half is the bottom half of the sheet
+    doc::pdf_crop(&file("in.pdf"), &file("cropped.pdf"), 0.0, 0.0, 50.0, 100.0, None)?;
+    assert_eq!(numbers(&page_of("cropped.pdf")?, b"CropBox")?, [0.0, 0.0, 200.0, 200.0]);
+
+    let rect = RectPct { x: 0.0, y: 0.0, largeur: 50.0, hauteur: 10.0 };
+    doc::pdf_annoter(&file("in.pdf"), &file("noted.pdf"), "n", rect, None)?;
+    let noted = page_of("noted.pdf")?;
+    let annots = noted.get(b"Annots").and_then(Object::as_array).map_err(|e| e.to_string())?;
+    assert_eq!(annots.len(), 2);
+    std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
+}
+
+#[test]
 fn test_doc_convertir_html_vers_md() {
     let out_dir = setup("test_doc_convertir_html_vers_md");
     let output = format!("{out_dir}/doc_html2md.md");

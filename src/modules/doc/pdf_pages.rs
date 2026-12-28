@@ -353,18 +353,11 @@ pub(super) fn pdf_rotate_interne(
             continue;
         }
 
+        let actuel = match attribut_herite(&doc, page_id, b"Rotate") {
+            Some(Object::Integer(r)) => r,
+            _ => 0,
+        };
         if let Ok(Object::Dictionary(dict)) = doc.get_object_mut(page_id) {
-            let actuel = dict
-                .get(b"Rotate")
-                .ok()
-                .and_then(|r| {
-                    if let Object::Integer(i) = r {
-                        Some(*i)
-                    } else {
-                        None
-                    }
-                })
-                .unwrap_or(0);
             dict.set("Rotate", Object::Integer((actuel + rotation as i64) % 360));
         }
     }
@@ -481,27 +474,21 @@ pub(super) fn pdf_crop_interne(
             continue;
         }
 
-        let [mb_x, mb_y, mb_w, mb_h] = obtenir_mediabox(&doc, page_id)
-            .ok_or_else(|| format!("MediaBox not found on page {}", page_num))?;
-
-        let largeur = mb_w - mb_x;
-        let hauteur = mb_h - mb_y;
-
-        let new_llx = mb_x + (largeur * x_pct / 100.0);
-        let new_lly = mb_y + (hauteur * y_pct / 100.0);
-        let new_urx = new_llx + (largeur * w_pct / 100.0);
-        let new_ury = new_lly + (hauteur * h_pct / 100.0);
+        if obtenir_mediabox(&doc, page_id).is_none() {
+            return Err(format!("MediaBox not found on page {}", page_num));
+        }
+        let geo = geometrie_page(&doc, page_id);
+        let coins = rect_utilisateur(
+            &geo.matrice,
+            geo.largeur * x_pct / 100.0,
+            geo.hauteur * y_pct / 100.0,
+            geo.largeur * w_pct / 100.0,
+            geo.hauteur * h_pct / 100.0,
+        );
 
         if let Ok(Object::Dictionary(dict)) = doc.get_object_mut(page_id) {
-            dict.set(
-                "CropBox",
-                Object::Array(vec![
-                    Object::Real(format!("{:.2}", new_llx).parse().unwrap_or(0.0)),
-                    Object::Real(format!("{:.2}", new_lly).parse().unwrap_or(0.0)),
-                    Object::Real(format!("{:.2}", new_urx).parse().unwrap_or(0.0)),
-                    Object::Real(format!("{:.2}", new_ury).parse().unwrap_or(0.0)),
-                ]),
-            );
+            let boite = coins.iter().map(|v| Object::Real((v * 100.0).round() / 100.0));
+            dict.set("CropBox", Object::Array(boite.collect()));
         }
     }
 

@@ -204,6 +204,19 @@ pub(super) fn geometrie_page(doc: &Document, page_id: ObjectId) -> GeometriePage
     }
 }
 
+/// A rectangle given in displayed-page coordinates, expressed in user space
+pub(super) fn rect_utilisateur(matrice: &[f64; 6], x: f64, y: f64, l: f64, h: f64) -> [f64; 4] {
+    let point = |x: f64, y: f64| {
+        (
+            matrice[0] * x + matrice[2] * y + matrice[4],
+            matrice[1] * x + matrice[3] * y + matrice[5],
+        )
+    };
+    let (x0, y0) = point(x, y);
+    let (x1, y1) = point(x + l, y + h);
+    [x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)]
+}
+
 /// Looks a page attribute up in the page tree, from the page up to the root
 pub(super) fn attribut_herite(doc: &Document, page_id: ObjectId, cle: &[u8]) -> Option<Object> {
     let mut courant = page_id;
