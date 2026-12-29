@@ -1,3 +1,8 @@
+## [1.23.0] - 2026-12-29
+
+### 🐛 Bug Fixes
+
+- *(scraper)* Rename series episodes, with an option to keep their titles
 ## [1.22.1] - 2026-12-29
 
 ### 🚜 Refactor
