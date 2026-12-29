@@ -1,3 +1,8 @@
+## [1.24.0] - 2026-12-29
+
+### 🚀 Features
+
+- Add audio volume control and sort menus in the alphabet of the language
 ## [1.23.0] - 2026-12-29
 
 ### 🐛 Bug Fixes
