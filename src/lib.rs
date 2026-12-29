@@ -30,7 +30,6 @@ pub mod window;
 pub mod workflow;
 use app_state::OxytoolsApp;
 #[cfg(test)]
-#[path = "test.rs"]
 mod test;
 #[cfg(all(test, feature = "full"))]
 mod test_app;
