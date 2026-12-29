@@ -376,6 +376,33 @@ pub fn fetch_by_tmdb_id(
 }
 
 #[cfg(feature = "full")]
+/// Episode names of one season, by episode number.
+pub fn season_episode_names(
+    id: i64,
+    season: u32,
+    tmdb_key: &str,
+    lang_id: &str,
+) -> Result<HashMap<u32, String>, String> {
+    let request = tmdb_client()?
+        .get(format!(
+            "https://api.themoviedb.org/3/tv/{id}/season/{season}"
+        ))
+        .query(&[
+            ("api_key", api_key(tmdb_key)?.as_str()),
+            ("language", tmdb_language(lang_id)),
+        ]);
+    Ok(get_json(request)?["episodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| {
+            let number = u32::try_from(e["episode_number"].as_u64()?).ok()?;
+            Some((number, e["name"].as_str()?.to_string()))
+        })
+        .collect())
+}
+
+#[cfg(feature = "full")]
 pub fn search_tmdb(
     query: &str,
     is_series: bool,

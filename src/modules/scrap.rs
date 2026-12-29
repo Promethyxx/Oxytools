@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "full")]
 use serde_json::Value;
 use std::collections::BTreeSet;
+#[cfg(feature = "full")]
+use std::collections::HashMap;
 use std::fs;
 #[cfg(feature = "full")]
 use std::path::Path;
@@ -21,6 +23,10 @@ use std::thread::JoinHandle;
 mod movie_rename;
 #[cfg(feature = "full")]
 pub use movie_rename::*;
+#[cfg(feature = "full")]
+mod episode_rename;
+#[cfg(feature = "full")]
+pub use episode_rename::*;
 mod series;
 pub use series::*;
 #[cfg(feature = "full")]

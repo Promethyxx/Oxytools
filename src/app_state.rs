@@ -99,6 +99,8 @@ pub struct OxytoolsApp {
     #[cfg(feature = "full")]
     pub(crate) scrap_year: bool,
     #[cfg(feature = "full")]
+    pub(crate) scrap_episode_title: bool,
+    #[cfg(feature = "full")]
     pub(crate) scrap_renamed: Arc<Mutex<Vec<modules::rename::RenameResult>>>,
     #[cfg(feature = "full")]
     pub(crate) scrap_stop: Arc<std::sync::atomic::AtomicBool>,
@@ -293,6 +295,8 @@ impl Default for OxytoolsApp {
             scrap_rename: false,
             #[cfg(feature = "full")]
             scrap_year: false,
+            #[cfg(feature = "full")]
+            scrap_episode_title: true,
             #[cfg(feature = "full")]
             scrap_renamed: Arc::new(Mutex::new(Vec::new())),
             #[cfg(feature = "full")]

@@ -154,6 +154,7 @@ scrap_retry_hint = "Ничего не найдено — попробуйте д
 scrap_manual_search = "Ручной поиск"
 scrap_rename = "Переименовать файл"
 scrap_year = "Добавить год"
+scrap_episode_title = "Названия серий"
 scrap_queue = "Очередь фильмов"
 scrap_folder = "Папка"
 scrap_stop = "Остановить"

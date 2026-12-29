@@ -395,7 +395,7 @@ impl OxytoolsApp {
                                     };
                                     let detected =
                                         modules::scrap::collect_season_numbers(&self.current_files);
-                                    modules::scrap::save_series_metadata(
+                                    let downloads = modules::scrap::save_series_metadata(
                                         series_dir,
                                         &series_name,
                                         entry.data.clone(),
@@ -404,6 +404,9 @@ impl OxytoolsApp {
                                         ff,
                                         fc,
                                     );
+                                    if self.scrap_rename {
+                                        self.rename_after(downloads, &entry.data, ctx.clone());
+                                    }
                                 } else {
                                     let downloads = modules::scrap::save_metadata(
                                         self.current_files[0].clone(),
@@ -447,9 +450,17 @@ impl OxytoolsApp {
         data: &modules::scrap::ScrapeResult,
         ctx: egui::Context,
     ) {
-        let Some(video) = self.current_files.first().cloned() else {
-            return;
+        let videos = if data.is_series {
+            crate::workflow::scrap_step::video_files(&self.current_files)
+        } else {
+            self.current_files.first().cloned().into_iter().collect()
         };
+        if videos.is_empty() {
+            return;
+        }
+        let episode_titles = self.scrap_episode_title;
+        let lang_id = self.lang_id;
+        let tmdb_key = self.tmdb_api_key.clone();
         let data = data.clone();
         let with_year = self.scrap_year;
         let renamed = Arc::clone(&self.scrap_renamed);
@@ -466,10 +477,27 @@ impl OxytoolsApp {
                     crate::log_error("Scrap: download failed");
                 }
             }
-            let results = modules::scrap::rename_movie(&video, &data, with_year);
-            if let Some(e) = results.first().and_then(|r| r.error.as_ref()) {
-                crate::log_error(&format!("Scrap: rename {video:?}: {e}"));
-                *status.lock().unwrap_or_else(|e| e.into_inner()) = format!("⚠️ {e}");
+            let results = if data.is_series {
+                let mut names = |season| {
+                    modules::scrap::season_episode_names(data.id, season, &tmdb_key, lang_id)
+                };
+                modules::scrap::rename_episodes(
+                    &videos,
+                    &data,
+                    with_year,
+                    episode_titles.then_some(&mut names),
+                )
+            } else {
+                videos
+                    .iter()
+                    .flat_map(|video| modules::scrap::rename_movie(video, &data, with_year))
+                    .collect()
+            };
+            for result in &results {
+                if let Some(e) = &result.error {
+                    crate::log_error(&format!("Scrap: rename {:?}: {e}", result.original));
+                    *status.lock().unwrap_or_else(|e| e.into_inner()) = format!("⚠️ {e}");
+                }
             }
             *renamed.lock().unwrap_or_else(|e| e.into_inner()) = results;
             *completed.lock().unwrap_or_else(|e| e.into_inner()) = 1;
@@ -485,7 +513,11 @@ impl OxytoolsApp {
                 self.scrap_rename,
                 egui::Checkbox::new(&mut self.scrap_year, self.lang.scrap_year),
             );
-            if rename.changed() || year.changed() {
+            let titles = ui.add_enabled(
+                self.scrap_rename,
+                egui::Checkbox::new(&mut self.scrap_episode_title, self.lang.scrap_episode_title),
+            );
+            if rename.changed() || year.changed() || titles.changed() {
                 self.save_config();
             }
         });

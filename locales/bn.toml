@@ -154,6 +154,7 @@ scrap_retry_hint = "কোনো ফল নেই — অন্য শিরো�
 scrap_manual_search = "হাতে খুঁজুন"
 scrap_rename = "ফাইলের নাম বদলান"
 scrap_year = "বছর যোগ করুন"
+scrap_episode_title = "পর্বের শিরোনাম"
 scrap_queue = "চলচ্চিত্রের সারি"
 scrap_folder = "ফোল্ডার"
 scrap_stop = "থামান"

@@ -289,6 +289,53 @@ fn archive_and_media_jobs_run_from_the_queue() -> Outcome {
 }
 
 #[test]
+fn clearing_the_queue_forgets_the_loaded_files() -> Outcome {
+    let dir = folder("clear")?;
+    let mut app = app(&dir);
+    app.current_files = vec![dir.join("Show S01E01.mkv")];
+    app.current_stem = "Show S01E01".into();
+    app.clear_queue();
+    assert!(app.current_files.is_empty());
+    assert!(app.current_stem.is_empty());
+    Ok(())
+}
+
+#[test]
+fn episodes_are_renamed_with_or_without_their_title() -> Outcome {
+    let dir = folder("episodes")?;
+    let name = "Dexter Resurrection - S01E01 - A Beating Heart 2160p.HDR.x265-Amen";
+    let video = dir.join(format!("{name}.mkv"));
+    let subtitle = dir.join(format!("{name}.fr.srt"));
+    std::fs::write(&video, b"video")?;
+    std::fs::write(&subtitle, b"subtitle")?;
+    let data = scrap::ScrapeResult {
+        title: "Dexter: Resurrection".into(),
+        is_series: true,
+        ..Default::default()
+    };
+    let mut names = |_| Ok([(1, "A Beating Heart".to_string())].into());
+    let videos = std::slice::from_ref(&video);
+    let results = scrap::rename_episodes(videos, &data, false, Some(&mut names));
+    assert!(results.iter().all(|r| r.success));
+    let renamed = dir.join("Dexter Resurrection 01x01 - (A Beating Heart).mkv");
+    assert!(renamed.exists());
+    assert!(
+        dir.join("Dexter Resurrection 01x01 - (A Beating Heart).fr.srt")
+            .exists()
+    );
+
+    scrap::rename_episodes(&[renamed], &data, false, None);
+    assert!(dir.join("Dexter Resurrection 01x01.mkv").exists());
+
+    assert_eq!(
+        scrap::extract_episodes("Show.S02E03E04.1080p"),
+        Some((2, vec![3, 4]))
+    );
+    assert_eq!(scrap::extract_episodes("Movie 1920x1080"), None);
+    Ok(())
+}
+
+#[test]
 fn settings_are_read_back() -> Outcome {
     let dir = folder("settings")?;
     let mut saved = app(&dir);

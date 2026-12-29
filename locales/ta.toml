@@ -154,6 +154,7 @@ scrap_retry_hint = "முடிவு இல்லை — வேறு தல�
 scrap_manual_search = "கைமுறைத் தேடல்"
 scrap_rename = "கோப்பின் பெயரை மாற்று"
 scrap_year = "ஆண்டைச் சேர்"
+scrap_episode_title = "அத்தியாயத் தலைப்புகள்"
 scrap_queue = "திரைப்பட வரிசை"
 scrap_folder = "கோப்புறை"
 scrap_stop = "நிறுத்து"

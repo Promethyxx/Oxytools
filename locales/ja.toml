@@ -154,6 +154,7 @@ scrap_retry_hint = "結果なし — 別のタイトルを試してください:
 scrap_manual_search = "手動検索"
 scrap_rename = "ファイル名を変更"
 scrap_year = "年を追加"
+scrap_episode_title = "エピソード名"
 scrap_queue = "映画のキュー"
 scrap_folder = "フォルダー"
 scrap_stop = "停止"

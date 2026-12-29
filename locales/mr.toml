@@ -154,6 +154,7 @@ scrap_retry_hint = "निकाल नाही — दुसरे शीर�
 scrap_manual_search = "स्वतः शोधा"
 scrap_rename = "फाइलचे नाव बदला"
 scrap_year = "वर्ष जोडा"
+scrap_episode_title = "भागांची शीर्षके"
 scrap_queue = "चित्रपटांची रांग"
 scrap_folder = "फोल्डर"
 scrap_stop = "थांबवा"

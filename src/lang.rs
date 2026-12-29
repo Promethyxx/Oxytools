@@ -175,6 +175,7 @@ lang_keys! {
         scrap_manual_search,
         scrap_rename,
         scrap_year,
+        scrap_episode_title,
         scrap_queue,
         scrap_folder,
         scrap_stop,

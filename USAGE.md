@@ -64,7 +64,7 @@ Metadata and artwork are saved next to the media files or in an `Extras/` subfol
 
 ## Renaming from scraped metadata
 
-In the Scrapper tab, tick **Rename the file** to name a movie after the chosen result, with its year as `Title (2021)` if **Add the year** is ticked. Subtitles, NFO and images of the movie are renamed with it, an existing file is never overwritten, and the undo button restores the previous names. Series are not renamed.
+In the Scrapper tab, tick **Rename the file** to name a movie after the chosen result, with its year as `Title (2021)` if **Add the year** is ticked. Subtitles, NFO and images of the movie are renamed with it, an existing file is never overwritten, and the undo button restores the previous names. Episodes of a series are renamed `Show 01x02 - (Episode name)`, or `Show 01x02` when **Episode titles** is unticked; the season and episode numbers are read from the file name.
 
 **Queue movies** goes through the loaded files or folder one movie at a time. A single exact match is applied on its own; otherwise you choose, search again, skip or stop. `Extras/` folders are left out.
 

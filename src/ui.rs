@@ -331,14 +331,30 @@ impl eframe::App for OxytoolsApp {
                 && !self.current_files.is_empty()
                 && ui.button(self.lang.clear_all).clicked()
             {
-                self.current_files.clear();
-                self.archive_additions.clear();
+                self.clear_queue();
             }
         });
     }
 }
 
 impl OxytoolsApp {
+    /// Empties the file list and forgets what was shown about those files.
+    pub(crate) fn clear_queue(&mut self) {
+        self.current_files.clear();
+        self.current_stem.clear();
+        self.archive_additions.clear();
+        #[cfg(feature = "full")]
+        self.clear_scrap();
+        if !self.batch_running() {
+            *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 0;
+            *self
+                .completed_jobs
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = 0;
+            *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self.lang.drop_files.into();
+        }
+    }
+
     /// Stops the running ffmpeg and mkvmerge processes.
     fn kill_processes(&self) {
         let pids = std::mem::take(&mut *self.active_pids.lock().unwrap_or_else(|e| e.into_inner()));

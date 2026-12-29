@@ -239,6 +239,11 @@ impl OxytoolsApp {
             };
             self.scrap_rename = flag("rename");
             self.scrap_year = flag("year");
+            self.scrap_episode_title = scrapper
+                .as_ref()
+                .and_then(|s| s.get("episode_title"))
+                .and_then(toml::Value::as_bool)
+                .unwrap_or(true);
         }
         let env_path = custom_env_path
             .clone()
@@ -350,6 +355,10 @@ impl OxytoolsApp {
             {
                 scrap_table.insert("rename".into(), toml::Value::Boolean(self.scrap_rename));
                 scrap_table.insert("year".into(), toml::Value::Boolean(self.scrap_year));
+                scrap_table.insert(
+                    "episode_title".into(),
+                    toml::Value::Boolean(self.scrap_episode_title),
+                );
             }
         }
         if self.save_doc_format

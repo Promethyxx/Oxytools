@@ -154,6 +154,7 @@ scrap_retry_hint = "ఫలితాలు లేవు — వేరే శీ�
 scrap_manual_search = "మాన్యువల్ శోధన"
 scrap_rename = "ఫైల్ పేరు మార్చు"
 scrap_year = "సంవత్సరం జోడించు"
+scrap_episode_title = "ఎపిసోడ్ శీర్షికలు"
 scrap_queue = "సినిమాల వరుస"
 scrap_folder = "ఫోల్డర్"
 scrap_stop = "ఆపు"

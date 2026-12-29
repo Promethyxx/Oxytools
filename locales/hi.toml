@@ -154,6 +154,7 @@ scrap_retry_hint = "कोई परिणाम नहीं — दूसर�
 scrap_manual_search = "हाथ से खोज"
 scrap_rename = "फ़ाइल का नाम बदलें"
 scrap_year = "वर्ष जोड़ें"
+scrap_episode_title = "एपिसोड के शीर्षक"
 scrap_queue = "फ़िल्मों की कतार"
 scrap_folder = "फ़ोल्डर"
 scrap_stop = "रोकें"

@@ -127,7 +127,7 @@ pub(crate) fn confident_match<'a>(
     matches.next().is_none().then_some(first)
 }
 
-fn video_files(paths: &[PathBuf]) -> Vec<PathBuf> {
+pub(crate) fn video_files(paths: &[PathBuf]) -> Vec<PathBuf> {
     let mut files = Vec::new();
     for path in paths {
         if path.is_dir() {
@@ -248,10 +248,42 @@ impl OxytoolsApp {
         self.follow_renames(&renames.lock().unwrap_or_else(|e| e.into_inner()));
     }
 
+    /// Drops the search results, the pending choice and the rename list.
+    pub(crate) fn clear_scrap(&mut self) {
+        self.results_ui
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        self.scrap_popup_query = None;
+        self.scrap_fullscreen = None;
+        self.scrap_renamed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        if self.workflow.run.is_some() {
+            return;
+        }
+        let pending = self
+            .workflow
+            .pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        if let Some(pending) = pending {
+            self.scrap_stop.store(true, Ordering::Relaxed);
+            if let Err(e) = pending.reply.send(Reply::Skip) {
+                log_error(&format!("Workflow: scrap choice lost: {e}"));
+            }
+        }
+    }
+
     pub(crate) fn start_scrap_step(&mut self, kind: &str, ctx: egui::Context) {
         let is_series = kind == "series";
         let targets = targets(video_files(&self.current_files), is_series);
         let rename = self.scrap_rename.then_some(self.scrap_year);
+        let episode_titles = self.scrap_episode_title;
+        let lang_id = self.lang_id;
+        let tmdb_key = self.tmdb_api_key.clone();
         self.scrap_stop.store(false, Ordering::Relaxed);
         self.scrap_renamed
             .lock()
@@ -318,25 +350,51 @@ impl OxytoolsApp {
                                     ));
                                 }
                             }
-                            if let Some(with_year) = rename.filter(|_| !is_series) {
-                                for file in &mut target.files {
-                                    let results = scrap::rename_movie(file, &data, with_year);
-                                    if let Some(video) = results.first() {
-                                        if let Some(e) = &video.error {
-                                            log_error(&format!("Scrap: rename {file:?}: {e}"));
+                            if let Some(with_year) = rename {
+                                let results = if is_series {
+                                    let mut names = |season| {
+                                        scrap::season_episode_names(
+                                            data.id, season, &tmdb_key, lang_id,
+                                        )
+                                    };
+                                    scrap::rename_episodes(
+                                        &target.files,
+                                        &data,
+                                        with_year,
+                                        episode_titles.then_some(&mut names),
+                                    )
+                                } else {
+                                    target
+                                        .files
+                                        .iter()
+                                        .flat_map(|file| {
+                                            scrap::rename_movie(file, &data, with_year)
+                                        })
+                                        .collect()
+                                };
+                                for result in &results {
+                                    if let Some(i) =
+                                        target.files.iter().position(|f| *f == result.original)
+                                    {
+                                        if let Some(e) = &result.error {
+                                            log_error(&format!(
+                                                "Scrap: rename {:?}: {e}",
+                                                result.original
+                                            ));
                                             *status.lock().unwrap_or_else(|e| e.into_inner()) =
                                                 format!("⚠️ {e}");
                                             *failures.lock().unwrap_or_else(|e| e.into_inner()) +=
                                                 1;
                                         } else {
-                                            *file = file.with_file_name(&video.new_name);
+                                            target.files[i] =
+                                                result.original.with_file_name(&result.new_name);
                                         }
                                     }
-                                    renamed
-                                        .lock()
-                                        .unwrap_or_else(|e| e.into_inner())
-                                        .extend(results);
                                 }
+                                renamed
+                                    .lock()
+                                    .unwrap_or_else(|e| e.into_inner())
+                                    .extend(results);
                             }
                             outputs
                                 .lock()

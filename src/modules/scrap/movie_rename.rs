@@ -3,8 +3,19 @@ use super::*;
 #[cfg(feature = "full")]
 /// File name without extension for a movie: `Title` or `Title (2021)`.
 pub fn movie_stem(data: &ScrapeResult, with_year: bool) -> Option<String> {
-    let title: String = data
-        .title
+    let title = clean_name(&data.title)?;
+    let year = data.release_date.split('-').next().unwrap_or("");
+    Some(if with_year && !year.is_empty() {
+        format!("{title} ({year})")
+    } else {
+        title
+    })
+}
+
+#[cfg(feature = "full")]
+/// Turns a title into something every file system accepts.
+pub(super) fn clean_name(title: &str) -> Option<String> {
+    let title: String = title
         .replace(": ", " - ")
         .chars()
         .filter_map(|c| match c {
@@ -17,15 +28,7 @@ pub fn movie_stem(data: &ScrapeResult, with_year: bool) -> Option<String> {
         .collect();
     let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
     let title = title.trim_matches(['.', ' ']);
-    if title.is_empty() {
-        return None;
-    }
-    let year = data.release_date.split('-').next().unwrap_or("");
-    Some(if with_year && !year.is_empty() {
-        format!("{title} ({year})")
-    } else {
-        title.to_string()
-    })
+    (!title.is_empty()).then(|| title.to_string())
 }
 
 #[cfg(feature = "full")]
@@ -84,10 +87,12 @@ pub(super) fn sidecars(video: &Path, old: &str, new: &str) -> Vec<(PathBuf, Stri
 /// Renames a movie, then its subtitles, NFO and images. The video comes first in the
 /// result; nothing else is touched when it cannot be renamed.
 pub fn rename_movie(video: &Path, data: &ScrapeResult, with_year: bool) -> Vec<RenameResult> {
-    let (Some(new), Some(old)) = (
-        movie_stem(data, with_year),
-        video.file_stem().and_then(|s| s.to_str()),
-    ) else {
+    movie_stem(data, with_year).map_or_else(Vec::new, |new| rename_video(video, &new))
+}
+
+#[cfg(feature = "full")]
+pub(super) fn rename_video(video: &Path, new: &str) -> Vec<RenameResult> {
+    let Some(old) = video.file_stem().and_then(|s| s.to_str()) else {
         return Vec::new();
     };
     if new == old || !video.is_file() {
@@ -95,9 +100,9 @@ pub fn rename_movie(video: &Path, data: &ScrapeResult, with_year: bool) -> Vec<R
     }
     let name = match video.extension().and_then(|e| e.to_str()) {
         Some(extension) => format!("{new}.{extension}"),
-        None => new.clone(),
+        None => new.to_string(),
     };
-    let others = sidecars(video, old, &new);
+    let others = sidecars(video, old, new);
     let mut results = apply_renames(&[(video.to_path_buf(), name)]);
     if results.iter().all(|r| r.success) {
         results.extend(apply_renames(&others));

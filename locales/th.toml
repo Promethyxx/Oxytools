@@ -154,6 +154,7 @@ scrap_retry_hint = "ไม่พบผลลัพธ์ — ลองชื่�
 scrap_manual_search = "ค้นหาด้วยตนเอง"
 scrap_rename = "เปลี่ยนชื่อไฟล์"
 scrap_year = "เพิ่มปี"
+scrap_episode_title = "ชื่อตอน"
 scrap_queue = "คิวภาพยนตร์"
 scrap_folder = "โฟลเดอร์"
 scrap_stop = "หยุด"
