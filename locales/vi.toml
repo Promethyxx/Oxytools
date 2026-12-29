@@ -97,6 +97,9 @@ img_coordinates = "Tọa độ theo % (0-100):"
 
 # Audio
 audio_extract = "Trích âm thanh"
+audio_volume = "Âm lượng"
+audio_volume_hint = "Thay đổi âm lượng của mọi rãnh âm thanh và giữ nguyên định dạng."
+audio_limiter = "Tránh vỡ tiếng"
 audio_convert = "Chuyển đổi"
 audio_detect_codec = "🔍 Dò codec"
 audio_vbr_slider = "VBR (1=nhanh, 9=chất lượng)"

@@ -170,19 +170,21 @@ impl eframe::App for OxytoolsApp {
                 self.ui_edit_header(ui);
             } else {
                 ui.horizontal_wrapped(|ui| {
-                    let mut mods = vec![];
-                    mods.push((ModuleType::Archive, self.lang.tab_archive));
-                    #[cfg(feature = "full")]
-                    mods.push((ModuleType::Audio, self.lang.tab_audio));
-                    mods.push((ModuleType::Doc, self.lang.tab_doc));
-                    mods.push((ModuleType::Image, self.lang.tab_image));
-                    mods.push((ModuleType::Rename, self.lang.tab_rename));
-                    #[cfg(feature = "full")]
-                    mods.push((ModuleType::Scrapper, self.lang.tab_scrapper));
-                    #[cfg(feature = "full")]
-                    mods.push((ModuleType::Tag, self.lang.tab_tag));
-                    #[cfg(feature = "full")]
-                    mods.push((ModuleType::Video, self.lang.tab_video));
+                    let mut mods = vec![
+                        (ModuleType::Archive, self.lang.tab_archive),
+                        #[cfg(feature = "full")]
+                        (ModuleType::Audio, self.lang.tab_audio),
+                        (ModuleType::Doc, self.lang.tab_doc),
+                        (ModuleType::Image, self.lang.tab_image),
+                        (ModuleType::Rename, self.lang.tab_rename),
+                        #[cfg(feature = "full")]
+                        (ModuleType::Scrapper, self.lang.tab_scrapper),
+                        #[cfg(feature = "full")]
+                        (ModuleType::Tag, self.lang.tab_tag),
+                        #[cfg(feature = "full")]
+                        (ModuleType::Video, self.lang.tab_video),
+                    ];
+                    crate::lang::sort_options(self.lang_id, &mut mods);
                     mods.push((ModuleType::Workflow, self.lang.tab_workflow));
                     mods.push((ModuleType::Settings, self.lang.tab_settings));
                     for (m, txt) in mods {

@@ -47,6 +47,8 @@ pub(super) struct Batch {
     pub(super) audio_action: String,
     #[cfg(feature = "full")]
     pub(super) audio_qualite: u32,
+    #[cfg(feature = "full")]
+    pub(super) volume: modules::audio::Volume,
     pub(super) archive_niveau: u32,
     pub(super) archive_action: String,
     pub(super) archive_password: Option<String>,
@@ -167,6 +169,11 @@ impl OxytoolsApp {
             0
         } else {
             self.audio_qualite
+        };
+        #[cfg(feature = "full")]
+        let volume = modules::audio::Volume {
+            percent: self.audio_volume,
+            limiter: self.audio_limiter,
         };
         let archive_niveau = if self.keep_quality_archive {
             0
@@ -314,6 +321,8 @@ impl OxytoolsApp {
             audio_action,
             #[cfg(feature = "full")]
             audio_qualite,
+            #[cfg(feature = "full")]
+            volume,
             archive_niveau,
             archive_action,
             archive_password,

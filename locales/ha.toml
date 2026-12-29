@@ -97,6 +97,9 @@ img_coordinates = "Ma'aunan wuri a % (0-100):"
 
 # Audio
 audio_extract = "Cire sauti"
+audio_volume = "Ƙarar sauti"
+audio_volume_hint = "Yana canza ƙarar kowace waƙar sauti amma tsarin fayil ba ya canzawa."
+audio_limiter = "Hana lalacewar sauti"
 audio_convert = "Sauya"
 audio_detect_codec = "🔍 Gano codec"
 audio_vbr_slider = "VBR (1=sauri, 9=inganci)"

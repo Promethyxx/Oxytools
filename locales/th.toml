@@ -97,6 +97,9 @@ img_coordinates = "พิกัดเป็น % (0-100):"
 
 # Audio
 audio_extract = "แยกเสียง"
+audio_volume = "ระดับเสียง"
+audio_volume_hint = "เปลี่ยนระดับเสียงของทุกแทร็กโดยคงรูปแบบเดิม"
+audio_limiter = "ป้องกันเสียงแตก"
 audio_convert = "แปลง"
 audio_detect_codec = "🔍 ตรวจหาโคเดก"
 audio_vbr_slider = "VBR (1=เร็ว, 9=คุณภาพ)"

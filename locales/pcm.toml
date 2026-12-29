@@ -97,6 +97,9 @@ img_coordinates = "Coordinates in % (0-100):"
 
 # Audio
 audio_extract = "Comot audio"
+audio_volume = "Volume"
+audio_volume_hint = "E go change di volume of every audio track, format go remain di same."
+audio_limiter = "No make sound spoil"
 audio_convert = "Convert"
 audio_detect_codec = "🔍 Check codec"
 audio_vbr_slider = "VBR (1=fast, 9=quality)"

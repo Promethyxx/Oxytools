@@ -12,39 +12,21 @@ impl OxytoolsApp {
                     &self.image_action,
                 ))
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut self.image_action,
-                        "Convert".into(),
-                        self.lang.doc_convert,
-                    );
-                    ui.selectable_value(&mut self.image_action, "crop".into(), self.lang.img_crop);
-                    ui.selectable_value(&mut self.image_action, "exif".into(), self.lang.img_exif);
-                    ui.selectable_value(
-                        &mut self.image_action,
-                        "html_to_image".into(),
-                        self.lang.img_html_to_image,
-                    );
-                    ui.selectable_value(&mut self.image_action, "meme".into(), self.lang.img_meme);
-                    ui.selectable_value(
-                        &mut self.image_action,
-                        "resize".into(),
-                        self.lang.img_resize,
-                    );
-                    ui.selectable_value(
-                        &mut self.image_action,
-                        "rotate".into(),
-                        self.lang.img_rotate,
-                    );
-                    ui.selectable_value(
-                        &mut self.image_action,
-                        "upscale".into(),
-                        self.lang.img_upscale,
-                    );
-                    ui.selectable_value(
-                        &mut self.image_action,
-                        "watermark".into(),
-                        self.lang.img_watermark,
-                    );
+                    let mut actions = [
+                        ("Convert", self.lang.doc_convert),
+                        ("crop", self.lang.img_crop),
+                        ("exif", self.lang.img_exif),
+                        ("html_to_image", self.lang.img_html_to_image),
+                        ("meme", self.lang.img_meme),
+                        ("resize", self.lang.img_resize),
+                        ("rotate", self.lang.img_rotate),
+                        ("upscale", self.lang.img_upscale),
+                        ("watermark", self.lang.img_watermark),
+                    ];
+                    crate::lang::sort_options(self.lang_id, &mut actions);
+                    for (id, label) in actions {
+                        ui.selectable_value(&mut self.image_action, id.into(), label);
+                    }
                 });
             #[cfg(feature = "screenshots")]
             self.open_shot_combo(ui.ctx(), &action.response);
@@ -121,21 +103,15 @@ impl OxytoolsApp {
                                 _ => self.lang.img_jxl_lossless,
                             })
                             .show_ui(ui, |ui| {
-                                ui.selectable_value(
-                                    &mut self.jxl_mode,
-                                    "lossless".into(),
-                                    self.lang.img_jxl_lossless,
-                                );
-                                ui.selectable_value(
-                                    &mut self.jxl_mode,
-                                    "folder".into(),
-                                    self.lang.img_jxl_folder,
-                                );
-                                ui.selectable_value(
-                                    &mut self.jxl_mode,
-                                    "pivot".into(),
-                                    self.lang.img_jxl_pivot,
-                                );
+                                let mut modes = [
+                                    ("lossless", self.lang.img_jxl_lossless),
+                                    ("folder", self.lang.img_jxl_folder),
+                                    ("pivot", self.lang.img_jxl_pivot),
+                                ];
+                                crate::lang::sort_options(self.lang_id, &mut modes);
+                                for (id, label) in modes {
+                                    ui.selectable_value(&mut self.jxl_mode, id.into(), label);
+                                }
                             });
                     });
                     match self.jxl_mode.as_str() {

@@ -4,12 +4,44 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Stdio;
 
+/// Loudness change, in percent of the source: 100 leaves it untouched.
+#[derive(Clone, Copy)]
+pub struct Volume {
+    pub percent: u32,
+    /// Holds the peaks back when the sound is amplified.
+    pub limiter: bool,
+}
+
+impl Volume {
+    pub const UNCHANGED: Volume = Volume {
+        percent: 100,
+        limiter: false,
+    };
+
+    /// Audio filters applying this volume; `sample_fmt` keeps the limiter from
+    /// widening the samples of lossless codecs.
+    fn filters(self, sample_fmt: &str) -> Vec<String> {
+        if self.percent == 100 {
+            return Vec::new();
+        }
+        let mut filters = vec![format!("volume={}", f64::from(self.percent) / 100.0)];
+        if self.limiter && self.percent > 100 {
+            filters.push("alimiter=limit=0.98:level=false".into());
+            if !sample_fmt.is_empty() {
+                filters.push(format!("aformat=sample_fmts={sample_fmt}"));
+            }
+        }
+        filters
+    }
+}
+
 /// Conversion & Compression
 /// qualite: VBR 0 (best quality) to 9 (smallest), mapped according to the output codec
 pub fn convertir(
     input: &Path,
     output: &Path,
     qualite: u32,
+    volume: Volume,
 ) -> std::io::Result<std::process::Child> {
     let ffmpeg = binaries::get_ffmpeg();
     crate::log_info(&format!(
@@ -62,7 +94,6 @@ pub fn convertir(
         "opus" => {
             let bitrate = 128u32.saturating_sub(qualite * 10).max(32);
             cmd.args(["-codec:a", "libopus", "-b:a", &format!("{}k", bitrate)]);
-            cmd.args(["-filter:a", OPUS_LAYOUTS]);
         }
         "aac" | "m4a" => {
             let bitrate = 256u32.saturating_sub(qualite * 24).max(64);
@@ -93,6 +124,103 @@ pub fn convertir(
             cmd.args(["-b:a", &format!("{}k", bitrate)]);
         }
     }
+    let sample_fmt = streams
+        .iter()
+        .find(|s| s.kind == "audio" && ext == "flac")
+        .map_or("", |s| s.sample_fmt.as_str());
+    let mut filters = volume.filters(sample_fmt);
+    if ext == "opus" {
+        filters.push(OPUS_LAYOUTS.into());
+    }
+    if !filters.is_empty() {
+        cmd.args(["-filter:a", &filters.join(",")]);
+    }
+    lancer(cmd, output, tag)
+}
+
+/// Changes the volume of every audio track, keeping the container and the codecs;
+/// video, subtitles and attachments are copied as they are.
+pub fn regler_volume(
+    input: &Path,
+    output: &Path,
+    volume: Volume,
+) -> Result<std::process::Child, String> {
+    if volume.percent == 100 {
+        return Err("the volume is at 100 %: there is nothing to change".into());
+    }
+    let ext = output
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    let streams = probe_streams(input);
+    let tracks: Vec<&MediaStream> = streams.iter().filter(|s| s.kind == "audio").collect();
+    if tracks.is_empty() {
+        return Err("no audio track found".into());
+    }
+    let pictures: Vec<&MediaStream> = streams.iter().filter(|s| s.attached_pic).collect();
+    let ogg = matches!(ext.as_str(), "ogg" | "opus");
+    let tag = match pictures.first() {
+        Some(picture) if ogg => cover_tag(input, picture),
+        _ => None,
+    };
+
+    let mut cmd = binaries::silent_cmd(binaries::get_ffmpeg());
+    cmd.arg("-i").arg(input);
+    if tag.is_some() {
+        cmd.args(["-f", "ffmetadata", "-i", "pipe:0"]);
+    }
+    cmd.args(["-map", if ogg { "0:a" } else { "0" }, "-dn", "-c", "copy"]);
+    if matches!(ext.as_str(), "mp3" | "m4a" | "flac") && !pictures.is_empty() {
+        cmd.args(["-disposition:v", "attached_pic"]);
+    }
+    if tag.is_some() {
+        cmd.args(["-map_metadata", "0"]);
+        cmd.args(["-map_metadata:s:a:0", "0:s:a:0"]);
+        cmd.args(["-map_metadata:s:a:0", "1:g"]);
+    }
+    for (i, track) in tracks.iter().enumerate() {
+        let matroska = matches!(ext.as_str(), "mkv" | "mka");
+        let encoder = match track.codec.as_str() {
+            "mp3" => "libmp3lame",
+            "opus" => "libopus",
+            "vorbis" => "libvorbis",
+            "aac" | "mp2" | "flac" | "alac" | "ac3" | "eac3" | "wmav2" => &track.codec,
+            pcm if pcm.starts_with("pcm_") => pcm,
+            _ if matroska => "flac",
+            other => return Err(format!("the {other} codec cannot be written back")),
+        };
+        cmd.arg(format!("-c:a:{i}")).arg(encoder);
+        let lossless = matches!(encoder, "flac" | "alac") || encoder.starts_with("pcm_");
+        if !lossless {
+            if track.bit_rate > 0 {
+                cmd.arg(format!("-b:a:{i}")).arg(track.bit_rate.to_string());
+            } else if encoder == "libvorbis" {
+                cmd.arg(format!("-q:a:{i}")).arg("6");
+            } else if encoder == "libopus" {
+                cmd.arg(format!("-b:a:{i}"))
+                    .arg(format!("{}k", 64 * track.channels.max(2)));
+            }
+        }
+        let sample_fmt = if lossless { &track.sample_fmt } else { "" };
+        let mut filters = volume.filters(sample_fmt);
+        if encoder == "libopus" {
+            filters.push(OPUS_LAYOUTS.into());
+        }
+        cmd.arg(format!("-filter:a:{i}")).arg(filters.join(","));
+    }
+    if ext == "aac" {
+        cmd.args(["-f", "adts"]);
+    }
+    lancer(cmd, output, tag).map_err(|e| format!("failed to start ffmpeg: {e}"))
+}
+
+/// Starts ffmpeg, feeding it the cover tag on stdin when there is one.
+fn lancer(
+    mut cmd: std::process::Command,
+    output: &Path,
+    tag: Option<String>,
+) -> std::io::Result<std::process::Child> {
     cmd.arg("-y").arg(output);
     cmd.stdin(if tag.is_some() {
         Stdio::piped()
@@ -107,12 +235,12 @@ pub fn convertir(
             if let (Some(tag), Some(mut stdin)) = (tag, child.stdin.take()) {
                 std::thread::spawn(move || {
                     if let Err(e) = stdin.write_all(tag.as_bytes()) {
-                        crate::log_warn(&format!("audio::convertir cover not sent: {}", e));
+                        crate::log_warn(&format!("audio: cover not sent: {}", e));
                     }
                 });
             }
         }
-        Err(e) => crate::log_error(&format!("audio::convertir failed to start ffmpeg: {}", e)),
+        Err(e) => crate::log_error(&format!("audio: failed to start ffmpeg: {}", e)),
     }
     child
 }

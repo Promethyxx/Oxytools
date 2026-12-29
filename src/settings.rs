@@ -150,6 +150,12 @@ impl OxytoolsApp {
                 if let Some(k) = aud.get("keep_quality").and_then(|v| v.as_bool()) {
                     self.keep_quality_audio = k;
                 }
+                if let Some(v) = aud.get("volume").and_then(|v| v.as_integer()) {
+                    self.audio_volume = v.clamp(1, 500) as u32;
+                }
+                if let Some(l) = aud.get("limiter").and_then(|v| v.as_bool()) {
+                    self.audio_limiter = l;
+                }
             }
             #[cfg(feature = "full")]
             if let Some(vid) = parsed.get("video") {
@@ -497,6 +503,14 @@ impl OxytoolsApp {
                     aud_table.insert(
                         "keep_quality".to_string(),
                         toml::Value::Boolean(self.keep_quality_audio),
+                    );
+                    aud_table.insert(
+                        "volume".to_string(),
+                        toml::Value::Integer(self.audio_volume.into()),
+                    );
+                    aud_table.insert(
+                        "limiter".to_string(),
+                        toml::Value::Boolean(self.audio_limiter),
                     );
                 }
             }

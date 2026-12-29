@@ -97,6 +97,9 @@ img_coordinates = "坐标 %（0-100）："
 
 # Audio
 audio_extract = "提取音频"
+audio_volume = "音量"
+audio_volume_hint = "更改每条音轨的音量，并保留原格式。"
+audio_limiter = "防止削波失真"
 audio_convert = "转换"
 audio_detect_codec = "🔍 检测编码"
 audio_vbr_slider = "VBR（1=快，9=质量）"

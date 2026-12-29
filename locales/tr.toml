@@ -97,6 +97,9 @@ img_coordinates = "Koordinatlar % (0-100):"
 
 # Audio
 audio_extract = "Ses çıkar"
+audio_volume = "Ses düzeyi"
+audio_volume_hint = "Her ses parçasının düzeyini değiştirir ve biçimi korur."
+audio_limiter = "Bozulmayı önle"
 audio_convert = "Dönüştür"
 audio_detect_codec = "🔍 Codec algıla"
 audio_vbr_slider = "VBR (1=hızlı, 9=kalite)"

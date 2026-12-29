@@ -97,6 +97,9 @@ img_coordinates = "నిరూపకాలు % లో (0-100):"
 
 # Audio
 audio_extract = "ఆడియో వెలికితీయి"
+audio_volume = "వాల్యూమ్"
+audio_volume_hint = "ప్రతి ఆడియో ట్రాక్ వాల్యూమ్‌ను మారుస్తుంది, ఫార్మాట్ అలాగే ఉంటుంది."
+audio_limiter = "వక్రీకరణను నివారించు"
 audio_convert = "మార్చు"
 audio_detect_codec = "🔍 కోడెక్ గుర్తించు"
 audio_vbr_slider = "VBR (1=వేగం, 9=నాణ్యత)"

@@ -97,6 +97,9 @@ img_coordinates = "স্থানাঙ্ক % হিসেবে (0-100):"
 
 # Audio
 audio_extract = "অডিও বের করুন"
+audio_volume = "ভলিউম"
+audio_volume_hint = "প্রতিটি অডিও ট্র্যাকের ভলিউম বদলায় এবং ফরম্যাট অপরিবর্তিত রাখে।"
+audio_limiter = "বিকৃতি রোধ করুন"
 audio_convert = "রূপান্তর"
 audio_detect_codec = "🔍 কোডেক শনাক্ত করুন"
 audio_vbr_slider = "VBR (1=দ্রুত, 9=মান)"

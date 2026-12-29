@@ -97,6 +97,9 @@ img_coordinates = "좌표 % (0-100):"
 
 # Audio
 audio_extract = "오디오 추출"
+audio_volume = "음량"
+audio_volume_hint = "모든 오디오 트랙의 음량을 바꾸고 형식은 유지합니다."
+audio_limiter = "클리핑 방지"
 audio_convert = "변환"
 audio_detect_codec = "🔍 코덱 감지"
 audio_vbr_slider = "VBR (1=빠름, 9=품질)"

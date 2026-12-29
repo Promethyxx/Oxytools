@@ -280,16 +280,18 @@ impl OxytoolsApp {
                                 modules::rename::NumPos::Suffix => self.lang.rename_suffix,
                             })
                             .show_ui(ui, |ui| {
-                                ui.selectable_value(
-                                    &mut self.rename_cfg.num_pos,
-                                    modules::rename::NumPos::Prefix,
-                                    self.lang.rename_prefix,
-                                );
-                                ui.selectable_value(
-                                    &mut self.rename_cfg.num_pos,
-                                    modules::rename::NumPos::Suffix,
-                                    self.lang.rename_suffix,
-                                );
+                                let mut positions = [
+                                    (modules::rename::NumPos::Prefix, self.lang.rename_prefix),
+                                    (modules::rename::NumPos::Suffix, self.lang.rename_suffix),
+                                ];
+                                crate::lang::sort_options(self.lang_id, &mut positions);
+                                for (position, label) in positions {
+                                    ui.selectable_value(
+                                        &mut self.rename_cfg.num_pos,
+                                        position,
+                                        label,
+                                    );
+                                }
                             });
                     });
                 }

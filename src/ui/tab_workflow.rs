@@ -13,6 +13,8 @@ pub(super) fn action_label(lang: &Lang, module: ModuleType, action: &str) -> &'s
         #[cfg(feature = "full")]
         (ModuleType::Audio, "extract") => lang.audio_extract,
         #[cfg(feature = "full")]
+        (ModuleType::Audio, "volume") => lang.audio_volume,
+        #[cfg(feature = "full")]
         (ModuleType::Video, "trim") => lang.video_act_trim,
         #[cfg(feature = "full")]
         (ModuleType::Video, "merge") => lang.video_act_merge,
@@ -178,16 +180,20 @@ impl OxytoolsApp {
             .height(400.0)
             .selected_text(step_label(self.lang, step))
             .show_ui(ui, |ui| {
-                for &key in TABS {
-                    let entry = Step {
-                        module: key.into(),
-                        params: Default::default(),
-                    };
-                    if let Some(module) = entry.module_type()
-                        && ui
-                            .selectable_label(step.module == key, tab_name(self.lang, module))
-                            .clicked()
-                    {
+                let mut tabs: Vec<(&'static str, &str)> = TABS
+                    .iter()
+                    .filter_map(|&key| {
+                        let entry = Step {
+                            module: key.into(),
+                            params: Default::default(),
+                        };
+                        let module = entry.module_type()?;
+                        Some((key, tab_name(self.lang, module)))
+                    })
+                    .collect();
+                crate::lang::sort_options(self.lang_id, &mut tabs);
+                for (key, name) in tabs {
+                    if ui.selectable_label(step.module == key, name).clicked() {
                         picked = Some(key);
                     }
                 }

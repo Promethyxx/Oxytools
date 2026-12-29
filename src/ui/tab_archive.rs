@@ -13,7 +13,7 @@ impl OxytoolsApp {
                     &self.archive_action,
                 ))
                 .show_ui(ui, |ui| {
-                    for (id, label) in [
+                    let mut actions = [
                         ("compress", self.lang.act_compress),
                         ("extract", self.lang.act_extract),
                         ("test", self.lang.act_test),
@@ -21,7 +21,9 @@ impl OxytoolsApp {
                         ("convert", self.lang.doc_convert),
                         ("backup", self.lang.act_backup),
                         ("multi", self.lang.act_multi),
-                    ] {
+                    ];
+                    crate::lang::sort_options(self.lang_id, &mut actions);
+                    for (id, label) in actions {
                         ui.selectable_value(&mut self.archive_action, id.into(), label);
                     }
                 });
@@ -56,7 +58,8 @@ impl OxytoolsApp {
                             let single = modules::archive::SINGLE_FILE_FORMATS
                                 .iter()
                                 .filter(|_| !has_folder);
-                            for &f in modules::archive::CONTAINER_FORMATS.iter().chain(single) {
+                            let names = modules::archive::CONTAINER_FORMATS.iter().chain(single);
+                            for f in crate::lang::by_name(names.copied()) {
                                 ui.selectable_value(&mut self.format_choisi, f.into(), f);
                             }
                         });
@@ -109,7 +112,7 @@ impl OxytoolsApp {
                     egui::ComboBox::from_id_salt("arfmt_conv")
                         .selected_text(&self.format_choisi)
                         .show_ui(ui, |ui| {
-                            for f in modules::archive::CONTAINER_FORMATS {
+                            for f in crate::lang::by_name(modules::archive::CONTAINER_FORMATS) {
                                 ui.selectable_value(&mut self.format_choisi, f.into(), f);
                             }
                         });
@@ -180,7 +183,7 @@ impl OxytoolsApp {
                     egui::ComboBox::from_id_salt("arfmt_multi")
                         .selected_text(&self.format_choisi)
                         .show_ui(ui, |ui| {
-                            for f in modules::archive::CONTAINER_FORMATS {
+                            for f in crate::lang::by_name(modules::archive::CONTAINER_FORMATS) {
                                 ui.selectable_value(&mut self.format_choisi, f.into(), f);
                             }
                         });

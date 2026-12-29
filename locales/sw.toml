@@ -97,6 +97,9 @@ img_coordinates = "Viwianishi kwa % (0-100):"
 
 # Audio
 audio_extract = "Toa sauti"
+audio_volume = "Sauti"
+audio_volume_hint = "Hubadilisha sauti ya kila wimbo wa sauti na kubakiza umbizo."
+audio_limiter = "Zuia sauti kukatika"
 audio_convert = "Geuza"
 audio_detect_codec = "🔍 Tambua kodeki"
 audio_vbr_slider = "VBR (1=haraka, 9=ubora)"

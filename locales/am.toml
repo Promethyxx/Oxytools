@@ -97,6 +97,9 @@ img_coordinates = "መጋጠሚያዎች በ% (0-100)፦"
 
 # Audio
 audio_extract = "ድምፅ አውጣ"
+audio_volume = "የድምፅ መጠን"
+audio_volume_hint = "የእያንዳንዱን የድምፅ ትራክ መጠን ይቀይራል፣ ቅርጸቱን ይጠብቃል።"
+audio_limiter = "የድምፅ መዛባትን ይከላከሉ"
 audio_convert = "ቀይር"
 audio_detect_codec = "🔍 ኮዴክ ለይ"
 audio_vbr_slider = "VBR (1=ፈጣን, 9=ጥራት)"

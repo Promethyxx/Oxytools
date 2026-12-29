@@ -156,6 +156,10 @@ step_params!(
     #[cfg(feature = "full")]
     keep_quality_audio,
     #[cfg(feature = "full")]
+    audio_volume,
+    #[cfg(feature = "full")]
+    audio_limiter,
+    #[cfg(feature = "full")]
     copie_flux,
     #[cfg(feature = "full")]
     video_speed,

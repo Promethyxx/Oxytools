@@ -145,6 +145,7 @@ pub struct MediaStream {
     pub width: u64,
     pub height: u64,
     pub attached_pic: bool,
+    pub bit_rate: u64,
 }
 
 type ProbeKey = (PathBuf, Option<std::time::SystemTime>, u64);
@@ -192,6 +193,10 @@ pub fn probe_streams(path: &Path) -> Vec<MediaStream> {
             width: number(&v["width"]),
             height: number(&v["height"]),
             attached_pic: v["disposition"]["attached_pic"] == 1,
+            bit_rate: v["bit_rate"]
+                .as_str()
+                .and_then(|b| b.parse().ok())
+                .unwrap_or_default(),
         })
         .collect();
     *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some((key, streams.clone()));

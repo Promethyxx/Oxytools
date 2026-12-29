@@ -88,7 +88,7 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
             ModuleType::Archive,
             &["compress", "extract", "convert", "multi", "backup"],
         ),
-        (ModuleType::Audio, &["Convert", "extract"]),
+        (ModuleType::Audio, &["Convert", "extract", "volume"]),
         (
             ModuleType::Doc,
             &[
@@ -284,6 +284,76 @@ fn archive_and_media_jobs_run_from_the_queue() -> Outcome {
         app.video_action = action.into();
         app.current_files = vec![clip.clone()];
         assert_eq!(run(&mut app)?, 0, "{action}");
+    }
+    Ok(())
+}
+
+#[test]
+fn options_are_sorted_in_the_alphabet_of_the_language() {
+    let order = |lang: &str, labels: &[&'static str]| {
+        let mut options: Vec<((), &str)> = labels.iter().map(|l| ((), *l)).collect();
+        crate::lang::sort_options(lang, &mut options);
+        options.into_iter().map(|(_, l)| l).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        order("fr", &["🖼 Image", "Extraire", "Écrire", "compresser"]),
+        ["compresser", "Écrire", "Extraire", "🖼 Image"]
+    );
+    assert_eq!(
+        order("uk", &["Їжак", "Ява", "Ірис"]),
+        ["Ірис", "Їжак", "Ява"]
+    );
+    assert_eq!(order("ja", &["変換", "圧縮"]), ["変換", "圧縮"]);
+}
+
+fn loudness(path: &Path) -> Result<f64, Box<dyn std::error::Error>> {
+    let out = crate::modules::binaries::silent_cmd(crate::modules::binaries::get_ffmpeg())
+        .arg("-i")
+        .arg(path)
+        .args(["-map", "0:a:0", "-af", "volumedetect", "-f", "null", "-"])
+        .output()?;
+    let text = String::from_utf8_lossy(&out.stderr);
+    let level = text.split("mean_volume:").nth(1).ok_or("no level")?;
+    Ok(level.split_whitespace().next().ok_or("no level")?.parse()?)
+}
+
+#[test]
+fn the_volume_changes_without_converting() -> Outcome {
+    let dir = folder("volume")?;
+    let sources = [
+        copy("audio/mp3.mp3", &dir, "a.mp3")?,
+        copy("audio/flac.flac", &dir, "b.flac")?,
+        copy("audio/ogg.ogg", &dir, "c.ogg")?,
+        copy("audio/aac.aac", &dir, "d.aac")?,
+        copy("audio/wav.wav", &dir, "e.wav")?,
+        copy("video/mkv.mkv", &dir, "f.mkv")?,
+        copy("audio/opus.opus", &dir, "g.opus")?,
+        copy("video/mp4.mp4", &dir, "h.mp4")?,
+    ];
+    let mut app = app(&dir);
+    app.module_actif = ModuleType::Audio;
+    app.audio_action = "volume".into();
+    for (percent, gain) in [(10, -20.0), (300, 0.0)] {
+        app.audio_volume = percent;
+        app.audio_limiter = percent > 100;
+        app.current_files = sources.to_vec();
+        assert_eq!(run(&mut app)?, 0, "{percent} %");
+        for source in &sources {
+            let name = source.file_stem().and_then(|s| s.to_str()).ok_or("name")?;
+            let extension = source.extension().and_then(|s| s.to_str()).ok_or("ext")?;
+            let output = dir.join(format!("{name}_oxytools.{extension}"));
+            assert_eq!(
+                crate::modules::audio::detecter_extension(&output),
+                crate::modules::audio::detecter_extension(source),
+            );
+            let change = loudness(&output)? - loudness(source)?;
+            if percent < 100 {
+                assert!((change - gain).abs() < 3.0, "{output:?}: {change} dB");
+            } else {
+                assert!(change > gain, "{output:?}: {change} dB");
+            }
+            std::fs::remove_file(output)?;
+        }
     }
     Ok(())
 }

@@ -11,7 +11,7 @@ impl OxytoolsApp {
                     &self.video_action,
                 ))
                 .show_ui(ui, |ui| {
-                    for (cle, texte) in [
+                    let mut actions = [
                         ("Convert", self.lang.doc_convert),
                         ("trim", self.lang.video_act_trim),
                         ("merge", self.lang.video_act_merge),
@@ -19,7 +19,9 @@ impl OxytoolsApp {
                         ("sub_extract", self.lang.video_act_sub_extract),
                         ("sub_burn", self.lang.video_act_sub_burn),
                         ("thumbnail", self.lang.video_act_thumbnail),
-                    ] {
+                    ];
+                    crate::lang::sort_options(self.lang_id, &mut actions);
+                    for (cle, texte) in actions {
                         ui.selectable_value(&mut self.video_action, cle.into(), texte);
                     }
                 });
@@ -68,8 +70,8 @@ impl OxytoolsApp {
             egui::ComboBox::from_id_salt("vfmt")
                 .selected_text(&self.format_choisi)
                 .show_ui(ui, |ui| {
-                    for f in formats {
-                        ui.selectable_value(&mut self.format_choisi, (*f).into(), *f);
+                    for f in crate::lang::by_name(formats.iter().copied()) {
+                        ui.selectable_value(&mut self.format_choisi, f.into(), f);
                     }
                 });
         });
@@ -92,7 +94,7 @@ impl OxytoolsApp {
             egui::ComboBox::from_id_salt("vfmt")
                 .selected_text(&self.format_choisi)
                 .show_ui(ui, |ui| {
-                    for f in FORMATS {
+                    for f in crate::lang::by_name(FORMATS) {
                         ui.selectable_value(&mut self.format_choisi, f.into(), f);
                     }
                 });
@@ -123,9 +125,9 @@ impl OxytoolsApp {
                         {
                             self.save_config();
                         }
-                        for (codec, _) in &dispo {
+                        for codec in crate::lang::by_name(dispo.iter().map(|(codec, _)| *codec)) {
                             if ui
-                                .selectable_value(&mut self.video_codec, codec.to_string(), *codec)
+                                .selectable_value(&mut self.video_codec, codec.to_string(), codec)
                                 .changed()
                             {
                                 self.save_config();
@@ -160,9 +162,9 @@ impl OxytoolsApp {
                         {
                             self.save_config();
                         }
-                        for accel in &accels_pour_codec {
+                        for accel in crate::lang::by_name(accels_pour_codec.iter().copied()) {
                             if ui
-                                .selectable_value(&mut self.video_accel, accel.to_string(), *accel)
+                                .selectable_value(&mut self.video_accel, accel.to_string(), accel)
                                 .changed()
                             {
                                 self.save_config();
@@ -199,11 +201,13 @@ impl OxytoolsApp {
                         _ => self.lang.video_rate_preset,
                     })
                     .show_ui(ui, |ui| {
-                        for (cle, texte) in [
+                        let mut modes = [
                             ("preset", self.lang.video_rate_preset),
                             ("crf", self.lang.video_rate_crf),
                             ("bitrate", self.lang.video_rate_bitrate),
-                        ] {
+                        ];
+                        crate::lang::sort_options(self.lang_id, &mut modes);
+                        for (cle, texte) in modes {
                             if ui
                                 .selectable_value(&mut self.video_rate_mode, cle.into(), texte)
                                 .changed()

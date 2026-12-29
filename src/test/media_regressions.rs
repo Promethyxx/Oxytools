@@ -73,8 +73,13 @@ fn test_audio_pochette_et_tags_conserves() {
     for name in ["a.mp3", "a.m4a", "a.flac", "a.ogg", "a.opus"] {
         let output = format!("{dir}/{name}");
         lancer_et_attendre(
-            crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 2)
-                .expect("convert spawn"),
+            crate::modules::audio::convertir(
+                Path::new(&input),
+                Path::new(&output),
+                2,
+                crate::modules::audio::Volume::UNCHANGED,
+            )
+            .expect("convert spawn"),
             name,
         );
         let streams = crate::utils::probe_streams(Path::new(&output));
@@ -120,8 +125,13 @@ fn test_audio_wav_garde_la_profondeur() {
     ]);
     let output = format!("{dir}/s24.wav");
     lancer_et_attendre(
-        crate::modules::audio::convertir(Path::new(&source), Path::new(&output), 2)
-            .expect("convert spawn"),
+        crate::modules::audio::convertir(
+            Path::new(&source),
+            Path::new(&output),
+            2,
+            crate::modules::audio::Volume::UNCHANGED,
+        )
+        .expect("convert spawn"),
         "wav",
     );
     assert_eq!(

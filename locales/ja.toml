@@ -97,6 +97,9 @@ img_coordinates = "座標 % (0-100):"
 
 # Audio
 audio_extract = "音声抽出"
+audio_volume = "音量"
+audio_volume_hint = "すべての音声トラックの音量を変更し、形式はそのままにします。"
+audio_limiter = "音割れを防ぐ"
 audio_convert = "変換"
 audio_detect_codec = "🔍 コーデックを検出"
 audio_vbr_slider = "VBR (1=高速, 9=品質)"

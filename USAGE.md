@@ -19,7 +19,7 @@ The tutorial can be reopened at any time from the settings.
 | Tab | What it does |
 |---|---|
 | Archive | Compress, extract, test and convert archives, back up a folder, or compress each subfolder separately |
-| Audio | Convert audio files, or extract the audio track of a video without re-encoding |
+| Audio | Convert audio files, change the volume from 1 to 500 % (while converting, or keeping the format), or extract the audio track of a video without re-encoding |
 | Doc | Convert documents, and compress, crop, merge, split, rotate, number, reorder, protect, unlock, repair, watermark, annotate or stamp PDF files |
 | Picture | Convert, crop, resize, rotate, upscale, watermark, make memes and multi-size ICO files |
 | Video | Convert or remux, trim, merge, add or extract subtitles, burn them in, make thumbnails |

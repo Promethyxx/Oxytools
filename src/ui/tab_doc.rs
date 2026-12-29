@@ -12,81 +12,27 @@ impl OxytoolsApp {
                     &self.doc_action,
                 ))
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "Convert".into(),
-                        self.lang.doc_convert,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_annotate".into(),
-                        self.lang.doc_pdf_annotate,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_compress".into(),
-                        self.lang.doc_pdf_compress,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_crop".into(),
-                        self.lang.doc_pdf_crop,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_delete_pages".into(),
-                        self.lang.doc_pdf_delete_pages,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_merge".into(),
-                        self.lang.doc_pdf_merge,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_numbers".into(),
-                        self.lang.doc_pdf_number_pages,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_organize".into(),
-                        self.lang.doc_pdf_organize,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_protect".into(),
-                        self.lang.doc_pdf_protect,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_repair".into(),
-                        self.lang.doc_pdf_repair,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_rotate".into(),
-                        self.lang.doc_pdf_rotate,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_sign".into(),
-                        self.lang.doc_pdf_sign,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_split".into(),
-                        self.lang.doc_pdf_split,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_unlock".into(),
-                        self.lang.doc_pdf_unlock,
-                    );
-                    ui.selectable_value(
-                        &mut self.doc_action,
-                        "pdf_watermark".into(),
-                        self.lang.doc_pdf_watermark,
-                    );
+                    let mut actions = [
+                        ("Convert", self.lang.doc_convert),
+                        ("pdf_annotate", self.lang.doc_pdf_annotate),
+                        ("pdf_compress", self.lang.doc_pdf_compress),
+                        ("pdf_crop", self.lang.doc_pdf_crop),
+                        ("pdf_delete_pages", self.lang.doc_pdf_delete_pages),
+                        ("pdf_merge", self.lang.doc_pdf_merge),
+                        ("pdf_numbers", self.lang.doc_pdf_number_pages),
+                        ("pdf_organize", self.lang.doc_pdf_organize),
+                        ("pdf_protect", self.lang.doc_pdf_protect),
+                        ("pdf_repair", self.lang.doc_pdf_repair),
+                        ("pdf_rotate", self.lang.doc_pdf_rotate),
+                        ("pdf_sign", self.lang.doc_pdf_sign),
+                        ("pdf_split", self.lang.doc_pdf_split),
+                        ("pdf_unlock", self.lang.doc_pdf_unlock),
+                        ("pdf_watermark", self.lang.doc_pdf_watermark),
+                    ];
+                    crate::lang::sort_options(self.lang_id, &mut actions);
+                    for (id, label) in actions {
+                        ui.selectable_value(&mut self.doc_action, id.into(), label);
+                    }
                 });
             #[cfg(feature = "screenshots")]
             self.open_shot_combo(ui.ctx(), &action.response);
@@ -118,8 +64,8 @@ impl OxytoolsApp {
                     egui::ComboBox::from_id_salt("dfmt")
                         .selected_text(&self.format_choisi)
                         .show_ui(ui, |ui| {
-                            for f in &formats_dispo {
-                                ui.selectable_value(&mut self.format_choisi, (*f).into(), *f);
+                            for f in crate::lang::by_name(formats_dispo.iter().copied()) {
+                                ui.selectable_value(&mut self.format_choisi, f.into(), f);
                             }
                         });
                 });
@@ -200,15 +146,17 @@ impl OxytoolsApp {
                     egui::ComboBox::from_id_salt("pdf_numpos")
                         .selected_text(position_label(self.lang, &self.pdf_num_position))
                         .show_ui(ui, |ui| {
-                            for pos in [
+                            let mut positions = [
                                 "BasCentre",
                                 "BasGauche",
                                 "BasDroite",
                                 "HautCentre",
                                 "HautGauche",
                                 "HautDroite",
-                            ] {
-                                let label = position_label(self.lang, pos);
+                            ]
+                            .map(|pos| (pos, position_label(self.lang, pos)));
+                            crate::lang::sort_options(self.lang_id, &mut positions);
+                            for (pos, label) in positions {
                                 ui.selectable_value(&mut self.pdf_num_position, pos.into(), label);
                             }
                         });
@@ -304,15 +252,17 @@ impl OxytoolsApp {
                     egui::ComboBox::from_id_salt("pdf_signpos")
                         .selected_text(position_label(self.lang, &self.pdf_sign_position))
                         .show_ui(ui, |ui| {
-                            for pos in [
+                            let mut positions = [
                                 "BasCentre",
                                 "BasGauche",
                                 "BasDroite",
                                 "HautCentre",
                                 "HautGauche",
                                 "HautDroite",
-                            ] {
-                                let label = position_label(self.lang, pos);
+                            ]
+                            .map(|pos| (pos, position_label(self.lang, pos)));
+                            crate::lang::sort_options(self.lang_id, &mut positions);
+                            for (pos, label) in positions {
                                 ui.selectable_value(&mut self.pdf_sign_position, pos.into(), label);
                             }
                         });

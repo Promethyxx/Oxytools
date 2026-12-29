@@ -118,6 +118,9 @@ lang_keys! {
 
         // Audio
         audio_extract,
+        audio_volume,
+        audio_volume_hint,
+        audio_limiter,
         audio_convert,
         audio_detect_codec,
         audio_vbr_slider,
@@ -555,6 +558,77 @@ pub fn sorted() -> Vec<&'static Language> {
     let mut all: Vec<&'static Language> = LANGUAGES.iter().collect();
     all.sort_by_key(|l| l.english);
     all
+}
+
+/// Puts translated options in the alphabetical order of the language shown.
+/// Japanese and Chinese have no alphabet: their lists keep the order given.
+pub fn sort_options<T>(lang_id: &str, options: &mut [(T, &str)]) {
+    if !matches!(lang_id, "ja" | "zh") {
+        options.sort_by_cached_key(|(_, label)| sort_key(label));
+    }
+}
+
+/// Alphabetical order for names that are not translated, such as formats.
+pub fn by_name<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<&'a str> {
+    let mut names: Vec<&str> = names.into_iter().collect();
+    names.sort_by_cached_key(|name| sort_key(name));
+    names
+}
+
+/// Ignores icons, case, punctuation and Latin accents.
+fn sort_key(label: &str) -> Vec<u32> {
+    // Ukrainian and Russian letters are not all in this order in Unicode.
+    const CYRILLIC: &str = "абвгґдеёєжзиіїйклмнопрстуфхцчшщъыьэюя";
+    const ACCENTS: [(char, &str); 9] = [
+        ('a', "àáâãäåāăąạảấầẩẫậắằẳẵặ"),
+        ('c', "çćč"),
+        ('e', "èéêëēėęěẹẻẽếềểễệ"),
+        ('i', "ìíîïīįıịỉĩ"),
+        ('n', "ñńň"),
+        ('o', "òóôõöøōőơọỏốồổỗộớờởỡợ"),
+        ('s', "śşšș"),
+        ('u', "ùúûüūůűųưụủứừửữự"),
+        ('y', "ýÿỳỵỷỹ"),
+    ];
+    const OTHERS: [(char, &str); 7] = [
+        ('b', "ɓ"),
+        ('d', "ďđɗ"),
+        ('g', "ğ"),
+        ('k', "ƙ"),
+        ('l', "ľĺł"),
+        ('t', "ťţț"),
+        ('z', "źżž"),
+    ];
+    let mut letters: Vec<char> = label
+        .trim_start_matches(|c: char| !c.is_alphanumeric())
+        .chars()
+        .filter(|c| !c.is_ascii_punctuation() && *c != '’')
+        .flat_map(char::to_lowercase)
+        // Turkish İ lowercases to i followed by a combining dot.
+        .filter(|c| *c != '\u{307}')
+        .collect();
+    // Thai writes some vowels before the consonant they are filed under.
+    let mut i = 0;
+    while i + 1 < letters.len() {
+        if ('เ'..='ไ').contains(&letters[i]) {
+            letters.swap(i, i + 1);
+            i += 1;
+        }
+        i += 1;
+    }
+    letters
+        .into_iter()
+        .map(|c| {
+            if let Some(rank) = CYRILLIC.chars().position(|l| l == c) {
+                return 0x0430 + rank as u32;
+            }
+            let plain = ACCENTS
+                .iter()
+                .chain(&OTHERS)
+                .find(|(_, variants)| variants.contains(c));
+            u32::from(plain.map_or(c, |(base, _)| *base))
+        })
+        .collect()
 }
 
 static LOADED: OnceLock<Vec<Lang>> = OnceLock::new();

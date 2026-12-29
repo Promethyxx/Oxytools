@@ -97,6 +97,9 @@ img_coordinates = "Mga coordinate sa % (0-100):"
 
 # Audio
 audio_extract = "Kunin ang audio"
+audio_volume = "Lakas ng tunog"
+audio_volume_hint = "Binabago ang lakas ng bawat audio track at pinananatili ang format."
+audio_limiter = "Iwasan ang pagkabasag ng tunog"
 audio_convert = "I-convert"
 audio_detect_codec = "🔍 Tukuyin ang codec"
 audio_vbr_slider = "VBR (1=mabilis, 9=kalidad)"

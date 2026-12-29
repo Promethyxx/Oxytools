@@ -68,6 +68,14 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
     } else {
         effective_fmt
     };
+    // A volume change keeps the format of the input.
+    #[cfg(feature = "full")]
+    let effective_fmt = match input.extension() {
+        Some(ext) if module == ModuleType::Audio && audio_action == "volume" => {
+            ext.to_string_lossy().into_owned()
+        }
+        _ => effective_fmt,
+    };
     let effective_fmt = if module == ModuleType::Image {
         match img_action.as_str() {
             "html_to_image" => "png".to_string(),

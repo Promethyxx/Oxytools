@@ -6,21 +6,21 @@ impl OxytoolsApp {
             ui.label(self.lang.action_label);
             #[cfg_attr(not(feature = "screenshots"), allow(unused_variables))]
             let action = egui::ComboBox::from_id_salt("audio_action")
-                .selected_text(match self.audio_action.as_str() {
-                    "extract" => self.lang.audio_extract,
-                    _ => self.lang.doc_convert,
-                })
+                .selected_text(super::tab_workflow::action_label(
+                    self.lang,
+                    ModuleType::Audio,
+                    &self.audio_action,
+                ))
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut self.audio_action,
-                        "extract".into(),
-                        self.lang.audio_extract,
-                    );
-                    ui.selectable_value(
-                        &mut self.audio_action,
-                        "Convert".into(),
-                        self.lang.doc_convert,
-                    );
+                    let mut actions = [
+                        ("Convert", self.lang.doc_convert),
+                        ("extract", self.lang.audio_extract),
+                        ("volume", self.lang.audio_volume),
+                    ];
+                    crate::lang::sort_options(self.lang_id, &mut actions);
+                    for (id, label) in actions {
+                        ui.selectable_value(&mut self.audio_action, id.into(), label);
+                    }
                 });
             #[cfg(feature = "screenshots")]
             self.open_shot_combo(ui.ctx(), &action.response);
@@ -54,8 +54,9 @@ impl OxytoolsApp {
                     egui::ComboBox::from_id_salt("afmt")
                         .selected_text(&self.format_choisi)
                         .show_ui(ui, |ui| {
-                            for f in &self.audio_formats_dispo {
-                                ui.selectable_value(&mut self.format_choisi, f.clone(), f.as_str());
+                            let names = self.audio_formats_dispo.iter().map(String::as_str);
+                            for f in crate::lang::by_name(names) {
+                                ui.selectable_value(&mut self.format_choisi, f.into(), f);
                             }
                         });
                 });
@@ -78,6 +79,7 @@ impl OxytoolsApp {
                         self.save_config();
                     }
                 });
+                self.ui_volume(ui);
                 if ui
                     .checkbox(&mut self.save_audio_format, self.lang.save_format)
                     .changed()
@@ -89,7 +91,29 @@ impl OxytoolsApp {
                 ui.label(self.lang.audio_extract_hint1);
                 ui.label(self.lang.audio_extract_hint2);
             }
+            "volume" => {
+                ui.label(self.lang.audio_volume_hint);
+                self.ui_volume(ui);
+            }
             _ => {}
         }
+    }
+
+    fn ui_volume(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            let slider = egui::Slider::new(&mut self.audio_volume, 1..=500)
+                .logarithmic(true)
+                .suffix(" %")
+                .text(self.lang.audio_volume);
+            let mut changed = ui.add(slider).changed();
+            if ui.button("↺").clicked() {
+                self.audio_volume = 100;
+                changed = true;
+            }
+            let limiter = egui::Checkbox::new(&mut self.audio_limiter, self.lang.audio_limiter);
+            if ui.add_enabled(self.audio_volume > 100, limiter).changed() || changed {
+                self.save_config();
+            }
+        });
     }
 }

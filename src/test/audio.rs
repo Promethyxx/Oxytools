@@ -11,7 +11,14 @@ fn test_audio_mp3_vers_wav() {
     let output = format!("{out_dir}/audio_mp3_to_wav.wav");
     cleanup(&output);
     run_ffmpeg(
-        || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
+        || {
+            crate::modules::audio::convertir(
+                Path::new(&input),
+                Path::new(&output),
+                1,
+                crate::modules::audio::Volume::UNCHANGED,
+            )
+        },
         "audio mp3→wav",
     );
     assert_output(&output, "audio mp3→wav");
@@ -27,7 +34,14 @@ fn test_audio_wav_vers_flac() {
     let output = format!("{out_dir}/audio_wav_to_flac.flac");
     cleanup(&output);
     run_ffmpeg(
-        || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
+        || {
+            crate::modules::audio::convertir(
+                Path::new(&input),
+                Path::new(&output),
+                1,
+                crate::modules::audio::Volume::UNCHANGED,
+            )
+        },
         "audio wav→flac",
     );
     assert_output(&output, "audio wav→flac");
@@ -43,7 +57,14 @@ fn test_audio_ogg_vers_mp3() {
     let output = format!("{out_dir}/audio_ogg_to_mp3.mp3");
     cleanup(&output);
     run_ffmpeg(
-        || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
+        || {
+            crate::modules::audio::convertir(
+                Path::new(&input),
+                Path::new(&output),
+                1,
+                crate::modules::audio::Volume::UNCHANGED,
+            )
+        },
         "audio ogg→mp3",
     );
     assert_output(&output, "audio ogg→mp3");
@@ -59,7 +80,14 @@ fn test_audio_aac_vers_mp3() {
     let output = format!("{out_dir}/audio_aac_to_mp3.mp3");
     cleanup(&output);
     run_ffmpeg(
-        || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
+        || {
+            crate::modules::audio::convertir(
+                Path::new(&input),
+                Path::new(&output),
+                1,
+                crate::modules::audio::Volume::UNCHANGED,
+            )
+        },
         "audio aac→mp3",
     );
     assert_output(&output, "audio aac→mp3");
@@ -75,7 +103,14 @@ fn test_audio_flac_vers_mp3() {
     let output = format!("{out_dir}/audio_flac_to_mp3.mp3");
     cleanup(&output);
     run_ffmpeg(
-        || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
+        || {
+            crate::modules::audio::convertir(
+                Path::new(&input),
+                Path::new(&output),
+                1,
+                crate::modules::audio::Volume::UNCHANGED,
+            )
+        },
         "audio flac→mp3",
     );
     assert_output(&output, "audio flac→mp3");
@@ -91,7 +126,14 @@ fn test_audio_wav_vers_mp3() {
     let output = format!("{out_dir}/audio_wav_to_mp3.mp3");
     cleanup(&output);
     run_ffmpeg(
-        || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
+        || {
+            crate::modules::audio::convertir(
+                Path::new(&input),
+                Path::new(&output),
+                1,
+                crate::modules::audio::Volume::UNCHANGED,
+            )
+        },
         "audio wav→mp3",
     );
     assert_output(&output, "audio wav→mp3");
@@ -107,7 +149,14 @@ fn test_audio_mp3_vers_ogg() {
     let output = format!("{out_dir}/audio_mp3_to_ogg.ogg");
     cleanup(&output);
     run_ffmpeg(
-        || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
+        || {
+            crate::modules::audio::convertir(
+                Path::new(&input),
+                Path::new(&output),
+                1,
+                crate::modules::audio::Volume::UNCHANGED,
+            )
+        },
         "audio mp3→ogg",
     );
     assert_output(&output, "audio mp3→ogg");
@@ -123,7 +172,14 @@ fn test_audio_mp3_vers_aac() {
     let output = format!("{out_dir}/audio_mp3_to_aac.aac");
     cleanup(&output);
     run_ffmpeg(
-        || crate::modules::audio::convertir(Path::new(&input), Path::new(&output), 1),
+        || {
+            crate::modules::audio::convertir(
+                Path::new(&input),
+                Path::new(&output),
+                1,
+                crate::modules::audio::Volume::UNCHANGED,
+            )
+        },
         "audio mp3→aac",
     );
     assert_output(&output, "audio mp3→aac");

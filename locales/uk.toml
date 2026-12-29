@@ -97,6 +97,9 @@ img_coordinates = "Координати у % (0-100):"
 
 # Audio
 audio_extract = "Витягти аудіо"
+audio_volume = "Гучність"
+audio_volume_hint = "Змінює гучність кожної звукової доріжки, зберігаючи формат."
+audio_limiter = "Не допускати перевантаження"
 audio_convert = "Конвертувати"
 audio_detect_codec = "🔍 Визначити кодек"
 audio_vbr_slider = "VBR (1=швидко, 9=якість)"

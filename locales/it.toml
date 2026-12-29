@@ -97,6 +97,9 @@ img_coordinates = "Coordinate in % (0-100):"
 
 # Audio
 audio_extract = "Estrai audio"
+audio_volume = "Volume"
+audio_volume_hint = "Cambia il volume di ogni traccia audio mantenendo il formato."
+audio_limiter = "Evita la distorsione"
 audio_convert = "Converti"
 audio_detect_codec = "🔍 Rileva codec"
 audio_vbr_slider = "VBR (1=veloce, 9=qualità)"

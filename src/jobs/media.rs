@@ -5,6 +5,7 @@ pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> 
     let active_pids = &batch.active_pids;
     let audio_action = &batch.audio_action;
     let audio_qualite = batch.audio_qualite;
+    let volume = batch.volume;
     let input = job.input;
     let output = job.output;
     let stem = job.stem;
@@ -39,9 +40,15 @@ pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> 
                 }
             }
         }
+        "volume" => {
+            log_info(&format!("Audio: volume {} % | {:?}", volume.percent, input));
+            let child = modules::audio::regler_volume(input, output, volume)?;
+            let dur = utils::get_duration_secs(input);
+            utils::wait_ffmpeg_with_progress(child, dur, conv_progress, active_pids)
+        }
         _ => {
             log_info(&format!("Audio: conversion | {:?}", input));
-            match modules::audio::convertir(input, output, audio_qualite) {
+            match modules::audio::convertir(input, output, audio_qualite, volume) {
                 Ok(child) => {
                     let dur = utils::get_duration_secs(input);
                     utils::wait_ffmpeg_with_progress(child, dur, conv_progress, active_pids)

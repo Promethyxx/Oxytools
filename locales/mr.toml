@@ -97,6 +97,9 @@ img_coordinates = "निर्देशांक % मध्ये (0-100):"
 
 # Audio
 audio_extract = "ऑडिओ काढा"
+audio_volume = "आवाज पातळी"
+audio_volume_hint = "प्रत्येक ऑडिओ ट्रॅकचा आवाज बदलतो आणि फॉरमॅट तसाच ठेवतो."
+audio_limiter = "विकृती टाळा"
 audio_convert = "रूपांतर करा"
 audio_detect_codec = "🔍 कोडेक ओळखा"
 audio_vbr_slider = "VBR (1=जलद, 9=गुणवत्ता)"

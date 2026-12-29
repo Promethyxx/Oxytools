@@ -97,6 +97,9 @@ img_coordinates = "ஆயங்கள் % இல் (0-100):"
 
 # Audio
 audio_extract = "ஒலியைப் பிரித்தெடு"
+audio_volume = "ஒலியளவு"
+audio_volume_hint = "ஒவ்வொரு ஒலித்தடத்தின் ஒலியளவையும் மாற்றி, வடிவத்தை அப்படியே வைக்கும்."
+audio_limiter = "ஒலிச் சிதைவைத் தடு"
 audio_convert = "மாற்று"
 audio_detect_codec = "🔍 கோடெக்கைக் கண்டறி"
 audio_vbr_slider = "VBR (1=வேகம், 9=தரம்)"

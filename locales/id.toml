@@ -97,6 +97,9 @@ img_coordinates = "Koordinat dalam % (0-100):"
 
 # Audio
 audio_extract = "Ekstrak audio"
+audio_volume = "Volume"
+audio_volume_hint = "Mengubah volume setiap trek audio dengan format yang sama."
+audio_limiter = "Cegah distorsi"
 audio_convert = "Konversi"
 audio_detect_codec = "🔍 Deteksi codec"
 audio_vbr_slider = "VBR (1=cepat, 9=kualitas)"

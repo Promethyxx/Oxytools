@@ -17,21 +17,15 @@ impl OxytoolsApp {
                         _ => self.lang.settings_theme_auto,
                     })
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut self.current_theme,
-                            "Auto".into(),
-                            self.lang.settings_theme_auto,
-                        );
-                        ui.selectable_value(
-                            &mut self.current_theme,
-                            "Light".into(),
-                            self.lang.settings_theme_light,
-                        );
-                        ui.selectable_value(
-                            &mut self.current_theme,
-                            "Dark".into(),
-                            self.lang.settings_theme_dark,
-                        );
+                        let mut themes = [
+                            ("Auto", self.lang.settings_theme_auto),
+                            ("Light", self.lang.settings_theme_light),
+                            ("Dark", self.lang.settings_theme_dark),
+                        ];
+                        crate::lang::sort_options(self.lang_id, &mut themes);
+                        for (id, label) in themes {
+                            ui.selectable_value(&mut self.current_theme, id.into(), label);
+                        }
                     });
             });
             if self.current_theme != old_theme {

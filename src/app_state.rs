@@ -139,6 +139,10 @@ pub struct OxytoolsApp {
     #[cfg(feature = "full")]
     pub(crate) keep_quality_audio: bool,
     #[cfg(feature = "full")]
+    pub(crate) audio_volume: u32,
+    #[cfg(feature = "full")]
+    pub(crate) audio_limiter: bool,
+    #[cfg(feature = "full")]
     pub(crate) save_video_format: bool,
     #[cfg(feature = "full")]
     pub(crate) video_speed: u32,
@@ -335,6 +339,10 @@ impl Default for OxytoolsApp {
             audio_qualite: 2,
             #[cfg(feature = "full")]
             keep_quality_audio: false,
+            #[cfg(feature = "full")]
+            audio_volume: 100,
+            #[cfg(feature = "full")]
+            audio_limiter: false,
             #[cfg(feature = "full")]
             save_video_format: false,
             #[cfg(feature = "full")]
