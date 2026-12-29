@@ -1,3 +1,8 @@
+## [1.22.1] - 2026-12-29
+
+### 🚜 Refactor
+
+- Split source files over 1000 lines into modules
 ## [1.22.0] - 2026-12-28
 
 ### 🐛 Bug Fixes
