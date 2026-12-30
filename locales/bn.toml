@@ -117,6 +117,7 @@ video_act_mux = "বাইরের অডিও/সাবটাইটেল য
 video_act_sub_extract = "সাবটাইটেল বের করুন"
 video_act_sub_burn = "সাবটাইটেল ভিডিওতে বসান"
 video_act_thumbnail = "থাম্বনেইল"
+video_check_hint = "নষ্ট ফাইল খুঁজতে সম্পূর্ণ ভিডিও ও অডিও ডিকোড করে। কিছুই পরিবর্তন হয় না।"
 video_rate_label = "বিটরেট নিয়ন্ত্রণ:"
 video_rate_preset = "গতির প্রিসেট"
 video_rate_crf = "স্থির মান (CRF)"

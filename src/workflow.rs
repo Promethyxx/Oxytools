@@ -333,7 +333,7 @@ pub fn job_outputs(
         (ModuleType::Archive, "extract") => files_in(output),
         (ModuleType::Archive, "test") => vec![input.to_path_buf()],
         #[cfg(feature = "full")]
-        (ModuleType::Audio, "check") => vec![input.to_path_buf()],
+        (ModuleType::Audio | ModuleType::Video, "check") => vec![input.to_path_buf()],
         (ModuleType::Doc, "pdf_split") => files_in(&parent.join(format!("{stem}_pages"))),
         (ModuleType::Doc, "pdf_merge") => vec![parent.join("merged_oxytools.pdf")],
         (ModuleType::Image, "Convert") if format == "jxl" => match jxl_mode {

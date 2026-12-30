@@ -144,13 +144,15 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
         module == ModuleType::Archive && matches!(archive_action.as_str(), "test" | "modify");
     // An integrity check only reads its input.
     #[cfg(feature = "full")]
-    let testing = testing || (module == ModuleType::Audio && audio_action == "check");
+    let testing = testing
+        || (module == ModuleType::Audio && audio_action == "check")
+        || (module == ModuleType::Video && video_action == "check");
     // Conversions never overwrite either. Extraction and merge name their
     // own file, further down.
     #[cfg(feature = "full")]
     let media = match module {
         ModuleType::Audio => !matches!(audio_action.as_str(), "extract" | "check"),
-        ModuleType::Video => video_action != "merge",
+        ModuleType::Video => !matches!(video_action.as_str(), "merge" | "check"),
         _ => false,
     };
     #[cfg(not(feature = "full"))]
@@ -253,6 +255,8 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
                 ModuleType::Archive => archive_action.as_str(),
                 #[cfg(feature = "full")]
                 ModuleType::Audio => audio_action.as_str(),
+                #[cfg(feature = "full")]
+                ModuleType::Video => video_action.as_str(),
                 ModuleType::Doc => doc_action.as_str(),
                 ModuleType::Image => img_action.as_str(),
                 _ => "",
@@ -266,6 +270,7 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
             #[cfg(feature = "full")]
             let outputs = match module {
                 ModuleType::Audio if audio_action == "check" => written(),
+                ModuleType::Video if video_action == "check" => written(),
                 ModuleType::Audio | ModuleType::Video => {
                     produit.iter().chain(&en_plus).cloned().collect()
                 }

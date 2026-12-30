@@ -117,6 +117,7 @@ video_act_mux = "बाह्य ऑडिओ/सबटायटल जोडा
 video_act_sub_extract = "सबटायटल काढा"
 video_act_sub_burn = "सबटायटल व्हिडिओत जाळा"
 video_act_thumbnail = "थंबनेल"
+video_check_hint = "खराब फाइल्स शोधण्यासाठी संपूर्ण व्हिडिओ आणि ऑडिओ डीकोड करते. काहीही बदलत नाही."
 video_rate_label = "बिटरेट नियंत्रण:"
 video_rate_preset = "गती प्रीसेट"
 video_rate_crf = "स्थिर गुणवत्ता (CRF)"

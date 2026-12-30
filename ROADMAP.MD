@@ -14,13 +14,11 @@
 - Update system based on GitHub releases: Windows exe, Flatpak and macOS
 ### ci:
 - Android developer verification: register the developer identity and package names
-- Build provenance attestations, attached to releases
 
 ## 🔵 LATER
 ### feat:
 - Chapters: edit, import/export, auto-generate by interval
 - Persistent conversion queue: pause/resume, parallel jobs, size and time estimate, crash recovery
-- File integrity check for video files
 - CLI mode (`oxytools tag ...`)
 - Linux file manager context menu (KDE Dolphin service menu)
 ### ci:

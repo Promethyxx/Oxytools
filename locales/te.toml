@@ -117,6 +117,7 @@ video_act_mux = "బాహ్య ఆడియో/సబ్‌టైటిళ్�
 video_act_sub_extract = "సబ్‌టైటిళ్లను సంగ్రహించు"
 video_act_sub_burn = "సబ్‌టైటిళ్లను వీడియోలో కాల్చు"
 video_act_thumbnail = "థంబ్‌నెయిల్"
+video_check_hint = "పాడైన ఫైళ్లను కనుగొనడానికి మొత్తం వీడియో, ఆడియోను డీకోడ్ చేస్తుంది. ఏదీ మార్చబడదు."
 video_rate_label = "బిట్‌రేట్ నియంత్రణ:"
 video_rate_preset = "వేగ ప్రీసెట్"
 video_rate_crf = "స్థిర నాణ్యత (CRF)"

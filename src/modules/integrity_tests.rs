@@ -31,12 +31,12 @@ fn a_sound_file_passes_and_a_damaged_one_does_not() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     assert!(made.success());
     let pids = Arc::default();
-    check_audio(&good, &pids)?;
+    check(&good, false, &pids)?;
 
     let bytes = std::fs::read(&good).map_err(|e| e.to_string())?;
     let cut = dir.join("cut.flac");
     std::fs::write(&cut, &bytes[..bytes.len() / 2]).map_err(|e| e.to_string())?;
-    assert!(check_audio(&cut, &pids).is_err());
+    assert!(check(&cut, false, &pids).is_err());
 
     let mut altered = bytes.clone();
     let middle = altered.len() / 2;
@@ -45,6 +45,28 @@ fn a_sound_file_passes_and_a_damaged_one_does_not() -> Result<(), String> {
     }
     let damaged = dir.join("damaged.flac");
     std::fs::write(&damaged, altered).map_err(|e| e.to_string())?;
-    assert!(check_audio(&damaged, &pids).is_err());
+    assert!(check(&damaged, false, &pids).is_err());
+    std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())
+}
+
+#[test]
+fn a_cut_video_is_reported() -> Result<(), String> {
+    let dir = std::env::temp_dir().join(format!("oxytools_vcheck_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let good = dir.join("good.mkv");
+    let made = binaries::silent_cmd(binaries::get_ffmpeg())
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=5:size=128x72"])
+        .args(["-f", "lavfi", "-i", "sine=duration=5", "-shortest"])
+        .arg(&good)
+        .status()
+        .map_err(|e| e.to_string())?;
+    assert!(made.success());
+    let pids = Arc::default();
+    check(&good, true, &pids)?;
+
+    let bytes = std::fs::read(&good).map_err(|e| e.to_string())?;
+    let cut = dir.join("cut.mkv");
+    std::fs::write(&cut, &bytes[..bytes.len() / 2]).map_err(|e| e.to_string())?;
+    assert!(check(&cut, true, &pids).is_err());
     std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())
 }

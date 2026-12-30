@@ -61,11 +61,15 @@ fn ogg_is_cut(input: &Path) -> bool {
             .is_none_or(|page| page[5] & 0x04 == 0)
 }
 
-/// Decodes every audio track from start to end without writing anything. The file is
-/// damaged when the decoder reports an error, the audio stops before the announced end,
+/// Decodes every audio track, and the video when `video` is set, from start to end without
+/// writing anything. The file is damaged when the decoder reports an error, it stops before the announced end,
 /// or the samples of a FLAC file differ from its fingerprint.
-pub fn check_audio(input: &Path, active_pids: &Arc<Mutex<Vec<u32>>>) -> Result<(), String> {
-    let expected = fingerprint(input);
+pub fn check(
+    input: &Path,
+    video: bool,
+    active_pids: &Arc<Mutex<Vec<u32>>>,
+) -> Result<(), String> {
+    let expected = fingerprint(input).filter(|_| !video);
     let mut command = binaries::silent_cmd(binaries::get_ffmpeg());
     command
         .args([
@@ -80,6 +84,7 @@ pub fn check_audio(input: &Path, active_pids: &Arc<Mutex<Vec<u32>>>) -> Result<(
         .arg(input);
     match &expected {
         Some(f) => command.args(["-map", "0:a:0", "-c:a", f.codec, "-f", "md5", "pipe:1"]),
+        None if video => command.args(["-map", "0:V", "-map", "0:a?", "-f", "null", "-"]),
         None => command.args(["-map", "0:a", "-f", "null", "-"]),
     };
     let child = command

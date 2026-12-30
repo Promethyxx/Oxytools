@@ -15,7 +15,7 @@ pub(super) fn action_label(lang: &Lang, module: ModuleType, action: &str) -> &'s
         #[cfg(feature = "full")]
         (ModuleType::Audio, "volume") => lang.audio_volume,
         #[cfg(feature = "full")]
-        (ModuleType::Audio, "check") => lang.audio_check,
+        (ModuleType::Audio | ModuleType::Video, "check") => lang.audio_check,
         #[cfg(feature = "full")]
         (ModuleType::Video, "trim") => lang.video_act_trim,
         #[cfg(feature = "full")]
@@ -128,6 +128,8 @@ fn step_label(lang: &Lang, step: &Step) -> String {
         ModuleType::Audio => !matches!(action, "extract" | "check"),
         #[cfg(feature = "full")]
         ModuleType::Scrapper | ModuleType::Tag => false,
+        #[cfg(feature = "full")]
+        ModuleType::Video => action != "check",
         _ => true,
     };
     let mut label = format!(

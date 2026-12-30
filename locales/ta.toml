@@ -117,6 +117,7 @@ video_act_mux = "வெளி ஆடியோ/வசனங்களைச் ச
 video_act_sub_extract = "வசனங்களைப் பிரித்தெடு"
 video_act_sub_burn = "வசனங்களை வீடியோவில் பதி"
 video_act_thumbnail = "சிறுபடம்"
+video_check_hint = "சேதமடைந்த கோப்புகளைக் கண்டறிய முழு வீடியோவையும் ஆடியோவையும் டிகோட் செய்கிறது. எதுவும் மாற்றப்படாது."
 video_rate_label = "பிட்ரேட் கட்டுப்பாடு:"
 video_rate_preset = "வேக முன்னமைவு"
 video_rate_crf = "நிலையான தரம் (CRF)"

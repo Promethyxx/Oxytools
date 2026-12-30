@@ -12,7 +12,7 @@ pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> 
 
     if audio_action == "check" {
         log_info(&format!("Audio: integrity check | {:?}", input));
-        return modules::integrity::check_audio(input, active_pids);
+        return modules::integrity::check(input, false, active_pids);
     }
 
     // The loudness is measured first, so that the second pass stays linear.
@@ -110,6 +110,10 @@ pub(super) fn video(
         utils::wait_ffmpeg_with_progress(child, dur, conv_progress, active_pids)
     };
     match video_action.as_str() {
+        "check" => {
+            log_info(&format!("Video: integrity check | {:?}", input));
+            modules::integrity::check(input, true, active_pids)
+        }
         "trim" => modules::video::plage_decoupe(
             video_trim_start,
             video_trim_end,

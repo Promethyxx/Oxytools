@@ -30,7 +30,7 @@ The tutorial can be reopened at any time from the settings.
 
 ## Integrity check
 
-In the Audio tab, the **Check integrity** action decodes each file from start to end. A file fails when ffmpeg reports a decoding error or when the audio stops before the announced duration; failures are listed with the batch errors. Nothing is written or modified.
+In the Audio and Video tabs, the **Check integrity** action decodes each file from start to end. A file fails when ffmpeg reports a decoding error or when it stops before the announced duration; failures are listed with the batch errors. Nothing is written or modified.
 
 ## Series renaming preview
 
@@ -108,3 +108,11 @@ Theme, language, number of parallel jobs and config folder are in the Settings t
 By default, settings and the log file are kept in an `oxytools_config` folder next to the application. If that location is read-only, they go to your user folder. The log can be opened from the settings and is useful when reporting a bug. Above 5 MB it is renamed `oxytools.log.old` and a new one is started.
 
 See also: [PRIVACY.md](PRIVACY.md) · [Report a problem](https://github.com/Promethyxx/Oxytools/issues)
+
+## Verifying a download
+
+Release files carry a build provenance attestation. With the GitHub CLI:
+
+```
+gh attestation verify <file> --repo Promethyxx/Oxytools
+```

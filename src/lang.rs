@@ -138,6 +138,7 @@ lang_keys! {
         video_act_sub_extract,
         video_act_sub_burn,
         video_act_thumbnail,
+        video_check_hint,
         video_rate_label,
         video_rate_preset,
         video_rate_crf,

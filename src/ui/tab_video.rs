@@ -20,6 +20,7 @@ impl OxytoolsApp {
                         ("sub_burn", self.lang.video_act_sub_burn),
                         ("sub_convert", self.lang.video_act_sub_convert),
                         ("thumbnail", self.lang.video_act_thumbnail),
+                        ("check", self.lang.audio_check),
                     ];
                     crate::lang::sort_options(self.lang_id, &mut actions);
                     for (cle, texte) in actions {
@@ -60,6 +61,9 @@ impl OxytoolsApp {
                     ui.label(self.lang.video_thumb_time);
                     ui.text_edit_singleline(&mut self.video_thumb_time);
                 });
+            }
+            "check" => {
+                ui.label(self.lang.video_check_hint);
             }
             _ => self.ui_video_convert(ui),
         }
