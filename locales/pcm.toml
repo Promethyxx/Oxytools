@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 E go pull out di first subtitle track as SRT (tex
 video_sub_burn_hint = "💬 E go draw di first subtitle track on top di picture (e go re-encode di video)"
 media_info = "ℹ️ File info"
 media_info_export = "Export as CSV"
+scrap_preview = "See di new names first"
 video_act_sub_convert = "Change / shift subtitle"
 video_sub_convert_hint = "💬 SRT, ASS and VTT file. Positive number make subtitle show late, negative make am show early"
 sub_same_format = "Same as di source"

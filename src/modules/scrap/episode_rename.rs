@@ -56,14 +56,17 @@ fn episode_stem(
     }
 }
 
-/// Renames each episode with its subtitles, NFO and images. `season_names` gives the
-/// episode names of a season by number; without it, names are left out.
-pub fn rename_episodes(
+/// New name, without extension, of each episode, or why it cannot be known.
+pub type EpisodePlan = Vec<(PathBuf, Result<String, String>)>;
+
+/// Names the episodes without touching them. `season_names` gives the episode names
+/// of a season by number; without it, names are left out.
+pub fn plan_episodes(
     videos: &[PathBuf],
     data: &ScrapeResult,
     naming: Naming,
     mut season_names: Option<&mut dyn FnMut(u32) -> EpisodeNames>,
-) -> Vec<RenameResult> {
+) -> EpisodePlan {
     let show = ScrapeResult {
         title: data.title.replace(':', ""),
         release_date: data.release_date.clone(),
@@ -73,7 +76,7 @@ pub fn rename_episodes(
         return Vec::new();
     };
     let mut seasons: HashMap<u32, EpisodeNames> = HashMap::new();
-    let mut results = Vec::new();
+    let mut plan = Vec::new();
     for video in videos {
         let Some((season, episodes)) = video
             .file_stem()
@@ -92,18 +95,34 @@ pub fn rename_episodes(
                         .collect();
                 }
                 Err(e) => {
-                    results.push(RenameResult {
-                        original: video.clone(),
-                        new_name: String::new(),
-                        success: false,
-                        error: Some(e.clone()),
-                    });
+                    plan.push((video.clone(), Err(e.clone())));
                     continue;
                 }
             }
         }
         let new = episode_stem(&show, season, &episodes, &names, naming.style);
-        results.extend(rename_video(video, &new));
+        plan.push((video.clone(), Ok(new)));
     }
-    results
+    plan
+}
+
+/// Renames each episode with its subtitles, NFO and images, as planned.
+pub fn rename_episodes(
+    videos: &[PathBuf],
+    data: &ScrapeResult,
+    naming: Naming,
+    season_names: Option<&mut dyn FnMut(u32) -> EpisodeNames>,
+) -> Vec<RenameResult> {
+    plan_episodes(videos, data, naming, season_names)
+        .into_iter()
+        .flat_map(|(video, name)| match name {
+            Ok(new) => rename_video(&video, &new),
+            Err(error) => vec![RenameResult {
+                original: video,
+                new_name: String::new(),
+                success: false,
+                error: Some(error),
+            }],
+        })
+        .collect()
 }

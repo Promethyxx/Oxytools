@@ -28,6 +28,10 @@ The tutorial can be reopened at any time from the settings.
 | Scrapper | Fetch metadata and artwork for movies and series from TMDB and Fanart |
 | Workflow | Chain actions and save them as presets |
 
+## Series renaming preview
+
+In the Scrapper tab, with renaming ticked, **Preview renaming** under a series lists the new name of each episode before you choose it. Nothing is renamed.
+
 ## Media info
 
 In the Audio, Video, Image and Document tabs, **Media info** describes the loaded files: streams, codecs and languages read by ffprobe for audio and video, dimensions and EXIF for pictures, pages and properties for documents. **Export as CSV** writes one line per file, separated by semicolons. Nothing is modified.

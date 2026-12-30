@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 将第一条字幕轨提取为 SRT（仅文本字
 video_sub_burn_hint = "💬 将第一条字幕轨绘制到画面上（会重新编码视频）"
 media_info = "ℹ️ 媒体信息"
 media_info_export = "导出为 CSV"
+scrap_preview = "预览重命名"
 video_act_sub_convert = "转换 / 平移字幕"
 video_sub_convert_hint = "💬 SRT、ASS 和 VTT 文件。正值让字幕延后显示，负值让字幕提前"
 sub_same_format = "与源相同"

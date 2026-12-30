@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 Hutoa wimbo wa kwanza wa manukuu kuwa SRT (manuku
 video_sub_burn_hint = "💬 Huchora wimbo wa kwanza wa manukuu kwenye picha (husimba video upya)"
 media_info = "ℹ️ Taarifa za faili"
 media_info_export = "Hamisha kwa CSV"
+scrap_preview = "Hakiki majina mapya"
 video_act_sub_convert = "Geuza / sogeza manukuu"
 video_sub_convert_hint = "💬 Faili za SRT, ASS na VTT. Nambari chanya huchelewesha manukuu, hasi huyatanguliza"
 sub_same_format = "Kama chanzo"

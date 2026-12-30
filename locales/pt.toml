@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 Extrai a primeira faixa de legendas para SRT (som
 video_sub_burn_hint = "💬 Desenha a primeira faixa de legendas na imagem (recodifica o vídeo)"
 media_info = "ℹ️ Informações do ficheiro"
 media_info_export = "Exportar para CSV"
+scrap_preview = "Pré-visualizar renomeação"
 video_act_sub_convert = "Converter / deslocar legendas"
 video_sub_convert_hint = "💬 Ficheiros SRT, ASS e VTT. Um valor positivo atrasa as legendas, um negativo adianta-as"
 sub_same_format = "Igual à origem"

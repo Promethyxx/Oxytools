@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 İlk altyazı kanalını SRT olarak çıkarır (y
 video_sub_burn_hint = "💬 İlk altyazı kanalını görüntünün üzerine çizer (videoyu yeniden kodlar)"
 media_info = "ℹ️ Dosya bilgisi"
 media_info_export = "CSV olarak dışa aktar"
+scrap_preview = "Yeniden adlandırma önizlemesi"
 video_act_sub_convert = "Altyazı dönüştür / kaydır"
 video_sub_convert_hint = "💬 SRT, ASS ve VTT dosyaları. Pozitif değer altyazıyı geciktirir, negatif değer öne alır"
 sub_same_format = "Kaynakla aynı"

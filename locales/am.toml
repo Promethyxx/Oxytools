@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 የመጀመሪያውን የንዑስ ጽሑፍ �
 video_sub_burn_hint = "💬 የመጀመሪያውን የንዑስ ጽሑፍ ትራክ በምስሉ ላይ ይስላል (ቪዲዮውን ዳግም ኮድ ያደርጋል)"
 media_info = "ℹ️ የፋይል መረጃ"
 media_info_export = "ወደ CSV ላክ"
+scrap_preview = "የስም ለውጥ ቅድመ እይታ"
 video_act_sub_convert = "የትርጉም ጽሑፎችን ቀይር / ጊዜ አንቀሳቅስ"
 video_sub_convert_hint = "💬 SRT, ASS እና VTT ፋይሎች። አዎንታዊ ቁጥር ጽሑፉን ዘግይቶ፣ አሉታዊ ቁጥር ቀድሞ ያሳያል"
 sub_same_format = "እንደ ምንጩ"

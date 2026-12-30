@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 Haalt het eerste ondertitelspoor eruit als SRT (a
 video_sub_burn_hint = "💬 Tekent het eerste ondertitelspoor in het beeld (codeert de video opnieuw)"
 media_info = "ℹ️ Media-info"
 media_info_export = "Exporteren als CSV"
+scrap_preview = "Voorbeeld van hernoemen"
 video_act_sub_convert = "Ondertitels converteren / verschuiven"
 video_sub_convert_hint = "💬 SRT-, ASS- en VTT-bestanden. Een positieve waarde toont de ondertitels later, een negatieve eerder"
 sub_same_format = "Zelfde als bron"

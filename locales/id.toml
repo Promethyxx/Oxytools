@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 Mengekstrak trek subtitle pertama ke SRT (hanya s
 video_sub_burn_hint = "💬 Menggambar trek subtitle pertama ke gambar (encode ulang video)"
 media_info = "ℹ️ Info media"
 media_info_export = "Ekspor ke CSV"
+scrap_preview = "Pratinjau penggantian nama"
 video_act_sub_convert = "Konversi / geser subtitle"
 video_sub_convert_hint = "💬 Berkas SRT, ASS, dan VTT. Nilai positif menampilkan subtitle lebih lambat, negatif lebih cepat"
 sub_same_format = "Sama seperti sumber"

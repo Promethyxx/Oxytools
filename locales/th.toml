@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 แยกแทร็กคำบรรยาย�
 video_sub_burn_hint = "💬 วาดแทร็กคำบรรยายแรกลงบนภาพ (เข้ารหัสวิดีโอใหม่)"
 media_info = "ℹ️ ข้อมูลไฟล์"
 media_info_export = "ส่งออกเป็น CSV"
+scrap_preview = "ดูตัวอย่างการเปลี่ยนชื่อ"
 video_act_sub_convert = "แปลง / เลื่อนเวลาคำบรรยาย"
 video_sub_convert_hint = "💬 ไฟล์ SRT, ASS และ VTT ค่าบวกทำให้คำบรรยายแสดงช้าลง ค่าลบทำให้แสดงเร็วขึ้น"
 sub_same_format = "เหมือนต้นฉบับ"

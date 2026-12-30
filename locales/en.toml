@@ -142,6 +142,7 @@ video_sub_extract_hint = "💬 Extracts the first subtitle track to an SRT file 
 video_sub_burn_hint = "💬 Draws the first subtitle track onto the picture (re-encodes the video)"
 media_info = "ℹ️ Media info"
 media_info_export = "Export as CSV"
+scrap_preview = "Preview renaming"
 video_act_sub_convert = "Convert / shift subtitles"
 video_sub_convert_hint = "💬 SRT, ASS and VTT files. A positive offset shows the subtitles later, a negative one earlier"
 sub_same_format = "Same as source"

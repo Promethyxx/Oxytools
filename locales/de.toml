@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 Extrahiert die erste Untertitelspur als SRT (nur 
 video_sub_burn_hint = "💬 Zeichnet die erste Untertitelspur ins Bild (kodiert das Video neu)"
 media_info = "ℹ️ Medieninfo"
 media_info_export = "Als CSV exportieren"
+scrap_preview = "Umbenennung ansehen"
 video_act_sub_convert = "Untertitel konvertieren / verschieben"
 video_sub_convert_hint = "💬 SRT-, ASS- und VTT-Dateien. Ein positiver Wert zeigt die Untertitel später, ein negativer früher"
 sub_same_format = "Wie die Quelle"

@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 Extrae la primera pista de subtítulos a SRT (sol
 video_sub_burn_hint = "💬 Dibuja la primera pista de subtítulos sobre la imagen (recodifica el vídeo)"
 media_info = "ℹ️ Información del archivo"
 media_info_export = "Exportar a CSV"
+scrap_preview = "Vista previa del renombrado"
 video_act_sub_convert = "Convertir / desfasar subtítulos"
 video_sub_convert_hint = "💬 Archivos SRT, ASS y VTT. Un valor positivo retrasa los subtítulos, uno negativo los adelanta"
 sub_same_format = "Como el origen"

@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 最初の字幕トラックをSRTに抽出しま�
 video_sub_burn_hint = "💬 最初の字幕トラックを映像に描き込みます（動画を再エンコード）"
 media_info = "ℹ️ メディア情報"
 media_info_export = "CSVに書き出す"
+scrap_preview = "名前変更をプレビュー"
 video_act_sub_convert = "字幕の変換 / 時間調整"
 video_sub_convert_hint = "💬 SRT、ASS、VTTファイル。正の値で字幕を遅らせ、負の値で早めます"
 sub_same_format = "元と同じ"

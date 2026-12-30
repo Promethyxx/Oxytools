@@ -7,7 +7,6 @@
 ### feat:
 - Doc format pmd to pdf
 - Tag management: complete custom fields, add field
-- Rename from scraped metadata: preview for series
 - Batch track management without remux: default/forced flags, languages, track names
 - Library health check: missing NFO/poster/episodes, duplicates, inconsistent names, untagged languages
 - Scraper: AniList/AniDB for anime, multi-language metadata, collection.nfo

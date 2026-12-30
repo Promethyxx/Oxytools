@@ -358,6 +358,12 @@ impl OxytoolsApp {
                                 let old = file.file_stem().unwrap_or_default().to_string_lossy();
                                 ui.label(format!("{old} → {name}"));
                             }
+                            if self.scrap_rename
+                                && entry.data.is_series
+                                && !self.current_files.is_empty()
+                            {
+                                self.ui_series_preview(ui, &entry.data);
+                            }
                             if !self.current_files.is_empty()
                                 && !self.batch_running()
                                 && self.workflow.editing.is_none()
@@ -503,6 +509,72 @@ impl OxytoolsApp {
             *completed.lock().unwrap_or_else(|e| e.into_inner()) = 1;
             ctx.request_repaint();
         });
+    }
+
+    fn ui_series_preview(&mut self, ui: &mut egui::Ui, data: &modules::scrap::ScrapeResult) {
+        let naming = self.scrap_naming();
+        let titles = self.scrap_episode_title;
+        // A preview made with other choices is no longer shown.
+        let key = format!(
+            "{}|{naming:?}|{titles}|{}|{:?}",
+            data.id, self.lang_id, self.current_files
+        );
+        if ui.button(self.lang.scrap_preview).clicked() {
+            *self.scrap_preview.lock().unwrap_or_else(|e| e.into_inner()) =
+                Some((key.clone(), None));
+            let videos = crate::workflow::scrap_step::video_files(&self.current_files);
+            let preview = Arc::clone(&self.scrap_preview);
+            let tmdb_key = self.tmdb_api_key.clone();
+            let lang_id = self.lang_id;
+            let data = data.clone();
+            let asked = key.clone();
+            let ctx = ui.ctx().clone();
+            std::thread::spawn(move || {
+                let mut names = |season| {
+                    modules::scrap::season_episode_names(data.id, season, &tmdb_key, lang_id)
+                };
+                let plan = modules::scrap::plan_episodes(
+                    &videos,
+                    &data,
+                    naming,
+                    titles.then_some(&mut names),
+                );
+                let lines = plan
+                    .iter()
+                    .map(|(video, name)| {
+                        let old = video.file_stem().unwrap_or_default().to_string_lossy();
+                        match name {
+                            Ok(new) => format!("{old} → {new}"),
+                            Err(e) => format!("⚠️ {old} : {e}"),
+                        }
+                    })
+                    .collect();
+                let mut shown = preview.lock().unwrap_or_else(|e| e.into_inner());
+                if shown.as_ref().is_some_and(|(wanted, _)| *wanted == asked) {
+                    *shown = Some((asked, Some(lines)));
+                }
+                ctx.request_repaint();
+            });
+        }
+        let preview = self.scrap_preview.lock().unwrap_or_else(|e| e.into_inner());
+        match preview.as_ref() {
+            Some((wanted, lines)) if *wanted == key => match lines {
+                Some(lines) => {
+                    egui::ScrollArea::vertical()
+                        .id_salt(("series_preview", data.id))
+                        .max_height(160.0)
+                        .show(ui, |ui| {
+                            for line in lines {
+                                ui.label(line);
+                            }
+                        });
+                }
+                None => {
+                    ui.spinner();
+                }
+            },
+            _ => {}
+        }
     }
 
     pub(crate) fn scrap_naming(&self) -> modules::scrap::Naming {

@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 முதல் வசனப் பாதைய�
 video_sub_burn_hint = "💬 முதல் வசனப் பாதையை படத்தின் மீது வரைகிறது (வீடியோவை மறுஎன்கோடு செய்கிறது)"
 media_info = "ℹ️ கோப்புத் தகவல்"
 media_info_export = "CSV ஆக ஏற்றுமதி"
+scrap_preview = "பெயர் மாற்ற முன்னோட்டம்"
 video_act_sub_convert = "வசனங்களை மாற்று / நேரம் நகர்த்து"
 video_sub_convert_hint = "💬 SRT, ASS, VTT கோப்புகள். நேர்மறை மதிப்பு வசனங்களைத் தாமதமாகவும் எதிர்மறை முன்னதாகவும் காட்டும்"
 sub_same_format = "மூலத்தைப் போலவே"

@@ -39,6 +39,10 @@ pub struct ArchiveListing {
     pub(crate) entries: Result<Vec<(modules::archive::Entry, bool)>, String>,
 }
 
+/// Preview of a series renaming: what it was asked for, then its lines once ready.
+#[cfg(feature = "full")]
+pub(crate) type SeriesPreview = Arc<Mutex<Option<(String, Option<Vec<String>>)>>>;
+
 pub struct OxytoolsApp {
     #[cfg(feature = "full")]
     pub(crate) copie_flux: bool,
@@ -104,6 +108,8 @@ pub struct OxytoolsApp {
     pub(crate) scrap_style: modules::scrap::NameStyle,
     #[cfg(feature = "full")]
     pub(crate) scrap_renamed: Arc<Mutex<Vec<modules::rename::RenameResult>>>,
+    #[cfg(feature = "full")]
+    pub(crate) scrap_preview: SeriesPreview,
     #[cfg(feature = "full")]
     pub(crate) scrap_stop: Arc<std::sync::atomic::AtomicBool>,
     #[cfg(feature = "full")]
@@ -321,6 +327,8 @@ impl Default for OxytoolsApp {
             scrap_style: Default::default(),
             #[cfg(feature = "full")]
             scrap_renamed: Arc::new(Mutex::new(Vec::new())),
+            #[cfg(feature = "full")]
+            scrap_preview: Default::default(),
             #[cfg(feature = "full")]
             scrap_stop: Arc::default(),
             #[cfg(feature = "full")]

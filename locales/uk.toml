@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 Видобуває першу доріжку су
 video_sub_burn_hint = "💬 Малює першу доріжку субтитрів на зображенні (перекодовує відео)"
 media_info = "ℹ️ Відомості про файл"
 media_info_export = "Експорт у CSV"
+scrap_preview = "Попередній перегляд перейменування"
 video_act_sub_convert = "Конвертувати / зсунути субтитри"
 video_sub_convert_hint = "💬 Файли SRT, ASS та VTT. Додатне значення затримує субтитри, від’ємне показує раніше"
 sub_same_format = "Як у джерелі"

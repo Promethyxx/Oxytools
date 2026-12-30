@@ -139,6 +139,7 @@ video_sub_extract_hint = "💬 पहले सबटाइटल ट्रै�
 video_sub_burn_hint = "💬 पहले सबटाइटल ट्रैक को चित्र पर बनाता है (वीडियो री-एन्कोड होता है)"
 media_info = "ℹ️ फ़ाइल जानकारी"
 media_info_export = "CSV में निर्यात करें"
+scrap_preview = "नाम बदलने का पूर्वावलोकन"
 video_act_sub_convert = "सबटाइटल बदलें / समय खिसकाएँ"
 video_sub_convert_hint = "💬 SRT, ASS और VTT फ़ाइलें। धनात्मक मान सबटाइटल बाद में दिखाता है, ऋणात्मक पहले"
 sub_same_format = "स्रोत जैसा"
