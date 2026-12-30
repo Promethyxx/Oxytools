@@ -509,17 +509,33 @@ impl OxytoolsApp {
         self.module_actif = module;
         self.load_config();
         self.apply_params(&step.params);
-        // The search buttons are what completes this step.
         #[cfg(feature = "full")]
-        if module == ModuleType::Scrapper {
-            self.scrap_section = "search".into();
-        }
+        self.open_section_of(module, step.action());
         self.workflow.message.clear();
         self.workflow.editing = Some(Editing {
             index,
             saved,
             previous,
         });
+    }
+
+    /// Shows the section that holds the button of the step.
+    #[cfg(feature = "full")]
+    fn open_section_of(&mut self, module: ModuleType, action: &str) {
+        match module {
+            ModuleType::Scrapper => self.scrap_section = "search".into(),
+            ModuleType::Tag => {
+                let section = match action {
+                    "title" => "title",
+                    "fields" => "fields",
+                    "track" => "tracks",
+                    "chapters" | "chapters_auto" | "chapters_remove" => "chapters",
+                    _ => "nfo",
+                };
+                self.tag_section = section.into();
+            }
+            _ => {}
+        }
     }
 
     /// Stores the settings of the open tab in the edited step, with `action` when

@@ -64,6 +64,8 @@ pub struct OxytoolsApp {
     #[cfg(feature = "full")]
     pub(crate) audio_codec_detecte: Option<(PathBuf, String)>,
     #[cfg(feature = "full")]
+    pub(crate) tag_section: String,
+    #[cfg(feature = "full")]
     pub(crate) tag_edit_val: String,
     #[cfg(feature = "full")]
     pub(crate) tag_fields: Vec<(String, String)>,
@@ -325,6 +327,8 @@ impl Default for OxytoolsApp {
                 .collect(),
             #[cfg(feature = "full")]
             audio_codec_detecte: None,
+            #[cfg(feature = "full")]
+            tag_section: "nfo".into(),
             #[cfg(feature = "full")]
             tag_edit_val: String::new(),
             #[cfg(feature = "full")]

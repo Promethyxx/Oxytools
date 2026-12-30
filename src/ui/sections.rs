@@ -22,6 +22,14 @@ impl OxytoolsApp {
                 ("library", lang.section_library),
                 ("keys", lang.section_api_keys),
             ],
+            #[cfg(feature = "full")]
+            ModuleType::Tag => vec![
+                ("nfo", "📎 NFO / Poster"),
+                ("title", lang.section_title),
+                ("fields", lang.tag_fields),
+                ("tracks", lang.tag_tracks),
+                ("chapters", lang.tag_chapters),
+            ],
             _ => Vec::new(),
         }
     }
@@ -33,6 +41,8 @@ impl OxytoolsApp {
             ModuleType::Rename => Some(&mut self.rename_section),
             #[cfg(feature = "full")]
             ModuleType::Scrapper => Some(&mut self.scrap_section),
+            #[cfg(feature = "full")]
+            ModuleType::Tag => Some(&mut self.tag_section),
             _ => None,
         }
     }

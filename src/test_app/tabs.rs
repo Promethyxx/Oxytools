@@ -106,8 +106,10 @@ fn the_tag_tab_buttons_tag_the_queued_file() -> Outcome {
     app.tag_edit_val = "Title".into();
     let lang = app.lang;
     let mut screen = Screen::new(&mut app);
+    screen.click(&mut app, lang.section_title)?;
+    screen.click(&mut app, lang.tag_edit_title)?;
+    screen.click(&mut app, "📎 NFO / Poster")?;
     for label in [
-        lang.tag_edit_title,
         lang.tag_mark_watched,
         lang.tag_inject_nfo,
         lang.tag_add_poster,
