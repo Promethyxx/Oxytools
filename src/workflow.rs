@@ -200,6 +200,10 @@ step_params!(
     #[cfg(feature = "full")]
     video_thumb_time,
     #[cfg(feature = "full")]
+    video_sub_format,
+    #[cfg(feature = "full")]
+    video_sub_offset,
+    #[cfg(feature = "full")]
     tag_edit_val,
     #[cfg(feature = "full")]
     fetch_fanart,

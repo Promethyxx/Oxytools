@@ -137,6 +137,10 @@ video_mux_hint = "🎞 Yana ƙara fayilolin sauti da fassara masu sunan bidiyo (
 video_merge_hint = "🔗 Yana haɗa dukkan fayilolin da aka ɗora zuwa ɗaya (codec da saituna iri ɗaya, ba tare da sake rikodi ba)"
 video_sub_extract_hint = "💬 Yana fitar da hanyar fassara ta farko zuwa SRT (fassarar rubutu kawai)"
 video_sub_burn_hint = "💬 Yana zana hanyar fassara ta farko a kan hoto (yana sake rikodin bidiyo)"
+video_act_sub_convert = "Juya / matsar da fassarar rubutu"
+video_sub_convert_hint = "💬 Fayilolin SRT, ASS da VTT. Lamba mai kyau tana jinkirta rubutun, mai rage tana gaggauta shi"
+sub_same_format = "Kamar na asali"
+sub_offset = "Jinkiri:"
 
 # Scrapper
 scrap_tmdb_key = "Maɓallin API na TMDB (fina-finai kawai):"

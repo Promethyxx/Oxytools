@@ -44,6 +44,10 @@ pub(super) struct Batch {
     #[cfg(feature = "full")]
     pub(super) video_thumb_time: String,
     #[cfg(feature = "full")]
+    pub(super) video_sub_format: String,
+    #[cfg(feature = "full")]
+    pub(super) video_sub_offset: f64,
+    #[cfg(feature = "full")]
     pub(super) audio_action: String,
     #[cfg(feature = "full")]
     pub(super) audio_qualite: u32,
@@ -166,6 +170,10 @@ impl OxytoolsApp {
         let video_trim_end = self.video_trim_end.clone();
         #[cfg(feature = "full")]
         let video_thumb_time = self.video_thumb_time.clone();
+        #[cfg(feature = "full")]
+        let video_sub_format = self.video_sub_format.clone();
+        #[cfg(feature = "full")]
+        let video_sub_offset = self.video_sub_offset;
         #[cfg(feature = "full")]
         let audio_action = self.audio_action.clone();
         #[cfg(feature = "full")]
@@ -324,6 +332,10 @@ impl OxytoolsApp {
             video_trim_end,
             #[cfg(feature = "full")]
             video_thumb_time,
+            #[cfg(feature = "full")]
+            video_sub_format,
+            #[cfg(feature = "full")]
+            video_sub_offset,
             #[cfg(feature = "full")]
             audio_action,
             #[cfg(feature = "full")]

@@ -137,6 +137,10 @@ video_mux_hint = "🎞 ভিডিওর নামের অডিও ও স�
 video_merge_hint = "🔗 লোড করা সব ফাইল একটিতে যুক্ত করে (একই কোডেক ও সেটিংস দরকার, পুনঃএনকোড নয়)"
 video_sub_extract_hint = "💬 প্রথম সাবটাইটেল ট্র্যাক SRT হিসেবে বের করে (শুধু টেক্সট সাবটাইটেল)"
 video_sub_burn_hint = "💬 প্রথম সাবটাইটেল ট্র্যাক ছবির উপর আঁকে (ভিডিও পুনঃএনকোড হয়)"
+video_act_sub_convert = "সাবটাইটেল রূপান্তর / সময় সরান"
+video_sub_convert_hint = "💬 SRT, ASS ও VTT ফাইল। ধনাত্মক মান সাবটাইটেল পরে দেখায়, ঋণাত্মক মান আগে"
+sub_same_format = "উৎসের মতো"
+sub_offset = "সময় সরানো:"
 
 # Scrapper
 scrap_tmdb_key = "TMDB API কী (শুধু চলচ্চিত্র):"

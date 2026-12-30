@@ -173,6 +173,19 @@ pub(super) fn video(
             Ok(child) => attendre(child, utils::get_duration_secs(input)),
             Err(e) => Err(format!("failed to start ffmpeg: {}", e)),
         },
+        "sub_convert" => {
+            let offset_ms = (batch.video_sub_offset * 1000.0).round() as i64;
+            match modules::subtitle::convert(input, output, offset_ms)? {
+                Some(conversion) => {
+                    let resultat = attendre(conversion.child, None);
+                    if let Err(e) = std::fs::remove_file(&conversion.temporary) {
+                        log_info(&format!("Subtitle: temporary file left: {e}"));
+                    }
+                    resultat
+                }
+                None => Ok(()),
+            }
+        }
         "thumbnail" => match modules::video::miniature(input, output, video_thumb_time) {
             Ok(child) => attendre(child, None),
             Err(e) => Err(format!("failed to start ffmpeg: {}", e)),

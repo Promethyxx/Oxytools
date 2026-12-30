@@ -137,6 +137,10 @@ video_mux_hint = "🎞 Añade los archivos de audio y subtítulos con el nombre 
 video_merge_hint = "🔗 Une todos los archivos cargados en uno (mismos códecs y ajustes, sin recodificar)"
 video_sub_extract_hint = "💬 Extrae la primera pista de subtítulos a SRT (solo subtítulos de texto)"
 video_sub_burn_hint = "💬 Dibuja la primera pista de subtítulos sobre la imagen (recodifica el vídeo)"
+video_act_sub_convert = "Convertir / desfasar subtítulos"
+video_sub_convert_hint = "💬 Archivos SRT, ASS y VTT. Un valor positivo retrasa los subtítulos, uno negativo los adelanta"
+sub_same_format = "Como el origen"
+sub_offset = "Desfase:"
 
 # Scrapper
 scrap_tmdb_key = "Clave API de TMDB (solo películas):"

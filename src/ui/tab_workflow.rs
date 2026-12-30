@@ -25,6 +25,8 @@ pub(super) fn action_label(lang: &Lang, module: ModuleType, action: &str) -> &'s
         #[cfg(feature = "full")]
         (ModuleType::Video, "sub_burn") => lang.video_act_sub_burn,
         #[cfg(feature = "full")]
+        (ModuleType::Video, "sub_convert") => lang.video_act_sub_convert,
+        #[cfg(feature = "full")]
         (ModuleType::Video, "thumbnail") => lang.video_act_thumbnail,
         (ModuleType::Doc, "pdf_annotate") => lang.doc_pdf_annotate,
         (ModuleType::Doc, "pdf_compress") => lang.doc_pdf_compress,

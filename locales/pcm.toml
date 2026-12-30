@@ -137,6 +137,10 @@ video_mux_hint = "🎞 E go add audio and subtitle files wey get di video name (
 video_merge_hint = "🔗 E go join all di files wey you load into one (same codecs and settings must dey, no re-encode)"
 video_sub_extract_hint = "💬 E go pull out di first subtitle track as SRT (text subtitle only)"
 video_sub_burn_hint = "💬 E go draw di first subtitle track on top di picture (e go re-encode di video)"
+video_act_sub_convert = "Change / shift subtitle"
+video_sub_convert_hint = "💬 SRT, ASS and VTT file. Positive number make subtitle show late, negative make am show early"
+sub_same_format = "Same as di source"
+sub_offset = "Shift:"
 
 # Scrapper
 scrap_tmdb_key = "TMDB API Key (only movies):"

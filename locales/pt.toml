@@ -137,6 +137,10 @@ video_mux_hint = "🎞 Adiciona os arquivos de áudio e legendas com o nome do v
 video_merge_hint = "🔗 Junta todos os arquivos carregados em um (mesmos codecs e ajustes, sem recodificar)"
 video_sub_extract_hint = "💬 Extrai a primeira faixa de legendas para SRT (somente legendas de texto)"
 video_sub_burn_hint = "💬 Desenha a primeira faixa de legendas na imagem (recodifica o vídeo)"
+video_act_sub_convert = "Converter / deslocar legendas"
+video_sub_convert_hint = "💬 Ficheiros SRT, ASS e VTT. Um valor positivo atrasa as legendas, um negativo adianta-as"
+sub_same_format = "Igual à origem"
+sub_offset = "Deslocamento:"
 
 # Scrapper
 scrap_tmdb_key = "Chave API do TMDB (só filmes):"

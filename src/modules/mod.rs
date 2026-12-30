@@ -7,5 +7,6 @@ pub mod pic;
 pub mod progress;
 pub mod rename;
 pub mod scrap;
+pub mod subtitle;
 pub mod tag;
 pub mod video;

@@ -18,6 +18,7 @@ impl OxytoolsApp {
                         ("mux", self.lang.video_act_mux),
                         ("sub_extract", self.lang.video_act_sub_extract),
                         ("sub_burn", self.lang.video_act_sub_burn),
+                        ("sub_convert", self.lang.video_act_sub_convert),
                         ("thumbnail", self.lang.video_act_thumbnail),
                     ];
                     crate::lang::sort_options(self.lang_id, &mut actions);
@@ -53,6 +54,7 @@ impl OxytoolsApp {
                 self.video_format_row(ui, &["mkv", "mp4", "webm"]);
                 ui.label(self.lang.video_sub_burn_hint);
             }
+            "sub_convert" => self.ui_sub_convert(ui),
             "thumbnail" => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.video_thumb_time);
@@ -61,6 +63,35 @@ impl OxytoolsApp {
             }
             _ => self.ui_video_convert(ui),
         }
+    }
+
+    fn ui_sub_convert(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label(self.lang.format_label);
+            let same = self.lang.sub_same_format;
+            egui::ComboBox::from_id_salt("sub_format")
+                .selected_text(if self.video_sub_format.is_empty() {
+                    same
+                } else {
+                    &self.video_sub_format
+                })
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut self.video_sub_format, String::new(), same);
+                    for f in modules::subtitle::FORMATS {
+                        ui.selectable_value(&mut self.video_sub_format, f.into(), f);
+                    }
+                });
+        });
+        ui.horizontal(|ui| {
+            ui.label(self.lang.sub_offset);
+            ui.add(
+                egui::DragValue::new(&mut self.video_sub_offset)
+                    .speed(0.1)
+                    .fixed_decimals(3)
+                    .suffix(" s"),
+            );
+        });
+        ui.label(self.lang.video_sub_convert_hint);
     }
 
     fn video_format_row(&mut self, ui: &mut egui::Ui, formats: &[&str]) {

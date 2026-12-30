@@ -137,6 +137,10 @@ video_mux_hint = "🎞 Idinaragdag ang mga audio at subtitle file na kapareho ng
 video_merge_hint = "🔗 Pinagsasama ang lahat ng na-load na file sa isa (parehong codec at setting, walang re-encode)"
 video_sub_extract_hint = "💬 Ine-extract ang unang subtitle track bilang SRT (text subtitle lang)"
 video_sub_burn_hint = "💬 Iginuguhit ang unang subtitle track sa larawan (nire-re-encode ang video)"
+video_act_sub_convert = "I-convert / iurong ang subtitle"
+video_sub_convert_hint = "💬 Mga file na SRT, ASS at VTT. Ang positibo ay nagpapahuli ng subtitle, ang negatibo ay nagpapaaga"
+sub_same_format = "Tulad ng pinagmulan"
+sub_offset = "Pag-urong:"
 
 # Scrapper
 scrap_tmdb_key = "TMDB API Key (pelikula lang):"

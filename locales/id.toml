@@ -137,6 +137,10 @@ video_mux_hint = "🎞 Menambahkan file audio dan subtitle yang bernama sama den
 video_merge_hint = "🔗 Menggabungkan semua file yang dimuat menjadi satu (codec dan pengaturan harus sama, tanpa encode ulang)"
 video_sub_extract_hint = "💬 Mengekstrak trek subtitle pertama ke SRT (hanya subtitle teks)"
 video_sub_burn_hint = "💬 Menggambar trek subtitle pertama ke gambar (encode ulang video)"
+video_act_sub_convert = "Konversi / geser subtitle"
+video_sub_convert_hint = "💬 Berkas SRT, ASS, dan VTT. Nilai positif menampilkan subtitle lebih lambat, negatif lebih cepat"
+sub_same_format = "Sama seperti sumber"
+sub_offset = "Geseran:"
 
 # Scrapper
 scrap_tmdb_key = "Kunci API TMDB (hanya film):"

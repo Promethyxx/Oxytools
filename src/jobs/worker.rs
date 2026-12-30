@@ -63,6 +63,11 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
             "thumbnail" => "jpg".to_string(),
             "mux" => "mkv".to_string(),
             "sub_extract" => "srt".to_string(),
+            // An empty choice keeps the format of the input.
+            "sub_convert" if batch.video_sub_format.is_empty() => input
+                .extension()
+                .map_or_else(|| "srt".into(), |e| e.to_string_lossy().to_lowercase()),
+            "sub_convert" => batch.video_sub_format.clone(),
             _ => effective_fmt,
         }
     } else {

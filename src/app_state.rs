@@ -184,6 +184,10 @@ pub struct OxytoolsApp {
     pub(crate) video_trim_end: String,
     #[cfg(feature = "full")]
     pub(crate) video_thumb_time: String,
+    #[cfg(feature = "full")]
+    pub(crate) video_sub_format: String,
+    #[cfg(feature = "full")]
+    pub(crate) video_sub_offset: f64,
     pub(crate) image_action: String,
     pub(crate) jxl_mode: String,
     pub(crate) rotation_angle: u32,
@@ -395,6 +399,10 @@ impl Default for OxytoolsApp {
             video_trim_end: String::new(),
             #[cfg(feature = "full")]
             video_thumb_time: "5".into(),
+            #[cfg(feature = "full")]
+            video_sub_format: String::new(),
+            #[cfg(feature = "full")]
+            video_sub_offset: 0.0,
             image_action: "Convert".into(),
             jxl_mode: "lossless".into(),
             rotation_angle: 90,
