@@ -4,7 +4,7 @@ use std::sync::Arc;
 impl OxytoolsApp {
     pub(super) fn ui_archive(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         #[cfg(target_os = "android")]
-        self.ui_action_combo(ui);
+        self.ui_action_button(ui);
         if matches!(self.archive_action.as_str(), "convert" | "multi")
             && modules::archive::is_single_file_format(&self.format_choisi)
         {
@@ -38,7 +38,7 @@ impl OxytoolsApp {
                             }
                         });
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     if ui
                         .add_enabled(
                             !self.keep_quality_archive,
@@ -162,7 +162,7 @@ impl OxytoolsApp {
                             }
                         });
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     if ui
                         .add_enabled(
                             !self.keep_quality_archive,

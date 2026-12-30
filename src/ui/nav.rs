@@ -1,10 +1,9 @@
+use super::widgets::{ITEM_HEIGHT, MARK, column_item, rail_item};
 use super::*;
 use crate::picker::Target;
 
 const RAIL_WIDTH: f32 = 88.0;
-const ITEM_HEIGHT: f32 = 56.0;
 const ACTIONS_WIDTH: f32 = 220.0;
-const MARK: egui::Color32 = egui::Color32::from_rgb(80, 190, 120);
 
 impl OxytoolsApp {
     pub(super) fn ui_rail(&mut self, ui: &mut egui::Ui) {
@@ -125,32 +124,6 @@ impl OxytoolsApp {
             });
     }
 
-    /// Left of the bottom bar: apply, undo and reset, where the tab has them.
-    fn ui_tab_buttons(&mut self, ui: &mut egui::Ui) {
-        match self.module_actif {
-            ModuleType::Rename => self.ui_rename_buttons(ui),
-            #[cfg(feature = "full")]
-            ModuleType::Scrapper => self.ui_scrap_undo(ui),
-            #[cfg(feature = "full")]
-            ModuleType::Tag => {
-                let ready = !self.current_files.is_empty() || self.workflow.editing.is_some();
-                ui.add_enabled_ui(ready, |ui| {
-                    ui.horizontal(|ui| {
-                        match self.tag_section.as_str() {
-                            "fields" => self.ui_tag_apply(ui, "fields"),
-                            "tracks" => self.ui_tag_apply(ui, "track"),
-                            "chapters" => self.ui_tag_apply(ui, "chapters"),
-                            _ => {}
-                        }
-                        self.ui_tag_undo(ui);
-                    });
-                });
-            }
-            _ => {}
-        }
-        self.ui_edit_buttons(ui);
-    }
-
     pub(super) fn ui_action_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         egui::Panel::bottom("action_bar")
             .resizable(false)
@@ -181,48 +154,4 @@ impl OxytoolsApp {
                 ui.add_space(8.0);
             });
     }
-}
-
-fn column_item(ui: &mut egui::Ui, selected: bool, label: &str) -> egui::Response {
-    ui.add(egui::Button::selectable(selected, label).wrap())
-}
-
-/// Icon above the tab name; the two come from the same translated label.
-fn rail_item(ui: &mut egui::Ui, selected: bool, label: &str) -> egui::Response {
-    let size = egui::vec2(ui.available_width(), ITEM_HEIGHT);
-    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-    let enabled = ui.is_enabled();
-    response
-        .widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, selected, label));
-    if !ui.is_rect_visible(rect) {
-        return response;
-    }
-    let visuals = ui.style().interact_selectable(&response, selected);
-    if selected || response.hovered() || response.has_focus() {
-        ui.painter()
-            .rect_filled(rect, visuals.corner_radius, visuals.weak_bg_fill);
-    }
-    let (icon, name) = label.split_once(' ').unwrap_or(("", label));
-    ui.painter().text(
-        rect.center_top() + egui::vec2(0.0, 18.0),
-        egui::Align2::CENTER_CENTER,
-        icon,
-        egui::FontId::proportional(18.0),
-        visuals.text_color(),
-    );
-    let mut job = egui::text::LayoutJob::simple(
-        name.to_owned(),
-        egui::FontId::proportional(11.0),
-        visuals.text_color(),
-        rect.width() - 4.0,
-    );
-    job.halign = egui::Align::Center;
-    job.wrap.max_rows = 2;
-    let galley = ui.painter().layout_job(job);
-    ui.painter().galley(
-        rect.center_top() + egui::vec2(0.0, 32.0),
-        galley,
-        visuals.text_color(),
-    );
-    response
 }

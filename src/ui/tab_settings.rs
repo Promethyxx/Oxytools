@@ -4,7 +4,7 @@ impl OxytoolsApp {
     pub(super) fn ui_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.vertical(|ui| {
             #[cfg(target_os = "android")]
-            ui.heading(self.lang.settings_heading);
+            ui.small(VERSION);
             if self.shows("general") {
                 if ui.button(self.lang.tut_open).clicked() {
                     self.tutorial_page = Some(0);

@@ -3,7 +3,7 @@ use super::*;
 impl OxytoolsApp {
     pub(super) fn ui_video(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
-        self.ui_action_combo(ui);
+        self.ui_action_button(ui);
         match self.video_action.clone().as_str() {
             "trim" => {
                 self.video_format_row(ui, &["mkv", "mp4", "webm", "mov", "ts"]);

@@ -3,7 +3,7 @@ use super::*;
 impl OxytoolsApp {
     pub(super) fn ui_doc(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
-        self.ui_action_combo(ui);
+        self.ui_action_button(ui);
         match self.doc_action.as_str() {
             "Convert" => {
                 let input_exts: std::collections::HashSet<String> = self

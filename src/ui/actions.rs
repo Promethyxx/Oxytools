@@ -80,26 +80,4 @@ impl OxytoolsApp {
             _ => None,
         }
     }
-
-    /// Android has no room for a column, it keeps the drop-down.
-    #[cfg(target_os = "android")]
-    pub(super) fn ui_action_combo(&mut self, ui: &mut egui::Ui) {
-        let actions = self.actions();
-        let lang = self.lang;
-        let module = self.module_actif;
-        ui.horizontal(|ui| {
-            ui.label(lang.action_label);
-            let Some(current) = self.action_mut() else {
-                return;
-            };
-            egui::ComboBox::from_id_salt("action")
-                .selected_text(super::tab_workflow::action_label(lang, module, current))
-                .show_ui(ui, |ui| {
-                    for (id, label) in actions {
-                        ui.selectable_value(current, id.into(), label);
-                    }
-                });
-        });
-        ui.separator();
-    }
 }

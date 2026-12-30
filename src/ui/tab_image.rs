@@ -3,7 +3,7 @@ use super::*;
 impl OxytoolsApp {
     pub(super) fn ui_image(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
-        self.ui_action_combo(ui);
+        self.ui_action_button(ui);
         match self.image_action.as_str() {
             "Convert" => {
                 ui.horizontal(|ui| {

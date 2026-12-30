@@ -14,6 +14,8 @@ mod dialogs;
 #[cfg(not(target_os = "android"))]
 mod file_list;
 mod info;
+#[cfg(target_os = "android")]
+mod mobile;
 #[cfg(not(target_os = "android"))]
 mod nav;
 mod sections;
@@ -34,6 +36,7 @@ mod tab_tag;
 mod tab_video;
 mod tab_workflow;
 mod tutorial;
+mod widgets;
 impl OxytoolsApp {
     fn set_lang(&mut self, lang: &'static crate::lang::Lang, lang_id: &'static str) {
         self.translate_idle_status(self.lang, lang);
@@ -275,6 +278,14 @@ impl eframe::App for OxytoolsApp {
         if self.ui_explorer(ui) {
             return;
         }
+        #[cfg(target_os = "android")]
+        {
+            self.ui_header(ui);
+            if self.workflow.editing.is_none() {
+                self.ui_tab_bar(ui);
+            }
+            self.ui_mobile_bar(ui, ctx);
+        }
         #[cfg(not(target_os = "android"))]
         {
             if self.workflow.editing.is_none() {
@@ -284,13 +295,6 @@ impl eframe::App for OxytoolsApp {
             self.ui_action_bar(ui, ctx);
         }
         egui::CentralPanel::default().show(ui, |ui| {
-            #[cfg(target_os = "android")]
-            {
-                ui.add_space(crate::android::TOP_MARGIN);
-                ui.vertical_centered(|ui| {
-                    ui.heading(format!("{} {}", crate::APP_NAME.to_uppercase(), VERSION))
-                });
-            }
             if !self.deps_manquantes.is_empty() {
                 ui.colored_label(
                     egui::Color32::RED,
@@ -299,26 +303,9 @@ impl eframe::App for OxytoolsApp {
                         .replace("{}", &self.deps_manquantes.join(", ")),
                 );
             }
-            #[cfg(target_os = "android")]
-            ui.separator();
             if self.workflow.editing.is_some() {
                 self.ui_edit_header(ui);
                 ui.separator();
-            } else {
-                #[cfg(target_os = "android")]
-                {
-                    ui.horizontal_wrapped(|ui| {
-                        for (m, txt) in self.modules() {
-                            if ui
-                                .selectable_value(&mut self.module_actif, m, txt)
-                                .clicked()
-                            {
-                                self.load_config();
-                            }
-                        }
-                    });
-                    ui.separator();
-                }
             }
             let shown = (self.module_actif, self.format_choisi.clone());
             match self.module_actif {
@@ -341,39 +328,13 @@ impl eframe::App for OxytoolsApp {
                 self.save_config();
             }
             self.ui_info(ui);
-            #[cfg(target_os = "android")]
-            self.ui_edit_buttons(ui);
-            #[cfg(target_os = "android")]
-            if self.can_run() {
-                ui.separator();
-                ui.horizontal(|ui| {
-                    if ui.button(self.lang.run_all).clicked() {
-                        self.lancer_batch(ctx.clone());
-                    }
-                    self.ui_queue_add(ui);
-                });
-            }
-            if self.current_files.is_empty() {
+            let needs_files =
+                !cfg!(target_os = "android") || self.module_actif != ModuleType::Settings;
+            if needs_files && self.current_files.is_empty() {
                 ui.centered_and_justified(|ui| {
                     ui.vertical_centered(|ui| {
                         ui.label(self.lang.drop_here);
-                        #[cfg(target_os = "android")]
-                        {
-                            ui.add_space(5.0);
-                            if ui.button(self.lang.browse).clicked() {
-                                self.pick(Target::Files);
-                            }
-                        }
                     });
-                });
-            }
-            #[cfg(target_os = "android")]
-            {
-                ui.add_space(10.0);
-                ui.vertical_centered(|ui| {
-                    self.ui_status(ui, ctx);
-                    self.ui_cancel(ui);
-                    self.ui_batch_control(ui);
                 });
             }
             self.ui_batch_errors(ui);
@@ -435,6 +396,32 @@ impl OxytoolsApp {
             && self.workflow.run.is_none()
     }
 
+    /// Left of the bottom bar: apply, undo and reset, where the tab has them.
+    fn ui_tab_buttons(&mut self, ui: &mut egui::Ui) {
+        match self.module_actif {
+            ModuleType::Rename => self.ui_rename_buttons(ui),
+            #[cfg(feature = "full")]
+            ModuleType::Scrapper => self.ui_scrap_undo(ui),
+            #[cfg(feature = "full")]
+            ModuleType::Tag => {
+                let ready = !self.current_files.is_empty() || self.workflow.editing.is_some();
+                ui.add_enabled_ui(ready, |ui| {
+                    ui.horizontal(|ui| {
+                        match self.tag_section.as_str() {
+                            "fields" => self.ui_tag_apply(ui, "fields"),
+                            "tracks" => self.ui_tag_apply(ui, "track"),
+                            "chapters" => self.ui_tag_apply(ui, "chapters"),
+                            _ => {}
+                        }
+                        self.ui_tag_undo(ui);
+                    });
+                });
+            }
+            _ => {}
+        }
+        self.ui_edit_buttons(ui);
+    }
+
     fn ui_queue_add(&mut self, ui: &mut egui::Ui) {
         if let Some(entry) = self.queue_entry()
             && ui.button(self.lang.queue_add).clicked()
@@ -444,9 +431,7 @@ impl OxytoolsApp {
     }
 
     fn ui_clear_all(&mut self, ui: &mut egui::Ui) {
-        // On Android the rename tab has its own button next to the rules.
-        let shown = cfg!(not(target_os = "android")) || self.module_actif != ModuleType::Rename;
-        if shown && !self.current_files.is_empty() && ui.button(self.lang.clear_all).clicked() {
+        if !self.current_files.is_empty() && ui.button(self.lang.clear_all).clicked() {
             self.clear_queue();
         }
     }

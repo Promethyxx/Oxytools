@@ -4,11 +4,6 @@ impl OxytoolsApp {
     pub(super) fn ui_rename(&mut self, ui: &mut egui::Ui) {
         ui.vertical(|ui| {
             self.rename_previews = modules::rename::preview(&self.current_files, &self.rename_cfg);
-            #[cfg(target_os = "android")]
-            {
-                ui.heading(self.lang.tab_rename);
-                ui.separator();
-            }
             // ── Find & Replace ──────────────────────────────────
             self.section(ui, "replace", self.lang.rename_find_replace, |app, ui| {
                 ui.horizontal(|ui| {
@@ -350,19 +345,10 @@ impl OxytoolsApp {
                 }
             });
             ui.separator();
-            #[cfg(target_os = "android")]
-            {
-                ui.horizontal(|ui| self.ui_rename_buttons(ui));
-                ui.separator();
-            }
             if let Some(error) = self.rename_cfg.regex_error() {
                 ui.colored_label(egui::Color32::LIGHT_RED, format!("⚠️ {error}"));
             }
             // ── Preview ─────────────────────────────────────────
-            #[cfg(target_os = "android")]
-            if self.current_files.is_empty() {
-                ui.label(self.lang.drop_here);
-            }
             if !self.current_files.is_empty() {
                 // The preview is the file list of this tab.
                 let height = if cfg!(target_os = "android") {
@@ -453,13 +439,6 @@ impl OxytoolsApp {
         {
             self.rename_clicked();
         }
-        #[cfg(target_os = "android")]
-        if ui
-            .add_enabled(has_files, egui::Button::new(self.lang.clear_all))
-            .clicked()
-        {
-            self.current_files.clear();
-        }
         if let Some(count) = self.rename_undo_stack.last().map(|last| last.len())
             && ui
                 .button(self.lang.rename_undo.replace("{}", &count.to_string()))
@@ -478,7 +457,13 @@ impl OxytoolsApp {
             }
             self.rename_results = undo_results;
         }
-        if ui.button(self.lang.rename_reset).clicked() {
+        // The bar of a phone has no room for the full word.
+        let reset = if cfg!(target_os = "android") {
+            ui.button("⟲").on_hover_text(self.lang.rename_reset)
+        } else {
+            ui.button(self.lang.rename_reset)
+        };
+        if reset.clicked() {
             self.rename_cfg = modules::rename::RenameConfig::default();
         }
     }
