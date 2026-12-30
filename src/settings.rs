@@ -250,6 +250,13 @@ impl OxytoolsApp {
                 .and_then(|s| s.get("episode_title"))
                 .and_then(toml::Value::as_bool)
                 .unwrap_or(true);
+            self.scrap_style = modules::scrap::NameStyle::from_key(
+                scrapper
+                    .as_ref()
+                    .and_then(|s| s.get("style"))
+                    .and_then(toml::Value::as_str)
+                    .unwrap_or_default(),
+            );
         }
         let env_path = custom_env_path
             .clone()
@@ -364,6 +371,10 @@ impl OxytoolsApp {
                 scrap_table.insert(
                     "episode_title".into(),
                     toml::Value::Boolean(self.scrap_episode_title),
+                );
+                scrap_table.insert(
+                    "style".into(),
+                    toml::Value::String(self.scrap_style.key().into()),
                 );
             }
         }

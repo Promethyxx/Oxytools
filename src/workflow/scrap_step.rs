@@ -280,7 +280,7 @@ impl OxytoolsApp {
     pub(crate) fn start_scrap_step(&mut self, kind: &str, ctx: egui::Context) {
         let is_series = kind == "series";
         let targets = targets(video_files(&self.current_files), is_series);
-        let rename = self.scrap_rename.then_some(self.scrap_year);
+        let rename = self.scrap_rename.then_some(self.scrap_naming());
         let episode_titles = self.scrap_episode_title;
         let lang_id = self.lang_id;
         let tmdb_key = self.tmdb_api_key.clone();
@@ -350,7 +350,7 @@ impl OxytoolsApp {
                                     ));
                                 }
                             }
-                            if let Some(with_year) = rename {
+                            if let Some(naming) = rename {
                                 let results = if is_series {
                                     let mut names = |season| {
                                         scrap::season_episode_names(
@@ -360,16 +360,14 @@ impl OxytoolsApp {
                                     scrap::rename_episodes(
                                         &target.files,
                                         &data,
-                                        with_year,
+                                        naming,
                                         episode_titles.then_some(&mut names),
                                     )
                                 } else {
                                     target
                                         .files
                                         .iter()
-                                        .flat_map(|file| {
-                                            scrap::rename_movie(file, &data, with_year)
-                                        })
+                                        .flat_map(|file| scrap::rename_movie(file, &data, naming))
                                         .collect()
                                 };
                                 for result in &results {
@@ -420,7 +418,7 @@ impl OxytoolsApp {
 
     pub(crate) fn ui_scrap_choice(&mut self, ui: &mut egui::Ui) {
         let lang: &Lang = self.lang;
-        let rename = self.scrap_rename.then_some(self.scrap_year);
+        let rename = self.scrap_rename.then_some(self.scrap_naming());
         let mut slot = self
             .workflow
             .pending
@@ -459,7 +457,7 @@ impl OxytoolsApp {
                     ui.strong(format!("{} ({year})", result.title));
                     if let Some(name) = rename
                         .filter(|_| !result.is_series)
-                        .and_then(|with_year| scrap::movie_stem(result, with_year))
+                        .and_then(|naming| scrap::video_stem(result, naming))
                     {
                         ui.label(format!("→ {name}"));
                     }

@@ -385,7 +385,7 @@ fn episodes_are_renamed_with_or_without_their_title() -> Outcome {
     };
     let mut names = |_| Ok([(1, "A Beating Heart".to_string())].into());
     let videos = std::slice::from_ref(&video);
-    let results = scrap::rename_episodes(videos, &data, false, Some(&mut names));
+    let results = scrap::rename_episodes(videos, &data, Default::default(), Some(&mut names));
     assert!(results.iter().all(|r| r.success));
     let renamed = dir.join("Dexter Resurrection 01x01 - (A Beating Heart).mkv");
     assert!(renamed.exists());
@@ -394,7 +394,7 @@ fn episodes_are_renamed_with_or_without_their_title() -> Outcome {
             .exists()
     );
 
-    scrap::rename_episodes(&[renamed], &data, false, None);
+    scrap::rename_episodes(&[renamed], &data, Default::default(), None);
     assert!(dir.join("Dexter Resurrection 01x01.mkv").exists());
 
     assert_eq!(

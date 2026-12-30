@@ -353,7 +353,7 @@ impl OxytoolsApp {
                                 && let Some(file) = self.current_files.first()
                                 && file.is_file()
                                 && let Some(name) =
-                                    modules::scrap::movie_stem(&entry.data, self.scrap_year)
+                                    modules::scrap::video_stem(&entry.data, self.scrap_naming())
                             {
                                 let old = file.file_stem().unwrap_or_default().to_string_lossy();
                                 ui.label(format!("{old} → {name}"));
@@ -462,7 +462,7 @@ impl OxytoolsApp {
         let lang_id = self.lang_id;
         let tmdb_key = self.tmdb_api_key.clone();
         let data = data.clone();
-        let with_year = self.scrap_year;
+        let naming = self.scrap_naming();
         let renamed = Arc::clone(&self.scrap_renamed);
         let status = Arc::clone(&self.status);
         *self
@@ -484,13 +484,13 @@ impl OxytoolsApp {
                 modules::scrap::rename_episodes(
                     &videos,
                     &data,
-                    with_year,
+                    naming,
                     episode_titles.then_some(&mut names),
                 )
             } else {
                 videos
                     .iter()
-                    .flat_map(|video| modules::scrap::rename_movie(video, &data, with_year))
+                    .flat_map(|video| modules::scrap::rename_movie(video, &data, naming))
                     .collect()
             };
             for result in &results {
@@ -505,14 +505,48 @@ impl OxytoolsApp {
         });
     }
 
+    pub(crate) fn scrap_naming(&self) -> modules::scrap::Naming {
+        modules::scrap::Naming {
+            year: self.scrap_year,
+            style: self.scrap_style,
+        }
+    }
+
+    /// At most one box is ticked; none keeps the default naming.
+    fn ui_scrap_style(&mut self, ui: &mut egui::Ui) {
+        use modules::scrap::NameStyle;
+        let before = self.scrap_style;
+        ui.horizontal(|ui| {
+            let mut boxes = |ui: &mut egui::Ui, styles: &[(NameStyle, &str)]| {
+                for &(style, label) in styles {
+                    let mut ticked = self.scrap_style == style;
+                    if ui.checkbox(&mut ticked, label).changed() {
+                        self.scrap_style = if ticked { style } else { NameStyle::Current };
+                    }
+                }
+            };
+            boxes(ui, &NameStyle::NUMBERINGS);
+            ui.separator();
+            boxes(ui, &NameStyle::PRESETS);
+        });
+        if self.scrap_style != before {
+            self.save_config();
+        }
+    }
+
     fn ui_scrap_rename(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let idle = !self.batch_running();
         ui.horizontal(|ui| {
             let rename = ui.checkbox(&mut self.scrap_rename, self.lang.scrap_rename);
+            let preset = self.scrap_style.is_preset();
+            let mut with_year = self.scrap_year || preset;
             let year = ui.add_enabled(
-                self.scrap_rename,
-                egui::Checkbox::new(&mut self.scrap_year, self.lang.scrap_year),
+                self.scrap_rename && !preset,
+                egui::Checkbox::new(&mut with_year, self.lang.scrap_year),
             );
+            if year.changed() {
+                self.scrap_year = with_year;
+            }
             let titles = ui.add_enabled(
                 self.scrap_rename,
                 egui::Checkbox::new(&mut self.scrap_episode_title, self.lang.scrap_episode_title),
@@ -521,6 +555,9 @@ impl OxytoolsApp {
                 self.save_config();
             }
         });
+        if self.scrap_rename {
+            self.ui_scrap_style(ui);
+        }
         if self.workflow.editing.is_some() {
             return;
         }

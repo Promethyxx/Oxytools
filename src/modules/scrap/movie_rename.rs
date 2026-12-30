@@ -1,6 +1,66 @@
 use super::*;
 
 #[cfg(feature = "full")]
+/// How the numbering or the whole name is written. `Current` keeps `01x02`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum NameStyle {
+    #[default]
+    Current,
+    Cross,
+    Sxe,
+    Jellyfin,
+    Kodi,
+    Plex,
+}
+
+#[cfg(feature = "full")]
+impl NameStyle {
+    pub const NUMBERINGS: [(Self, &'static str); 2] =
+        [(Self::Cross, "01x01"), (Self::Sxe, "S01E01")];
+    pub const PRESETS: [(Self, &'static str); 3] = [
+        (Self::Jellyfin, "Jellyfin"),
+        (Self::Kodi, "Kodi"),
+        (Self::Plex, "Plex"),
+    ];
+
+    /// Name stored in the settings.
+    pub fn key(self) -> &'static str {
+        Self::NUMBERINGS
+            .iter()
+            .chain(&Self::PRESETS)
+            .find(|(style, _)| *style == self)
+            .map_or("", |(_, name)| name)
+    }
+
+    pub fn from_key(key: &str) -> Self {
+        Self::NUMBERINGS
+            .iter()
+            .chain(&Self::PRESETS)
+            .find(|(_, name)| *name == key)
+            .map_or(Self::Current, |(style, _)| *style)
+    }
+
+    pub fn is_preset(self) -> bool {
+        Self::PRESETS.iter().any(|(style, _)| *style == self)
+    }
+}
+
+#[cfg(feature = "full")]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Naming {
+    pub year: bool,
+    pub style: NameStyle,
+}
+
+#[cfg(feature = "full")]
+impl Naming {
+    /// Every media server preset expects the year.
+    pub fn with_year(self) -> bool {
+        self.year || self.style.is_preset()
+    }
+}
+
+#[cfg(feature = "full")]
 /// File name without extension for a movie: `Title` or `Title (2021)`.
 pub fn movie_stem(data: &ScrapeResult, with_year: bool) -> Option<String> {
     let title = clean_name(&data.title)?;
@@ -9,6 +69,17 @@ pub fn movie_stem(data: &ScrapeResult, with_year: bool) -> Option<String> {
         format!("{title} ({year})")
     } else {
         title
+    })
+}
+
+#[cfg(feature = "full")]
+/// Movie name in the chosen style, with the TMDB ID where the server reads it.
+pub fn video_stem(data: &ScrapeResult, naming: Naming) -> Option<String> {
+    let stem = movie_stem(data, naming.with_year())?;
+    Some(match naming.style {
+        NameStyle::Jellyfin if data.id > 0 => format!("{stem} [tmdbid-{}]", data.id),
+        NameStyle::Plex if data.id > 0 => format!("{stem} {{tmdb-{}}}", data.id),
+        _ => stem,
     })
 }
 
@@ -86,8 +157,8 @@ pub(super) fn sidecars(video: &Path, old: &str, new: &str) -> Vec<(PathBuf, Stri
 #[cfg(feature = "full")]
 /// Renames a movie, then its subtitles, NFO and images. The video comes first in the
 /// result; nothing else is touched when it cannot be renamed.
-pub fn rename_movie(video: &Path, data: &ScrapeResult, with_year: bool) -> Vec<RenameResult> {
-    movie_stem(data, with_year).map_or_else(Vec::new, |new| rename_video(video, &new))
+pub fn rename_movie(video: &Path, data: &ScrapeResult, naming: Naming) -> Vec<RenameResult> {
+    video_stem(data, naming).map_or_else(Vec::new, |new| rename_video(video, &new))
 }
 
 #[cfg(feature = "full")]

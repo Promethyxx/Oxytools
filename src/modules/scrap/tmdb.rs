@@ -414,8 +414,9 @@ pub fn search_tmdb(
 
     // Only strip the year if preceded by a separator (space, dot, dash, parenthesis)
     // to avoid wiping a title like "1917" or "2001"
+    let untagged = RE_ID_TAG.replace_all(query, "");
     let clean_query = RE_YEAR
-        .replace(query, "")
+        .replace(&untagged, "")
         .to_string()
         .replace(['.', '_', '-'], " ");
 

@@ -47,6 +47,11 @@ static RE_SERIES: LazyLock<Regex> = LazyLock::new(|| {
 static RE_YEAR: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[\s.\-_\(](19|20)\d{2}[\s.\-_\)]*$").expect("valid year regex"));
 
+#[cfg(feature = "full")]
+static RE_ID_TAG: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\s*(?:\[tmdbid-\d+\]|\{tmdb-\d+\})").expect("valid ID tag regex")
+});
+
 static RE_TMDB_URL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"themoviedb\.org/(?:tv|movie)/(\d+)").expect("valid TMDB URL regex")
 });

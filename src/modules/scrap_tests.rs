@@ -147,6 +147,62 @@ fn a_movie_stem_is_a_valid_file_name() {
 }
 
 #[test]
+fn a_preset_forces_the_year_and_tags_the_movie() {
+    let data = ScrapeResult {
+        id: 438631,
+        title: "Dune".into(),
+        release_date: "2021-09-15".into(),
+        ..Default::default()
+    };
+    for (style, expected) in [
+        (NameStyle::Current, "Dune"),
+        (NameStyle::Sxe, "Dune"),
+        (NameStyle::Jellyfin, "Dune (2021) [tmdbid-438631]"),
+        (NameStyle::Kodi, "Dune (2021)"),
+        (NameStyle::Plex, "Dune (2021) {tmdb-438631}"),
+    ] {
+        let naming = Naming { year: false, style };
+        assert_eq!(video_stem(&data, naming).as_deref(), Some(expected));
+        assert_eq!(NameStyle::from_key(style.key()), style);
+    }
+    assert_eq!(
+        RE_ID_TAG.replace_all("Dune (2021) [tmdbid-438631]", ""),
+        "Dune (2021)"
+    );
+}
+
+#[test]
+fn every_style_numbers_double_episodes_its_own_way() -> Outcome {
+    let data = ScrapeResult {
+        title: "Show".into(),
+        release_date: "2005-01-01".into(),
+        is_series: true,
+        ..Default::default()
+    };
+    for (style, expected) in [
+        (NameStyle::Current, "Show 01x02-03"),
+        (NameStyle::Sxe, "Show S01E02-E03"),
+        (NameStyle::Jellyfin, "Show (2005) S01E02-E03"),
+        (NameStyle::Kodi, "Show (2005) S01E02E03"),
+        (NameStyle::Plex, "Show (2005) - s01e02-e03"),
+    ] {
+        let dir = folder(&format!("style-{}", style.key()))?;
+        let video = dir.join("show.S01E02E03.mkv");
+        std::fs::write(&video, "x")?;
+        let naming = Naming { year: false, style };
+        rename_episodes(&[video], &data, naming, None);
+        let renamed = dir.join(format!("{expected}.mkv"));
+        assert!(renamed.exists(), "{expected}");
+        assert_eq!(
+            extract_episodes(expected),
+            Some((1, vec![2, 3])),
+            "{expected}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn a_movie_is_renamed_with_its_files_and_restored() -> Outcome {
     let dir = folder("rename")?;
     std::fs::create_dir_all(dir.join("Extras"))?;
@@ -165,7 +221,14 @@ fn a_movie_is_renamed_with_its_files_and_restored() -> Outcome {
         release_date: "2021-09-15".into(),
         ..Default::default()
     };
-    let results = rename_movie(&dir.join("dune.mkv"), &data, true);
+    let results = rename_movie(
+        &dir.join("dune.mkv"),
+        &data,
+        Naming {
+            year: true,
+            ..Default::default()
+        },
+    );
     assert!(results.iter().all(|r| r.success));
     assert_eq!(results.len(), 4);
     for name in [
