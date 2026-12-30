@@ -19,6 +19,7 @@ mod fonts;
 pub mod jobs;
 pub mod modules;
 pub mod picker;
+pub mod queue;
 pub mod settings;
 #[cfg(feature = "full")]
 pub mod shell;
@@ -96,6 +97,7 @@ pub fn run() -> eframe::Result {
             let mut app = OxytoolsApp::default();
             app.load_config();
             app.window_geometry = geometry;
+            *app.queue.journal() = queue::Journal::open(&app.config_dir());
             #[cfg(feature = "full")]
             if let shell::Launch::Scrap(files) = launch {
                 app.open_scrap(files);

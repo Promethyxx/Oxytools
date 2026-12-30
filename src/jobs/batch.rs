@@ -7,6 +7,9 @@ use std::sync::Mutex;
 /// What the workers need from the interface, copied when the batch starts.
 pub(super) struct Batch {
     pub(super) queue: Arc<Mutex<Vec<PathBuf>>>,
+    pub(super) saved: crate::queue::Queue,
+    /// Entry of this batch in the saved queue.
+    pub(super) ticket: Option<u64>,
     pub(super) active: Arc<Mutex<usize>>,
     pub(super) completed: Arc<Mutex<usize>>,
     pub(super) total: Arc<Mutex<usize>>,
@@ -118,6 +121,8 @@ pub(super) struct Batch {
 impl OxytoolsApp {
     pub(super) fn batch(&self) -> Batch {
         let queue = Arc::clone(&self.job_queue);
+        let saved = self.queue.clone();
+        let ticket = saved.journal().current;
         let active = Arc::clone(&self.active_jobs);
         let completed = Arc::clone(&self.completed_jobs);
         let total = Arc::clone(&self.total_jobs);
@@ -296,6 +301,8 @@ impl OxytoolsApp {
         let listing = Arc::clone(&self.archive_listing);
         Batch {
             queue,
+            saved,
+            ticket,
             active,
             completed,
             total,

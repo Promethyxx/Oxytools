@@ -15,6 +15,7 @@ mod doc;
 mod image;
 #[cfg(feature = "full")]
 mod media;
+mod queued;
 mod worker;
 
 use batch::Batch;
@@ -25,6 +26,11 @@ impl OxytoolsApp {
         self.deps_manquantes = Vec::new();
     }
     pub(crate) fn lancer_batch(&mut self, ctx: egui::Context) {
+        self.launch(ctx, None);
+    }
+
+    /// Runs the files of the tab. `queued` is their entry when they come from the queue.
+    fn launch(&mut self, ctx: egui::Context, queued: Option<u64>) {
         log_info(&format!(
             "=== BATCH START | {} file(s) | {} workers max | module={:?} | action={} ===",
             self.current_files.len(),
@@ -45,6 +51,15 @@ impl OxytoolsApp {
             return;
         }
         self.archive_progress.reset();
+        self.queue.set_paused(false);
+        // Saved before anything starts, so that a crash loses nothing.
+        let entry = queued.is_none().then(|| self.queue_entry()).flatten();
+        {
+            let mut journal = self.queue.journal();
+            journal.end_current();
+            journal.current = queued.or_else(|| entry.map(|entry| journal.add(entry)));
+        }
+        *self.queue.stats() = crate::queue::Stats::start(&self.current_files);
         *self
             .completed_jobs
             .lock()
@@ -134,6 +149,7 @@ impl OxytoolsApp {
     /// Stops the running archive job and drops those still waiting.
     pub(crate) fn cancel_archive_jobs(&mut self) {
         self.archive_progress.cancel();
+        self.stop_queue();
         let dropped = {
             let mut queue = self.job_queue.lock().unwrap_or_else(|e| e.into_inner());
             let dropped = queue.len();
@@ -142,6 +158,13 @@ impl OxytoolsApp {
         };
         let mut total = self.total_jobs.lock().unwrap_or_else(|e| e.into_inner());
         *total = total.saturating_sub(dropped);
+    }
+
+    /// A cancelled batch is forgotten, and nothing follows it.
+    pub(crate) fn stop_queue(&mut self) {
+        self.queue.playing = false;
+        self.queue.journal().end_current();
+        self.queue.set_paused(false);
     }
 
     /// The listed archive and the files ticked in it, when some are left out.

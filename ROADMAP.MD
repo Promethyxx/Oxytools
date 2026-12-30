@@ -11,7 +11,6 @@
 
 ## 🔵 LATER
 ### feat:
-- Persistent conversion queue: pause/resume, parallel jobs, size and time estimate, crash recovery
 - CLI mode (`oxytools tag ...`)
 ### ci:
 - Automate WinGet updates through CI

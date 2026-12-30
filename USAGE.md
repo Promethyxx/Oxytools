@@ -130,6 +130,12 @@ A Flatpak installed before 1.29.0 has to be updated by hand once, to receive the
 
 In the Settings tab, **Add to context menu** writes a KDE service menu in `~/.local/share/kio/servicemenus`, with the same actions as the Windows menu, for `.mkv` files and folders.
 
+## Queue
+
+**Add to queue** keeps the files of the tab with their current settings; **Start the queue** runs the waiting batches one after the other. **Pause** lets the files in progress end and starts no other one. During a batch, the time left and the output size are estimated from the files already done. The number of files processed at once is set in the Settings tab.
+
+The queue is saved in `queue.toml` in the config folder, batches started with **Run all** included. After a crash or after closing the app, the unprocessed files are listed again: an interrupted file starts over, and its partial output is removed. Workflows are not saved, nor are batches that need a password, a selection inside an archive, or an archive modification.
+
 ## Settings and logs
 
 Theme, language, number of parallel jobs and config folder are in the Settings tab. Changing the config folder requires a restart.

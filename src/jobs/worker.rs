@@ -15,6 +15,15 @@ impl OxytoolsApp {
         std::thread::spawn(move || {
             modules::progress::follow(Arc::clone(&batch.progress));
             loop {
+                while batch.saved.paused()
+                    && !batch
+                        .queue
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .is_empty()
+                {
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
                 let job = {
                     let mut q = batch.queue.lock().unwrap_or_else(|e| e.into_inner());
                     q.pop()
@@ -201,6 +210,13 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
     );
     ctx.request_repaint();
 
+    let input_bytes = crate::queue::size(&input);
+    if let Some(ticket) = batch.ticket {
+        // Only an output this job has just created may be removed after a crash.
+        let created = (!testing && reserved.is_ok() && output.is_file()).then_some(&*output);
+        batch.saved.journal().started(ticket, &input, created);
+    }
+
     // ── Execution with detailed result ──────────────────────
     // Files this job created: removed if it fails.
     #[cfg(feature = "full")]
@@ -246,6 +262,18 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
         }
         result
     };
+
+    // A file stopped by closing the app stays in the queue.
+    let interrupted = matches!(&result, Err(e) if e == crate::utils::CANCELLED);
+    if let Some(ticket) = batch.ticket.filter(|_| !interrupted) {
+        batch.saved.journal().finished(ticket, &input);
+    }
+    let output_bytes = if result.is_ok() && !testing && output != input {
+        crate::queue::size(&output)
+    } else {
+        0
+    };
+    batch.saved.stats().done(input_bytes, output_bytes);
 
     // ── Result + timing ──────────────────────────────────────
     let elapsed = start.elapsed();

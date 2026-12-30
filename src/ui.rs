@@ -165,6 +165,7 @@ impl eframe::App for OxytoolsApp {
             self.current_files = nouveaux;
         }
         self.advance_workflow(ctx);
+        self.advance_queue(ctx);
         self.ui_tutorial(ctx);
         #[cfg(all(feature = "full", not(target_os = "android")))]
         self.ui_update(ctx);
@@ -296,9 +297,16 @@ impl eframe::App for OxytoolsApp {
                 && self.workflow.run.is_none()
             {
                 ui.separator();
-                if ui.button(self.lang.run_all).clicked() {
-                    self.lancer_batch(ctx.clone());
-                }
+                ui.horizontal(|ui| {
+                    if ui.button(self.lang.run_all).clicked() {
+                        self.lancer_batch(ctx.clone());
+                    }
+                    if let Some(entry) = self.queue_entry()
+                        && ui.button(self.lang.queue_add).clicked()
+                    {
+                        self.queue.journal().add(entry);
+                    }
+                });
             }
             if self.current_files.is_empty() {
                 ui.centered_and_justified(|ui| {
@@ -385,11 +393,13 @@ impl eframe::App for OxytoolsApp {
                 {
                     self.cancel_conversions();
                 }
+                self.ui_batch_control(ui);
                 if ff_progress {
                     ctx.request_repaint_after(std::time::Duration::from_millis(100));
                 }
             });
             self.ui_batch_errors(ui);
+            self.ui_queue(ui, ctx);
             if self.module_actif != ModuleType::Rename
                 && !self.current_files.is_empty()
                 && ui.button(self.lang.clear_all).clicked()
@@ -446,7 +456,88 @@ impl OxytoolsApp {
         *total = total.saturating_sub(dropped);
         drop(total);
         drop(queue);
+        self.stop_queue();
         self.kill_processes();
+    }
+
+    /// Pause, resume and what is left of the running batch.
+    fn ui_batch_control(&mut self, ui: &mut egui::Ui) {
+        if !self.batch_running() {
+            return;
+        }
+        let waiting = !self
+            .job_queue
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_empty();
+        let paused = self.queue.paused();
+        if paused && ui.button(self.lang.queue_resume).clicked() {
+            self.queue.set_paused(false);
+        } else if !paused && waiting && ui.button(self.lang.queue_pause).clicked() {
+            self.queue.set_paused(true);
+        }
+        #[cfg(feature = "full")]
+        let running: f32 = self
+            .conv_progress
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .sum();
+        #[cfg(not(feature = "full"))]
+        let running = 0.0;
+        let stats = self.queue.stats();
+        if !paused && let Some(left) = stats.time_left(running) {
+            let secs = left.as_secs();
+            let left = format!("{}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60);
+            ui.small(self.lang.queue_time.replace("{}", &left));
+        }
+        if let Some(bytes) = stats.output_size() {
+            let size = format!("{:.1} MB", bytes as f64 / 1_048_576.0);
+            ui.small(self.lang.queue_size.replace("{}", &size));
+        }
+    }
+
+    /// The batches waiting, including those left by the previous session.
+    fn ui_queue(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let entries: Vec<(u64, String, usize)> = {
+            let journal = self.queue.journal();
+            journal
+                .entries
+                .iter()
+                .filter(|e| Some(e.id) != journal.current || !self.batch_running())
+                .map(|e| (e.id, e.module.clone(), e.files.len()))
+                .collect()
+        };
+        if entries.is_empty() {
+            return;
+        }
+        ui.separator();
+        ui.strong(self.lang.queue_title);
+        let mut removed = None;
+        for (id, module, files) in &entries {
+            let tab = match module.as_str() {
+                "archive" => self.lang.tab_archive,
+                "audio" => self.lang.tab_audio,
+                "video" => self.lang.tab_video,
+                "doc" => self.lang.tab_doc,
+                _ => self.lang.tab_image,
+            };
+            ui.horizontal(|ui| {
+                ui.label(format!("{tab} · {files}"));
+                if ui.small_button("✖").clicked() {
+                    removed = Some(*id);
+                }
+            });
+        }
+        if let Some(id) = removed {
+            self.queue.journal().remove(id);
+        }
+        if !self.batch_running() && ui.button(self.lang.queue_start).clicked() {
+            // A batch interrupted in this session waits like the others.
+            self.queue.journal().current = None;
+            self.queue.playing = true;
+            self.start_queued(ctx);
+        }
     }
 
     /// Bytes handled by the running archive work, with a button to stop it.

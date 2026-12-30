@@ -107,7 +107,7 @@ pub struct Workflow {
 macro_rules! step_params {
     ($($(#[$cfg:meta])? $field:ident),* $(,)?) => {
         impl OxytoolsApp {
-            fn capture_params(&self) -> toml::Table {
+            pub(crate) fn capture_params(&self) -> toml::Table {
                 let mut table = toml::Table::new();
                 $(
                     $(#[$cfg])?
@@ -119,7 +119,7 @@ macro_rules! step_params {
                 )*
                 table
             }
-            fn apply_params(&mut self, table: &toml::Table) {
+            pub(crate) fn apply_params(&mut self, table: &toml::Table) {
                 #[cfg(feature = "full")]
                 {
                     self.tag_track_default = None;
