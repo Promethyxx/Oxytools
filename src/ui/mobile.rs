@@ -252,4 +252,20 @@ impl OxytoolsApp {
             self.remove_file(index);
         }
     }
+
+    /// The saved workflows, side by side.
+    pub(super) fn ui_preset_chips(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::horizontal()
+            .id_salt("preset_chips")
+            .show(ui, |ui| {
+                ui.spacing_mut().interact_size.y = TOUCH;
+                ui.horizontal(|ui| {
+                    self.ui_preset_entries(ui, |ui, selected, label| {
+                        ui.add(egui::Button::selectable(selected, label).corner_radius(22))
+                    });
+                });
+                ui.add_space(8.0);
+            });
+        ui.separator();
+    }
 }

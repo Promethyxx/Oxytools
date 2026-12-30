@@ -185,8 +185,13 @@ impl OxytoolsApp {
 
     fn ui_tab_list(&self, ui: &mut egui::Ui, index: usize, step: &Step) -> Option<&'static str> {
         let mut picked = None;
+        let width = if cfg!(target_os = "android") {
+            (ui.available_width() - 80.0).max(160.0)
+        } else {
+            320.0
+        };
         egui::ComboBox::from_id_salt(("wf_step", index))
-            .width(320.0)
+            .width(width)
             .height(400.0)
             .selected_text(step_label(self.lang, step))
             .show_ui(ui, |ui| {
@@ -212,6 +217,8 @@ impl OxytoolsApp {
     }
 
     pub(super) fn ui_workflow(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        #[cfg(target_os = "android")]
+        self.ui_preset_chips(ui);
         let height = ui.available_height() * 0.65;
         egui::ScrollArea::vertical()
             .max_height(height)
@@ -239,10 +246,16 @@ impl OxytoolsApp {
         let mut swap = None;
         let mut remove = None;
         for (i, step) in self.workflow.steps.iter().enumerate() {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.strong(format!("{}.", i + 1));
                 if let Some(picked) = self.ui_tab_list(ui, i, step) {
                     pick = Some((i, picked));
+                }
+                if cfg!(target_os = "android") {
+                    if ui.button("✖").clicked() {
+                        remove = Some(i);
+                    }
+                    ui.end_row();
                 }
                 if ui
                     .add_enabled(!step.is_empty(), egui::Button::new("⚙"))
@@ -259,7 +272,7 @@ impl OxytoolsApp {
                 {
                     swap = Some((i, i + 1));
                 }
-                if ui.button("✖").clicked() {
+                if cfg!(not(target_os = "android")) && ui.button("✖").clicked() {
                     remove = Some(i);
                 }
             });
@@ -283,7 +296,7 @@ impl OxytoolsApp {
 
         let complete = self.steps_complete();
         if complete {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(self.lang.wf_name);
                 ui.add(egui::TextEdit::singleline(&mut self.workflow.name).desired_width(180.0));
                 let named = !self.workflow.name.trim().is_empty();
@@ -293,7 +306,6 @@ impl OxytoolsApp {
                 {
                     self.save_preset();
                 }
-                #[cfg(not(target_os = "android"))]
                 if let Some(i) = self
                     .workflow
                     .presets
@@ -313,9 +325,6 @@ impl OxytoolsApp {
                 self.start_workflow(ctx);
             }
         }
-
-        #[cfg(target_os = "android")]
-        self.ui_preset_list(ui);
     }
 
     pub(super) fn load_preset(&mut self, index: usize) {
@@ -326,32 +335,34 @@ impl OxytoolsApp {
         }
     }
 
-    /// Android has no column, the saved workflows are listed under the steps.
-    #[cfg(target_os = "android")]
-    fn ui_preset_list(&mut self, ui: &mut egui::Ui) {
-        if self.workflow.presets.is_empty() {
-            return;
+    /// A new workflow, then the saved ones, each drawn by `item`.
+    pub(super) fn ui_preset_entries(
+        &mut self,
+        ui: &mut egui::Ui,
+        item: impl Fn(&mut egui::Ui, bool, &str) -> egui::Response,
+    ) {
+        if self.workflow.run.is_some() {
+            ui.disable();
         }
-        ui.separator();
-        ui.strong(self.lang.wf_presets);
+        let open = self
+            .workflow
+            .presets
+            .iter()
+            .position(|p| p.name == self.workflow.name);
+        if item(ui, open.is_none(), self.lang.section_new).clicked() {
+            self.workflow.steps.clear();
+            self.workflow.name.clear();
+            self.workflow.message.clear();
+        }
         let mut load = None;
-        let mut delete = None;
         for (i, preset) in self.workflow.presets.iter().enumerate() {
-            ui.horizontal(|ui| {
-                ui.label(format!("{} ({})", preset.name, preset.steps.len()));
-                if ui.button(self.lang.rename_load).clicked() {
-                    load = Some(i);
-                }
-                if ui.button("✖").clicked() {
-                    delete = Some(i);
-                }
-            });
+            let label = format!("{} ({})", preset.name, preset.steps.len());
+            if item(ui, open == Some(i), &label).clicked() {
+                load = Some(i);
+            }
         }
         if let Some(i) = load {
             self.load_preset(i);
-        }
-        if let Some(i) = delete {
-            self.delete_preset(i);
         }
     }
 }

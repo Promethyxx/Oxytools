@@ -74,31 +74,7 @@ impl OxytoolsApp {
 
     /// A new workflow, then the saved ones.
     fn ui_preset_column(&mut self, ui: &mut egui::Ui) {
-        self.column(ui, |app, ui| {
-            if app.workflow.run.is_some() {
-                ui.disable();
-            }
-            let open = app
-                .workflow
-                .presets
-                .iter()
-                .position(|p| p.name == app.workflow.name);
-            if column_item(ui, open.is_none(), app.lang.section_new).clicked() {
-                app.workflow.steps.clear();
-                app.workflow.name.clear();
-                app.workflow.message.clear();
-            }
-            let mut load = None;
-            for (i, preset) in app.workflow.presets.iter().enumerate() {
-                let label = format!("{} ({})", preset.name, preset.steps.len());
-                if column_item(ui, open == Some(i), &label).clicked() {
-                    load = Some(i);
-                }
-            }
-            if let Some(i) = load {
-                app.load_preset(i);
-            }
-        });
+        self.column(ui, |app, ui| app.ui_preset_entries(ui, column_item));
     }
 
     fn column(&mut self, ui: &mut egui::Ui, body: impl FnOnce(&mut Self, &mut egui::Ui)) {
