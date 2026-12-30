@@ -1,7 +1,6 @@
 # Roadmap
 
 ## 🟢 IN PROGRESS
-- WinGet release
 
 ## 🟡 NEXT
 ### feat:
@@ -13,6 +12,7 @@
 ### feat:
 - CLI mode (`oxytools tag ...`)
 ### ci:
+- WinGet release
 - Automate WinGet updates through CI
 - Sign the Windows executables
 ### chore:
