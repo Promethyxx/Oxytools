@@ -3,6 +3,7 @@ pub mod audio;
 pub mod binaries;
 pub mod doc;
 pub mod loudness;
+pub mod media_info;
 pub mod pic;
 pub mod progress;
 pub mod rename;

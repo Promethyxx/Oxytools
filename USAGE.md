@@ -28,6 +28,10 @@ The tutorial can be reopened at any time from the settings.
 | Scrapper | Fetch metadata and artwork for movies and series from TMDB and Fanart |
 | Workflow | Chain actions and save them as presets |
 
+## Media info
+
+In the Audio, Video, Image and Document tabs, **Media info** describes the loaded files: streams, codecs and languages read by ffprobe for audio and video, dimensions and EXIF for pictures, pages and properties for documents. **Export as CSV** writes one line per file, separated by semicolons. Nothing is modified.
+
 ## Subtitles
 
 **Convert / shift subtitles**, in the Video tab, takes SRT, ASS and VTT files. It changes their format, moves their timing by the offset in seconds (positive: later, negative: earlier), or both, and always writes UTF-8. Styles of an ASS file are kept when the format stays the same.

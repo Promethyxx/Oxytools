@@ -10,6 +10,7 @@ use eframe::egui;
 #[cfg(feature = "full")]
 use std::sync::{Arc, Mutex};
 mod dialogs;
+mod info;
 #[cfg(feature = "screenshots")]
 pub(crate) mod shots;
 mod tab_archive;
@@ -218,6 +219,7 @@ impl eframe::App for OxytoolsApp {
             if shown.0 == self.module_actif && shown.1 != self.format_choisi {
                 self.save_config();
             }
+            self.ui_info(ui);
             self.ui_edit_buttons(ui);
             #[cfg(not(feature = "full"))]
             let hide_exec = self.module_actif == ModuleType::Settings

@@ -69,6 +69,7 @@ impl OxytoolsApp {
                 }
             }
             Target::Report => self.save_error_report(&path),
+            Target::InfoCsv => self.save_info(&path),
             Target::BackupSource => {
                 self.archive_backup_source = path.to_string_lossy().to_string();
                 self.save_config();

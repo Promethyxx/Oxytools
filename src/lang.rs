@@ -158,6 +158,8 @@ lang_keys! {
         video_merge_hint,
         video_sub_extract_hint,
         video_sub_burn_hint,
+        media_info,
+        media_info_export,
         video_act_sub_convert,
         video_sub_convert_hint,
         sub_same_format,

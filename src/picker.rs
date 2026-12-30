@@ -4,6 +4,7 @@
 pub enum Target {
     Files,
     Report,
+    InfoCsv,
     BackupSource,
     BackupDest,
     MultiSource,
@@ -33,13 +34,14 @@ impl Target {
             | Target::MultiSource
             | Target::ArchiveAddFolder
             | Target::ConfigDir => Kind::Folder,
-            Target::Report | Target::SaveRules => Kind::Save,
+            Target::Report | Target::InfoCsv | Target::SaveRules => Kind::Save,
         }
     }
 
     pub fn filter(self) -> Option<(&'static str, &'static str)> {
         match self {
             Target::Report => Some(("txt", "txt")),
+            Target::InfoCsv => Some(("CSV", "csv")),
             Target::SaveRules | Target::LoadRules => Some(("TSV", "tsv")),
             Target::AntRenamer => Some(("XML", "xml")),
             _ => None,
@@ -49,6 +51,7 @@ impl Target {
     pub fn file_name(self) -> &'static str {
         match self {
             Target::Report => "oxytools_report.txt",
+            Target::InfoCsv => "oxytools_info.csv",
             Target::SaveRules => "replace_rules.tsv",
             _ => "",
         }
