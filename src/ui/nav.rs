@@ -3,6 +3,7 @@ use super::*;
 const RAIL_WIDTH: f32 = 88.0;
 const ITEM_HEIGHT: f32 = 56.0;
 const ACTIONS_WIDTH: f32 = 220.0;
+const MARK: egui::Color32 = egui::Color32::from_rgb(80, 190, 120);
 
 impl OxytoolsApp {
     pub(super) fn ui_rail(&mut self, ui: &mut egui::Ui) {
@@ -36,12 +37,15 @@ impl OxytoolsApp {
         }
     }
 
-    /// Second column, for the tabs that offer a list of actions.
+    /// Second column: the actions or the sections of the current tab.
     pub(super) fn ui_action_column(&mut self, ui: &mut egui::Ui) {
         let actions = self.actions();
-        if actions.is_empty() {
+        let is_action = !actions.is_empty();
+        let entries = if is_action { actions } else { self.sections() };
+        if entries.is_empty() {
             return;
         }
+        let marked = self.marked_sections();
         let title = self
             .modules()
             .into_iter()
@@ -58,12 +62,22 @@ impl OxytoolsApp {
                     let layout = egui::Layout::top_down(egui::Align::LEFT).with_cross_justify(true);
                     ui.with_layout(layout, |ui| {
                         ui.spacing_mut().interact_size.y = 32.0;
-                        let Some(current) = self.action_mut() else {
+                        let current = if is_action {
+                            self.action_mut()
+                        } else {
+                            self.section_mut()
+                        };
+                        let Some(current) = current else {
                             return;
                         };
-                        for (id, label) in actions {
+                        for (id, label) in entries {
                             let button = egui::Button::selectable(current == id, label).wrap();
-                            if ui.add(button).clicked() {
+                            let response = ui.add(button);
+                            if marked.contains(&id) {
+                                let dot = response.rect.right_center() - egui::vec2(12.0, 0.0);
+                                ui.painter().circle_filled(dot, 4.0, MARK);
+                            }
+                            if response.clicked() {
                                 *current = id.into();
                             }
                         }

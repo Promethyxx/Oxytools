@@ -125,7 +125,18 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
                 "compress",
             ],
         ),
-        (ModuleType::Rename, &["rename"]),
+        (
+            ModuleType::Rename,
+            &[
+                "replace",
+                "insert",
+                "delete",
+                "numbering",
+                "case",
+                "clean",
+                "extension",
+            ],
+        ),
         (ModuleType::Scrapper, &["scrap"]),
         (ModuleType::Tag, &["tag"]),
         (
@@ -154,6 +165,7 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
                     ModuleType::Doc => app.doc_action = (*action).into(),
                     ModuleType::Image => app.image_action = (*action).into(),
                     ModuleType::Video => app.video_action = (*action).into(),
+                    ModuleType::Rename => app.rename_section = (*action).into(),
                     _ => {}
                 }
                 draw(&mut app);

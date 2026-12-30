@@ -98,6 +98,7 @@ pub struct OxytoolsApp {
     pub(crate) custom_config_dir: Option<std::path::PathBuf>,
     pub(crate) lang: &'static crate::lang::Lang,
     pub(crate) lang_id: &'static str,
+    pub(crate) rename_section: String,
     pub(crate) rename_cfg: modules::rename::RenameConfig,
     pub(crate) rename_previews: Vec<(std::path::PathBuf, String)>,
     pub(crate) rename_results: Vec<modules::rename::RenameResult>,
@@ -544,6 +545,7 @@ impl Default for OxytoolsApp {
             check_updates: true,
             #[cfg(all(feature = "full", not(target_os = "android")))]
             update: Default::default(),
+            rename_section: "replace".into(),
             rename_cfg: modules::rename::RenameConfig::default(),
             rename_previews: Vec::new(),
             rename_results: Vec::new(),

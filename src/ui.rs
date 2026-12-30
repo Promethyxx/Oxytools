@@ -14,6 +14,7 @@ mod dialogs;
 mod info;
 #[cfg(not(target_os = "android"))]
 mod nav;
+mod sections;
 #[cfg(feature = "screenshots")]
 pub(crate) mod shots;
 mod tab_archive;

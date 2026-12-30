@@ -22,6 +22,7 @@ fn the_rename_tab_edits_the_rules_and_renames_the_files() -> Outcome {
         screen.click(&mut app, section)?;
     }
 
+    screen.click(&mut app, lang.rename_find_replace)?;
     screen.click(&mut app, lang.rename_multiple)?;
     app.rename_multi_find = "holi".into();
     app.rename_multi_replace = "work".into();
@@ -63,7 +64,7 @@ fn the_rename_tab_edits_the_rules_and_renames_the_files() -> Outcome {
 
     app.rename_cfg.num_enabled = true;
     app.rename_cfg.ext_mode = crate::modules::rename::ExtMode::Replace;
-    screen.step(&mut app, Vec::new());
+    screen.click(&mut app, lang.rename_case)?;
     screen.click(&mut app, "UPPERCASE")?;
     app.rename_cfg = crate::modules::rename::RenameConfig {
         case_enabled: true,

@@ -4,147 +4,147 @@ impl OxytoolsApp {
     pub(super) fn ui_rename(&mut self, ui: &mut egui::Ui) {
         ui.vertical(|ui| {
             self.rename_previews = modules::rename::preview(&self.current_files, &self.rename_cfg);
-            ui.heading(self.lang.tab_rename);
-            ui.separator();
+            #[cfg(target_os = "android")]
+            {
+                ui.heading(self.lang.tab_rename);
+                ui.separator();
+            }
             // ── Find & Replace ──────────────────────────────────
-            ui.collapsing(self.lang.rename_find_replace, |ui| {
+            self.section(ui, "replace", self.lang.rename_find_replace, |app, ui| {
                 ui.horizontal(|ui| {
                     ui.selectable_value(
-                        &mut self.rename_cfg.multi_replace,
+                        &mut app.rename_cfg.multi_replace,
                         false,
-                        self.lang.rename_simple,
+                        app.lang.rename_simple,
                     );
                     ui.selectable_value(
-                        &mut self.rename_cfg.multi_replace,
+                        &mut app.rename_cfg.multi_replace,
                         true,
-                        self.lang.rename_multiple,
+                        app.lang.rename_multiple,
                     );
                 });
-                if !self.rename_cfg.multi_replace {
+                if !app.rename_cfg.multi_replace {
                     // ── Simple mode ──
-                    ui.checkbox(
-                        &mut self.rename_cfg.replace_enabled,
-                        self.lang.rename_enable,
-                    );
+                    ui.checkbox(&mut app.rename_cfg.replace_enabled, app.lang.rename_enable);
                     ui.horizontal(|ui| {
-                        ui.label(self.lang.rename_find);
-                        ui.text_edit_singleline(&mut self.rename_cfg.find);
+                        ui.label(app.lang.rename_find);
+                        ui.text_edit_singleline(&mut app.rename_cfg.find);
                     });
                     ui.horizontal(|ui| {
-                        ui.label(self.lang.rename_replace_with);
-                        ui.text_edit_singleline(&mut self.rename_cfg.replace_with);
+                        ui.label(app.lang.rename_replace_with);
+                        ui.text_edit_singleline(&mut app.rename_cfg.replace_with);
                     });
                 } else {
                     // ── Multiple mode ──
                     ui.horizontal(|ui| {
                         ui.checkbox(
-                            &mut self.rename_cfg.multi_replace_enabled,
-                            self.lang.rename_enable,
+                            &mut app.rename_cfg.multi_replace_enabled,
+                            app.lang.rename_enable,
                         );
                     });
                     ui.horizontal(|ui| {
-                        ui.label(self.lang.rename_find);
+                        ui.label(app.lang.rename_find);
                         ui.add(
-                            egui::TextEdit::singleline(&mut self.rename_multi_find)
+                            egui::TextEdit::singleline(&mut app.rename_multi_find)
                                 .desired_width(150.0),
                         );
-                        ui.label(self.lang.rename_replace_with);
+                        ui.label(app.lang.rename_replace_with);
                         ui.add(
-                            egui::TextEdit::singleline(&mut self.rename_multi_replace)
+                            egui::TextEdit::singleline(&mut app.rename_multi_replace)
                                 .desired_width(150.0),
                         );
                         if ui
                             .button("➕")
-                            .on_hover_text(self.lang.rename_add_rule)
+                            .on_hover_text(app.lang.rename_add_rule)
                             .clicked()
-                            && !self.rename_multi_find.is_empty()
+                            && !app.rename_multi_find.is_empty()
                         {
-                            self.rename_cfg.replace_list.add(
-                                self.rename_multi_find.clone(),
-                                self.rename_multi_replace.clone(),
+                            app.rename_cfg.replace_list.add(
+                                app.rename_multi_find.clone(),
+                                app.rename_multi_replace.clone(),
                             );
-                            self.rename_multi_find.clear();
-                            self.rename_multi_replace.clear();
+                            app.rename_multi_find.clear();
+                            app.rename_multi_replace.clear();
                         }
                     });
                     // Import / Export (always visible at the top)
                     ui.horizontal(|ui| {
                         // ── Active profile ──────────────────────────────
-                        if let Some(ref p) = self.rename_last_list_path {
+                        if let Some(ref p) = app.rename_last_list_path {
                             ui.small(format!(
                                 "📌 {}",
                                 p.file_name().unwrap_or_default().to_string_lossy()
                             ));
                             if ui
                                 .small_button("✖")
-                                .on_hover_text(self.lang.rename_forget_profile)
+                                .on_hover_text(app.lang.rename_forget_profile)
                                 .clicked()
                             {
-                                self.rename_last_list_path = None;
-                                self.save_config();
+                                app.rename_last_list_path = None;
+                                app.save_config();
                             }
                             ui.separator();
                         }
-                        if ui.button(self.lang.rename_save).clicked() {
-                            self.pick(Target::SaveRules);
+                        if ui.button(app.lang.rename_save).clicked() {
+                            app.pick(Target::SaveRules);
                         }
-                        if ui.button(self.lang.rename_load).clicked() {
-                            self.pick(Target::LoadRules);
+                        if ui.button(app.lang.rename_load).clicked() {
+                            app.pick(Target::LoadRules);
                         }
                         if ui.button("📂 Ant Renamer").clicked() {
-                            self.pick(Target::AntRenamer);
+                            app.pick(Target::AntRenamer);
                         }
                         if ui
                             .button("🗑")
-                            .on_hover_text(self.lang.rename_clear_rules)
+                            .on_hover_text(app.lang.rename_clear_rules)
                             .clicked()
                         {
-                            self.rename_cfg.replace_list.rules.clear();
-                            self.rename_last_list_path = None;
-                            self.save_config();
+                            app.rename_cfg.replace_list.rules.clear();
+                            app.rename_last_list_path = None;
+                            app.save_config();
                         }
                     });
                     // Ant Renamer Set selector (shown when several sets are available)
-                    if !self.rename_ant_sets.is_empty() {
+                    if !app.rename_ant_sets.is_empty() {
                         ui.horizontal(|ui| {
-                            ui.label(self.lang.rename_set);
-                            for set_name in self.rename_ant_sets.clone() {
+                            ui.label(app.lang.rename_set);
+                            for set_name in app.rename_ant_sets.clone() {
                                 if ui.button(&set_name).clicked() {
-                                    if let Some(ref path) = self.rename_ant_path {
+                                    if let Some(ref path) = app.rename_ant_path {
                                         match modules::rename::ReplaceList::load_ant_renamer_xml(
                                             path,
                                             Some(&set_name),
                                         ) {
-                                            Ok(list) => self.rename_cfg.replace_list = list,
+                                            Ok(list) => app.rename_cfg.replace_list = list,
                                             Err(e) => log_error(&format!(
                                                 "Import Ant Renamer set '{}': {}",
                                                 set_name, e
                                             )),
                                         }
                                     }
-                                    self.rename_ant_sets.clear();
-                                    self.rename_ant_path = None;
+                                    app.rename_ant_sets.clear();
+                                    app.rename_ant_path = None;
                                 }
                             }
                             // Also offer CurrentList
                             if ui.button("CurrentList").clicked() {
-                                if let Some(ref path) = self.rename_ant_path {
+                                if let Some(ref path) = app.rename_ant_path {
                                     match modules::rename::ReplaceList::load_ant_renamer_xml(
                                         path, None,
                                     ) {
-                                        Ok(list) => self.rename_cfg.replace_list = list,
+                                        Ok(list) => app.rename_cfg.replace_list = list,
                                         Err(e) => log_error(&format!(
                                             "Import Ant Renamer CurrentList: {}",
                                             e
                                         )),
                                     }
                                 }
-                                self.rename_ant_sets.clear();
-                                self.rename_ant_path = None;
+                                app.rename_ant_sets.clear();
+                                app.rename_ant_path = None;
                             }
                             if ui.button("✖").clicked() {
-                                self.rename_ant_sets.clear();
-                                self.rename_ant_path = None;
+                                app.rename_ant_sets.clear();
+                                app.rename_ant_path = None;
                             }
                         });
                     }
@@ -152,7 +152,7 @@ impl OxytoolsApp {
                     let mut to_remove: Option<usize> = None;
                     let mut to_move_up: Option<usize> = None;
                     let mut to_move_down: Option<usize> = None;
-                    if !self.rename_cfg.replace_list.rules.is_empty() {
+                    if !app.rename_cfg.replace_list.rules.is_empty() {
                         egui::ScrollArea::vertical()
                             .max_height(200.0)
                             .id_salt("multi_replace_scroll")
@@ -161,16 +161,12 @@ impl OxytoolsApp {
                                     ui,
                                     |ui| {
                                         ui.label(""); // checkbox col
-                                        ui.strong(self.lang.rename_find);
-                                        ui.strong(self.lang.rename_replace_with);
+                                        ui.strong(app.lang.rename_find);
+                                        ui.strong(app.lang.rename_replace_with);
                                         ui.label(""); // actions
                                         ui.end_row();
-                                        for (i, rule) in self
-                                            .rename_cfg
-                                            .replace_list
-                                            .rules
-                                            .iter_mut()
-                                            .enumerate()
+                                        for (i, rule) in
+                                            app.rename_cfg.replace_list.rules.iter_mut().enumerate()
                                         {
                                             ui.checkbox(&mut rule.enabled, "");
                                             ui.add(
@@ -199,95 +195,93 @@ impl OxytoolsApp {
                             });
                     }
                     if let Some(i) = to_move_up {
-                        self.rename_cfg.replace_list.move_up(i);
+                        app.rename_cfg.replace_list.move_up(i);
                     }
                     if let Some(i) = to_move_down {
-                        self.rename_cfg.replace_list.move_down(i);
+                        app.rename_cfg.replace_list.move_down(i);
                     }
                     if let Some(i) = to_remove {
-                        self.rename_cfg.replace_list.remove(i);
+                        app.rename_cfg.replace_list.remove(i);
                     }
                 }
             });
             // ── Insertion ───────────────────────────────────────
-            ui.collapsing(self.lang.rename_insert, |ui| {
-                ui.checkbox(&mut self.rename_cfg.insert_enabled, self.lang.rename_enable);
+            self.section(ui, "insert", self.lang.rename_insert, |app, ui| {
+                ui.checkbox(&mut app.rename_cfg.insert_enabled, app.lang.rename_enable);
                 ui.horizontal(|ui| {
-                    ui.label(self.lang.rename_text);
-                    ui.text_edit_singleline(&mut self.rename_cfg.insert_text);
+                    ui.label(app.lang.rename_text);
+                    ui.text_edit_singleline(&mut app.rename_cfg.insert_text);
                 });
                 ui.horizontal(|ui| {
-                    ui.label(self.lang.rename_at_pos);
-                    ui.add(egui::DragValue::new(&mut self.rename_cfg.insert_pos).range(0..=999));
+                    ui.label(app.lang.rename_at_pos);
+                    ui.add(egui::DragValue::new(&mut app.rename_cfg.insert_pos).range(0..=999));
                     ui.selectable_value(
-                        &mut self.rename_cfg.insert_from_end,
+                        &mut app.rename_cfg.insert_from_end,
                         false,
-                        self.lang.rename_from_start,
+                        app.lang.rename_from_start,
                     );
                     ui.selectable_value(
-                        &mut self.rename_cfg.insert_from_end,
+                        &mut app.rename_cfg.insert_from_end,
                         true,
-                        self.lang.rename_from_end,
+                        app.lang.rename_from_end,
                     );
                 });
             });
             // ── Range deletion ──────────────────────────────────
-            ui.collapsing(self.lang.rename_delete_range, |ui| {
-                ui.checkbox(&mut self.rename_cfg.delete_enabled, self.lang.rename_enable);
+            self.section(ui, "delete", self.lang.rename_delete_range, |app, ui| {
+                ui.checkbox(&mut app.rename_cfg.delete_enabled, app.lang.rename_enable);
                 ui.horizontal(|ui| {
-                    ui.label(self.lang.rename_from);
-                    ui.add(egui::DragValue::new(&mut self.rename_cfg.delete_from).range(0..=999));
-                    ui.label(self.lang.rename_count);
-                    ui.add(egui::DragValue::new(&mut self.rename_cfg.delete_count).range(0..=999));
+                    ui.label(app.lang.rename_from);
+                    ui.add(egui::DragValue::new(&mut app.rename_cfg.delete_from).range(0..=999));
+                    ui.label(app.lang.rename_count);
+                    ui.add(egui::DragValue::new(&mut app.rename_cfg.delete_count).range(0..=999));
                     ui.selectable_value(
-                        &mut self.rename_cfg.delete_from_end,
+                        &mut app.rename_cfg.delete_from_end,
                         false,
-                        self.lang.rename_from_start,
+                        app.lang.rename_from_start,
                     );
                     ui.selectable_value(
-                        &mut self.rename_cfg.delete_from_end,
+                        &mut app.rename_cfg.delete_from_end,
                         true,
-                        self.lang.rename_from_end,
+                        app.lang.rename_from_end,
                     );
                 });
             });
             // ── Numbering ───────────────────────────────────────
-            ui.collapsing(self.lang.rename_numbering, |ui| {
-                ui.checkbox(&mut self.rename_cfg.num_enabled, self.lang.rename_enable);
-                if self.rename_cfg.num_enabled {
+            self.section(ui, "numbering", self.lang.rename_numbering, |app, ui| {
+                ui.checkbox(&mut app.rename_cfg.num_enabled, app.lang.rename_enable);
+                if app.rename_cfg.num_enabled {
                     ui.horizontal(|ui| {
-                        ui.label(self.lang.rename_start);
+                        ui.label(app.lang.rename_start);
                         ui.add(
-                            egui::DragValue::new(&mut self.rename_cfg.num_start).range(0..=99999),
+                            egui::DragValue::new(&mut app.rename_cfg.num_start).range(0..=99999),
                         );
-                        ui.label(self.lang.rename_step);
-                        ui.add(egui::DragValue::new(&mut self.rename_cfg.num_step).range(1..=100));
-                        ui.label(self.lang.rename_padding);
-                        ui.add(
-                            egui::DragValue::new(&mut self.rename_cfg.num_padding).range(0..=10),
-                        );
+                        ui.label(app.lang.rename_step);
+                        ui.add(egui::DragValue::new(&mut app.rename_cfg.num_step).range(1..=100));
+                        ui.label(app.lang.rename_padding);
+                        ui.add(egui::DragValue::new(&mut app.rename_cfg.num_padding).range(0..=10));
                     });
                     ui.horizontal(|ui| {
-                        ui.label(self.lang.rename_separator);
+                        ui.label(app.lang.rename_separator);
                         ui.add(
-                            egui::TextEdit::singleline(&mut self.rename_cfg.num_sep)
+                            egui::TextEdit::singleline(&mut app.rename_cfg.num_sep)
                                 .desired_width(40.0),
                         );
-                        ui.label(self.lang.rename_position);
+                        ui.label(app.lang.rename_position);
                         egui::ComboBox::from_id_salt("num_pos")
-                            .selected_text(match self.rename_cfg.num_pos {
-                                modules::rename::NumPos::Prefix => self.lang.rename_prefix,
-                                modules::rename::NumPos::Suffix => self.lang.rename_suffix,
+                            .selected_text(match app.rename_cfg.num_pos {
+                                modules::rename::NumPos::Prefix => app.lang.rename_prefix,
+                                modules::rename::NumPos::Suffix => app.lang.rename_suffix,
                             })
                             .show_ui(ui, |ui| {
                                 let mut positions = [
-                                    (modules::rename::NumPos::Prefix, self.lang.rename_prefix),
-                                    (modules::rename::NumPos::Suffix, self.lang.rename_suffix),
+                                    (modules::rename::NumPos::Prefix, app.lang.rename_prefix),
+                                    (modules::rename::NumPos::Suffix, app.lang.rename_suffix),
                                 ];
-                                crate::lang::sort_options(self.lang_id, &mut positions);
+                                crate::lang::sort_options(app.lang_id, &mut positions);
                                 for (position, label) in positions {
                                     ui.selectable_value(
-                                        &mut self.rename_cfg.num_pos,
+                                        &mut app.rename_cfg.num_pos,
                                         position,
                                         label,
                                     );
@@ -297,8 +291,8 @@ impl OxytoolsApp {
                 }
             });
             // ── Case ────────────────────────────────────────────
-            ui.collapsing(self.lang.rename_case, |ui| {
-                ui.checkbox(&mut self.rename_cfg.case_enabled, self.lang.rename_enable);
+            self.section(ui, "case", self.lang.rename_case, |app, ui| {
+                ui.checkbox(&mut app.rename_cfg.case_enabled, app.lang.rename_enable);
                 ui.horizontal(|ui| {
                     for mode in [
                         modules::rename::CaseMode::Unchanged,
@@ -309,32 +303,32 @@ impl OxytoolsApp {
                     ] as [modules::rename::CaseMode; 5]
                     {
                         let label = mode.label();
-                        ui.selectable_value(&mut self.rename_cfg.case_mode, mode, label);
+                        ui.selectable_value(&mut app.rename_cfg.case_mode, mode, label);
                     }
                 });
             });
             // ── Cleanup ─────────────────────────────────────────
-            ui.collapsing(self.lang.rename_clean, |ui| {
+            self.section(ui, "clean", self.lang.rename_clean, |app, ui| {
                 ui.checkbox(
-                    &mut self.rename_cfg.strip_trailing_spaces,
-                    self.lang.rename_trim_spaces,
+                    &mut app.rename_cfg.strip_trailing_spaces,
+                    app.lang.rename_trim_spaces,
                 );
                 ui.checkbox(
-                    &mut self.rename_cfg.strip_double_spaces,
-                    self.lang.rename_double_spaces,
+                    &mut app.rename_cfg.strip_double_spaces,
+                    app.lang.rename_double_spaces,
                 );
                 ui.checkbox(
-                    &mut self.rename_cfg.strip_leading_dots,
-                    self.lang.rename_leading_dots,
+                    &mut app.rename_cfg.strip_leading_dots,
+                    app.lang.rename_leading_dots,
                 );
                 ui.horizontal(|ui| {
-                    ui.label(self.lang.rename_strip_chars);
-                    ui.text_edit_singleline(&mut self.rename_cfg.strip_chars);
+                    ui.label(app.lang.rename_strip_chars);
+                    ui.text_edit_singleline(&mut app.rename_cfg.strip_chars);
                 });
             });
             // ── Extension ───────────────────────────────────────
-            ui.collapsing(self.lang.rename_extension, |ui| {
-                ui.checkbox(&mut self.rename_cfg.ext_enabled, self.lang.rename_enable);
+            self.section(ui, "extension", self.lang.rename_extension, |app, ui| {
+                ui.checkbox(&mut app.rename_cfg.ext_enabled, app.lang.rename_enable);
                 ui.horizontal(|ui| {
                     for mode in [
                         modules::rename::ExtMode::Unchanged,
@@ -345,13 +339,13 @@ impl OxytoolsApp {
                     ] as [modules::rename::ExtMode; 5]
                     {
                         let label = mode.label();
-                        ui.selectable_value(&mut self.rename_cfg.ext_mode, mode, label);
+                        ui.selectable_value(&mut app.rename_cfg.ext_mode, mode, label);
                     }
                 });
-                if self.rename_cfg.ext_mode == modules::rename::ExtMode::Replace {
+                if app.rename_cfg.ext_mode == modules::rename::ExtMode::Replace {
                     ui.horizontal(|ui| {
-                        ui.label(self.lang.rename_new_ext);
-                        ui.text_edit_singleline(&mut self.rename_cfg.ext_new);
+                        ui.label(app.lang.rename_new_ext);
+                        ui.text_edit_singleline(&mut app.rename_cfg.ext_new);
                     });
                 }
             });
