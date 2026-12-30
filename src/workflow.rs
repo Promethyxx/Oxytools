@@ -120,6 +120,11 @@ macro_rules! step_params {
                 table
             }
             fn apply_params(&mut self, table: &toml::Table) {
+                #[cfg(feature = "full")]
+                {
+                    self.tag_track_default = None;
+                    self.tag_track_forced = None;
+                }
                 $(
                     $(#[$cfg])?
                     {
@@ -205,6 +210,24 @@ step_params!(
     video_sub_offset,
     #[cfg(feature = "full")]
     tag_edit_val,
+    #[cfg(feature = "full")]
+    tag_fields,
+    #[cfg(feature = "full")]
+    tag_track_kind,
+    #[cfg(feature = "full")]
+    tag_track_number,
+    #[cfg(feature = "full")]
+    tag_track_default,
+    #[cfg(feature = "full")]
+    tag_track_forced,
+    #[cfg(feature = "full")]
+    tag_track_lang,
+    #[cfg(feature = "full")]
+    tag_track_name,
+    #[cfg(feature = "full")]
+    tag_chapter_minutes,
+    #[cfg(feature = "full")]
+    tag_chapters,
     #[cfg(feature = "full")]
     fetch_fanart,
     #[cfg(feature = "full")]
@@ -761,6 +784,7 @@ impl OxytoolsApp {
     #[cfg(feature = "full")]
     fn run_tag(&mut self, action: &str) {
         use modules::tag;
+        let backups = self.config_dir().join("tag_backups");
         let files = if action == "reset" {
             crate::utils::expand_to_mkv(&self.current_files)
         } else {
@@ -780,7 +804,27 @@ impl OxytoolsApp {
                 Some(poster) => tag::injecter_poster_custom(path, poster),
                 None => tag::ajouter_images_mkv(path),
             };
-            let result = match action {
+            // Nothing is written to a file that could not be saved first.
+            let saved = match action {
+                "undo" | "chapters_export" => Ok(()),
+                _ => modules::mkv::backup(&backups, path),
+            };
+            let result = saved.and_then(|()| match action {
+                "undo" => modules::mkv::restore(&backups, path),
+                "fields" => modules::mkv::set_fields(path, &self.tag_fields),
+                "track" => modules::mkv::edit_track(path, &self.track_edit()),
+                "chapters" => modules::mkv::set_chapters(path, &self.tag_chapters),
+                "chapters_remove" => modules::mkv::set_chapters(path, ""),
+                "chapters_auto" => {
+                    match crate::utils::get_duration_secs(path) {
+                        Some(duration) => modules::mkv::set_chapters(
+                            path,
+                            &modules::mkv::interval_chapters(duration, self.tag_chapter_minutes),
+                        ),
+                        None => Err("unknown duration".into()),
+                    }
+                }
+                "chapters_export" => modules::mkv::export_chapters(path).map(|_| ()),
                 "watched" => tag::marquer_vu(path, &path.with_extension("nfo"), self.lang_id),
                 "nfo" => tag::appliquer_tags(path, &nfo),
                 "poster" => add_poster(),
@@ -792,7 +836,7 @@ impl OxytoolsApp {
                 "reset" => tag::supprimer_tous_tags(path),
                 "title" => tag::modifier_tag(path, "title", &self.tag_edit_val),
                 other => Err(format!("unknown tag action: {other}")),
-            };
+            });
             match result {
                 Ok(()) => ok += 1,
                 Err(e) => {
@@ -811,6 +855,20 @@ impl OxytoolsApp {
         } else {
             Vec::new()
         };
+    }
+
+    #[cfg(feature = "full")]
+    fn track_edit(&self) -> modules::mkv::TrackEdit {
+        let filled = |text: &str| Some(text.trim().to_string()).filter(|t| !t.is_empty());
+        modules::mkv::TrackEdit {
+            kind: self.tag_track_kind.clone(),
+            number: self.tag_track_number,
+            default: self.tag_track_default,
+            forced: self.tag_track_forced,
+            language: filled(&self.tag_track_lang),
+            // A lone dash removes the name.
+            name: filled(&self.tag_track_name).map(|n| if n == "-" { String::new() } else { n }),
+        }
     }
 
     /// Called on every frame: starts the next step once the running batch is over.

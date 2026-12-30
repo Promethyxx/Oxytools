@@ -5,6 +5,7 @@ pub mod doc;
 pub mod integrity;
 pub mod loudness;
 pub mod media_info;
+pub mod mkv;
 pub mod pic;
 pub mod progress;
 pub mod rename;

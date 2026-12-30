@@ -59,14 +59,17 @@ pub fn lire_nfo(nfo_path: &Path) -> Result<HashMap<String, String>, String> {
     Ok(data.into_iter().map(|(k, v)| (k, v.join(" / "))).collect())
 }
 /// Creates the temporary XML file for mkvpropedit
-fn creer_xml_tags(tags: &HashMap<String, String>) -> String {
+pub(crate) fn creer_xml_tags(tags: &HashMap<String, String>) -> String {
     let mut xml = String::from(
         "<?xml version=\"1.0\"?>\n<Tags>\n  <Tag>\n    <Targets><TargetTypeValue>50</TargetTypeValue></Targets>\n",
     );
     for (cle, valeur) in tags {
         if !valeur.is_empty() {
             xml.push_str("    <Simple>\n");
-            xml.push_str(&format!("      <Name>{}</Name>\n", cle.to_uppercase()));
+            xml.push_str(&format!(
+                "      <Name>{}</Name>\n",
+                quick_xml::escape::escape(cle.to_uppercase())
+            ));
             xml.push_str(&format!(
                 "      <String>{}</String>\n",
                 valeur

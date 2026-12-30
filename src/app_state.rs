@@ -66,6 +66,24 @@ pub struct OxytoolsApp {
     #[cfg(feature = "full")]
     pub(crate) tag_edit_val: String,
     #[cfg(feature = "full")]
+    pub(crate) tag_fields: Vec<(String, String)>,
+    #[cfg(feature = "full")]
+    pub(crate) tag_track_kind: String,
+    #[cfg(feature = "full")]
+    pub(crate) tag_track_number: u32,
+    #[cfg(feature = "full")]
+    pub(crate) tag_track_default: Option<bool>,
+    #[cfg(feature = "full")]
+    pub(crate) tag_track_forced: Option<bool>,
+    #[cfg(feature = "full")]
+    pub(crate) tag_track_lang: String,
+    #[cfg(feature = "full")]
+    pub(crate) tag_track_name: String,
+    #[cfg(feature = "full")]
+    pub(crate) tag_chapter_minutes: u32,
+    #[cfg(feature = "full")]
+    pub(crate) tag_chapters: String,
+    #[cfg(feature = "full")]
     pub(crate) use_custom_nfo: bool,
     #[cfg(feature = "full")]
     pub(crate) custom_nfo_path: Option<std::path::PathBuf>,
@@ -295,6 +313,24 @@ impl Default for OxytoolsApp {
             audio_codec_detecte: None,
             #[cfg(feature = "full")]
             tag_edit_val: String::new(),
+            #[cfg(feature = "full")]
+            tag_fields: Vec::new(),
+            #[cfg(feature = "full")]
+            tag_track_kind: "a".into(),
+            #[cfg(feature = "full")]
+            tag_track_number: 1,
+            #[cfg(feature = "full")]
+            tag_track_default: None,
+            #[cfg(feature = "full")]
+            tag_track_forced: None,
+            #[cfg(feature = "full")]
+            tag_track_lang: String::new(),
+            #[cfg(feature = "full")]
+            tag_track_name: String::new(),
+            #[cfg(feature = "full")]
+            tag_chapter_minutes: 5,
+            #[cfg(feature = "full")]
+            tag_chapters: String::new(),
             #[cfg(feature = "full")]
             use_custom_nfo: false,
             #[cfg(feature = "full")]

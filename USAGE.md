@@ -24,7 +24,7 @@ The tutorial can be reopened at any time from the settings.
 | Picture | Convert, crop, resize, rotate, upscale, watermark, make memes and multi-size ICO files |
 | Video | Convert or remux, trim, merge, add or extract subtitles, burn them in, make thumbnails |
 | Rename | Find and replace, insert, delete, number, change case, clean up names and extensions |
-| Tag | Write MKV tags and posters from NFO files, mark as watched, edit the title, reset tags |
+| Tag | Write MKV tags and posters from NFO files, mark as watched, edit the title, custom fields, track flags, chapters, reset tags, undo |
 | Scrapper | Fetch metadata and artwork for movies and series from TMDB and Fanart |
 | Workflow | Chain actions and save them as presets |
 
@@ -81,6 +81,15 @@ The list shows the original and the new name before anything is changed. **Apply
 The Scrapper needs your own TMDB API key, and a Fanart key for the extra artwork. They are stored locally in a `.env` file whose location you can change.
 
 Metadata and artwork are saved next to the media files or in an `Extras/` subfolder, where the Tag tab looks for them. Titles and summaries are requested in the language of the application. Tagging a folder leaves the videos of its `Extras/` subfolders untouched.
+
+## Editing MKV files in place
+
+The Tag tab changes MKV files without remuxing them.
+
+- **Custom fields**: read the global tags of the first file, then edit or add fields. They are written to every selected file; an empty value removes a field, and fields not listed are kept.
+- **Tracks**: pick a track by type and number (audio 2, for example) and set its default and forced flags, language and name on every selected file. Making a track the default removes the flag from the other tracks of its type. A name of `-` removes the name.
+- **Chapters**: load them from the first file or from a text file, edit and apply them, generate one every few minutes, export them next to each file, or remove them. Chapters are handled in the simple `CHAPTER01=` format: nested chapters and names in several languages are not kept.
+- **Undo last change**: before each write, the title, global tags, track properties, chapters and cover pictures are saved in `tag_backups` in the config folder. Only the last state of a file is kept, and it is lost if the file is renamed or moved.
 
 ## Renaming from scraped metadata
 
