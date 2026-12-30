@@ -25,6 +25,8 @@ pub mod shell;
 #[cfg(target_os = "android")]
 mod storage;
 pub mod ui;
+#[cfg(all(feature = "full", not(target_os = "android")))]
+pub mod updater;
 pub mod utils;
 pub mod window;
 pub mod workflow;
@@ -98,6 +100,10 @@ pub fn run() -> eframe::Result {
             if let shell::Launch::Scrap(files) = launch {
                 app.open_scrap(files);
             }
+            #[cfg(all(feature = "full", not(feature = "screenshots")))]
+            if app.check_updates {
+                updater::check(&app.update, cc.egui_ctx.clone());
+            }
             app.apply_theme(&cc.egui_ctx);
             fonts::apply(&cc.egui_ctx, app.lang_id);
             Ok(Box::new(app))
@@ -105,5 +111,7 @@ pub fn run() -> eframe::Result {
     );
     log_info("=== OXYTOOLS FERMETURE ===");
     modules::binaries::cleanup();
+    #[cfg(feature = "full")]
+    updater::relaunch();
     result
 }

@@ -73,6 +73,14 @@ impl OxytoolsApp {
             {
                 self.tutorial_hidden = hidden;
             }
+            #[cfg(all(feature = "full", not(target_os = "android")))]
+            if let Some(check) = parsed
+                .get("app")
+                .and_then(|a| a.get("check_updates"))
+                .and_then(|v| v.as_bool())
+            {
+                self.check_updates = check;
+            }
             if let Some(lang_str) = parsed
                 .get("app")
                 .and_then(|a| a.get("lang"))
@@ -368,6 +376,11 @@ impl OxytoolsApp {
             app_table.insert(
                 "tutorial_hidden".to_string(),
                 toml::Value::Boolean(self.tutorial_hidden),
+            );
+            #[cfg(all(feature = "full", not(target_os = "android")))]
+            app_table.insert(
+                "check_updates".to_string(),
+                toml::Value::Boolean(self.check_updates),
             );
         }
         // Persist the custom path of the keys .env file

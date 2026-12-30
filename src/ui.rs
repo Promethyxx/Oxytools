@@ -41,6 +41,63 @@ impl OxytoolsApp {
 }
 
 impl OxytoolsApp {
+    #[cfg(all(feature = "full", not(target_os = "android")))]
+    fn ui_update(&mut self, ctx: &egui::Context) {
+        use crate::updater::{self, State};
+        let busy = self.batch_running();
+        let mut chosen = None;
+        let mut dismissed = false;
+        {
+            let state = self.update.lock().unwrap_or_else(|e| e.into_inner());
+            if matches!(*state, State::Idle) {
+                return;
+            }
+            if matches!(*state, State::Restart) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                return;
+            }
+            egui::Window::new("Oxytools")
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+                .show(ctx, |ui| match &*state {
+                    State::Available(release) => {
+                        ui.label(
+                            self.lang
+                                .update_available
+                                .replace("{}", &release.version),
+                        );
+                        ui.horizontal(|ui| {
+                            // Restarting now would stop the running batch.
+                            if ui
+                                .add_enabled(!busy, egui::Button::new(self.lang.tag_yes))
+                                .clicked()
+                            {
+                                chosen = Some(release.clone());
+                            }
+                            dismissed = ui.button(self.lang.tag_no).clicked();
+                        });
+                    }
+                    State::Installing => {
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label(self.lang.update_installing);
+                        });
+                    }
+                    State::Failed(error) => {
+                        ui.label(self.lang.update_failed.replace("{}", error));
+                        dismissed = ui.button("OK").clicked();
+                    }
+                    State::Idle | State::Restart => {}
+                });
+        }
+        if let Some(release) = chosen {
+            updater::apply(&self.update, release, ctx.clone());
+        } else if dismissed {
+            *self.update.lock().unwrap_or_else(|e| e.into_inner()) = State::Idle;
+        }
+    }
+
     fn ui_batch_errors(&mut self, ui: &mut egui::Ui) {
         let errors = self
             .batch_errors
@@ -109,6 +166,8 @@ impl eframe::App for OxytoolsApp {
         }
         self.advance_workflow(ctx);
         self.ui_tutorial(ctx);
+        #[cfg(all(feature = "full", not(target_os = "android")))]
+        self.ui_update(ctx);
         ctx.input(|i| {
             if !i.raw.dropped_files.is_empty() {
                 // Since egui 0.36, DroppedFile is a trait: path() returns a

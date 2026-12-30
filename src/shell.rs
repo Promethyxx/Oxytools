@@ -276,9 +276,8 @@ fn current_exe() -> Result<PathBuf, String> {
     ))
 }
 
-#[cfg(windows)]
 pub fn is_store_install() -> bool {
-    current_exe().is_ok_and(|exe| {
+    std::env::current_exe().is_ok_and(|exe| {
         exe.to_string_lossy()
             .to_ascii_lowercase()
             .contains(r"\windowsapps\")

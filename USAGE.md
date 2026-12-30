@@ -120,6 +120,12 @@ Under **Rename the file**, at most one box can be ticked; with none, names are a
 
 **Settings → Explorer context menu** adds Oxytools to the right-click menu of `.mkv` files and folders. Update the entries after moving the executable. The Microsoft Store version adds the menu automatically when installed, so it has no such setting.
 
+## Updates
+
+At startup, Oxytools asks GitHub for the latest release. When there is a newer one, it offers to update: **Yes** downloads it, checks it against the published SHA-256, replaces the app and restarts it. This works for the Windows executable, the macOS app (copied to a folder you can write to, such as Applications) and the Flatpak. The Microsoft Store package is updated by the Store; Oxytools_Pro and Android do not check. The check can be turned off in the Settings tab.
+
+A Flatpak installed before 1.29.0 has to be updated by hand once, to receive the permission that lets it install updates.
+
 ## Settings and logs
 
 Theme, language, number of parallel jobs and config folder are in the Settings tab. Changing the config folder requires a restart.

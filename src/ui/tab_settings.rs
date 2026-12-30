@@ -143,6 +143,13 @@ impl OxytoolsApp {
                     );
                 }
             }
+            #[cfg(all(feature = "full", not(target_os = "android")))]
+            if ui
+                .checkbox(&mut self.check_updates, self.lang.settings_updates)
+                .changed()
+            {
+                self.save_config();
+            }
             ui.separator();
             #[cfg(not(target_os = "android"))]
             ui.heading(self.lang.settings_logs);

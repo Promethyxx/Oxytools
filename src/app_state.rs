@@ -292,6 +292,10 @@ pub struct OxytoolsApp {
     pub(crate) explorer: Option<crate::picker::Explorer>,
     pub(crate) tutorial_page: Option<usize>,
     pub(crate) tutorial_hidden: bool,
+    #[cfg(all(feature = "full", not(target_os = "android")))]
+    pub(crate) check_updates: bool,
+    #[cfg(all(feature = "full", not(target_os = "android")))]
+    pub(crate) update: crate::updater::Shared,
 }
 impl Default for OxytoolsApp {
     fn default() -> Self {
@@ -534,6 +538,10 @@ impl Default for OxytoolsApp {
             explorer: None,
             tutorial_page: None,
             tutorial_hidden: false,
+            #[cfg(all(feature = "full", not(target_os = "android")))]
+            check_updates: true,
+            #[cfg(all(feature = "full", not(target_os = "android")))]
+            update: Default::default(),
             rename_cfg: modules::rename::RenameConfig::default(),
             rename_previews: Vec::new(),
             rename_results: Vec::new(),

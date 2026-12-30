@@ -110,8 +110,11 @@ jobs:
 
           # Only the full version goes online.
           network=""
+          updates=""
           if [ "$variant" = full ]; then
             network="--share=network"
+            # Lets the app install its own updates on the host.
+            updates="--talk-name=org.freedesktop.Flatpak"
           fi
 
           cat > "${name}.yaml" <<EOF
@@ -123,6 +126,7 @@ jobs:
         finish-args:
           - --share=ipc
           ${network:+- $network}
+          ${updates:+- $updates}
           - --socket=x11
           - --socket=wayland
           - --device=dri

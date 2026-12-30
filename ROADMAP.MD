@@ -6,7 +6,6 @@
 ## 🟡 NEXT
 ### feat:
 - Doc format pmd to pdf
-- Update system based on GitHub releases: Windows exe, Flatpak and macOS
 ### ci:
 - Android developer verification: register the developer identity and package names
 
