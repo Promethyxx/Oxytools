@@ -48,7 +48,14 @@ pub fn save_metadata(
     xml.push_str("    </rating>\n  </ratings>\n");
 
     xml.push_str("  <userrating>0</userrating>\n  <top250>0</top250>\n");
-    xml.push_str("  <set/>\n");
+    match &data.collection {
+        Some((id, name)) => {
+            let name = escape_xml(name);
+            xml.push_str(&format!("  <set>\n    <name>{name}</name>\n  </set>\n"));
+            xml.push_str(&format!("  <collectionnumber>{id}</collectionnumber>\n"));
+        }
+        None => xml.push_str("  <set/>\n"),
+    }
     xml.push_str(&format!("  <plot>{}</plot>\n", escape_xml(&data.overview)));
     xml.push_str(&format!(
         "  <outline>{}</outline>\n",
@@ -63,8 +70,8 @@ pub fn save_metadata(
     // Poster
     if let Some(poster) = &data.poster_path {
         xml.push_str(&format!(
-            "  <thumb aspect=\"poster\">https://image.tmdb.org/t/p/original{}</thumb>\n",
-            poster
+            "  <thumb aspect=\"poster\">{}</thumb>\n",
+            image_url(poster)
         ));
     }
 
@@ -78,8 +85,8 @@ pub fn save_metadata(
     if let Some(backdrop) = &data.backdrop_path {
         xml.push_str("  <fanart>\n");
         xml.push_str(&format!(
-            "    <thumb>https://image.tmdb.org/t/p/original{}</thumb>\n",
-            backdrop
+            "    <thumb>{}</thumb>\n",
+            image_url(backdrop)
         ));
         xml.push_str("  </fanart>\n");
     }
@@ -99,13 +106,18 @@ pub fn save_metadata(
     if let Some(imdb) = &data.imdb_id {
         xml.push_str(&format!("  <id>{}</id>\n", escape_xml(imdb)));
     }
-    xml.push_str(&format!("  <tmdbid>{}</tmdbid>\n", data.id));
-
-    // UniqueIDs
-    xml.push_str(&format!(
-        "  <uniqueid default=\"false\" type=\"tmdb\">{}</uniqueid>\n",
-        data.id
-    ));
+    if data.source == ANILIST {
+        xml.push_str(&format!(
+            "  <uniqueid default=\"true\" type=\"anilist\">{}</uniqueid>\n",
+            data.id
+        ));
+    } else {
+        xml.push_str(&format!("  <tmdbid>{}</tmdbid>\n", data.id));
+        xml.push_str(&format!(
+            "  <uniqueid default=\"false\" type=\"tmdb\">{}</uniqueid>\n",
+            data.id
+        ));
+    }
     if let Some(imdb) = &data.imdb_id {
         xml.push_str(&format!(
             "  <uniqueid default=\"true\" type=\"imdb\">{}</uniqueid>\n",
@@ -227,9 +239,18 @@ pub fn save_metadata(
     let _ = fs::create_dir_all(&posters_dir);
 
     let _ = fs::write(posters_dir.join(format!("{}.nfo", base_name)), xml);
+    if let Some((_, name)) = &data.collection {
+        let set = format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<set>\n  <title>{}</title>\n</set>\n",
+            escape_xml(name)
+        );
+        if let Err(e) = fs::write(posters_dir.join("collection.nfo"), set) {
+            crate::log_warn(&format!("scrap: collection not saved | {e}"));
+        }
+    }
 
     if let Some(ref path) = data.poster_path {
-        let poster_url = format!("https://image.tmdb.org/t/p/original{}", path);
+        let poster_url = image_url(path);
         let out_path = posters_dir.join(format!("{}_poster.jpg", base_name));
         let client_clone = client.clone();
         downloads.push(std::thread::spawn(move || {
@@ -238,7 +259,7 @@ pub fn save_metadata(
     }
 
     if fetch_fanart && let Some(ref path) = data.backdrop_path {
-        let fanart_url = format!("https://image.tmdb.org/t/p/original{}", path);
+        let fanart_url = image_url(path);
         let out_path = posters_dir.join(format!("{}_fanart.jpg", base_name));
         let client_clone = client.clone();
         downloads.push(std::thread::spawn(move || {
@@ -246,7 +267,7 @@ pub fn save_metadata(
         }));
     }
 
-    if !fetch_clearlogo {
+    if !fetch_clearlogo || data.source == ANILIST {
         return downloads;
     }
     let fanart_api_key = if fanart_key.is_empty() {
@@ -372,11 +393,18 @@ pub fn save_series_metadata(
             if let Some(ref imdb) = data.imdb_id {
                 $xml.push_str(&format!("  <id>{}</id>\n", escape_xml(imdb)));
             }
-            $xml.push_str(&format!("  <tmdbid>{}</tmdbid>\n", data.id));
-            $xml.push_str(&format!(
-                "  <uniqueid default=\"false\" type=\"tmdb\">{}</uniqueid>\n",
-                data.id
-            ));
+            if data.source == ANILIST {
+                $xml.push_str(&format!(
+                    "  <uniqueid default=\"true\" type=\"anilist\">{}</uniqueid>\n",
+                    data.id
+                ));
+            } else {
+                $xml.push_str(&format!("  <tmdbid>{}</tmdbid>\n", data.id));
+                $xml.push_str(&format!(
+                    "  <uniqueid default=\"false\" type=\"tmdb\">{}</uniqueid>\n",
+                    data.id
+                ));
+            }
             if let Some(ref imdb) = data.imdb_id {
                 $xml.push_str(&format!(
                     "  <uniqueid default=\"true\" type=\"imdb\">{}</uniqueid>\n",
@@ -501,8 +529,8 @@ pub fn save_series_metadata(
     push_common!(xml);
     if let Some(ref poster) = data.poster_path {
         xml.push_str(&format!(
-            "  <thumb aspect=\"poster\">https://image.tmdb.org/t/p/original{}</thumb>\n",
-            poster
+            "  <thumb aspect=\"poster\">{}</thumb>\n",
+            image_url(poster)
         ));
     }
     for season in data
@@ -512,8 +540,8 @@ pub fn save_series_metadata(
     {
         if let Some(ref p) = season.poster_path {
             xml.push_str(&format!(
-                "  <thumb aspect=\"poster\" type=\"season\" season=\"{}\">https://image.tmdb.org/t/p/original{}</thumb>\n",
-                season.number, p
+                "  <thumb aspect=\"poster\" type=\"season\" season=\"{}\">{}</thumb>\n",
+                season.number, image_url(p)
             ));
         }
     }
@@ -524,8 +552,8 @@ pub fn save_series_metadata(
     if let Some(ref backdrop) = data.backdrop_path {
         xml.push_str("  <fanart>\n");
         xml.push_str(&format!(
-            "    <thumb>https://image.tmdb.org/t/p/original{}</thumb>\n",
-            backdrop
+            "    <thumb>{}</thumb>\n",
+            image_url(backdrop)
         ));
         xml.push_str("  </fanart>\n");
     }
@@ -541,8 +569,8 @@ pub fn save_series_metadata(
         if let Some(s) = season_data {
             if let Some(ref p) = s.poster_path {
                 sxml.push_str(&format!(
-                    "  <thumb aspect=\"poster\" type=\"season\" season=\"{}\">https://image.tmdb.org/t/p/original{}</thumb>\n",
-                    season_num, p
+                    "  <thumb aspect=\"poster\" type=\"season\" season=\"{}\">{}</thumb>\n",
+                    season_num, image_url(p)
                 ));
             }
             if !s.overview.is_empty() {
@@ -575,7 +603,7 @@ pub fn save_series_metadata(
     // extras_dir already created above
 
     if let Some(ref path) = data.poster_path {
-        let url = format!("https://image.tmdb.org/t/p/original{}", path);
+        let url = image_url(path);
         let out = extras_dir.join(format!("{}_poster.jpg", base_name));
         let c = client.clone();
         downloads.push(std::thread::spawn(move || {
@@ -587,7 +615,7 @@ pub fn save_series_metadata(
         }));
     }
     if fetch_fanart && let Some(ref path) = data.backdrop_path {
-        let url = format!("https://image.tmdb.org/t/p/original{}", path);
+        let url = image_url(path);
         let out = extras_dir.join(format!("{}_fanart.jpg", base_name));
         let c = client.clone();
         downloads.push(std::thread::spawn(move || {
@@ -604,7 +632,7 @@ pub fn save_series_metadata(
         .filter(|s| s.number > 0 && detected_seasons.contains(&s.number))
     {
         if let Some(ref pp) = season.poster_path {
-            let url = format!("https://image.tmdb.org/t/p/original{}", pp);
+            let url = image_url(pp);
             let out = extras_dir.join(format!(
                 "{}_season{:02}_poster.jpg",
                 base_name, season.number
@@ -620,7 +648,7 @@ pub fn save_series_metadata(
         }
     }
 
-    if !fetch_clearlogo {
+    if !fetch_clearlogo || data.source == ANILIST {
         return downloads;
     }
     let fanart_api_key = if fanart_key.is_empty() {

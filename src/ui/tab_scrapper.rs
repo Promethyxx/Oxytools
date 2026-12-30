@@ -98,6 +98,7 @@ impl OxytoolsApp {
                 self.scrap_popup_query = None;
             }
         });
+        self.ui_scrap_source(ui);
         self.ui_scrap_rename(ui, ctx);
         ui.separator();
         // ── Search ───────────────────────────────────────────────
@@ -105,7 +106,8 @@ impl OxytoolsApp {
             let status_arc = Arc::clone(&self.status);
             let lang = self.lang;
             let tmdb_key = self.tmdb_api_key.clone();
-            let lang_id = self.lang_id;
+            let lang_id = self.metadata_language();
+            let anime = self.scrap_anime;
             let search = |is_series: bool,
                           res_arc: Arc<Mutex<Vec<ScrapeEntry>>>,
                           stem: String,
@@ -115,7 +117,12 @@ impl OxytoolsApp {
                           nrf: Arc<Mutex<bool>>| {
                 res_arc.lock().unwrap_or_else(|e| e.into_inner()).clear();
                 std::thread::spawn(move || {
-                    match modules::scrap::search_tmdb(&stem, is_series, &tk, lang_id) {
+                    let found = if anime {
+                        modules::scrap::search_anilist(&stem, is_series)
+                    } else {
+                        modules::scrap::search_tmdb(&stem, is_series, &tk, lang_id)
+                    };
+                    match found {
                         Ok(results) if results.is_empty() => {
                             *status_c.lock().unwrap_or_else(|e| e.into_inner()) =
                                 lang.scrap_no_results.into();
@@ -159,7 +166,7 @@ impl OxytoolsApp {
             };
             let no_result_flag = Arc::clone(&self.no_result_flag);
             if ui.button(self.lang.scrap_movie).clicked() && !self.record_scrap("movie") {
-                if tmdb_key.is_empty() {
+                if tmdb_key.is_empty() && !anime {
                     *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
                         self.lang.scrap_error_no_key.into();
                 } else {
@@ -176,7 +183,7 @@ impl OxytoolsApp {
                 }
             }
             if ui.button(self.lang.scrap_series).clicked() && !self.record_scrap("series") {
-                if tmdb_key.is_empty() {
+                if tmdb_key.is_empty() && !anime {
                     *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
                         self.lang.scrap_error_no_key.into();
                 } else {
@@ -228,7 +235,8 @@ impl OxytoolsApp {
                     ui.horizontal(|ui| {
                         let status_arc2 = Arc::clone(&self.status);
                         let tmdb_key2 = self.tmdb_api_key.clone();
-                        let lang_id = self.lang_id;
+                        let lang_id = self.metadata_language();
+                        let anime = self.scrap_anime;
                         let lang2 = self.lang;
                         let res2 = Arc::clone(&self.results_ui);
                         let ctx2 = ctx.clone();
@@ -249,7 +257,9 @@ impl OxytoolsApp {
                             };
                             let resolved_is_series = is_series_from_url.unwrap_or(is_series2);
                             std::thread::spawn(move || {
-                                let result = if let Some(id) = tmdb_id {
+                                let result = if anime && tmdb_id.is_none() {
+                                    modules::scrap::search_anilist(&trimmed, resolved_is_series)
+                                } else if let Some(id) = tmdb_id {
                                     modules::scrap::fetch_by_tmdb_id(
                                         id,
                                         resolved_is_series,
@@ -320,6 +330,8 @@ impl OxytoolsApp {
                 self.scrap_manual_search_enabled = false;
             }
         }
+        self.ui_library(ui, ctx);
+        ui.separator();
         // ── Results with year + larger images + fullscreen (point 3) ────────────
         let entries = self
             .results_ui
@@ -450,6 +462,124 @@ impl OxytoolsApp {
         }
     }
 
+    fn ui_scrap_source(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            let anime = ui.checkbox(&mut self.scrap_anime, self.lang.scrap_anime);
+            ui.separator();
+            ui.label(self.lang.scrap_language);
+            let before = self.scrap_language.clone();
+            let same = self.lang.scrap_language_app;
+            let selected = crate::lang::LANGUAGES
+                .iter()
+                .find(|l| l.id == self.scrap_language)
+                .map_or(same, |l| l.name);
+            egui::ComboBox::from_id_salt("scrap_language")
+                .selected_text(selected)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut self.scrap_language, String::new(), same);
+                    for language in crate::lang::LANGUAGES {
+                        ui.selectable_value(
+                            &mut self.scrap_language,
+                            language.id.into(),
+                            language.name,
+                        );
+                    }
+                });
+            if anime.changed() || self.scrap_language != before {
+                self.save_config();
+            }
+        });
+    }
+
+    /// Language of the titles and summaries: the one chosen, else that of the app.
+    pub(crate) fn metadata_language(&self) -> &'static str {
+        crate::lang::LANGUAGES
+            .iter()
+            .find(|l| l.id == self.scrap_language)
+            .map_or(self.lang_id, |l| l.id)
+    }
+
+    fn ui_library(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        use modules::library::Kind;
+        let lang = self.lang;
+        let label = move |kind| match kind {
+            Kind::MissingNfo => lang.lib_missing_nfo,
+            Kind::MissingPoster => lang.lib_missing_poster,
+            Kind::MissingEpisodes => lang.lib_missing_episodes,
+            Kind::Duplicate => lang.lib_duplicate,
+            Kind::Name => lang.lib_name,
+            Kind::Language => lang.lib_language,
+        };
+        let running = self
+            .library_report
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .is_some_and(Option::is_none);
+        let report = self
+            .library_report
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(
+                    !running && !self.current_files.is_empty(),
+                    egui::Button::new(lang.lib_check),
+                )
+                .clicked()
+            {
+                // A new report replaces the pending one, so a stale scan is dropped.
+                self.library_report = Default::default();
+                let slot = Arc::clone(&self.library_report);
+                *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(None);
+                let roots = self.current_files.clone();
+                let ctx = ctx.clone();
+                std::thread::spawn(move || {
+                    let issues = modules::library::check(&roots);
+                    *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(Some(issues));
+                    ctx.request_repaint();
+                });
+            }
+            if running {
+                ui.spinner();
+            }
+            if let Some(Some(issues)) = &report
+                && !issues.is_empty()
+                && ui.button(lang.media_info_export).clicked()
+                && let Some(path) = rfd::FileDialog::new()
+                    .set_file_name("library.csv")
+                    .add_filter("CSV", &["csv"])
+                    .save_file()
+                && let Err(e) = std::fs::write(&path, modules::library::csv(issues, label))
+            {
+                self.scrap_status = format!("⚠️ {e}");
+            }
+        });
+        let Some(Some(issues)) = report else {
+            return;
+        };
+        if issues.is_empty() {
+            ui.label(lang.lib_none);
+            return;
+        }
+        egui::ScrollArea::vertical()
+            .id_salt("library_report")
+            .max_height(200.0)
+            .show(ui, |ui| {
+                for issue in &issues {
+                    let name = issue.file.file_name().unwrap_or_default();
+                    ui.label(format!(
+                        "{} · {} {}",
+                        label(issue.kind),
+                        name.to_string_lossy(),
+                        issue.detail
+                    ))
+                    .on_hover_text(issue.file.display().to_string());
+                }
+            });
+    }
+
     fn rename_after(
         &mut self,
         downloads: Vec<std::thread::JoinHandle<()>>,
@@ -465,7 +595,7 @@ impl OxytoolsApp {
             return;
         }
         let episode_titles = self.scrap_episode_title;
-        let lang_id = self.lang_id;
+        let lang_id = self.metadata_language();
         let tmdb_key = self.tmdb_api_key.clone();
         let data = data.clone();
         let naming = self.scrap_naming();
@@ -491,7 +621,7 @@ impl OxytoolsApp {
                     &videos,
                     &data,
                     naming,
-                    episode_titles.then_some(&mut names),
+                    (episode_titles && data.source.is_empty()).then_some(&mut names),
                 )
             } else {
                 videos
@@ -517,7 +647,7 @@ impl OxytoolsApp {
         // A preview made with other choices is no longer shown.
         let key = format!(
             "{}|{naming:?}|{titles}|{}|{:?}",
-            data.id, self.lang_id, self.current_files
+            data.id, self.metadata_language(), self.current_files
         );
         if ui.button(self.lang.scrap_preview).clicked() {
             *self.scrap_preview.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -525,7 +655,7 @@ impl OxytoolsApp {
             let videos = crate::workflow::scrap_step::video_files(&self.current_files);
             let preview = Arc::clone(&self.scrap_preview);
             let tmdb_key = self.tmdb_api_key.clone();
-            let lang_id = self.lang_id;
+            let lang_id = self.metadata_language();
             let data = data.clone();
             let asked = key.clone();
             let ctx = ui.ctx().clone();
@@ -537,7 +667,7 @@ impl OxytoolsApp {
                     &videos,
                     &data,
                     naming,
-                    titles.then_some(&mut names),
+                    (titles && data.source.is_empty()).then_some(&mut names),
                 );
                 let lines = plan
                     .iter()

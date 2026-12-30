@@ -37,6 +37,10 @@ pub use nfo::*;
 mod tmdb;
 #[cfg(feature = "full")]
 pub use tmdb::*;
+#[cfg(feature = "full")]
+mod anilist;
+#[cfg(feature = "full")]
+pub use anilist::*;
 
 static RE_SERIES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(.+?)[\s.\-_]+(?:S(\d{1,2})E\d{1,2}|(\d{1,2})x\d{1,2})")
@@ -66,6 +70,30 @@ pub fn parse_tmdb_id(input: &str) -> Option<i64> {
     })
 }
 
+pub const ANILIST: &str = "anilist";
+
+/// TMDB gives a path, AniList a full address.
+#[cfg(feature = "full")]
+fn image_url(path: &str) -> String {
+    if path.starts_with("http") {
+        path.to_string()
+    } else {
+        format!("https://image.tmdb.org/t/p/original{path}")
+    }
+}
+
+/// A file name turned into a search: no ID tag, no year, spaces between words.
+#[cfg(feature = "full")]
+fn clean_query(query: &str) -> String {
+    // The year is only stripped after a separator, so that "1917" stays a title.
+    let untagged = RE_ID_TAG.replace_all(query, "");
+    RE_YEAR
+        .replace(&untagged, "")
+        .replace(['.', '_', '-'], " ")
+        .trim()
+        .to_string()
+}
+
 // XML escaping helper
 #[cfg(feature = "full")]
 fn escape_xml(text: &str) -> String {
@@ -86,6 +114,12 @@ const SUBTITLE_EXTENSIONS: [&str; 6] = ["srt", "ass", "ssa", "sub", "idx", "vtt"
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct ScrapeResult {
     pub id: i64,
+    /// Empty for TMDB.
+    #[serde(default)]
+    pub source: String,
+    /// ID and name of the movie set.
+    #[serde(default)]
+    pub collection: Option<(i64, String)>,
     pub title: String,
     pub original_title: String,
     pub overview: String,

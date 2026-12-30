@@ -247,3 +247,20 @@ fn a_movie_is_renamed_with_its_files_and_restored() -> Outcome {
     assert!(dir.join("dune.mkv").exists() && dir.join("dune.fr.srt").exists());
     Ok(())
 }
+
+#[test]
+fn anilist_media_becomes_a_result() -> Result<(), String> {
+    let media = serde_json::json!({
+        "id": 1,
+        "title": { "romaji": "Kaubooi", "english": null, "native": "native" },
+        "description": "A<br><i>story</i>",
+        "startDate": { "year": 1998, "month": 4, "day": null },
+        "averageScore": 86,
+    });
+    let result = anilist::parse_media(&media, true).ok_or("not read")?;
+    assert_eq!(result.title, "Kaubooi");
+    assert_eq!(result.overview, "Astory");
+    assert_eq!(result.release_date, "1998-04-01");
+    assert_eq!(result.source, ANILIST);
+    Ok(())
+}

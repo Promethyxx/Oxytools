@@ -6,8 +6,6 @@
 ## 🟡 NEXT
 ### feat:
 - Doc format pmd to pdf
-- Library health check: missing NFO/poster/episodes, duplicates, inconsistent names, untagged languages
-- Scraper: AniList/AniDB for anime, multi-language metadata, collection.nfo
 - Update system based on GitHub releases: Windows exe, Flatpak and macOS
 ### ci:
 - Android developer verification: register the developer identity and package names

@@ -58,7 +58,11 @@ pub(super) fn save_image(client: &Client, url: &str, out_path: &Path) {
 
 #[cfg(feature = "full")]
 pub fn download_image_bytes(poster_path: &str) -> Option<Vec<u8>> {
-    let url = format!("https://image.tmdb.org/t/p/w92{}", poster_path);
+    let url = if poster_path.starts_with("http") {
+        poster_path.to_string()
+    } else {
+        format!("https://image.tmdb.org/t/p/w92{poster_path}")
+    };
     get_bytes(&Client::new(), &url)
         .inspect_err(|e| crate::log_warn(&format!("scrap: no poster preview | {e}")))
         .ok()
@@ -265,8 +269,15 @@ pub(super) fn parse_detail(d: &Value, id: i64, is_series: bool) -> Option<Scrape
         vec![]
     };
 
+    let collection = d["belongs_to_collection"]["id"]
+        .as_i64()
+        .zip(d["belongs_to_collection"]["name"].as_str())
+        .map(|(id, name)| (id, name.to_string()));
+
     Some(ScrapeResult {
         id,
+        source: String::new(),
+        collection,
         title: d[if is_series { "name" } else { "title" }]
             .as_str()
             .unwrap_or("Unknown")
@@ -346,7 +357,7 @@ pub(super) fn detail(
     lang_id: &str,
 ) -> Result<Value, String> {
     let kind = if is_series { "tv" } else { "movie" };
-    get_json(
+    let request = |lang_id: &str| {
         client
             .get(format!("https://api.themoviedb.org/3/{kind}/{id}"))
             .query(&[
@@ -356,8 +367,32 @@ pub(super) fn detail(
                     "append_to_response",
                     "credits,external_ids,keywords,videos,release_dates,content_ratings",
                 ),
-            ]),
-    )
+            ])
+    };
+    let mut found = get_json(request(lang_id))?;
+    let texts = ["overview", "tagline"];
+    if tmdb_language(lang_id) != "en-US" && texts.iter().any(|k| is_blank(&found[*k])) {
+        // English fills what is not translated.
+        match get_json(request("en")) {
+            Ok(english) => fill_blanks(&mut found, &english, &texts),
+            Err(e) => crate::log_warn(&format!("scrap: no English text | {e}")),
+        }
+    }
+    Ok(found)
+}
+
+#[cfg(feature = "full")]
+fn is_blank(value: &Value) -> bool {
+    value.as_str().is_none_or(str::is_empty)
+}
+
+#[cfg(feature = "full")]
+pub(super) fn fill_blanks(found: &mut Value, english: &Value, keys: &[&str]) {
+    for key in keys {
+        if is_blank(&found[*key]) && !is_blank(&english[*key]) {
+            found[*key] = english[*key].clone();
+        }
+    }
 }
 
 #[cfg(feature = "full")]
@@ -412,14 +447,6 @@ pub fn search_tmdb(
     let api_key = api_key(tmdb_key)?;
     let client = tmdb_client()?;
 
-    // Only strip the year if preceded by a separator (space, dot, dash, parenthesis)
-    // to avoid wiping a title like "1917" or "2001"
-    let untagged = RE_ID_TAG.replace_all(query, "");
-    let clean_query = RE_YEAR
-        .replace(&untagged, "")
-        .to_string()
-        .replace(['.', '_', '-'], " ");
-
     let kind = if is_series { "tv" } else { "movie" };
     let res = get_json(
         client
@@ -427,7 +454,7 @@ pub fn search_tmdb(
             .query(&[
                 ("api_key", api_key.as_str()),
                 ("language", tmdb_language(lang_id)),
-                ("query", clean_query.trim()),
+                ("query", clean_query(query).as_str()),
             ]),
     )?;
 

@@ -3,6 +3,8 @@ pub mod audio;
 pub mod binaries;
 pub mod doc;
 pub mod integrity;
+#[cfg(feature = "full")]
+pub mod library;
 pub mod loudness;
 pub mod media_info;
 pub mod mkv;

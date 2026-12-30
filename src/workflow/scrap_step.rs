@@ -282,7 +282,7 @@ impl OxytoolsApp {
         let targets = targets(video_files(&self.current_files), is_series);
         let rename = self.scrap_rename.then_some(self.scrap_naming());
         let episode_titles = self.scrap_episode_title;
-        let lang_id = self.lang_id;
+        let lang_id = self.metadata_language();
         let tmdb_key = self.tmdb_api_key.clone();
         self.scrap_stop.store(false, Ordering::Relaxed);
         self.scrap_renamed
@@ -309,7 +309,7 @@ impl OxytoolsApp {
         let outputs = Arc::clone(&self.batch_outputs);
         let status = Arc::clone(&self.status);
         let searcher = Searcher {
-            lang_id: self.lang_id,
+            lang_id: self.metadata_language(),
             is_series,
             tmdb_key: self.tmdb_api_key.clone(),
             pending: Arc::clone(&self.workflow.pending),
@@ -361,7 +361,7 @@ impl OxytoolsApp {
                                         &target.files,
                                         &data,
                                         naming,
-                                        episode_titles.then_some(&mut names),
+                                        (episode_titles && data.source.is_empty()).then_some(&mut names),
                                     )
                                 } else {
                                     target

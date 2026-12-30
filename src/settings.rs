@@ -257,6 +257,13 @@ impl OxytoolsApp {
             };
             self.scrap_rename = flag("rename");
             self.scrap_year = flag("year");
+            self.scrap_anime = flag("anime");
+            self.scrap_language = scrapper
+                .as_ref()
+                .and_then(|s| s.get("language"))
+                .and_then(toml::Value::as_str)
+                .unwrap_or_default()
+                .to_string();
             self.scrap_episode_title = scrapper
                 .as_ref()
                 .and_then(|s| s.get("episode_title"))
@@ -380,6 +387,11 @@ impl OxytoolsApp {
             {
                 scrap_table.insert("rename".into(), toml::Value::Boolean(self.scrap_rename));
                 scrap_table.insert("year".into(), toml::Value::Boolean(self.scrap_year));
+                scrap_table.insert("anime".into(), toml::Value::Boolean(self.scrap_anime));
+                scrap_table.insert(
+                    "language".into(),
+                    toml::Value::String(self.scrap_language.clone()),
+                );
                 scrap_table.insert(
                     "episode_title".into(),
                     toml::Value::Boolean(self.scrap_episode_title),

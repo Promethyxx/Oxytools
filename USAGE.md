@@ -91,6 +91,16 @@ The Tag tab changes MKV files without remuxing them.
 - **Chapters**: load them from the first file or from a text file, edit and apply them, generate one every few minutes, export them next to each file, or remove them. Chapters are handled in the simple `CHAPTER01=` format: nested chapters and names in several languages are not kept.
 - **Undo last change**: before each write, the title, global tags, track properties, chapters and cover pictures are saved in `tag_backups` in the config folder. Only the last state of a file is kept, and it is lost if the file is renamed or moved.
 
+## Library health check
+
+In the Scrapper tab, drop one or more folders and use **Check library**. It reports videos without an NFO or a poster, gaps in episode numbering, duplicates, names that differ from the rest of their folder, and audio or subtitle tracks without a language. `Extras/` folders are ignored, nothing is changed, and the report can be exported as CSV.
+
+## Sources and languages
+
+- **Anime (AniList)** searches AniList instead of TMDB. It needs no key, but gives no cast, seasons or episode titles. Workflows and the folder queue keep using TMDB.
+- **Metadata language** sets the language of TMDB titles and summaries. A summary missing in that language is filled in English.
+- A movie that belongs to a TMDB collection gets the set in its NFO, and a `collection.nfo` next to it.
+
 ## Renaming from scraped metadata
 
 In the Scrapper tab, tick **Rename the file** to name a movie after the chosen result, with its year as `Title (2021)` if **Add the year** is ticked. Subtitles, NFO and images of the movie are renamed with it, an existing file is never overwritten, and the undo button restores the previous names. Episodes of a series are renamed `Show 01x02 - (Episode name)`, or `Show 01x02` when **Episode titles** is unticked; the season and episode numbers are read from the file name.

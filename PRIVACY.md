@@ -14,7 +14,8 @@ Your settings, your API keys and a log file that can contain file names and path
 
 Oxytools_Pro makes no network connection. Oxytools connects to the network only for metadata and artwork lookups:
 
-- **The Movie Database (TMDB)** (`api.themoviedb.org`, `image.tmdb.org`): receives your search terms (typically titles taken from file names) or title IDs, the language of the application, and your TMDB API key. See https://www.themoviedb.org/privacy-policy
+- **The Movie Database (TMDB)** (`api.themoviedb.org`, `image.tmdb.org`): receives your search terms (typically titles taken from file names) or title IDs, the language chosen for the metadata, and your TMDB API key. See https://www.themoviedb.org/privacy-policy
+- **AniList** (`graphql.anilist.co`, and its image server `s4.anilist.co`), only when the Anime option is ticked: receives your search terms. See https://anilist.co/terms
 - **fanart.tv** (`webservice.fanart.tv`): receives title IDs and your fanart.tv API key. See https://fanart.tv
 
 Like any website, these services also see your IP address.

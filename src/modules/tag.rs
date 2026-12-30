@@ -217,7 +217,7 @@ pub fn appliquer_tags(mkv_path: &Path, nfo_path: &Path) -> Result<(), String> {
 /// Looks in the parent folder first, then in parent/Extras/.
 /// - Series → {title}_season01.nfo then season01.nfo (compat)
 /// - Movie  → stem.nfo
-fn resolve_nfo(mkv_path: &Path) -> Option<std::path::PathBuf> {
+pub(crate) fn resolve_nfo(mkv_path: &Path) -> Option<std::path::PathBuf> {
     let parent = mkv_path.parent()?;
     let stem = mkv_path.file_stem()?.to_string_lossy();
     let extras_dir = parent.join("Extras");
@@ -252,7 +252,7 @@ fn resolve_nfo(mkv_path: &Path) -> Option<std::path::PathBuf> {
 /// Looks in the parent folder first, then in parent/Extras/ if it exists.
 /// - Series → {title}_seasonXX_poster.jpg then compat season01_poster / season01-poster
 /// - Movie  → stem_poster.jpg, stem-poster.jpg, poster.jpg
-fn resolve_poster(mkv_path: &Path) -> Option<std::path::PathBuf> {
+pub(crate) fn resolve_poster(mkv_path: &Path) -> Option<std::path::PathBuf> {
     let parent = mkv_path.parent()?;
     let stem = mkv_path.file_stem()?.to_string_lossy();
     let posters_dir = parent.join("Extras");

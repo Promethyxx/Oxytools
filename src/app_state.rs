@@ -123,6 +123,12 @@ pub struct OxytoolsApp {
     #[cfg(feature = "full")]
     pub(crate) scrap_episode_title: bool,
     #[cfg(feature = "full")]
+    pub(crate) scrap_anime: bool,
+    #[cfg(feature = "full")]
+    pub(crate) scrap_language: String,
+    #[cfg(feature = "full")]
+    pub(crate) library_report: Arc<Mutex<Option<Option<Vec<crate::modules::library::Issue>>>>>,
+    #[cfg(feature = "full")]
     pub(crate) scrap_style: modules::scrap::NameStyle,
     #[cfg(feature = "full")]
     pub(crate) scrap_renamed: Arc<Mutex<Vec<modules::rename::RenameResult>>>,
@@ -359,6 +365,12 @@ impl Default for OxytoolsApp {
             scrap_year: false,
             #[cfg(feature = "full")]
             scrap_episode_title: true,
+            #[cfg(feature = "full")]
+            scrap_anime: false,
+            #[cfg(feature = "full")]
+            scrap_language: String::new(),
+            #[cfg(feature = "full")]
+            library_report: Default::default(),
             #[cfg(feature = "full")]
             scrap_style: Default::default(),
             #[cfg(feature = "full")]
