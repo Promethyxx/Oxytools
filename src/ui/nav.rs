@@ -1,0 +1,102 @@
+use super::*;
+
+const RAIL_WIDTH: f32 = 88.0;
+const ITEM_HEIGHT: f32 = 56.0;
+
+impl OxytoolsApp {
+    pub(super) fn ui_rail(&mut self, ui: &mut egui::Ui) {
+        let frame = egui::Frame::side_top_panel(ui.style()).fill(ui.visuals().extreme_bg_color);
+        egui::Panel::left("rail")
+            .resizable(false)
+            .exact_size(RAIL_WIDTH)
+            .frame(frame)
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    ui.add_space(4.0);
+                    ui.vertical_centered(|ui| ui.small(VERSION));
+                    ui.add_space(4.0);
+                    let modules = self.modules();
+                    let (main, last) = modules.split_at(modules.len().saturating_sub(2));
+                    self.ui_rail_group(ui, main);
+                    let spacing = ui.spacing().item_spacing.y;
+                    let needed = last.len() as f32 * (ITEM_HEIGHT + spacing) + 2.0 * spacing;
+                    ui.add_space((ui.available_height() - needed).max(8.0));
+                    self.ui_rail_group(ui, last);
+                });
+            });
+    }
+
+    fn ui_rail_group(&mut self, ui: &mut egui::Ui, items: &[(ModuleType, &str)]) {
+        for &(module, label) in items {
+            if rail_item(ui, self.module_actif == module, label).clicked() {
+                self.module_actif = module;
+                self.load_config();
+            }
+        }
+    }
+
+    pub(super) fn ui_action_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        egui::Panel::bottom("action_bar")
+            .resizable(false)
+            .show(ui, |ui| {
+                ui.add_space(8.0);
+                self.ui_status(ui, ctx);
+                ui.horizontal(|ui| self.ui_batch_control(ui));
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if self.can_run() {
+                            let run = egui::Button::new(self.lang.run_all)
+                                .fill(ui.visuals().selection.bg_fill);
+                            if ui.add(run).clicked() {
+                                self.lancer_batch(ctx.clone());
+                            }
+                            self.ui_queue_add(ui);
+                        }
+                        self.ui_cancel(ui);
+                        self.ui_clear_all(ui);
+                    });
+                });
+                ui.add_space(8.0);
+            });
+    }
+}
+
+/// Icon above the tab name; the two come from the same translated label.
+fn rail_item(ui: &mut egui::Ui, selected: bool, label: &str) -> egui::Response {
+    let size = egui::vec2(ui.available_width(), ITEM_HEIGHT);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let enabled = ui.is_enabled();
+    response
+        .widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, selected, label));
+    if !ui.is_rect_visible(rect) {
+        return response;
+    }
+    let visuals = ui.style().interact_selectable(&response, selected);
+    if selected || response.hovered() || response.has_focus() {
+        ui.painter()
+            .rect_filled(rect, visuals.corner_radius, visuals.weak_bg_fill);
+    }
+    let (icon, name) = label.split_once(' ').unwrap_or(("", label));
+    ui.painter().text(
+        rect.center_top() + egui::vec2(0.0, 18.0),
+        egui::Align2::CENTER_CENTER,
+        icon,
+        egui::FontId::proportional(18.0),
+        visuals.text_color(),
+    );
+    let mut job = egui::text::LayoutJob::simple(
+        name.to_owned(),
+        egui::FontId::proportional(11.0),
+        visuals.text_color(),
+        rect.width() - 4.0,
+    );
+    job.halign = egui::Align::Center;
+    job.wrap.max_rows = 2;
+    let galley = ui.painter().layout_job(job);
+    ui.painter().galley(
+        rect.center_top() + egui::vec2(0.0, 32.0),
+        galley,
+        visuals.text_color(),
+    );
+    response
+}

@@ -11,6 +11,8 @@ use eframe::egui;
 use std::sync::{Arc, Mutex};
 mod dialogs;
 mod info;
+#[cfg(not(target_os = "android"))]
+mod nav;
 #[cfg(feature = "screenshots")]
 pub(crate) mod shots;
 mod tab_archive;
@@ -62,11 +64,7 @@ impl OxytoolsApp {
                 .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
                 .show(ctx, |ui| match &*state {
                     State::Available(release) => {
-                        ui.label(
-                            self.lang
-                                .update_available
-                                .replace("{}", &release.version),
-                        );
+                        ui.label(self.lang.update_available.replace("{}", &release.version));
                         ui.horizontal(|ui| {
                             // Restarting now would stop the running batch.
                             if ui
@@ -212,12 +210,21 @@ impl eframe::App for OxytoolsApp {
         if self.ui_explorer(ui) {
             return;
         }
+        #[cfg(not(target_os = "android"))]
+        {
+            if self.workflow.editing.is_none() {
+                self.ui_rail(ui);
+            }
+            self.ui_action_bar(ui, ctx);
+        }
         egui::CentralPanel::default().show(ui, |ui| {
             #[cfg(target_os = "android")]
-            ui.add_space(crate::android::TOP_MARGIN);
-            ui.vertical_centered(|ui| {
-                ui.heading(format!("{} {}", crate::APP_NAME.to_uppercase(), VERSION))
-            });
+            {
+                ui.add_space(crate::android::TOP_MARGIN);
+                ui.vertical_centered(|ui| {
+                    ui.heading(format!("{} {}", crate::APP_NAME.to_uppercase(), VERSION))
+                });
+            }
             if !self.deps_manquantes.is_empty() {
                 ui.colored_label(
                     egui::Color32::RED,
@@ -226,39 +233,27 @@ impl eframe::App for OxytoolsApp {
                         .replace("{}", &self.deps_manquantes.join(", ")),
                 );
             }
+            #[cfg(target_os = "android")]
             ui.separator();
             if self.workflow.editing.is_some() {
                 self.ui_edit_header(ui);
+                ui.separator();
             } else {
-                ui.horizontal_wrapped(|ui| {
-                    let mut mods = vec![
-                        (ModuleType::Archive, self.lang.tab_archive),
-                        #[cfg(feature = "full")]
-                        (ModuleType::Audio, self.lang.tab_audio),
-                        (ModuleType::Doc, self.lang.tab_doc),
-                        (ModuleType::Image, self.lang.tab_image),
-                        (ModuleType::Rename, self.lang.tab_rename),
-                        #[cfg(feature = "full")]
-                        (ModuleType::Scrapper, self.lang.tab_scrapper),
-                        #[cfg(feature = "full")]
-                        (ModuleType::Tag, self.lang.tab_tag),
-                        #[cfg(feature = "full")]
-                        (ModuleType::Video, self.lang.tab_video),
-                    ];
-                    crate::lang::sort_options(self.lang_id, &mut mods);
-                    mods.push((ModuleType::Workflow, self.lang.tab_workflow));
-                    mods.push((ModuleType::Settings, self.lang.tab_settings));
-                    for (m, txt) in mods {
-                        if ui
-                            .selectable_value(&mut self.module_actif, m, txt)
-                            .clicked()
-                        {
-                            self.load_config();
+                #[cfg(target_os = "android")]
+                {
+                    ui.horizontal_wrapped(|ui| {
+                        for (m, txt) in self.modules() {
+                            if ui
+                                .selectable_value(&mut self.module_actif, m, txt)
+                                .clicked()
+                            {
+                                self.load_config();
+                            }
                         }
-                    }
-                });
+                    });
+                    ui.separator();
+                }
             }
-            ui.separator();
             let shown = (self.module_actif, self.format_choisi.clone());
             match self.module_actif {
                 ModuleType::Archive => self.ui_archive(ui, ctx),
@@ -281,31 +276,14 @@ impl eframe::App for OxytoolsApp {
             }
             self.ui_info(ui);
             self.ui_edit_buttons(ui);
-            #[cfg(not(feature = "full"))]
-            let hide_exec = self.module_actif == ModuleType::Settings
-                || self.module_actif == ModuleType::Workflow
-                || self.module_actif == ModuleType::Rename;
-            #[cfg(feature = "full")]
-            let hide_exec = self.module_actif == ModuleType::Settings
-                || self.module_actif == ModuleType::Workflow
-                || self.module_actif == ModuleType::Rename
-                || self.module_actif == ModuleType::Scrapper
-                || self.module_actif == ModuleType::Tag;
-            if !self.current_files.is_empty()
-                && !hide_exec
-                && self.workflow.editing.is_none()
-                && self.workflow.run.is_none()
-            {
+            #[cfg(target_os = "android")]
+            if self.can_run() {
                 ui.separator();
                 ui.horizontal(|ui| {
                     if ui.button(self.lang.run_all).clicked() {
                         self.lancer_batch(ctx.clone());
                     }
-                    if let Some(entry) = self.queue_entry()
-                        && ui.button(self.lang.queue_add).clicked()
-                    {
-                        self.queue.journal().add(entry);
-                    }
+                    self.ui_queue_add(ui);
                 });
             }
             if self.current_files.is_empty() {
@@ -319,94 +297,162 @@ impl eframe::App for OxytoolsApp {
                     });
                 });
             }
-            ui.add_space(10.0);
-            ui.vertical_centered(|ui| {
-                let completed = *self
-                    .completed_jobs
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner());
-                let total = *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner());
-                let running: Vec<f32> = self
-                    .conv_progress
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .values()
-                    .copied()
-                    .collect();
-                let active = *self.active_jobs.lock().unwrap_or_else(|e| e.into_inner());
-                let ff_progress = !running.is_empty();
-                if ff_progress && active <= 1 {
-                    // ffmpeg conversion running, progress bar for the current file
-                    let progress: f32 = running.iter().sum();
-                    let pct = (progress * 100.0).round() as u32;
-                    ui.heading(format!("⚙️ {} {}%", completed + 1, pct));
-                    ui.add(egui::ProgressBar::new(progress).animate(false));
-                } else if ff_progress && total > 0 {
-                    // Several at once: one bar for the whole batch.
-                    let done = completed as f32 + running.iter().sum::<f32>();
-                    let progress = (done / total as f32).min(1.0);
-                    ui.heading(crate::lang::fmt3(
-                        self.lang.processing_pct,
-                        &completed.to_string(),
-                        &total.to_string(),
-                        &((progress * 100.0).round() as u32).to_string(),
-                    ));
-                    ui.add(egui::ProgressBar::new(progress).animate(false));
-                } else if total > 0 && completed < total {
-                    let pct = (completed as f32 / total as f32 * 100.0).round() as u32;
-                    ui.heading(crate::lang::fmt3(
-                        self.lang.processing_pct,
-                        &completed.to_string(),
-                        &total.to_string(),
-                        &pct.to_string(),
-                    ));
-                    ui.add(egui::ProgressBar::new(completed as f32 / total as f32).animate(true));
-                    self.ui_archive_progress(ui, ctx);
-                    ui.small(crate::lang::fmt2(
-                        self.lang.active_pending,
-                        &active.to_string(),
-                        &self
-                            .job_queue
-                            .lock()
-                            .unwrap_or_else(|e| e.into_inner())
-                            .len()
-                            .to_string(),
-                    ));
-                } else if self
-                    .backup_running
-                    .load(std::sync::atomic::Ordering::Relaxed)
-                {
-                    self.ui_archive_progress(ui, ctx);
-                } else if total > 0 && completed >= total {
-                    ui.heading(self.lang.done_processed.replace("{}", &total.to_string()));
-                } else {
-                    ui.heading(&*self.status.lock().unwrap_or_else(|e| e.into_inner()));
-                }
-                let converting = !self
-                    .active_pids
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .is_empty();
-                if converting
-                    && self.workflow.run.is_none()
-                    && ui.button(self.lang.wf_cancel).clicked()
-                {
-                    self.cancel_conversions();
-                }
-                self.ui_batch_control(ui);
-                if ff_progress {
-                    ctx.request_repaint_after(std::time::Duration::from_millis(100));
-                }
-            });
+            #[cfg(target_os = "android")]
+            {
+                ui.add_space(10.0);
+                ui.vertical_centered(|ui| {
+                    self.ui_status(ui, ctx);
+                    self.ui_cancel(ui);
+                    self.ui_batch_control(ui);
+                });
+            }
             self.ui_batch_errors(ui);
             self.ui_queue(ui, ctx);
-            if self.module_actif != ModuleType::Rename
-                && !self.current_files.is_empty()
-                && ui.button(self.lang.clear_all).clicked()
-            {
-                self.clear_queue();
-            }
+            #[cfg(target_os = "android")]
+            self.ui_clear_all(ui);
         });
+    }
+}
+
+impl OxytoolsApp {
+    /// The tabs in display order, settings last.
+    fn modules(&self) -> Vec<(ModuleType, &'static str)> {
+        let mut mods = vec![
+            (ModuleType::Archive, self.lang.tab_archive),
+            #[cfg(feature = "full")]
+            (ModuleType::Audio, self.lang.tab_audio),
+            (ModuleType::Doc, self.lang.tab_doc),
+            (ModuleType::Image, self.lang.tab_image),
+            (ModuleType::Rename, self.lang.tab_rename),
+            #[cfg(feature = "full")]
+            (ModuleType::Scrapper, self.lang.tab_scrapper),
+            #[cfg(feature = "full")]
+            (ModuleType::Tag, self.lang.tab_tag),
+            #[cfg(feature = "full")]
+            (ModuleType::Video, self.lang.tab_video),
+        ];
+        crate::lang::sort_options(self.lang_id, &mut mods);
+        mods.push((ModuleType::Workflow, self.lang.tab_workflow));
+        mods.push((ModuleType::Settings, self.lang.tab_settings));
+        mods
+    }
+
+    /// Whether the current tab can run the queued files as a batch.
+    fn can_run(&self) -> bool {
+        #[cfg(not(feature = "full"))]
+        let hide_exec = matches!(
+            self.module_actif,
+            ModuleType::Settings | ModuleType::Workflow | ModuleType::Rename
+        );
+        #[cfg(feature = "full")]
+        let hide_exec = matches!(
+            self.module_actif,
+            ModuleType::Settings
+                | ModuleType::Workflow
+                | ModuleType::Rename
+                | ModuleType::Scrapper
+                | ModuleType::Tag
+        );
+        !self.current_files.is_empty()
+            && !hide_exec
+            && self.workflow.editing.is_none()
+            && self.workflow.run.is_none()
+    }
+
+    fn ui_queue_add(&mut self, ui: &mut egui::Ui) {
+        if let Some(entry) = self.queue_entry()
+            && ui.button(self.lang.queue_add).clicked()
+        {
+            self.queue.journal().add(entry);
+        }
+    }
+
+    fn ui_clear_all(&mut self, ui: &mut egui::Ui) {
+        if self.module_actif != ModuleType::Rename
+            && !self.current_files.is_empty()
+            && ui.button(self.lang.clear_all).clicked()
+        {
+            self.clear_queue();
+        }
+    }
+
+    fn ui_cancel(&mut self, ui: &mut egui::Ui) {
+        let converting = !self
+            .active_pids
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_empty();
+        if converting && self.workflow.run.is_none() && ui.button(self.lang.wf_cancel).clicked() {
+            self.cancel_conversions();
+        }
+    }
+
+    /// Progress of the running batch, or the last status message.
+    fn ui_status(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let completed = *self
+            .completed_jobs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let total = *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner());
+        let running: Vec<f32> = self
+            .conv_progress
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .copied()
+            .collect();
+        let active = *self.active_jobs.lock().unwrap_or_else(|e| e.into_inner());
+        let ff_progress = !running.is_empty();
+        if ff_progress && active <= 1 {
+            // ffmpeg conversion running, progress bar for the current file
+            let progress: f32 = running.iter().sum();
+            let pct = (progress * 100.0).round() as u32;
+            ui.heading(format!("⚙️ {} {}%", completed + 1, pct));
+            ui.add(egui::ProgressBar::new(progress).animate(false));
+        } else if ff_progress && total > 0 {
+            // Several at once: one bar for the whole batch.
+            let done = completed as f32 + running.iter().sum::<f32>();
+            let progress = (done / total as f32).min(1.0);
+            ui.heading(crate::lang::fmt3(
+                self.lang.processing_pct,
+                &completed.to_string(),
+                &total.to_string(),
+                &((progress * 100.0).round() as u32).to_string(),
+            ));
+            ui.add(egui::ProgressBar::new(progress).animate(false));
+        } else if total > 0 && completed < total {
+            let pct = (completed as f32 / total as f32 * 100.0).round() as u32;
+            ui.heading(crate::lang::fmt3(
+                self.lang.processing_pct,
+                &completed.to_string(),
+                &total.to_string(),
+                &pct.to_string(),
+            ));
+            ui.add(egui::ProgressBar::new(completed as f32 / total as f32).animate(true));
+            self.ui_archive_progress(ui, ctx);
+            ui.small(crate::lang::fmt2(
+                self.lang.active_pending,
+                &active.to_string(),
+                &self
+                    .job_queue
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .len()
+                    .to_string(),
+            ));
+        } else if self
+            .backup_running
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            self.ui_archive_progress(ui, ctx);
+        } else if total > 0 && completed >= total {
+            ui.heading(self.lang.done_processed.replace("{}", &total.to_string()));
+        } else {
+            ui.heading(&*self.status.lock().unwrap_or_else(|e| e.into_inner()));
+        }
+        if ff_progress {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
     }
 }
 
