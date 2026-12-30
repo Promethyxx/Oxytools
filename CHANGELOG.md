@@ -1,3 +1,8 @@
+## [1.29.0] - 2026-12-30
+
+### 🚀 Features
+
+- Update the app from GitHub releases
 ## [1.28.0] - 2026-12-30
 
 ### 🚀 Features
