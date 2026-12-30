@@ -156,6 +156,12 @@ impl OxytoolsApp {
                 if let Some(l) = aud.get("limiter").and_then(|v| v.as_bool()) {
                     self.audio_limiter = l;
                 }
+                if let Some(n) = aud.get("normalize").and_then(|v| v.as_bool()) {
+                    self.audio_normalize = n;
+                }
+                if let Some(v) = aud.get("broadcast").and_then(|v| v.as_bool()) {
+                    self.audio_broadcast = v;
+                }
             }
             #[cfg(feature = "full")]
             if let Some(vid) = parsed.get("video") {
@@ -199,6 +205,12 @@ impl OxytoolsApp {
                 }
                 if let Some(v) = vid.get("no_subs").and_then(|v| v.as_bool()) {
                     self.video_no_subs = v;
+                }
+                if let Some(v) = vid.get("normalize").and_then(|v| v.as_bool()) {
+                    self.video_normalize = v;
+                }
+                if let Some(v) = vid.get("broadcast").and_then(|v| v.as_bool()) {
+                    self.video_broadcast = v;
                 }
             }
         }
@@ -523,6 +535,14 @@ impl OxytoolsApp {
                         "limiter".to_string(),
                         toml::Value::Boolean(self.audio_limiter),
                     );
+                    aud_table.insert(
+                        "normalize".to_string(),
+                        toml::Value::Boolean(self.audio_normalize),
+                    );
+                    aud_table.insert(
+                        "broadcast".to_string(),
+                        toml::Value::Boolean(self.audio_broadcast),
+                    );
                 }
             }
             if self.save_video_format
@@ -596,6 +616,14 @@ impl OxytoolsApp {
                     vid_table.insert(
                         "no_subs".to_string(),
                         toml::Value::Boolean(self.video_no_subs),
+                    );
+                    vid_table.insert(
+                        "normalize".to_string(),
+                        toml::Value::Boolean(self.video_normalize),
+                    );
+                    vid_table.insert(
+                        "broadcast".to_string(),
+                        toml::Value::Boolean(self.video_broadcast),
                     );
                 }
             }

@@ -145,6 +145,10 @@ pub struct OxytoolsApp {
     #[cfg(feature = "full")]
     pub(crate) audio_limiter: bool,
     #[cfg(feature = "full")]
+    pub(crate) audio_normalize: bool,
+    #[cfg(feature = "full")]
+    pub(crate) audio_broadcast: bool,
+    #[cfg(feature = "full")]
     pub(crate) save_video_format: bool,
     #[cfg(feature = "full")]
     pub(crate) video_speed: u32,
@@ -170,6 +174,10 @@ pub struct OxytoolsApp {
     pub(crate) video_audio_langs: String,
     #[cfg(feature = "full")]
     pub(crate) video_no_subs: bool,
+    #[cfg(feature = "full")]
+    pub(crate) video_normalize: bool,
+    #[cfg(feature = "full")]
+    pub(crate) video_broadcast: bool,
     #[cfg(feature = "full")]
     pub(crate) video_trim_start: String,
     #[cfg(feature = "full")]
@@ -348,6 +356,10 @@ impl Default for OxytoolsApp {
             #[cfg(feature = "full")]
             audio_limiter: false,
             #[cfg(feature = "full")]
+            audio_normalize: false,
+            #[cfg(feature = "full")]
+            audio_broadcast: false,
+            #[cfg(feature = "full")]
             save_video_format: false,
             #[cfg(feature = "full")]
             video_speed: 4,
@@ -373,6 +385,10 @@ impl Default for OxytoolsApp {
             video_audio_langs: String::new(),
             #[cfg(feature = "full")]
             video_no_subs: false,
+            #[cfg(feature = "full")]
+            video_normalize: false,
+            #[cfg(feature = "full")]
+            video_broadcast: false,
             #[cfg(feature = "full")]
             video_trim_start: String::new(),
             #[cfg(feature = "full")]

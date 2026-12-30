@@ -10,6 +10,23 @@ pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> 
     let output = job.output;
     let stem = job.stem;
 
+    // The loudness is measured first, so that the second pass stays linear.
+    let target = volume.normalize.filter(|_| audio_action != "extract");
+    let measured = if let Some(target) = target {
+        let mut tracks: Vec<u32> = utils::probe_streams(input)
+            .iter()
+            .filter(|s| s.kind == "audio")
+            .map(|s| s.index)
+            .collect();
+        // A conversion keeps the first track only.
+        if audio_action != "volume" {
+            tracks.truncate(1);
+        }
+        modules::loudness::measure(input, &tracks, target, active_pids)?
+    } else {
+        Vec::new()
+    };
+
     match audio_action.as_str() {
         "extract" => {
             log_info(&format!("Audio: extraction | {:?}", input));
@@ -42,13 +59,14 @@ pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> 
         }
         "volume" => {
             log_info(&format!("Audio: volume {} % | {:?}", volume.percent, input));
-            let child = modules::audio::regler_volume(input, output, volume)?;
+            let child = modules::audio::regler_volume_mesure(input, output, volume, &measured)?;
             let dur = utils::get_duration_secs(input);
             utils::wait_ffmpeg_with_progress(child, dur, conv_progress, active_pids)
         }
         _ => {
             log_info(&format!("Audio: conversion | {:?}", input));
-            match modules::audio::convertir(input, output, audio_qualite, volume) {
+            match modules::audio::convertir_mesure(input, output, audio_qualite, volume, &measured)
+            {
                 Ok(child) => {
                     let dur = utils::get_duration_secs(input);
                     utils::wait_ffmpeg_with_progress(child, dur, conv_progress, active_pids)
@@ -164,6 +182,17 @@ pub(super) fn video(
                 "Video: copie_flux={} speed={} codec={} accel={} | {:?}",
                 copie, video_speed, video_codec, video_accel, input
             ));
+            let mut video_opts = video_opts.clone();
+            if let Some(target) = video_opts.normalize {
+                let tracks: Vec<u32> = utils::probe_streams(input)
+                    .iter()
+                    .filter(|s| s.kind == "audio")
+                    .map(|s| s.index)
+                    .collect();
+                video_opts.loudness =
+                    modules::loudness::measure(input, &tracks, target, active_pids)?;
+            }
+            let video_opts = &video_opts;
             match modules::video::traiter_video_opts(
                 input,
                 output,

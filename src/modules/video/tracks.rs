@@ -23,6 +23,7 @@ pub fn utilise_mkvmerge(
 ) -> bool {
     copie_flux
         && !est_audio_uniquement
+        && opts.normalize.is_none()
         && opts.audio_langs.trim().is_empty()
         && extension_minuscule(output) == "mkv"
         && ENTREES_MKVMERGE.contains(&extension_minuscule(input).as_str())

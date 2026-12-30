@@ -251,7 +251,7 @@ pub fn incruster_sous_titres(input: &Path, output: &Path) -> Result<Child, std::
     } else {
         args.extend(["-c:v", "libx264", "-crf", "18", "-preset", "medium"].map(OsString::from));
     }
-    args.extend(codecs_audio(&ext, &audio));
+    args.extend(codecs_audio(&ext, &audio, &ConvertOpts::default()));
     let pistes = Pistes {
         maps: Vec::new(),
         videos: 1,

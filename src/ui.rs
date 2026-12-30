@@ -407,3 +407,17 @@ impl OxytoolsApp {
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
     }
 }
+
+/// Loudness checkbox followed by its two targets; true when a value changed.
+#[cfg(feature = "full")]
+fn loudness_row(ui: &mut egui::Ui, label: &str, enabled: &mut bool, broadcast: &mut bool) -> bool {
+    ui.horizontal(|ui| {
+        let mut changed = ui.checkbox(enabled, label).changed();
+        ui.add_enabled_ui(*enabled, |ui| {
+            changed |= ui.radio_value(broadcast, false, "-16 LUFS").changed();
+            changed |= ui.radio_value(broadcast, true, "-23 LUFS").changed();
+        });
+        changed
+    })
+    .inner
+}

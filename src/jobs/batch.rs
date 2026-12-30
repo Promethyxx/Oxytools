@@ -155,6 +155,10 @@ impl OxytoolsApp {
             tonemap: self.video_tonemap,
             audio_langs: self.video_audio_langs.clone(),
             no_subs: self.video_no_subs,
+            normalize: self
+                .video_normalize
+                .then(|| modules::loudness::target(self.video_broadcast)),
+            loudness: Vec::new(),
         };
         #[cfg(feature = "full")]
         let video_trim_start = self.video_trim_start.clone();
@@ -174,6 +178,9 @@ impl OxytoolsApp {
         let volume = modules::audio::Volume {
             percent: self.audio_volume,
             limiter: self.audio_limiter,
+            normalize: self
+                .audio_normalize
+                .then(|| modules::loudness::target(self.audio_broadcast)),
         };
         let archive_niveau = if self.keep_quality_archive {
             0

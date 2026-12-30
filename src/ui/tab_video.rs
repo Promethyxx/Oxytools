@@ -292,6 +292,14 @@ impl OxytoolsApp {
         {
             self.save_config();
         }
+        if super::loudness_row(
+            ui,
+            self.lang.loudness_normalize,
+            &mut self.video_normalize,
+            &mut self.video_broadcast,
+        ) {
+            self.save_config();
+        }
         if ui
             .checkbox(&mut self.save_video_format, self.lang.save_format)
             .changed()
@@ -316,6 +324,10 @@ impl OxytoolsApp {
                 tonemap: self.video_tonemap,
                 audio_langs: self.video_audio_langs.clone(),
                 no_subs: self.video_no_subs,
+                normalize: self
+                    .video_normalize
+                    .then(|| modules::loudness::target(self.video_broadcast)),
+                loudness: Vec::new(),
             };
             let ligne = modules::video::apercu_commande(
                 &input,

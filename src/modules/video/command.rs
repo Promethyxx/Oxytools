@@ -13,6 +13,10 @@ pub struct ConvertOpts {
     /// Comma separated audio languages to keep, empty keeps everything.
     pub audio_langs: String,
     pub no_subs: bool,
+    /// Loudness target in LUFS; normalizing re-encodes the audio tracks.
+    pub normalize: Option<i32>,
+    /// First pass measures; `loudnorm` works in one pass without them.
+    pub loudness: Vec<Loudness>,
 }
 
 pub(super) const TONEMAP_FILTER: &str = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
@@ -218,6 +222,9 @@ pub(super) fn construire_commande(
         let pochettes = args_pochettes(&ext, &pistes, output);
         args.extend(pistes.maps);
         args.extend(["-c", "copy"].map(OsString::from));
+        if opts.normalize.is_some() {
+            args.extend(codecs_audio(&ext, &pistes.audio, opts));
+        }
         args.extend(pochettes);
         args.extend(pistes.sous_titres);
     } else {
@@ -226,7 +233,7 @@ pub(super) fn construire_commande(
         let pochettes = args_pochettes(&ext, &pistes, output);
         args.extend(pistes.maps);
         args.extend(pistes.sous_titres);
-        args.extend(codecs_audio(&ext, &pistes.audio));
+        args.extend(codecs_audio(&ext, &pistes.audio, opts));
 
         // "auto" keeps the historical per-container behavior; an explicit user
         // choice (h264/hevc/av1/vp9) takes precedence if the container holds it.
@@ -370,12 +377,33 @@ pub(super) fn audio_accepte(ext: &str) -> Option<&'static [&'static str]> {
 }
 
 /// Copies each audio track the container holds and converts only the others.
-pub(super) fn codecs_audio(ext: &str, pistes: &[&MediaStream]) -> Vec<OsString> {
+/// Normalizing re-encodes every track, in its own codec when possible.
+pub(super) fn codecs_audio(
+    ext: &str,
+    pistes: &[&MediaStream],
+    opts: &ConvertOpts,
+) -> Vec<OsString> {
     let mut args: Vec<String> = Vec::new();
     for (i, piste) in pistes.iter().enumerate() {
-        let copie = audio_accepte(ext).is_none_or(|codecs| codecs.contains(&piste.codec.as_str()));
+        let accepte =
+            audio_accepte(ext).is_none_or(|codecs| codecs.contains(&piste.codec.as_str()));
+        let copie = accepte && opts.normalize.is_none();
         let encodeur = match ext {
             _ if copie => "copy",
+            _ if opts.normalize.is_some() && accepte => match piste.codec.as_str() {
+                "mp3" => "libmp3lame",
+                "opus" => "libopus",
+                "vorbis" => "libvorbis",
+                "aac" => "aac",
+                "mp2" => "mp2",
+                "ac3" => "ac3",
+                "eac3" => "eac3",
+                "flac" => "flac",
+                "alac" => "alac",
+                "pcm_s16le" => "pcm_s16le",
+                "pcm_s24le" => "pcm_s24le",
+                _ => "flac",
+            },
             "webm" => "libopus",
             "avi" => "ac3",
             _ => "aac",
@@ -384,15 +412,31 @@ pub(super) fn codecs_audio(ext: &str, pistes: &[&MediaStream]) -> Vec<OsString> 
         if copie {
             continue;
         }
-        let debit = (64 * piste.channels.max(2)).min(640);
-        args.extend([format!("-b:a:{i}"), format!("{debit}k")]);
+        let sans_perte = matches!(encodeur, "flac" | "alac") || encodeur.starts_with("pcm_");
+        if !sans_perte {
+            let debit = if opts.normalize.is_some() && accepte && piste.bit_rate > 0 {
+                piste.bit_rate.to_string()
+            } else {
+                format!("{}k", (64 * piste.channels.max(2)).min(640))
+            };
+            args.extend([format!("-b:a:{i}"), debit]);
+        }
+        let mut filtres = if let Some(cible) = opts.normalize {
+            let mesure = opts.loudness.iter().find(|m| m.index == piste.index);
+            loudness::filters(cible, mesure, &piste.sample_rate)
+        } else {
+            Vec::new()
+        };
+        if opts.normalize.is_some() && sans_perte && !piste.sample_fmt.is_empty() {
+            filtres.push(format!("aformat=sample_fmts={}", piste.sample_fmt));
+        }
         if encodeur == "libopus" {
-            args.extend([format!("-filter:a:{i}"), OPUS_LAYOUTS.to_string()]);
+            filtres.push(OPUS_LAYOUTS.to_string());
         } else if encodeur == "ac3" && piste.channels > 6 {
-            args.extend([
-                format!("-filter:a:{i}"),
-                "aformat=channel_layouts=5.1".to_string(),
-            ]);
+            filtres.push("aformat=channel_layouts=5.1".to_string());
+        }
+        if !filtres.is_empty() {
+            args.extend([format!("-filter:a:{i}"), filtres.join(",")]);
         }
     }
     args.into_iter().map(OsString::from).collect()

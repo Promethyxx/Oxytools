@@ -149,6 +149,7 @@ lang_keys! {
         video_tonemap,
         video_audio_langs,
         video_no_subs,
+        loudness_normalize,
         video_trim_start,
         video_trim_end,
         video_thumb_time,

@@ -100,6 +100,19 @@ impl OxytoolsApp {
     }
 
     fn ui_volume(&mut self, ui: &mut egui::Ui) {
+        if super::loudness_row(
+            ui,
+            self.lang.loudness_normalize,
+            &mut self.audio_normalize,
+            &mut self.audio_broadcast,
+        ) {
+            self.save_config();
+        }
+        let manual = !self.audio_normalize;
+        ui.add_enabled_ui(manual, |ui| self.ui_volume_percent(ui));
+    }
+
+    fn ui_volume_percent(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             let slider = egui::Slider::new(&mut self.audio_volume, 1..=500)
                 .logarithmic(true)

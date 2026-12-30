@@ -1,4 +1,5 @@
 use crate::modules::binaries;
+use crate::modules::loudness::{self, Loudness};
 use crate::utils::{MediaStream, OPUS_LAYOUTS, probe_streams};
 use std::io::Write;
 use std::path::Path;
@@ -10,17 +11,32 @@ pub struct Volume {
     pub percent: u32,
     /// Holds the peaks back when the sound is amplified.
     pub limiter: bool,
+    /// Brings the loudness to a common target instead of applying `percent`.
+    pub normalize: Option<i32>,
 }
 
 impl Volume {
     pub const UNCHANGED: Volume = Volume {
         percent: 100,
         limiter: false,
+        normalize: None,
     };
 
     /// Audio filters applying this volume; `sample_fmt` keeps the limiter from
     /// widening the samples of lossless codecs.
-    fn filters(self, sample_fmt: &str) -> Vec<String> {
+    fn filters(
+        self,
+        sample_fmt: &str,
+        measured: Option<&Loudness>,
+        sample_rate: &str,
+    ) -> Vec<String> {
+        if let Some(target) = self.normalize {
+            let mut filters = loudness::filters(target, measured, sample_rate);
+            if !sample_fmt.is_empty() {
+                filters.push(format!("aformat=sample_fmts={sample_fmt}"));
+            }
+            return filters;
+        }
         if self.percent == 100 {
             return Vec::new();
         }
@@ -42,6 +58,17 @@ pub fn convertir(
     output: &Path,
     qualite: u32,
     volume: Volume,
+) -> std::io::Result<std::process::Child> {
+    convertir_mesure(input, output, qualite, volume, &[])
+}
+
+/// `convertir` with the measures of a first loudness pass.
+pub fn convertir_mesure(
+    input: &Path,
+    output: &Path,
+    qualite: u32,
+    volume: Volume,
+    measured: &[Loudness],
 ) -> std::io::Result<std::process::Child> {
     let ffmpeg = binaries::get_ffmpeg();
     crate::log_info(&format!(
@@ -128,7 +155,12 @@ pub fn convertir(
         .iter()
         .find(|s| s.kind == "audio" && ext == "flac")
         .map_or("", |s| s.sample_fmt.as_str());
-    let mut filters = volume.filters(sample_fmt);
+    let track = streams.iter().find(|s| s.kind == "audio");
+    let mut filters = volume.filters(
+        sample_fmt,
+        track.and_then(|t| measured.iter().find(|m| m.index == t.index)),
+        track.map_or("", |t| t.sample_rate.as_str()),
+    );
     if ext == "opus" {
         filters.push(OPUS_LAYOUTS.into());
     }
@@ -145,7 +177,17 @@ pub fn regler_volume(
     output: &Path,
     volume: Volume,
 ) -> Result<std::process::Child, String> {
-    if volume.percent == 100 {
+    regler_volume_mesure(input, output, volume, &[])
+}
+
+/// `regler_volume` with the measures of a first loudness pass.
+pub fn regler_volume_mesure(
+    input: &Path,
+    output: &Path,
+    volume: Volume,
+    measured: &[Loudness],
+) -> Result<std::process::Child, String> {
+    if volume.percent == 100 && volume.normalize.is_none() {
         return Err("the volume is at 100 %: there is nothing to change".into());
     }
     let ext = output
@@ -203,7 +245,11 @@ pub fn regler_volume(
             }
         }
         let sample_fmt = if lossless { &track.sample_fmt } else { "" };
-        let mut filters = volume.filters(sample_fmt);
+        let mut filters = volume.filters(
+            sample_fmt,
+            measured.iter().find(|m| m.index == track.index),
+            &track.sample_rate,
+        );
         if encoder == "libopus" {
             filters.push(OPUS_LAYOUTS.into());
         }

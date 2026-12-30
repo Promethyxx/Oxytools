@@ -246,7 +246,7 @@ fn keep_line(line: &str, tail: &mut VecDeque<String>) {
 }
 
 /// Forgets a finished process. True when Cancel had already removed it.
-fn release_pid(pid: u32, active_pids: &Arc<Mutex<Vec<u32>>>) -> bool {
+pub(crate) fn release_pid(pid: u32, active_pids: &Arc<Mutex<Vec<u32>>>) -> bool {
     let mut pids = active_pids.lock().unwrap_or_else(|e| e.into_inner());
     let cancelled = !pids.contains(&pid);
     pids.retain(|&p| p != pid);

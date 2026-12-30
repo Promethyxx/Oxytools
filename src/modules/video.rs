@@ -1,4 +1,5 @@
 use crate::modules::binaries;
+use crate::modules::loudness::{self, Loudness};
 use crate::utils::{MediaStream, OPUS_LAYOUTS, probe_streams};
 use std::collections::HashSet;
 use std::ffi::OsString;

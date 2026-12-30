@@ -160,6 +160,10 @@ step_params!(
     #[cfg(feature = "full")]
     audio_limiter,
     #[cfg(feature = "full")]
+    audio_normalize,
+    #[cfg(feature = "full")]
+    audio_broadcast,
+    #[cfg(feature = "full")]
     copie_flux,
     #[cfg(feature = "full")]
     video_speed,
@@ -185,6 +189,10 @@ step_params!(
     video_audio_langs,
     #[cfg(feature = "full")]
     video_no_subs,
+    #[cfg(feature = "full")]
+    video_normalize,
+    #[cfg(feature = "full")]
+    video_broadcast,
     #[cfg(feature = "full")]
     video_trim_start,
     #[cfg(feature = "full")]

@@ -28,6 +28,10 @@ The tutorial can be reopened at any time from the settings.
 | Scrapper | Fetch metadata and artwork for movies and series from TMDB and Fanart |
 | Workflow | Chain actions and save them as presets |
 
+## Loudness
+
+**Normalize loudness**, in the Audio tab (Convert and Volume) and the Video tab (Convert), brings files to the same perceived level: -16 LUFS, the usual level for streaming, or -23 LUFS, the EBU R128 level for broadcasting. It replaces the volume slider and reads each track once before writing it. In the Video tab the picture follows your settings and the audio tracks are re-encoded.
+
 ## Archives
 
 Tick **One archive for all items** to put everything loaded into a single archive, named after the folder of the first item.
