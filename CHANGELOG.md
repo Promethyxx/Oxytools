@@ -1,3 +1,8 @@
+## [1.31.0] - 2026-12-30
+
+### 🚀 Features
+
+- Keep a conversion queue with pause, resume and estimates
 ## [1.30.0] - 2026-12-30
 
 ### 🚀 Features
