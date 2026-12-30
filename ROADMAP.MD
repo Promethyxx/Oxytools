@@ -14,7 +14,6 @@
 - Update system based on GitHub releases: Windows exe, Flatpak and macOS
 ### ci:
 - Android developer verification: register the developer identity and package names
-- Sign the Windows executables (SignPath)
 - Build provenance attestations, attached to releases
 
 ## 🔵 LATER
@@ -26,6 +25,7 @@
 - Linux file manager context menu (KDE Dolphin service menu)
 ### ci:
 - Automate WinGet updates through CI
+- Sign the Windows executables
 ### chore:
 - Add languages: Arabic, Egyptian Arabic, Iranian Persian, Urdu
 ---
