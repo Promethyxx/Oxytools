@@ -16,9 +16,42 @@ pub(super) fn font_resolver() -> &'static resvg::usvg::FontdbResolver {
         resvg::usvg::FontdbResolver::new(|| {
             let mut db = resvg::usvg::fontdb::Database::new();
             db.load_system_fonts();
+            completer_familles(&mut db);
             db
         })
     })
+}
+
+fn completer_familles(db: &mut resvg::usvg::fontdb::Database) {
+    use resvg::usvg::fontdb::{Family, Query};
+    let installee = |famille: Family| {
+        db.query(&Query {
+            families: &[famille],
+            ..Default::default()
+        })
+        .is_some()
+    };
+    let serif = installee(Family::Serif);
+    let sans_serif = installee(Family::SansSerif);
+    let repli = ["DejaVu Sans", "Liberation Sans", "Noto Sans"]
+        .into_iter()
+        .find(|nom| installee(Family::Name(nom)))
+        .map(str::to_owned)
+        .or_else(|| {
+            db.faces()
+                .find(|face| !face.monospaced)
+                .and_then(|face| face.families.first())
+                .map(|(nom, _)| nom.clone())
+        });
+    let Some(repli) = repli else {
+        return;
+    };
+    if !serif {
+        db.set_serif_family(repli.clone());
+    }
+    if !sans_serif {
+        db.set_sans_serif_family(repli);
+    }
 }
 
 pub(super) fn rendre_texte_svg(
