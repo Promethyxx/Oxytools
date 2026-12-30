@@ -160,6 +160,8 @@ lang_keys! {
         video_sub_burn_hint,
         media_info,
         media_info_export,
+        audio_check,
+        audio_check_hint,
         scrap_preview,
         video_act_sub_convert,
         video_sub_convert_hint,

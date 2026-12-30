@@ -10,6 +10,11 @@ pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> 
     let output = job.output;
     let stem = job.stem;
 
+    if audio_action == "check" {
+        log_info(&format!("Audio: integrity check | {:?}", input));
+        return modules::integrity::check_audio(input, active_pids);
+    }
+
     // The loudness is measured first, so that the second pass stays linear.
     let target = volume.normalize.filter(|_| audio_action != "extract");
     let measured = if let Some(target) = target {

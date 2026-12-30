@@ -2,6 +2,7 @@ pub mod archive;
 pub mod audio;
 pub mod binaries;
 pub mod doc;
+pub mod integrity;
 pub mod loudness;
 pub mod media_info;
 pub mod pic;

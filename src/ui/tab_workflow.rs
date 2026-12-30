@@ -15,6 +15,8 @@ pub(super) fn action_label(lang: &Lang, module: ModuleType, action: &str) -> &'s
         #[cfg(feature = "full")]
         (ModuleType::Audio, "volume") => lang.audio_volume,
         #[cfg(feature = "full")]
+        (ModuleType::Audio, "check") => lang.audio_check,
+        #[cfg(feature = "full")]
         (ModuleType::Video, "trim") => lang.video_act_trim,
         #[cfg(feature = "full")]
         (ModuleType::Video, "merge") => lang.video_act_merge,
@@ -123,7 +125,7 @@ fn step_label(lang: &Lang, step: &Step) -> String {
         ModuleType::Doc => action == "Convert",
         ModuleType::Image => matches!(action, "Convert" | "resize"),
         #[cfg(feature = "full")]
-        ModuleType::Audio => action != "extract",
+        ModuleType::Audio => !matches!(action, "extract" | "check"),
         #[cfg(feature = "full")]
         ModuleType::Scrapper | ModuleType::Tag => false,
         _ => true,

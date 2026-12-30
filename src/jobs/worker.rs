@@ -142,11 +142,14 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
     // Modifying rewrites the input itself, which must not be freed either.
     let testing =
         module == ModuleType::Archive && matches!(archive_action.as_str(), "test" | "modify");
+    // An integrity check only reads its input.
+    #[cfg(feature = "full")]
+    let testing = testing || (module == ModuleType::Audio && audio_action == "check");
     // Conversions never overwrite either. Extraction and merge name their
     // own file, further down.
     #[cfg(feature = "full")]
     let media = match module {
-        ModuleType::Audio => audio_action != "extract",
+        ModuleType::Audio => !matches!(audio_action.as_str(), "extract" | "check"),
         ModuleType::Video => video_action != "merge",
         _ => false,
     };
@@ -262,6 +265,7 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
             };
             #[cfg(feature = "full")]
             let outputs = match module {
+                ModuleType::Audio if audio_action == "check" => written(),
                 ModuleType::Audio | ModuleType::Video => {
                     produit.iter().chain(&en_plus).cloned().collect()
                 }

@@ -15,7 +15,7 @@
 ### feat:
 - Chapters: edit, import/export, auto-generate by interval
 - Persistent conversion queue: pause/resume, parallel jobs, size and time estimate, crash recovery
-- File integrity check
+- File integrity check for video files
 - CLI mode (`oxytools tag ...`)
 - Linux file manager context menu (KDE Dolphin service menu)
 ### ci:

@@ -28,6 +28,10 @@ The tutorial can be reopened at any time from the settings.
 | Scrapper | Fetch metadata and artwork for movies and series from TMDB and Fanart |
 | Workflow | Chain actions and save them as presets |
 
+## Integrity check
+
+In the Audio tab, the **Check integrity** action decodes each file from start to end. A file fails when ffmpeg reports a decoding error or when the audio stops before the announced duration; failures are listed with the batch errors. Nothing is written or modified.
+
 ## Series renaming preview
 
 In the Scrapper tab, with renaming ticked, **Preview renaming** under a series lists the new name of each episode before you choose it. Nothing is renamed.

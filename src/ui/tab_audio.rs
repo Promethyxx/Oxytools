@@ -16,6 +16,7 @@ impl OxytoolsApp {
                         ("Convert", self.lang.doc_convert),
                         ("extract", self.lang.audio_extract),
                         ("volume", self.lang.audio_volume),
+                        ("check", self.lang.audio_check),
                     ];
                     crate::lang::sort_options(self.lang_id, &mut actions);
                     for (id, label) in actions {
@@ -90,6 +91,9 @@ impl OxytoolsApp {
             "extract" => {
                 ui.label(self.lang.audio_extract_hint1);
                 ui.label(self.lang.audio_extract_hint2);
+            }
+            "check" => {
+                ui.label(self.lang.audio_check_hint);
             }
             "volume" => {
                 ui.label(self.lang.audio_volume_hint);
