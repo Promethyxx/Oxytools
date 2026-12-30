@@ -1,4 +1,4 @@
-use super::widgets::{ITEM_HEIGHT, rail_item};
+use super::widgets::{ITEM_HEIGHT, MARK, rail_item};
 use super::*;
 
 /// Height of anything meant to be touched.
@@ -72,7 +72,9 @@ impl OxytoolsApp {
                 if !idle || self.batch_running() {
                     self.ui_status(ui, ctx);
                 }
-                ui.horizontal(|ui| self.ui_batch_control(ui));
+                if self.batch_running() {
+                    ui.horizontal_wrapped(|ui| self.ui_batch_control(ui));
+                }
                 ui.horizontal_wrapped(|ui| {
                     self.ui_tab_buttons(ui);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -146,5 +148,41 @@ impl OxytoolsApp {
             }
         }
         ui.data_mut(|data| data.insert_temp(id, open));
+    }
+
+    /// The sections of the tab, side by side, scrolled with the finger.
+    pub(super) fn ui_section_chips(&mut self, ui: &mut egui::Ui) {
+        let sections = self.sections();
+        let marked = self.marked_sections();
+        let Some(current) = self.section_mut() else {
+            return;
+        };
+        egui::ScrollArea::horizontal()
+            .id_salt("section_chips")
+            .show(ui, |ui| {
+                ui.spacing_mut().interact_size.y = TOUCH;
+                ui.horizontal(|ui| {
+                    for (id, label) in sections {
+                        // Room after the name for the dot of an enabled rule.
+                        let enabled = marked.contains(&id);
+                        let text = if enabled {
+                            format!("{label}     ")
+                        } else {
+                            label.to_string()
+                        };
+                        let chip = egui::Button::selectable(current == id, text).corner_radius(22);
+                        let response = ui.add(chip);
+                        if enabled {
+                            let dot = response.rect.right_center() - egui::vec2(12.0, 0.0);
+                            ui.painter().circle_filled(dot, 4.0, MARK);
+                        }
+                        if response.clicked() {
+                            *current = id.into();
+                        }
+                    }
+                });
+                ui.add_space(8.0);
+            });
+        ui.separator();
     }
 }

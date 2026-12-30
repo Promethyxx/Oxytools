@@ -4,9 +4,11 @@ impl OxytoolsApp {
     pub(super) fn ui_rename(&mut self, ui: &mut egui::Ui) {
         ui.vertical(|ui| {
             self.rename_previews = modules::rename::preview(&self.current_files, &self.rename_cfg);
+            #[cfg(target_os = "android")]
+            self.ui_section_chips(ui);
             // ── Find & Replace ──────────────────────────────────
             self.section(ui, "replace", self.lang.rename_find_replace, |app, ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.selectable_value(
                         &mut app.rename_cfg.multi_replace,
                         false,
@@ -21,23 +23,23 @@ impl OxytoolsApp {
                 if !app.rename_cfg.multi_replace {
                     // ── Simple mode ──
                     ui.checkbox(&mut app.rename_cfg.replace_enabled, app.lang.rename_enable);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(app.lang.rename_find);
                         ui.text_edit_singleline(&mut app.rename_cfg.find);
                     });
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(app.lang.rename_replace_with);
                         ui.text_edit_singleline(&mut app.rename_cfg.replace_with);
                     });
                 } else {
                     // ── Multiple mode ──
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.checkbox(
                             &mut app.rename_cfg.multi_replace_enabled,
                             app.lang.rename_enable,
                         );
                     });
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(app.lang.rename_find);
                         ui.add(
                             egui::TextEdit::singleline(&mut app.rename_multi_find)
@@ -63,7 +65,7 @@ impl OxytoolsApp {
                         }
                     });
                     // Import / Export (always visible at the top)
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         // ── Active profile ──────────────────────────────
                         if let Some(ref p) = app.rename_last_list_path {
                             ui.small(format!(
@@ -101,7 +103,7 @@ impl OxytoolsApp {
                     });
                     // Ant Renamer Set selector (shown when several sets are available)
                     if !app.rename_ant_sets.is_empty() {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(app.lang.rename_set);
                             for set_name in app.rename_ant_sets.clone() {
                                 if ui.button(&set_name).clicked() {
@@ -172,7 +174,7 @@ impl OxytoolsApp {
                                                 egui::TextEdit::singleline(&mut rule.replace)
                                                     .desired_width(140.0),
                                             );
-                                            ui.horizontal(|ui| {
+                                            ui.horizontal_wrapped(|ui| {
                                                 if ui.small_button("▲").clicked() {
                                                     to_move_up = Some(i);
                                                 }
@@ -203,11 +205,11 @@ impl OxytoolsApp {
             // ── Insertion ───────────────────────────────────────
             self.section(ui, "insert", self.lang.rename_insert, |app, ui| {
                 ui.checkbox(&mut app.rename_cfg.insert_enabled, app.lang.rename_enable);
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(app.lang.rename_text);
                     ui.text_edit_singleline(&mut app.rename_cfg.insert_text);
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(app.lang.rename_at_pos);
                     ui.add(egui::DragValue::new(&mut app.rename_cfg.insert_pos).range(0..=999));
                     ui.selectable_value(
@@ -225,7 +227,7 @@ impl OxytoolsApp {
             // ── Range deletion ──────────────────────────────────
             self.section(ui, "delete", self.lang.rename_delete_range, |app, ui| {
                 ui.checkbox(&mut app.rename_cfg.delete_enabled, app.lang.rename_enable);
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(app.lang.rename_from);
                     ui.add(egui::DragValue::new(&mut app.rename_cfg.delete_from).range(0..=999));
                     ui.label(app.lang.rename_count);
@@ -246,7 +248,7 @@ impl OxytoolsApp {
             self.section(ui, "numbering", self.lang.rename_numbering, |app, ui| {
                 ui.checkbox(&mut app.rename_cfg.num_enabled, app.lang.rename_enable);
                 if app.rename_cfg.num_enabled {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(app.lang.rename_start);
                         ui.add(
                             egui::DragValue::new(&mut app.rename_cfg.num_start).range(0..=99999),
@@ -256,7 +258,7 @@ impl OxytoolsApp {
                         ui.label(app.lang.rename_padding);
                         ui.add(egui::DragValue::new(&mut app.rename_cfg.num_padding).range(0..=10));
                     });
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(app.lang.rename_separator);
                         ui.add(
                             egui::TextEdit::singleline(&mut app.rename_cfg.num_sep)
@@ -288,7 +290,7 @@ impl OxytoolsApp {
             // ── Case ────────────────────────────────────────────
             self.section(ui, "case", self.lang.rename_case, |app, ui| {
                 ui.checkbox(&mut app.rename_cfg.case_enabled, app.lang.rename_enable);
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     for mode in [
                         modules::rename::CaseMode::Unchanged,
                         modules::rename::CaseMode::Lower,
@@ -316,7 +318,7 @@ impl OxytoolsApp {
                     &mut app.rename_cfg.strip_leading_dots,
                     app.lang.rename_leading_dots,
                 );
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(app.lang.rename_strip_chars);
                     ui.text_edit_singleline(&mut app.rename_cfg.strip_chars);
                 });
@@ -324,7 +326,7 @@ impl OxytoolsApp {
             // ── Extension ───────────────────────────────────────
             self.section(ui, "extension", self.lang.rename_extension, |app, ui| {
                 ui.checkbox(&mut app.rename_cfg.ext_enabled, app.lang.rename_enable);
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     for mode in [
                         modules::rename::ExtMode::Unchanged,
                         modules::rename::ExtMode::Lower,
@@ -338,7 +340,7 @@ impl OxytoolsApp {
                     }
                 });
                 if app.rename_cfg.ext_mode == modules::rename::ExtMode::Replace {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(app.lang.rename_new_ext);
                         ui.text_edit_singleline(&mut app.rename_cfg.ext_new);
                     });

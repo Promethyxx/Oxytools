@@ -1,7 +1,6 @@
 use eframe::egui;
 
 pub(super) const ITEM_HEIGHT: f32 = 56.0;
-#[cfg(not(target_os = "android"))]
 pub(super) const MARK: egui::Color32 = egui::Color32::from_rgb(80, 190, 120);
 
 #[cfg(not(target_os = "android"))]

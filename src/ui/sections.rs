@@ -2,7 +2,6 @@ use super::*;
 
 impl OxytoolsApp {
     /// Sections of the current tab in display order, empty for tabs without any.
-    #[cfg(not(target_os = "android"))]
     pub(super) fn sections(&self) -> Vec<(&'static str, &'static str)> {
         let lang = self.lang;
         match self.module_actif {
@@ -56,7 +55,6 @@ impl OxytoolsApp {
     }
 
     /// The open section of the current tab.
-    #[cfg(not(target_os = "android"))]
     pub(super) fn section_mut(&mut self) -> Option<&mut String> {
         match self.module_actif {
             ModuleType::Rename => Some(&mut self.rename_section),
@@ -70,7 +68,6 @@ impl OxytoolsApp {
     }
 
     /// Sections whose settings will change something.
-    #[cfg(not(target_os = "android"))]
     pub(super) fn marked_sections(&self) -> Vec<&'static str> {
         if self.module_actif != ModuleType::Rename {
             return Vec::new();
@@ -99,41 +96,24 @@ impl OxytoolsApp {
         .collect()
     }
 
-    /// Whether this part of the tab is on screen.
-    #[cfg(not(target_os = "android"))]
+    /// Whether this part of the tab is on screen. A phone shows them all.
     pub(super) fn shows(&mut self, id: &str) -> bool {
-        self.section_mut().is_none_or(|open| open == id)
+        cfg!(target_os = "android") || self.section_mut().is_none_or(|open| open == id)
     }
 
-    /// Android shows the whole tab.
-    #[cfg(target_os = "android")]
-    pub(super) fn shows(&mut self, _id: &str) -> bool {
-        true
-    }
-
-    /// Draws `body` when its section is the open one.
-    #[cfg(not(target_os = "android"))]
+    /// Draws `body` when its section is the open one. On a phone only the rename
+    /// rules have chips to choose from, other sections are folded in place.
     pub(super) fn section(
         &mut self,
         ui: &mut egui::Ui,
         id: &str,
-        _title: &str,
-        body: impl FnOnce(&mut Self, &mut egui::Ui),
-    ) {
-        if self.section_mut().is_none_or(|open| open == id) {
-            body(self, ui);
-        }
-    }
-
-    /// Android has no room for a column, every section is folded in place.
-    #[cfg(target_os = "android")]
-    pub(super) fn section(
-        &mut self,
-        ui: &mut egui::Ui,
-        _id: &str,
         title: &str,
         body: impl FnOnce(&mut Self, &mut egui::Ui),
     ) {
-        ui.collapsing(title, |ui| body(self, ui));
+        if cfg!(target_os = "android") && self.module_actif != ModuleType::Rename {
+            ui.collapsing(title, |ui| body(self, ui));
+        } else if self.section_mut().is_none_or(|open| open == id) {
+            body(self, ui);
+        }
     }
 }
