@@ -361,7 +361,8 @@ impl OxytoolsApp {
                                         &target.files,
                                         &data,
                                         naming,
-                                        (episode_titles && data.source.is_empty()).then_some(&mut names),
+                                        (episode_titles && data.source.is_empty())
+                                            .then_some(&mut names),
                                     )
                                 } else {
                                     target

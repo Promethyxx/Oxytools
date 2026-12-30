@@ -836,15 +836,13 @@ impl OxytoolsApp {
                 "track" => modules::mkv::edit_track(path, &self.track_edit()),
                 "chapters" => modules::mkv::set_chapters(path, &self.tag_chapters),
                 "chapters_remove" => modules::mkv::set_chapters(path, ""),
-                "chapters_auto" => {
-                    match crate::utils::get_duration_secs(path) {
-                        Some(duration) => modules::mkv::set_chapters(
-                            path,
-                            &modules::mkv::interval_chapters(duration, self.tag_chapter_minutes),
-                        ),
-                        None => Err("unknown duration".into()),
-                    }
-                }
+                "chapters_auto" => match crate::utils::get_duration_secs(path) {
+                    Some(duration) => modules::mkv::set_chapters(
+                        path,
+                        &modules::mkv::interval_chapters(duration, self.tag_chapter_minutes),
+                    ),
+                    None => Err("unknown duration".into()),
+                },
                 "chapters_export" => modules::mkv::export_chapters(path).map(|_| ()),
                 "watched" => tag::marquer_vu(path, &path.with_extension("nfo"), self.lang_id),
                 "nfo" => tag::appliquer_tags(path, &nfo),

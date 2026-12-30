@@ -15,11 +15,33 @@ fn every_edit_can_be_undone() -> Result<(), String> {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join("film.mkv");
     let made = binaries::silent_cmd(binaries::get_ffmpeg())
-        .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=5:size=128x72"])
+        .args([
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=duration=5:size=128x72",
+        ])
         .args(["-f", "lavfi", "-i", "sine=duration=5"])
         .args(["-f", "lavfi", "-i", "sine=duration=5"])
-        .args(["-map", "0", "-map", "1", "-map", "2", "-metadata", "title=Before"])
-        .args(["-metadata", "DIRECTOR=Someone", "-metadata:s:a:0", "language=fre"])
+        .args([
+            "-map",
+            "0",
+            "-map",
+            "1",
+            "-map",
+            "2",
+            "-metadata",
+            "title=Before",
+        ])
+        .args([
+            "-metadata",
+            "DIRECTOR=Someone",
+            "-metadata:s:a:0",
+            "language=fre",
+        ])
         .arg(&file)
         .status()
         .map_err(|e| e.to_string())?;
@@ -31,7 +53,10 @@ fn every_edit_can_be_undone() -> Result<(), String> {
     backup(&root, &file)?;
     set_fields(
         &file,
-        &[("MOOD".into(), "calm & <odd>".into()), ("DIRECTOR".into(), String::new())],
+        &[
+            ("MOOD".into(), "calm & <odd>".into()),
+            ("DIRECTOR".into(), String::new()),
+        ],
     )?;
     edit_track(
         &file,
@@ -47,7 +72,10 @@ fn every_edit_can_be_undone() -> Result<(), String> {
     set_chapters(&file, &interval_chapters(5.0, 1))?;
 
     let changed = read_tags(&file)?;
-    assert_eq!(changed.get("MOOD").map(String::as_str), Some("calm & <odd>"));
+    assert_eq!(
+        changed.get("MOOD").map(String::as_str),
+        Some("calm & <odd>")
+    );
     assert!(!changed.contains_key("DIRECTOR"));
     let edited = tracks_of(&identify(&file)?);
     assert!(edited[2].default && edited[2].forced && !edited[1].default);

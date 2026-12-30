@@ -55,7 +55,15 @@ fn a_cut_video_is_reported() -> Result<(), String> {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let good = dir.join("good.mkv");
     let made = binaries::silent_cmd(binaries::get_ffmpeg())
-        .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=5:size=128x72"])
+        .args([
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=duration=5:size=128x72",
+        ])
         .args(["-f", "lavfi", "-i", "sine=duration=5", "-shortest"])
         .arg(&good)
         .status()

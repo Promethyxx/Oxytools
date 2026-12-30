@@ -234,7 +234,8 @@ impl Stats {
     /// Size of all the outputs, from the ratio of those already written.
     pub fn output_size(&self) -> Option<u64> {
         let (input, output) = self.converted;
-        (input > 0).then_some((self.total_bytes as f64 * output as f64 / input.max(1) as f64) as u64)
+        (input > 0)
+            .then_some((self.total_bytes as f64 * output as f64 / input.max(1) as f64) as u64)
     }
 }
 

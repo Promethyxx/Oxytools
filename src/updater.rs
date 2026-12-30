@@ -110,7 +110,10 @@ fn newer(json: &Value, current: &str, install: Install) -> Option<Release> {
             .as_str()
             .filter(|url| url.starts_with(DOWNLOADS))?
             .to_string(),
-        sha256: asset["digest"].as_str()?.strip_prefix("sha256:")?.to_string(),
+        sha256: asset["digest"]
+            .as_str()?
+            .strip_prefix("sha256:")?
+            .to_string(),
         install,
     })
 }
@@ -184,7 +187,11 @@ fn download(release: &Release, to: &Path) -> Result<(), String> {
         hasher.update(&buffer[..read]);
         file.write_all(&buffer[..read]).map_err(|e| e.to_string())?;
     }
-    let found: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    let found: String = hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     if !found.eq_ignore_ascii_case(&release.sha256) {
         let _ = std::fs::remove_file(to);
         return Err("the download does not match the published checksum".into());

@@ -84,10 +84,7 @@ pub fn save_metadata(
     // Fanart
     if let Some(backdrop) = &data.backdrop_path {
         xml.push_str("  <fanart>\n");
-        xml.push_str(&format!(
-            "    <thumb>{}</thumb>\n",
-            image_url(backdrop)
-        ));
+        xml.push_str(&format!("    <thumb>{}</thumb>\n", image_url(backdrop)));
         xml.push_str("  </fanart>\n");
     }
 
@@ -541,7 +538,8 @@ pub fn save_series_metadata(
         if let Some(ref p) = season.poster_path {
             xml.push_str(&format!(
                 "  <thumb aspect=\"poster\" type=\"season\" season=\"{}\">{}</thumb>\n",
-                season.number, image_url(p)
+                season.number,
+                image_url(p)
             ));
         }
     }
@@ -551,10 +549,7 @@ pub fn save_series_metadata(
     ));
     if let Some(ref backdrop) = data.backdrop_path {
         xml.push_str("  <fanart>\n");
-        xml.push_str(&format!(
-            "    <thumb>{}</thumb>\n",
-            image_url(backdrop)
-        ));
+        xml.push_str(&format!("    <thumb>{}</thumb>\n", image_url(backdrop)));
         xml.push_str("  </fanart>\n");
     }
     push_ids!(xml);
@@ -570,7 +565,8 @@ pub fn save_series_metadata(
             if let Some(ref p) = s.poster_path {
                 sxml.push_str(&format!(
                     "  <thumb aspect=\"poster\" type=\"season\" season=\"{}\">{}</thumb>\n",
-                    season_num, image_url(p)
+                    season_num,
+                    image_url(p)
                 ));
             }
             if !s.overview.is_empty() {

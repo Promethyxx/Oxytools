@@ -343,7 +343,14 @@ fn save_pictures(file: &Path, dir: &Path) -> Result<Vec<Picture>, String> {
         let output = binaries::silent_cmd(binaries::get_ffmpeg())
             .args(["-v", "error", "-y", "-i"])
             .arg(file)
-            .args(["-map", &format!("0:{index}"), "-c", "copy", "-frames:v", "1"])
+            .args([
+                "-map",
+                &format!("0:{index}"),
+                "-c",
+                "copy",
+                "-frames:v",
+                "1",
+            ])
             .args(["-update", "1", "-f", "image2"])
             .arg(dir.join(&saved))
             .output()
