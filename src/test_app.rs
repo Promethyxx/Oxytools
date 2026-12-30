@@ -158,7 +158,10 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
             ],
         ),
         (ModuleType::Workflow, &["workflow"]),
-        (ModuleType::Settings, &["settings"]),
+        (
+            ModuleType::Settings,
+            &["general", "performance", "config", "menu", "logs"],
+        ),
     ];
     for loaded in [false, true] {
         app.current_files = if loaded { files.clone() } else { Vec::new() };
@@ -174,6 +177,7 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
                     ModuleType::Rename => app.rename_section = (*action).into(),
                     ModuleType::Scrapper => app.scrap_section = (*action).into(),
                     ModuleType::Tag => app.tag_section = (*action).into(),
+                    ModuleType::Settings => app.settings_section = (*action).into(),
                     _ => {}
                 }
                 draw(&mut app);

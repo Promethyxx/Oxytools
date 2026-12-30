@@ -184,7 +184,7 @@ fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
     screen.click(&mut app, lang.rename_save)?;
     screen.click_nth(&mut app, "✖", 0)?;
     assert_eq!(app.workflow.steps.len(), 7);
-    screen.click(&mut app, lang.rename_load)?;
+    screen.click(&mut app, "tags (8)")?;
     assert_eq!(app.workflow.steps.len(), 8);
     assert_eq!(app.workflow.steps[0].action(), "title");
 
@@ -203,7 +203,7 @@ fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
     assert!(dir.join("done_clip.mkv").exists());
     assert!(dir.join("done_clip_oxytools.zip").exists());
     screen.step(&mut app, Vec::new());
-    screen.click_nth(&mut app, "✖", 4)?;
+    screen.click(&mut app, "🗑")?;
     assert!(app.workflow.presets.is_empty());
     app.workflow.steps.clear();
     screen.step(&mut app, Vec::new());

@@ -30,6 +30,27 @@ impl OxytoolsApp {
                 ("tracks", lang.tag_tracks),
                 ("chapters", lang.tag_chapters),
             ],
+            ModuleType::Settings => {
+                let mut sections = vec![
+                    ("general", lang.section_general),
+                    ("performance", lang.settings_performance),
+                    (
+                        "config",
+                        lang.settings_config_dir.trim_end_matches([' ', ':', '：']),
+                    ),
+                ];
+                #[cfg(all(feature = "full", any(windows, target_os = "linux")))]
+                if !crate::shell::is_store_install() {
+                    let menu = if cfg!(windows) {
+                        lang.settings_shell_heading
+                    } else {
+                        lang.settings_dolphin_heading
+                    };
+                    sections.push(("menu", menu));
+                }
+                sections.push(("logs", lang.settings_logs));
+                sections
+            }
             _ => Vec::new(),
         }
     }
@@ -43,6 +64,7 @@ impl OxytoolsApp {
             ModuleType::Scrapper => Some(&mut self.scrap_section),
             #[cfg(feature = "full")]
             ModuleType::Tag => Some(&mut self.tag_section),
+            ModuleType::Settings => Some(&mut self.settings_section),
             _ => None,
         }
     }
@@ -78,13 +100,13 @@ impl OxytoolsApp {
     }
 
     /// Whether this part of the tab is on screen.
-    #[cfg(all(feature = "full", not(target_os = "android")))]
+    #[cfg(not(target_os = "android"))]
     pub(super) fn shows(&mut self, id: &str) -> bool {
         self.section_mut().is_none_or(|open| open == id)
     }
 
     /// Android shows the whole tab.
-    #[cfg(all(feature = "full", target_os = "android"))]
+    #[cfg(target_os = "android")]
     pub(super) fn shows(&mut self, _id: &str) -> bool {
         true
     }

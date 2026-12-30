@@ -39,6 +39,10 @@ impl OxytoolsApp {
 
     /// Second column: the actions or the sections of the current tab.
     pub(super) fn ui_action_column(&mut self, ui: &mut egui::Ui) {
+        if self.module_actif == ModuleType::Workflow {
+            self.ui_preset_column(ui);
+            return;
+        }
         let actions = self.actions();
         let is_action = !actions.is_empty();
         let entries = if is_action { actions } else { self.sections() };
@@ -46,6 +50,58 @@ impl OxytoolsApp {
             return;
         }
         let marked = self.marked_sections();
+        self.column(ui, |app, ui| {
+            let current = if is_action {
+                app.action_mut()
+            } else {
+                app.section_mut()
+            };
+            let Some(current) = current else {
+                return;
+            };
+            for (id, label) in entries {
+                let response = column_item(ui, current == id, label);
+                if marked.contains(&id) {
+                    let dot = response.rect.right_center() - egui::vec2(12.0, 0.0);
+                    ui.painter().circle_filled(dot, 4.0, MARK);
+                }
+                if response.clicked() {
+                    *current = id.into();
+                }
+            }
+        });
+    }
+
+    /// A new workflow, then the saved ones.
+    fn ui_preset_column(&mut self, ui: &mut egui::Ui) {
+        self.column(ui, |app, ui| {
+            if app.workflow.run.is_some() {
+                ui.disable();
+            }
+            let open = app
+                .workflow
+                .presets
+                .iter()
+                .position(|p| p.name == app.workflow.name);
+            if column_item(ui, open.is_none(), app.lang.section_new).clicked() {
+                app.workflow.steps.clear();
+                app.workflow.name.clear();
+                app.workflow.message.clear();
+            }
+            let mut load = None;
+            for (i, preset) in app.workflow.presets.iter().enumerate() {
+                let label = format!("{} ({})", preset.name, preset.steps.len());
+                if column_item(ui, open == Some(i), &label).clicked() {
+                    load = Some(i);
+                }
+            }
+            if let Some(i) = load {
+                app.load_preset(i);
+            }
+        });
+    }
+
+    fn column(&mut self, ui: &mut egui::Ui, body: impl FnOnce(&mut Self, &mut egui::Ui)) {
         let title = self
             .modules()
             .into_iter()
@@ -62,25 +118,7 @@ impl OxytoolsApp {
                     let layout = egui::Layout::top_down(egui::Align::LEFT).with_cross_justify(true);
                     ui.with_layout(layout, |ui| {
                         ui.spacing_mut().interact_size.y = 32.0;
-                        let current = if is_action {
-                            self.action_mut()
-                        } else {
-                            self.section_mut()
-                        };
-                        let Some(current) = current else {
-                            return;
-                        };
-                        for (id, label) in entries {
-                            let button = egui::Button::selectable(current == id, label).wrap();
-                            let response = ui.add(button);
-                            if marked.contains(&id) {
-                                let dot = response.rect.right_center() - egui::vec2(12.0, 0.0);
-                                ui.painter().circle_filled(dot, 4.0, MARK);
-                            }
-                            if response.clicked() {
-                                *current = id.into();
-                            }
-                        }
+                        body(self, ui);
                     });
                 });
             });
@@ -110,6 +148,10 @@ impl OxytoolsApp {
                 ui.add_space(8.0);
             });
     }
+}
+
+fn column_item(ui: &mut egui::Ui, selected: bool, label: &str) -> egui::Response {
+    ui.add(egui::Button::selectable(selected, label).wrap())
 }
 
 /// Icon above the tab name; the two come from the same translated label.

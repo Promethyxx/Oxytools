@@ -419,6 +419,8 @@ lang_keys! {
         section_library,
         section_api_keys,
         section_title,
+        section_general,
+        section_new,
 
         // Tutorial
         tut_title,

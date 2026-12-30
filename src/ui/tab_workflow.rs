@@ -292,6 +292,16 @@ impl OxytoolsApp {
                 {
                     self.save_preset();
                 }
+                #[cfg(not(target_os = "android"))]
+                if let Some(i) = self
+                    .workflow
+                    .presets
+                    .iter()
+                    .position(|p| p.name == self.workflow.name)
+                    && ui.button("🗑").clicked()
+                {
+                    self.delete_preset(i);
+                }
             });
             if self.needs_files() {
                 ui.small(self.lang.wf_need_files);
@@ -303,6 +313,21 @@ impl OxytoolsApp {
             }
         }
 
+        #[cfg(target_os = "android")]
+        self.ui_preset_list(ui);
+    }
+
+    pub(super) fn load_preset(&mut self, index: usize) {
+        if let Some(preset) = self.workflow.presets.get(index) {
+            self.workflow.steps = preset.steps.clone();
+            self.workflow.name = preset.name.clone();
+            self.workflow.message.clear();
+        }
+    }
+
+    /// Android has no column, the saved workflows are listed under the steps.
+    #[cfg(target_os = "android")]
+    fn ui_preset_list(&mut self, ui: &mut egui::Ui) {
         if self.workflow.presets.is_empty() {
             return;
         }
@@ -321,10 +346,8 @@ impl OxytoolsApp {
                 }
             });
         }
-        if let Some(preset) = load.and_then(|i| self.workflow.presets.get(i)) {
-            self.workflow.steps = preset.steps.clone();
-            self.workflow.name = preset.name.clone();
-            self.workflow.message.clear();
+        if let Some(i) = load {
+            self.load_preset(i);
         }
         if let Some(i) = delete {
             self.delete_preset(i);
