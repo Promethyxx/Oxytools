@@ -557,6 +557,12 @@ pub const LANGUAGES: &[Language] = &[
         source: include_str!("../locales/ru.toml"),
     },
     Language {
+        id: "sl",
+        english: "Slovenian",
+        name: "Slovenščina",
+        source: include_str!("../locales/sl.toml"),
+    },
+    Language {
         id: "es",
         english: "Spanish",
         name: "Español",

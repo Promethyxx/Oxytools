@@ -27,7 +27,7 @@
 </p>
 
 <details>
-<summary><b>Languages</b> (27)</summary>
+<summary><b>Languages</b> (28)</summary>
 <br>
 <table align="center">
   <tr>
@@ -68,6 +68,7 @@
   <tr>
     <td align="center">Kiswahili</td>
     <td align="center">Naijá</td>
+    <td align="center">Slovenščina</td>
   </tr>
 </table>
 </details>
