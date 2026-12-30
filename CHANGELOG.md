@@ -1,3 +1,8 @@
+## [1.28.0] - 2026-12-30
+
+### 🚀 Features
+
+- *(scraper)* Check the library, search AniList and choose the metadata language
 ## [1.27.0] - 2026-12-30
 
 ### 🚀 Features
