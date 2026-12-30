@@ -288,6 +288,7 @@ impl eframe::App for OxytoolsApp {
                 self.save_config();
             }
             self.ui_info(ui);
+            #[cfg(target_os = "android")]
             self.ui_edit_buttons(ui);
             #[cfg(target_os = "android")]
             if self.can_run() {
@@ -303,9 +304,12 @@ impl eframe::App for OxytoolsApp {
                 ui.centered_and_justified(|ui| {
                     ui.vertical_centered(|ui| {
                         ui.label(self.lang.drop_here);
-                        ui.add_space(5.0);
-                        if ui.button(self.lang.browse).clicked() {
-                            self.pick(Target::Files);
+                        #[cfg(target_os = "android")]
+                        {
+                            ui.add_space(5.0);
+                            if ui.button(self.lang.browse).clicked() {
+                                self.pick(Target::Files);
+                            }
                         }
                     });
                 });
@@ -381,10 +385,9 @@ impl OxytoolsApp {
     }
 
     fn ui_clear_all(&mut self, ui: &mut egui::Ui) {
-        if self.module_actif != ModuleType::Rename
-            && !self.current_files.is_empty()
-            && ui.button(self.lang.clear_all).clicked()
-        {
+        // On Android the rename tab has its own button next to the rules.
+        let shown = cfg!(not(target_os = "android")) || self.module_actif != ModuleType::Rename;
+        if shown && !self.current_files.is_empty() && ui.button(self.lang.clear_all).clicked() {
             self.clear_queue();
         }
     }

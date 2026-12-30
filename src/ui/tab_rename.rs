@@ -350,55 +350,20 @@ impl OxytoolsApp {
                 }
             });
             ui.separator();
-            ui.horizontal(|ui| {
-                let has_files = !self.current_files.is_empty();
-                if ui
-                    .add_enabled(
-                        has_files || self.workflow.editing.is_some(),
-                        egui::Button::new(self.lang.rename_apply),
-                    )
-                    .clicked()
-                {
-                    self.rename_clicked();
-                }
-                if ui
-                    .add_enabled(has_files, egui::Button::new(self.lang.clear_all))
-                    .clicked()
-                {
-                    self.current_files.clear();
-                }
-                if ui.button(self.lang.rename_reset).clicked() {
-                    self.rename_cfg = modules::rename::RenameConfig::default();
-                }
-                if let Some(count) = self.rename_undo_stack.last().map(|last| last.len())
-                    && ui
-                        .button(self.lang.rename_undo.replace("{}", &count.to_string()))
-                        .clicked()
-                    && let Some(batch) = self.rename_undo_stack.pop()
-                {
-                    let undo_results = modules::rename::undo_renames(&batch);
-                    for r in &undo_results {
-                        if r.success {
-                            let parent = r.original.parent().unwrap_or(std::path::Path::new(""));
-                            let restored = parent.join(&r.new_name);
-                            if let Some(pos) =
-                                self.current_files.iter().position(|f| *f == r.original)
-                            {
-                                self.current_files[pos] = restored;
-                            }
-                        }
-                    }
-                    self.rename_results = undo_results;
-                }
-            });
-            ui.separator();
+            #[cfg(target_os = "android")]
+            {
+                ui.horizontal(|ui| self.ui_rename_buttons(ui));
+                ui.separator();
+            }
             if let Some(error) = self.rename_cfg.regex_error() {
                 ui.colored_label(egui::Color32::LIGHT_RED, format!("⚠️ {error}"));
             }
             // ── Preview ─────────────────────────────────────────
+            #[cfg(target_os = "android")]
             if self.current_files.is_empty() {
                 ui.label(self.lang.drop_here);
-            } else {
+            }
+            if !self.current_files.is_empty() {
                 egui::ScrollArea::vertical()
                     .max_height(200.0)
                     .show(ui, |ui| {
@@ -453,5 +418,47 @@ impl OxytoolsApp {
                 }
             }
         });
+    }
+
+    /// Apply, undo and reset.
+    pub(super) fn ui_rename_buttons(&mut self, ui: &mut egui::Ui) {
+        let has_files = !self.current_files.is_empty();
+        if ui
+            .add_enabled(
+                has_files || self.workflow.editing.is_some(),
+                egui::Button::new(self.lang.rename_apply),
+            )
+            .clicked()
+        {
+            self.rename_clicked();
+        }
+        #[cfg(target_os = "android")]
+        if ui
+            .add_enabled(has_files, egui::Button::new(self.lang.clear_all))
+            .clicked()
+        {
+            self.current_files.clear();
+        }
+        if let Some(count) = self.rename_undo_stack.last().map(|last| last.len())
+            && ui
+                .button(self.lang.rename_undo.replace("{}", &count.to_string()))
+                .clicked()
+            && let Some(batch) = self.rename_undo_stack.pop()
+        {
+            let undo_results = modules::rename::undo_renames(&batch);
+            for r in &undo_results {
+                if r.success {
+                    let parent = r.original.parent().unwrap_or(std::path::Path::new(""));
+                    let restored = parent.join(&r.new_name);
+                    if let Some(pos) = self.current_files.iter().position(|f| *f == r.original) {
+                        self.current_files[pos] = restored;
+                    }
+                }
+            }
+            self.rename_results = undo_results;
+        }
+        if ui.button(self.lang.rename_reset).clicked() {
+            self.rename_cfg = modules::rename::RenameConfig::default();
+        }
     }
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::picker::Target;
 
 const RAIL_WIDTH: f32 = 88.0;
 const ITEM_HEIGHT: f32 = 56.0;
@@ -124,6 +125,32 @@ impl OxytoolsApp {
             });
     }
 
+    /// Left of the bottom bar: apply, undo and reset, where the tab has them.
+    fn ui_tab_buttons(&mut self, ui: &mut egui::Ui) {
+        match self.module_actif {
+            ModuleType::Rename => self.ui_rename_buttons(ui),
+            #[cfg(feature = "full")]
+            ModuleType::Scrapper => self.ui_scrap_undo(ui),
+            #[cfg(feature = "full")]
+            ModuleType::Tag => {
+                let ready = !self.current_files.is_empty() || self.workflow.editing.is_some();
+                ui.add_enabled_ui(ready, |ui| {
+                    ui.horizontal(|ui| {
+                        match self.tag_section.as_str() {
+                            "fields" => self.ui_tag_apply(ui, "fields"),
+                            "tracks" => self.ui_tag_apply(ui, "track"),
+                            "chapters" => self.ui_tag_apply(ui, "chapters"),
+                            _ => {}
+                        }
+                        self.ui_tag_undo(ui);
+                    });
+                });
+            }
+            _ => {}
+        }
+        self.ui_edit_buttons(ui);
+    }
+
     pub(super) fn ui_action_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         egui::Panel::bottom("action_bar")
             .resizable(false)
@@ -132,7 +159,13 @@ impl OxytoolsApp {
                 self.ui_status(ui, ctx);
                 ui.horizontal(|ui| self.ui_batch_control(ui));
                 ui.horizontal(|ui| {
+                    self.ui_tab_buttons(ui);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if self.module_actif != ModuleType::Settings
+                            && ui.button(self.lang.browse).clicked()
+                        {
+                            self.pick(Target::Files);
+                        }
                         if self.can_run() {
                             let run = egui::Button::new(self.lang.run_all)
                                 .fill(ui.visuals().selection.bg_fill);

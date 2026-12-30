@@ -80,9 +80,8 @@ impl OxytoolsApp {
                 self.ui_tag_fields(ui);
                 self.ui_tag_tracks(ui);
                 self.ui_tag_chapters(ui);
-                if self.workflow.editing.is_none() && ui.button(self.lang.tag_undo).clicked() {
-                    self.tag_clicked("undo");
-                }
+                #[cfg(target_os = "android")]
+                self.ui_tag_undo(ui);
             });
         });
     }
@@ -116,9 +115,8 @@ impl OxytoolsApp {
             if let Some(i) = removed {
                 app.tag_fields.remove(i);
             }
-            if ui.button(app.lang.tag_apply).clicked() {
-                app.tag_clicked("fields");
-            }
+            #[cfg(target_os = "android")]
+            app.ui_tag_apply(ui, "fields");
         });
     }
 
@@ -157,9 +155,8 @@ impl OxytoolsApp {
                 ui.label(app.lang.tag_track_name);
                 ui.text_edit_singleline(&mut app.tag_track_name);
             });
-            if ui.button(app.lang.tag_apply).clicked() {
-                app.tag_clicked("track");
-            }
+            #[cfg(target_os = "android")]
+            app.ui_tag_apply(ui, "track");
         });
     }
 
@@ -203,16 +200,26 @@ impl OxytoolsApp {
                     .desired_rows(6)
                     .code_editor(),
             );
-            if ui
-                .add_enabled(
-                    !app.tag_chapters.trim().is_empty(),
-                    egui::Button::new(app.lang.tag_apply),
-                )
-                .clicked()
-            {
-                app.tag_clicked("chapters");
-            }
+            #[cfg(target_os = "android")]
+            app.ui_tag_apply(ui, "chapters");
         });
+    }
+
+    /// Applies the values typed in the section of `action`.
+    pub(super) fn ui_tag_apply(&mut self, ui: &mut egui::Ui, action: &str) {
+        let ready = action != "chapters" || !self.tag_chapters.trim().is_empty();
+        if ui
+            .add_enabled(ready, egui::Button::new(self.lang.tag_apply))
+            .clicked()
+        {
+            self.tag_clicked(action);
+        }
+    }
+
+    pub(super) fn ui_tag_undo(&mut self, ui: &mut egui::Ui) {
+        if self.workflow.editing.is_none() && ui.button(self.lang.tag_undo).clicked() {
+            self.tag_clicked("undo");
+        }
     }
 
     fn tag_error(&self, error: &str) {

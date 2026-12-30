@@ -849,6 +849,20 @@ impl OxytoolsApp {
                     };
                 }
             });
+        #[cfg(target_os = "android")]
+        self.ui_scrap_undo(ui);
+    }
+
+    /// Gives back their name to the files renamed by the last search.
+    pub(super) fn ui_scrap_undo(&mut self, ui: &mut egui::Ui) {
+        if self.batch_running() || self.workflow.editing.is_some() {
+            return;
+        }
+        let results = self
+            .scrap_renamed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         let count = results.iter().filter(|r| r.success).count();
         if count > 0
             && ui

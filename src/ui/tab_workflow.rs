@@ -163,6 +163,7 @@ impl OxytoolsApp {
         let Some(index) = self.workflow.editing.as_ref().map(|e| e.index) else {
             return;
         };
+        #[cfg(target_os = "android")]
         ui.separator();
         ui.horizontal(|ui| {
             let validate = self
