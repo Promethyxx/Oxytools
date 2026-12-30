@@ -481,6 +481,14 @@ fn picked_files_join_the_list_except_in_the_scraper() -> Outcome {
         screen.step(&mut app, Vec::new());
     }
     assert!(!screen.found("sound.mp3").is_empty());
+    screen.step(&mut app, Vec::new());
+    screen.click_nth(&mut app, "✖", 0)?;
+    assert_eq!(app.current_files, std::slice::from_ref(&photo));
+    app.module_actif = ModuleType::Rename;
+    screen.step(&mut app, Vec::new());
+    screen.click(&mut app, "✖")?;
+    assert!(app.current_files.is_empty());
+    app.add_files(vec![sound]);
     app.module_actif = ModuleType::Scrapper;
     app.add_files(vec![photo.clone()]);
     assert_eq!(app.current_files, [photo]);

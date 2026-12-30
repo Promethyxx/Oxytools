@@ -82,6 +82,32 @@ impl OxytoolsApp {
         }
     }
 
+    /// Takes one file out of the list.
+    fn remove_file(&mut self, index: usize) {
+        if index >= self.current_files.len() {
+            return;
+        }
+        self.current_files.remove(index);
+        if self.current_files.is_empty() {
+            self.clear_queue();
+            return;
+        }
+        // The search results belong to the first file.
+        if index == 0 {
+            self.current_stem = self.current_files[0]
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
+            #[cfg(feature = "full")]
+            self.clear_scrap();
+        }
+        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
+            .lang
+            .files_loaded
+            .replace("{}", &self.current_files.len().to_string());
+    }
+
     /// The status is stored as text, so the idle message is translated by hand.
     fn translate_idle_status(&self, from: &crate::lang::Lang, to: &crate::lang::Lang) {
         let mut status = self.status.lock().unwrap_or_else(|e| e.into_inner());
