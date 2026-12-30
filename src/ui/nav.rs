@@ -2,6 +2,7 @@ use super::*;
 
 const RAIL_WIDTH: f32 = 88.0;
 const ITEM_HEIGHT: f32 = 56.0;
+const ACTIONS_WIDTH: f32 = 220.0;
 
 impl OxytoolsApp {
     pub(super) fn ui_rail(&mut self, ui: &mut egui::Ui) {
@@ -33,6 +34,42 @@ impl OxytoolsApp {
                 self.load_config();
             }
         }
+    }
+
+    /// Second column, for the tabs that offer a list of actions.
+    pub(super) fn ui_action_column(&mut self, ui: &mut egui::Ui) {
+        let actions = self.actions();
+        if actions.is_empty() {
+            return;
+        }
+        let title = self
+            .modules()
+            .into_iter()
+            .find(|(module, _)| *module == self.module_actif)
+            .map_or("", |(_, label)| label);
+        egui::Panel::left("actions")
+            .resizable(false)
+            .exact_size(ACTIONS_WIDTH)
+            .show(ui, |ui| {
+                ui.add_space(4.0);
+                ui.heading(title);
+                ui.add_space(8.0);
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    let layout = egui::Layout::top_down(egui::Align::LEFT).with_cross_justify(true);
+                    ui.with_layout(layout, |ui| {
+                        ui.spacing_mut().interact_size.y = 32.0;
+                        let Some(current) = self.action_mut() else {
+                            return;
+                        };
+                        for (id, label) in actions {
+                            let button = egui::Button::selectable(current == id, label).wrap();
+                            if ui.add(button).clicked() {
+                                *current = id.into();
+                            }
+                        }
+                    });
+                });
+            });
     }
 
     pub(super) fn ui_action_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {

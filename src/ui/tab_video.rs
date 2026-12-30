@@ -2,33 +2,8 @@ use super::*;
 
 impl OxytoolsApp {
     pub(super) fn ui_video(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.label(self.lang.action_label);
-            egui::ComboBox::from_id_salt("video_action")
-                .selected_text(super::tab_workflow::action_label(
-                    self.lang,
-                    ModuleType::Video,
-                    &self.video_action,
-                ))
-                .show_ui(ui, |ui| {
-                    let mut actions = [
-                        ("Convert", self.lang.doc_convert),
-                        ("trim", self.lang.video_act_trim),
-                        ("merge", self.lang.video_act_merge),
-                        ("mux", self.lang.video_act_mux),
-                        ("sub_extract", self.lang.video_act_sub_extract),
-                        ("sub_burn", self.lang.video_act_sub_burn),
-                        ("sub_convert", self.lang.video_act_sub_convert),
-                        ("thumbnail", self.lang.video_act_thumbnail),
-                        ("check", self.lang.audio_check),
-                    ];
-                    crate::lang::sort_options(self.lang_id, &mut actions);
-                    for (cle, texte) in actions {
-                        ui.selectable_value(&mut self.video_action, cle.into(), texte);
-                    }
-                });
-        });
-        ui.separator();
+        #[cfg(target_os = "android")]
+        self.ui_action_combo(ui);
         match self.video_action.clone().as_str() {
             "trim" => {
                 self.video_format_row(ui, &["mkv", "mp4", "webm", "mov", "ts"]);

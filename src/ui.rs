@@ -9,6 +9,7 @@ use crate::{VERSION, log_error, modules};
 use eframe::egui;
 #[cfg(feature = "full")]
 use std::sync::{Arc, Mutex};
+mod actions;
 mod dialogs;
 mod info;
 #[cfg(not(target_os = "android"))]
@@ -225,6 +226,7 @@ impl eframe::App for OxytoolsApp {
             if self.workflow.editing.is_none() {
                 self.ui_rail(ui);
             }
+            self.ui_action_column(ui);
             self.ui_action_bar(ui, ctx);
         }
         egui::CentralPanel::default().show(ui, |ui| {

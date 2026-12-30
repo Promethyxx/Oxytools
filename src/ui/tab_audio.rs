@@ -2,31 +2,8 @@ use super::*;
 
 impl OxytoolsApp {
     pub(super) fn ui_audio(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.label(self.lang.action_label);
-            #[cfg_attr(not(feature = "screenshots"), allow(unused_variables))]
-            let action = egui::ComboBox::from_id_salt("audio_action")
-                .selected_text(super::tab_workflow::action_label(
-                    self.lang,
-                    ModuleType::Audio,
-                    &self.audio_action,
-                ))
-                .show_ui(ui, |ui| {
-                    let mut actions = [
-                        ("Convert", self.lang.doc_convert),
-                        ("extract", self.lang.audio_extract),
-                        ("volume", self.lang.audio_volume),
-                        ("check", self.lang.audio_check),
-                    ];
-                    crate::lang::sort_options(self.lang_id, &mut actions);
-                    for (id, label) in actions {
-                        ui.selectable_value(&mut self.audio_action, id.into(), label);
-                    }
-                });
-            #[cfg(feature = "screenshots")]
-            self.open_shot_combo(ui.ctx(), &action.response);
-        });
-        ui.separator();
+        #[cfg(target_os = "android")]
+        self.ui_action_combo(ui);
         match self.audio_action.as_str() {
             "Convert" => {
                 // Detect codec when files are loaded

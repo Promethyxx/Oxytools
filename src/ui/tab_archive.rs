@@ -3,34 +3,8 @@ use std::sync::Arc;
 
 impl OxytoolsApp {
     pub(super) fn ui_archive(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.horizontal(|ui| {
-            ui.label(self.lang.action_label);
-            #[cfg_attr(not(feature = "screenshots"), allow(unused_variables))]
-            let action = egui::ComboBox::from_id_salt("archive_action")
-                .selected_text(super::tab_workflow::action_label(
-                    self.lang,
-                    ModuleType::Archive,
-                    &self.archive_action,
-                ))
-                .show_ui(ui, |ui| {
-                    let mut actions = [
-                        ("compress", self.lang.act_compress),
-                        ("extract", self.lang.act_extract),
-                        ("test", self.lang.act_test),
-                        ("modify", self.lang.act_modify),
-                        ("convert", self.lang.doc_convert),
-                        ("backup", self.lang.act_backup),
-                        ("multi", self.lang.act_multi),
-                    ];
-                    crate::lang::sort_options(self.lang_id, &mut actions);
-                    for (id, label) in actions {
-                        ui.selectable_value(&mut self.archive_action, id.into(), label);
-                    }
-                });
-            #[cfg(feature = "screenshots")]
-            self.open_shot_combo(ui.ctx(), &action.response);
-        });
-        ui.separator();
+        #[cfg(target_os = "android")]
+        self.ui_action_combo(ui);
         if matches!(self.archive_action.as_str(), "convert" | "multi")
             && modules::archive::is_single_file_format(&self.format_choisi)
         {

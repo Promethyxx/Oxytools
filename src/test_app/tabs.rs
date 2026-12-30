@@ -16,9 +16,9 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     screen.click(&mut app, lang.keep_quality)?;
     screen.click(&mut app, lang.save_format)?;
     assert!(app.keep_quality_archive && app.save_archive_format);
-    screen.pick(&mut app, 1, "7z")?;
+    screen.pick(&mut app, 0, "7z")?;
     assert_eq!(app.format_choisi, "7z");
-    screen.pick(&mut app, 0, lang.act_multi)?;
+    screen.click(&mut app, lang.act_multi)?;
     assert_eq!(app.archive_action, "multi");
     app.archive_multi_source = parent.to_string_lossy().into();
     screen.step(&mut app, Vec::new());
@@ -49,7 +49,7 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     screen.click(&mut app, lang.keep_quality)?;
     screen.click(&mut app, lang.save_format)?;
     assert!(app.save_audio_format);
-    screen.pick(&mut app, 0, lang.audio_extract)?;
+    screen.click(&mut app, lang.audio_extract)?;
     assert_eq!(app.audio_action, "extract");
 
     app.module_actif = ModuleType::Video;
@@ -71,17 +71,17 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
         screen.click(&mut app, label)?;
     }
     assert!(app.video_tonemap && app.video_no_subs && app.save_video_format);
-    screen.pick(&mut app, 4, lang.video_rate_crf)?;
+    screen.pick(&mut app, 3, lang.video_rate_crf)?;
     assert_eq!(app.video_rate_mode, "crf");
-    screen.pick(&mut app, 4, lang.video_rate_bitrate)?;
+    screen.pick(&mut app, 3, lang.video_rate_bitrate)?;
     assert_eq!(app.video_rate_mode, "bitrate");
-    screen.pick(&mut app, 5, "720p")?;
+    screen.pick(&mut app, 4, "720p")?;
     assert_eq!(app.video_height, 720);
-    screen.pick(&mut app, 2, "h264")?;
+    screen.pick(&mut app, 1, "h264")?;
     assert_eq!(app.video_codec, "h264");
-    screen.pick(&mut app, 3, "software")?;
+    screen.pick(&mut app, 2, "software")?;
     assert_eq!(app.video_accel, "software");
-    screen.pick(&mut app, 1, "mp4")?;
+    screen.pick(&mut app, 0, "mp4")?;
     assert_eq!(app.format_choisi, "mp4");
 
     app.module_actif = ModuleType::Settings;

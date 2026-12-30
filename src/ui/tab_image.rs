@@ -2,36 +2,8 @@ use super::*;
 
 impl OxytoolsApp {
     pub(super) fn ui_image(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.label(self.lang.action_label);
-            #[cfg_attr(not(feature = "screenshots"), allow(unused_variables))]
-            let action = egui::ComboBox::from_id_salt("img_action")
-                .selected_text(super::tab_workflow::action_label(
-                    self.lang,
-                    ModuleType::Image,
-                    &self.image_action,
-                ))
-                .show_ui(ui, |ui| {
-                    let mut actions = [
-                        ("Convert", self.lang.doc_convert),
-                        ("crop", self.lang.img_crop),
-                        ("exif", self.lang.img_exif),
-                        ("html_to_image", self.lang.img_html_to_image),
-                        ("meme", self.lang.img_meme),
-                        ("resize", self.lang.img_resize),
-                        ("rotate", self.lang.img_rotate),
-                        ("upscale", self.lang.img_upscale),
-                        ("watermark", self.lang.img_watermark),
-                    ];
-                    crate::lang::sort_options(self.lang_id, &mut actions);
-                    for (id, label) in actions {
-                        ui.selectable_value(&mut self.image_action, id.into(), label);
-                    }
-                });
-            #[cfg(feature = "screenshots")]
-            self.open_shot_combo(ui.ctx(), &action.response);
-        });
-        ui.separator();
+        #[cfg(target_os = "android")]
+        self.ui_action_combo(ui);
         match self.image_action.as_str() {
             "Convert" => {
                 ui.horizontal(|ui| {
