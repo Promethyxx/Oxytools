@@ -10,6 +10,12 @@
 - Batch track management without remux: default/forced flags, languages, track names
 - Library health check: missing NFO/poster/episodes, duplicates, inconsistent names, untagged languages
 - Scraper: AniList/AniDB for anime, multi-language metadata, collection.nfo
+- Tagger: back up existing tags before writing, with undo
+- Update system based on GitHub releases: Windows exe, Flatpak and macOS
+### ci:
+- Android developer verification: register the developer identity and package names
+- Sign the Windows executables (SignPath)
+- Build provenance attestations, attached to releases
 
 ## 🔵 LATER
 ### feat:
