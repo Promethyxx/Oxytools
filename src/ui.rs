@@ -295,59 +295,74 @@ impl eframe::App for OxytoolsApp {
             self.ui_action_bar(ui, ctx);
         }
         egui::CentralPanel::default().show(ui, |ui| {
-            if !self.deps_manquantes.is_empty() {
-                ui.colored_label(
-                    egui::Color32::RED,
-                    self.lang
-                        .missing
-                        .replace("{}", &self.deps_manquantes.join(", ")),
-                );
+            // A phone screen is short, the whole tab scrolls under the finger.
+            if cfg!(target_os = "android") {
+                egui::ScrollArea::vertical().show(ui, |ui| self.ui_tab(ui, ctx));
+            } else {
+                self.ui_tab(ui, ctx);
             }
-            if self.workflow.editing.is_some() {
-                self.ui_edit_header(ui);
-                ui.separator();
-            }
-            let shown = (self.module_actif, self.format_choisi.clone());
-            match self.module_actif {
-                ModuleType::Archive => self.ui_archive(ui, ctx),
-                ModuleType::Doc => self.ui_doc(ui),
-                ModuleType::Image => self.ui_image(ui),
-                #[cfg(feature = "full")]
-                ModuleType::Audio => self.ui_audio(ui),
-                #[cfg(feature = "full")]
-                ModuleType::Video => self.ui_video(ui),
-                #[cfg(feature = "full")]
-                ModuleType::Scrapper => self.ui_scrapper(ui, ctx),
-                #[cfg(feature = "full")]
-                ModuleType::Tag => self.ui_tag(ui),
-                ModuleType::Rename => self.ui_rename(ui),
-                ModuleType::Workflow => self.ui_workflow(ui, ctx),
-                ModuleType::Settings => self.ui_settings(ui, ctx),
-            }
-            if shown.0 == self.module_actif && shown.1 != self.format_choisi {
-                self.save_config();
-            }
-            self.ui_info(ui);
-            let needs_files =
-                !cfg!(target_os = "android") || self.module_actif != ModuleType::Settings;
-            if needs_files && self.current_files.is_empty() {
-                ui.centered_and_justified(|ui| {
-                    ui.vertical_centered(|ui| {
-                        ui.label(self.lang.drop_here);
-                    });
-                });
-            }
-            self.ui_batch_errors(ui);
-            self.ui_queue(ui, ctx);
-            #[cfg(not(target_os = "android"))]
-            if !self.current_files.is_empty()
-                && !matches!(self.module_actif, ModuleType::Settings | ModuleType::Rename)
-            {
-                self.ui_file_list(ui);
-            }
-            #[cfg(target_os = "android")]
-            self.ui_clear_all(ui);
         });
+    }
+}
+
+impl OxytoolsApp {
+    /// What the current tab shows between the bars.
+    fn ui_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        if !self.deps_manquantes.is_empty() {
+            ui.colored_label(
+                egui::Color32::RED,
+                self.lang
+                    .missing
+                    .replace("{}", &self.deps_manquantes.join(", ")),
+            );
+        }
+        if self.workflow.editing.is_some() {
+            self.ui_edit_header(ui);
+            ui.separator();
+        }
+        let shown = (self.module_actif, self.format_choisi.clone());
+        match self.module_actif {
+            ModuleType::Archive => self.ui_archive(ui, ctx),
+            ModuleType::Doc => self.ui_doc(ui),
+            ModuleType::Image => self.ui_image(ui),
+            #[cfg(feature = "full")]
+            ModuleType::Audio => self.ui_audio(ui),
+            #[cfg(feature = "full")]
+            ModuleType::Video => self.ui_video(ui),
+            #[cfg(feature = "full")]
+            ModuleType::Scrapper => self.ui_scrapper(ui, ctx),
+            #[cfg(feature = "full")]
+            ModuleType::Tag => self.ui_tag(ui),
+            ModuleType::Rename => self.ui_rename(ui),
+            ModuleType::Workflow => self.ui_workflow(ui, ctx),
+            ModuleType::Settings => self.ui_settings(ui, ctx),
+        }
+        if shown.0 == self.module_actif && shown.1 != self.format_choisi {
+            self.save_config();
+        }
+        self.ui_info(ui);
+        let needs_files = !cfg!(target_os = "android") || self.module_actif != ModuleType::Settings;
+        if needs_files && self.current_files.is_empty() {
+            ui.centered_and_justified(|ui| {
+                ui.vertical_centered(|ui| {
+                    ui.label(self.lang.drop_here);
+                });
+            });
+        }
+        self.ui_batch_errors(ui);
+        self.ui_queue(ui, ctx);
+        #[cfg(not(target_os = "android"))]
+        if !self.current_files.is_empty()
+            && !matches!(self.module_actif, ModuleType::Settings | ModuleType::Rename)
+        {
+            self.ui_file_list(ui);
+        }
+        #[cfg(target_os = "android")]
+        if !self.current_files.is_empty()
+            && !matches!(self.module_actif, ModuleType::Settings | ModuleType::Rename)
+        {
+            self.ui_mobile_files(ui);
+        }
     }
 }
 

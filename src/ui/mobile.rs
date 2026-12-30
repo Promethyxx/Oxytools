@@ -185,4 +185,71 @@ impl OxytoolsApp {
             });
         ui.separator();
     }
+
+    /// One file a line: its size, or its new name in the rename tab.
+    pub(super) fn ui_mobile_files(&mut self, ui: &mut egui::Ui) {
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.spacing_mut().interact_size.y = TOUCH;
+            let count = self
+                .lang
+                .files_loaded
+                .replace("{}", &self.current_files.len().to_string());
+            ui.strong(count);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.ui_clear_all(ui);
+            });
+        });
+        let mut removed = None;
+        for (index, file) in self.current_files.iter().enumerate() {
+            let size = egui::vec2(ui.available_width(), TOUCH);
+            let layout = egui::Layout::left_to_right(egui::Align::Center);
+            ui.allocate_ui_with_layout(size, layout, |ui| {
+                ui.set_min_height(TOUCH);
+                // Only the lines on screen read the disk.
+                let visible = ui.is_rect_visible(ui.max_rect());
+                if ui
+                    .add_sized([TOUCH, TOUCH], egui::Button::new("✖"))
+                    .clicked()
+                {
+                    removed = Some(index);
+                }
+                if !visible {
+                    return;
+                }
+                let name = file.file_name().unwrap_or_default().to_string_lossy();
+                let renamed = self
+                    .rename_previews
+                    .get(index)
+                    .filter(|_| self.module_actif == ModuleType::Rename);
+                ui.vertical(|ui| {
+                    ui.add(egui::Label::new(name.as_ref()).truncate());
+                    let detail = match renamed {
+                        Some((_, new_name)) => {
+                            let text = egui::RichText::new(format!("→ {new_name}")).small();
+                            if *new_name == name {
+                                text.weak()
+                            } else if ui.visuals().dark_mode {
+                                text.color(egui::Color32::LIGHT_GREEN)
+                            } else {
+                                text.color(egui::Color32::DARK_GREEN)
+                            }
+                        }
+                        None => {
+                            let size = std::fs::metadata(file)
+                                .ok()
+                                .filter(std::fs::Metadata::is_file)
+                                .map(|meta| modules::media_info::size(meta.len()));
+                            egui::RichText::new(size.unwrap_or_default()).small().weak()
+                        }
+                    };
+                    ui.add(egui::Label::new(detail).truncate());
+                });
+            });
+            ui.separator();
+        }
+        if let Some(index) = removed {
+            self.remove_file(index);
+        }
+    }
 }

@@ -353,48 +353,10 @@ impl OxytoolsApp {
             // ── Preview ─────────────────────────────────────────
             if !self.current_files.is_empty() {
                 // The preview is the file list of this tab.
-                let height = if cfg!(target_os = "android") {
-                    200.0
-                } else {
-                    (ui.available_height() - 80.0).max(120.0)
-                };
-                let mut removed = None;
-                egui::ScrollArea::vertical()
-                    .max_height(height)
-                    .show(ui, |ui| {
-                        egui::Grid::new("rename_preview")
-                            .striped(true)
-                            .min_col_width(200.0)
-                            .show(ui, |ui| {
-                                ui.strong(self.lang.rename_original);
-                                ui.strong(self.lang.rename_new_name);
-                                ui.end_row();
-                                for (index, (orig, new_name)) in
-                                    self.rename_previews.iter().enumerate()
-                                {
-                                    let orig_str =
-                                        orig.file_name().and_then(|n| n.to_str()).unwrap_or("");
-                                    let color = if orig_str != new_name {
-                                        egui::Color32::LIGHT_GREEN
-                                    } else {
-                                        ui.visuals().text_color()
-                                    };
-                                    ui.horizontal(|ui| {
-                                        if cfg!(not(target_os = "android"))
-                                            && ui.small_button("✖").clicked()
-                                        {
-                                            removed = Some(index);
-                                        }
-                                        ui.colored_label(color, orig_str);
-                                    });
-                                    ui.colored_label(color, new_name);
-                                    ui.end_row();
-                                }
-                            });
-                    });
-                if let Some(index) = removed {
-                    self.remove_file(index);
-                }
+                #[cfg(target_os = "android")]
+                self.ui_mobile_files(ui);
+                #[cfg(not(target_os = "android"))]
+                self.ui_rename_grid(ui);
                 #[cfg(not(target_os = "android"))]
                 ui.vertical_centered(|ui| ui.weak(self.lang.drop_more));
                 ui.separator();
@@ -427,6 +389,44 @@ impl OxytoolsApp {
                 }
             }
         });
+    }
+
+    /// The names before and after, side by side.
+    #[cfg(not(target_os = "android"))]
+    fn ui_rename_grid(&mut self, ui: &mut egui::Ui) {
+        let height = (ui.available_height() - 80.0).max(120.0);
+        let mut removed = None;
+        egui::ScrollArea::vertical()
+            .max_height(height)
+            .show(ui, |ui| {
+                egui::Grid::new("rename_preview")
+                    .striped(true)
+                    .min_col_width(200.0)
+                    .show(ui, |ui| {
+                        ui.strong(self.lang.rename_original);
+                        ui.strong(self.lang.rename_new_name);
+                        ui.end_row();
+                        for (index, (orig, new_name)) in self.rename_previews.iter().enumerate() {
+                            let orig_str = orig.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                            let color = if orig_str != new_name {
+                                egui::Color32::LIGHT_GREEN
+                            } else {
+                                ui.visuals().text_color()
+                            };
+                            ui.horizontal(|ui| {
+                                if ui.small_button("✖").clicked() {
+                                    removed = Some(index);
+                                }
+                                ui.colored_label(color, orig_str);
+                            });
+                            ui.colored_label(color, new_name);
+                            ui.end_row();
+                        }
+                    });
+            });
+        if let Some(index) = removed {
+            self.remove_file(index);
+        }
     }
 
     /// Apply, undo and reset.
