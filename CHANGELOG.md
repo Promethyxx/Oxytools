@@ -2,12 +2,7 @@
 
 ### 🚀 Features
 
-- Check video integrity and attest release files
 - *(tag)* Edit custom fields, tracks and chapters, with undo
-
-### ⚙️ Miscellaneous Tasks
-
-- Release 1.26.0
 ## [1.26.0] - 2026-12-30
 
 ### 🚀 Features
