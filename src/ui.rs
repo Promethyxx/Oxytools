@@ -32,12 +32,21 @@ mod tab_workflow;
 mod tutorial;
 impl OxytoolsApp {
     fn set_lang(&mut self, lang: &'static crate::lang::Lang, lang_id: &'static str) {
+        self.translate_idle_status(self.lang, lang);
         self.lang = lang;
         self.lang_id = lang_id;
         self.save_config();
         #[cfg(all(feature = "full", any(windows, target_os = "linux")))]
         if let Err(e) = crate::shell::refresh(lang) {
             crate::log_error(&format!("Shell menu update: {}", e));
+        }
+    }
+
+    /// The status is stored as text, so the idle message is translated by hand.
+    fn translate_idle_status(&self, from: &crate::lang::Lang, to: &crate::lang::Lang) {
+        let mut status = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        if *status == from.drop_files {
+            *status = to.drop_files.into();
         }
     }
 }
@@ -141,6 +150,7 @@ impl eframe::App for OxytoolsApp {
         let ctx = &ctx;
         if ctx.cumulative_pass_nr() == 0 {
             self.load_config();
+            self.translate_idle_status(crate::lang::english(), self.lang);
             self.load_presets();
             if !self.tutorial_hidden {
                 self.tutorial_page = Some(0);
