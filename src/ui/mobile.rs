@@ -129,6 +129,7 @@ impl OxytoolsApp {
                 ui.strong(title);
                 egui::ScrollArea::vertical()
                     .max_height(screen.y * 0.7)
+                    .min_scrolled_height(screen.y * 0.7)
                     .show(ui, |ui| {
                         ui.spacing_mut().interact_size.y = TOUCH;
                         let layout =
