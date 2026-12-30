@@ -1,3 +1,8 @@
+## [1.26.0] - 2026-12-30
+
+### 🚀 Features
+
+- Check video integrity and attest release files
 ## [1.25.0] - 2026-12-30
 
 ### 🚀 Features
