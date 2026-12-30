@@ -126,6 +126,10 @@ At startup, Oxytools asks GitHub for the latest release. When there is a newer o
 
 A Flatpak installed before 1.29.0 has to be updated by hand once, to receive the permission that lets it install updates.
 
+## Dolphin context menu (Linux)
+
+In the Settings tab, **Add to context menu** writes a KDE service menu in `~/.local/share/kio/servicemenus`, with the same actions as the Windows menu, for `.mkv` files and folders.
+
 ## Settings and logs
 
 Theme, language, number of parallel jobs and config folder are in the Settings tab. Changing the config folder requires a restart.

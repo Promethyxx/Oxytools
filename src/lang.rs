@@ -285,6 +285,8 @@ lang_keys! {
         settings_shell_heading,
         settings_shell_install,
         settings_shell_update,
+        settings_dolphin_heading,
+        settings_dolphin_hint,
         update_available,
         update_installing,
         update_failed,

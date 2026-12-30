@@ -33,7 +33,7 @@ impl OxytoolsApp {
         self.lang = lang;
         self.lang_id = lang_id;
         self.save_config();
-        #[cfg(all(feature = "full", windows))]
+        #[cfg(all(feature = "full", any(windows, target_os = "linux")))]
         if let Err(e) = crate::shell::refresh(lang) {
             crate::log_error(&format!("Shell menu update: {}", e));
         }

@@ -109,11 +109,22 @@ impl OxytoolsApp {
                     .small()
                     .weak(),
             );
-            #[cfg(all(feature = "full", windows))]
+            #[cfg(all(feature = "full", any(windows, target_os = "linux")))]
             {
                 if !crate::shell::is_store_install() {
                     ui.separator();
-                    ui.heading(self.lang.settings_shell_heading);
+                    let (heading, hint) = if cfg!(windows) {
+                        (
+                            self.lang.settings_shell_heading,
+                            self.lang.settings_shell_hint,
+                        )
+                    } else {
+                        (
+                            self.lang.settings_dolphin_heading,
+                            self.lang.settings_dolphin_hint,
+                        )
+                    };
+                    ui.heading(heading);
                     let installed = crate::shell::is_installed();
                     ui.horizontal(|ui| {
                         let label = if installed {
@@ -137,7 +148,7 @@ impl OxytoolsApp {
                         }
                     });
                     ui.label(
-                        egui::RichText::new(self.lang.settings_shell_hint)
+                        egui::RichText::new(hint)
                             .small()
                             .weak(),
                     );

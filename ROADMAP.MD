@@ -13,7 +13,6 @@
 ### feat:
 - Persistent conversion queue: pause/resume, parallel jobs, size and time estimate, crash recovery
 - CLI mode (`oxytools tag ...`)
-- Linux file manager context menu (KDE Dolphin service menu)
 ### ci:
 - Automate WinGet updates through CI
 - Sign the Windows executables

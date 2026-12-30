@@ -437,3 +437,98 @@ fn uninstall_classic() -> Result<(), String> {
     }
     Ok(())
 }
+
+/// Dolphin (KDE) service menu.
+#[cfg(any(target_os = "linux", test))]
+fn service_menu(command: &str, lang: &crate::lang::Lang) -> String {
+    let items = [
+        ("scrap", lang.shell_scrap, ShellAction::Scrap),
+        ("tag_vu", lang.shell_tag_vu, ShellAction::TagVu),
+        ("tag_nfo", lang.shell_tag_nfo, ShellAction::TagNfo),
+        ("tag_poster", lang.shell_tag_poster, ShellAction::TagPoster),
+        ("tag_full", lang.shell_tag_full, ShellAction::TagFull),
+        ("tag_reset", lang.shell_tag_reset, ShellAction::TagReset),
+    ];
+    let ids: String = items.iter().map(|(id, ..)| format!("{id};")).collect();
+    let mut text = format!(
+        "[Desktop Entry]\nType=Service\nMimeType=video/x-matroska;video/matroska;inode/directory;\n\
+         Actions={ids}\nX-KDE-Submenu=Oxytools\n"
+    );
+    for (id, label, action) in items {
+        text.push_str(&format!(
+            "\n[Desktop Action {id}]\nName={label}\nExec={command} {} %F\n",
+            action.arg()
+        ));
+    }
+    text
+}
+
+#[cfg(target_os = "linux")]
+fn menu_path() -> Result<PathBuf, String> {
+    // Inside the Flatpak, XDG_DATA_HOME is private to the sandbox.
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .filter(|_| std::env::var_os("FLATPAK_ID").is_none())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+        .ok_or("HOME missing")?;
+    Ok(data.join("kio/servicemenus/oxytools.desktop"))
+}
+
+#[cfg(target_os = "linux")]
+pub fn is_installed() -> bool {
+    menu_path().is_ok_and(|p| p.is_file())
+}
+
+#[cfg(target_os = "linux")]
+pub fn install(lang: &crate::lang::Lang) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let command = match std::env::var("FLATPAK_ID") {
+        Ok(id) => format!("flatpak run {id}"),
+        Err(_) => {
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            let mut quoted = String::from("\"");
+            for c in exe.to_string_lossy().chars() {
+                if matches!(c, '"' | '`' | '$' | '\\') {
+                    quoted.push('\\');
+                }
+                quoted.push(c);
+            }
+            quoted + "\""
+        }
+    };
+    let path = menu_path()?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&path, service_menu(&command, lang)).map_err(|e| e.to_string())?;
+    // Plasma only runs the menus marked as executable.
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "linux")]
+pub fn uninstall() -> Result<(), String> {
+    std::fs::remove_file(menu_path()?).map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "linux")]
+pub fn refresh(lang: &crate::lang::Lang) -> Result<(), String> {
+    if is_installed() {
+        install(lang)
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_service_menu_lists_every_action() {
+        let lang = OxytoolsApp::default().lang;
+        let menu = service_menu("oxytools", lang);
+        assert!(menu.contains("Actions=scrap;tag_vu;tag_nfo;tag_poster;tag_full;tag_reset;"));
+        assert!(menu.contains("Exec=oxytools --tag-reset %F"));
+    }
+}
