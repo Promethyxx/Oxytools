@@ -422,6 +422,10 @@ lang_keys! {
         section_general,
         section_new,
 
+        // File list
+        col_duration,
+        drop_more,
+
         // Tutorial
         tut_title,
         tut_open,

@@ -364,8 +364,14 @@ impl OxytoolsApp {
                 ui.label(self.lang.drop_here);
             }
             if !self.current_files.is_empty() {
+                // The preview is the file list of this tab.
+                let height = if cfg!(target_os = "android") {
+                    200.0
+                } else {
+                    (ui.available_height() - 80.0).max(120.0)
+                };
                 egui::ScrollArea::vertical()
-                    .max_height(200.0)
+                    .max_height(height)
                     .show(ui, |ui| {
                         egui::Grid::new("rename_preview")
                             .striped(true)
@@ -388,6 +394,8 @@ impl OxytoolsApp {
                                 }
                             });
                     });
+                #[cfg(not(target_os = "android"))]
+                ui.vertical_centered(|ui| ui.weak(self.lang.drop_more));
                 ui.separator();
                 if !self.rename_results.is_empty() {
                     let ok = self.rename_results.iter().filter(|r| r.success).count();

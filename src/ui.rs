@@ -11,6 +11,8 @@ use eframe::egui;
 use std::sync::{Arc, Mutex};
 mod actions;
 mod dialogs;
+#[cfg(not(target_os = "android"))]
+mod file_list;
 mod info;
 #[cfg(not(target_os = "android"))]
 mod nav;
@@ -41,6 +43,42 @@ impl OxytoolsApp {
         #[cfg(all(feature = "full", any(windows, target_os = "linux")))]
         if let Err(e) = crate::shell::refresh(lang) {
             crate::log_error(&format!("Shell menu update: {}", e));
+        }
+    }
+
+    /// Takes the dropped or picked files. They join the list, except in the
+    /// scrapper which works on one title, and on Android.
+    pub(crate) fn add_files(&mut self, files: Vec<std::path::PathBuf>) {
+        #[cfg(feature = "full")]
+        let single = self.module_actif == ModuleType::Scrapper;
+        #[cfg(not(feature = "full"))]
+        let single = false;
+        if single || cfg!(target_os = "android") {
+            self.current_files.clear();
+            self.archive_additions.clear();
+        }
+        for file in files {
+            if !self.current_files.contains(&file) {
+                self.current_files.push(file);
+            }
+        }
+        if let Some(first) = self.current_files.first() {
+            self.current_stem = first
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
+        }
+        #[cfg(feature = "full")]
+        self.results_ui
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        if !self.current_files.is_empty() {
+            *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
+                .lang
+                .files_loaded
+                .replace("{}", &self.current_files.len().to_string());
         }
     }
 
@@ -184,25 +222,14 @@ impl eframe::App for OxytoolsApp {
                 // Since egui 0.36, DroppedFile is a trait: path() returns a
                 // &Path directly (absolute on desktop), no more need for the
                 // previous bytes/name fallback.
-                self.current_files = i
+                let mut dropped: Vec<_> = i
                     .raw
                     .dropped_files
                     .iter()
                     .map(|f| f.path().to_path_buf())
                     .collect();
-                self.current_files.sort();
-                if let Some(p) = self.current_files.first() {
-                    self.current_stem = p
-                        .file_stem()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .to_string();
-                }
-                #[cfg(feature = "full")]
-                self.results_ui
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .clear();
+                dropped.sort();
+                self.add_files(dropped);
                 if !self.current_files.is_empty() {
                     *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
                         .lang
@@ -325,6 +352,12 @@ impl eframe::App for OxytoolsApp {
             }
             self.ui_batch_errors(ui);
             self.ui_queue(ui, ctx);
+            #[cfg(not(target_os = "android"))]
+            if !self.current_files.is_empty()
+                && !matches!(self.module_actif, ModuleType::Settings | ModuleType::Rename)
+            {
+                self.ui_file_list(ui);
+            }
             #[cfg(target_os = "android")]
             self.ui_clear_all(ui);
         });

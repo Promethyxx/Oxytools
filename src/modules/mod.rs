@@ -2,6 +2,8 @@ pub mod archive;
 pub mod audio;
 pub mod binaries;
 pub mod doc;
+#[cfg(not(target_os = "android"))]
+pub mod file_details;
 pub mod integrity;
 #[cfg(feature = "full")]
 pub mod library;

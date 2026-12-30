@@ -60,7 +60,7 @@ impl OxytoolsApp {
             return;
         };
         match target {
-            Target::Files => self.load_files(paths),
+            Target::Files => self.add_files(paths),
             Target::ArchiveAdd | Target::ArchiveAddFolder => {
                 for path in paths {
                     if !self.archive_additions.contains(&path) {
@@ -101,27 +101,6 @@ impl OxytoolsApp {
             },
             Target::AntRenamer => self.import_ant_renamer(path),
         }
-    }
-
-    fn load_files(&mut self, paths: Vec<PathBuf>) {
-        self.current_files = paths;
-        self.archive_additions.clear();
-        if let Some(p) = self.current_files.first() {
-            self.current_stem = p
-                .file_stem()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .to_string();
-        }
-        #[cfg(feature = "full")]
-        self.results_ui
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
-        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
-            .lang
-            .files_loaded
-            .replace("{}", &self.current_files.len().to_string());
     }
 
     fn save_error_report(&mut self, path: &std::path::Path) {

@@ -460,3 +460,29 @@ fn time_page_and_folder_helpers_read_what_users_type() -> Outcome {
     assert_eq!(utils::get_duration_secs(&dir.join("d.mkv")), None);
     Ok(())
 }
+
+#[test]
+fn picked_files_join_the_list_except_in_the_scraper() -> Outcome {
+    let dir = folder("file_list")?;
+    let sound = copy("audio/mp3.mp3", &dir, "sound.mp3")?;
+    let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
+    let mut app = app(&dir);
+    app.module_actif = ModuleType::Archive;
+    let mut screen = Screen::new(&mut app);
+    app.add_files(vec![sound.clone()]);
+    app.add_files(vec![photo.clone(), sound.clone()]);
+    assert_eq!(app.current_files, [sound.clone(), photo.clone()]);
+    let start = Instant::now();
+    while screen.found("mp3").is_empty() {
+        if start.elapsed() > Duration::from_secs(30) {
+            return Err("the codec was not read".into());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+        screen.step(&mut app, Vec::new());
+    }
+    assert!(!screen.found("sound.mp3").is_empty());
+    app.module_actif = ModuleType::Scrapper;
+    app.add_files(vec![photo.clone()]);
+    assert_eq!(app.current_files, [photo]);
+    Ok(())
+}

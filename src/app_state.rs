@@ -226,6 +226,8 @@ pub struct OxytoolsApp {
     pub(crate) video_sub_offset: f64,
     pub(crate) image_action: String,
     pub(crate) info_open: bool,
+    #[cfg(not(target_os = "android"))]
+    pub(crate) file_details: modules::file_details::Cache,
     pub(crate) info_reports: Arc<Mutex<Option<Vec<modules::media_info::Report>>>>,
     pub(crate) jxl_mode: String,
     pub(crate) rotation_angle: u32,
@@ -478,6 +480,8 @@ impl Default for OxytoolsApp {
             video_sub_offset: 0.0,
             image_action: "Convert".into(),
             info_open: false,
+            #[cfg(not(target_os = "android"))]
+            file_details: Default::default(),
             info_reports: Default::default(),
             jxl_mode: "lossless".into(),
             rotation_angle: 90,
