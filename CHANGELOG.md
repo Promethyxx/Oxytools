@@ -1,3 +1,18 @@
+## [1.25.0] - 2026-12-30
+
+### 🚀 Features
+
+- *(scraper)* Add numbering styles and Jellyfin, Kodi and Plex naming presets
+- *(video)* Add VAAPI hardware encoding on Linux
+- *(audio)* Add two-pass loudness normalization with -16 and -23 LUFS targets
+- *(video)* Convert SRT, ASS and VTT subtitles and shift their timing
+- Add a media info window to the audio, document, image and video tabs
+- *(scraper)* Preview series renaming before choosing a result
+- *(audio)* Add an integrity check action
+
+### 📚 Documentation
+
+- Update the roadmap
 ## [1.24.0] - 2026-12-29
 
 ### 🚀 Features
