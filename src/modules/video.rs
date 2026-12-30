@@ -74,7 +74,7 @@ pub fn codecs_et_accelerations_disponibles() -> Vec<(&'static str, Vec<&'static 
     for codec in ["h264", "hevc", "av1", "vp9"] {
         let mut accels = vec!["software"];
         for &accel in ACCEL_MATERIELLES {
-            if !accel_plausible(accel) {
+            if !accel_pour_codec(codec, accel) {
                 continue;
             }
             if let Some(enc) = nom_encodeur(codec, accel)

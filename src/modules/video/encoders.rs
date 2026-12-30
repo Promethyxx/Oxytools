@@ -71,6 +71,9 @@ pub(super) fn accels_fonctionnelles() -> &'static HashSet<&'static str> {
 /// hardware too), testing every codec×accel combination individually would
 /// needlessly multiply the micro-encodes.
 pub(super) fn tester_encodeur_reel(accel: &str) -> bool {
+    if accel == "vaapi" {
+        return vaapi().is_some();
+    }
     let Some(encodeur) = nom_encodeur("h264", accel) else {
         return false;
     };
@@ -97,7 +100,81 @@ pub(super) fn accel_plausible(accel: &str) -> bool {
     accels_fonctionnelles().contains(accel)
 }
 
-pub(super) const ACCEL_MATERIELLES: &[&str] = &["nvenc", "qsv", "amf", "videotoolbox"];
+pub(super) fn accel_pour_codec(codec: &str, accel: &str) -> bool {
+    accel_plausible(accel)
+        && (accel != "vaapi" || vaapi().is_some_and(|v| v.codecs.contains(codec)))
+}
+
+// VAAPI comes last: on Linux it is what remains when no vendor encoder works.
+pub(super) const ACCEL_MATERIELLES: &[&str] = &["nvenc", "qsv", "amf", "videotoolbox", "vaapi"];
+
+// ════════════════════════════════════════════════════════════════════════
+//  VAAPI (Linux)
+// ════════════════════════════════════════════════════════════════════════
+
+pub(super) struct Vaapi {
+    pub(super) peripherique: PathBuf,
+    codecs: HashSet<&'static str>,
+}
+
+/// First render node able to encode, with the codecs it accepts. Unlike other
+/// vendors, support varies from one codec to the next, so each one is tried.
+pub(super) fn vaapi() -> Option<&'static Vaapi> {
+    static VAAPI: OnceLock<Option<Vaapi>> = OnceLock::new();
+    VAAPI
+        .get_or_init(|| {
+            if !cfg!(target_os = "linux") {
+                return None;
+            }
+            noeuds_rendu().into_iter().find_map(|peripherique| {
+                let codecs: HashSet<&'static str> = ["h264", "hevc", "av1"]
+                    .into_iter()
+                    .filter(|codec| tester_vaapi(&peripherique, codec))
+                    .collect();
+                (!codecs.is_empty()).then_some(Vaapi {
+                    peripherique,
+                    codecs,
+                })
+            })
+        })
+        .as_ref()
+}
+
+fn noeuds_rendu() -> Vec<PathBuf> {
+    let mut noeuds: Vec<PathBuf> = std::fs::read_dir("/dev/dri")
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|e| e.file_name().to_string_lossy().starts_with("renderD"))
+                .map(|e| e.path())
+                .collect()
+        })
+        .unwrap_or_default();
+    noeuds.sort();
+    noeuds
+}
+
+fn tester_vaapi(peripherique: &Path, codec: &str) -> bool {
+    let encodeur = format!("{codec}_vaapi");
+    if !encodeurs_disponibles().contains(&encodeur) {
+        return false;
+    }
+    let resultat = binaries::silent_cmd(binaries::get_ffmpeg())
+        .stdin(Stdio::null())
+        .args(["-hide_banner", "-loglevel", "error", "-vaapi_device"])
+        .arg(peripherique)
+        .args(["-f", "lavfi", "-i", "color=black:size=320x240"])
+        .args(["-vf", &filtre_vaapi(codec), "-frames:v", "1"])
+        .args(["-c:v", &encodeur, "-f", "null", "-"])
+        .output();
+    matches!(resultat, Ok(o) if o.status.success())
+}
+
+/// Sends the frames to the GPU. H.264 is limited to 8 bit, the others keep 10.
+pub(super) fn filtre_vaapi(codec: &str) -> String {
+    let formats = if codec == "h264" { "nv12" } else { "nv12|p010" };
+    format!("format={formats},hwupload")
+}
 
 /// ffmpeg encoder name for a given codec + acceleration.
 /// VP9 has no widely available/tested hardware acceleration here,
@@ -127,7 +204,7 @@ pub(super) fn resoudre_encodeur(codec: &str, accel_demande: &str) -> (String, bo
     if accel_demande != "auto" && accel_demande != "software" {
         // Acceleration explicitly requested by the user: it takes precedence,
         // but only if the matching GPU is really there.
-        if accel_plausible(accel_demande)
+        if accel_pour_codec(codec, accel_demande)
             && let Some(enc) = nom_encodeur(codec, accel_demande)
             && dispo.contains(&enc)
         {
@@ -141,7 +218,7 @@ pub(super) fn resoudre_encodeur(codec: &str, accel_demande: &str) -> (String, bo
         // Auto: hardware in priority order, only among what is both compiled
         // into ffmpeg AND plausible on this machine.
         for &accel in ACCEL_MATERIELLES {
-            if !accel_plausible(accel) {
+            if !accel_pour_codec(codec, accel) {
                 continue;
             }
             if let Some(enc) = nom_encodeur(codec, accel)
@@ -205,6 +282,13 @@ pub(super) fn options_materielles(
                 option("-qp_b", &qp);
             }
         }
+    } else if encodeur.ends_with("_vaapi") {
+        // The speed scale of VAAPI depends on the driver, so it is left alone.
+        if let Some(c) = crf {
+            let qp = if codec == "av1" { (c * 4).min(255) } else { c };
+            option("-rc_mode", "CQP");
+            option("-global_quality", &qp.max(1).to_string());
+        }
     } else if encodeur.ends_with("_videotoolbox")
         && let Some(c) = crf
     {
@@ -213,3 +297,7 @@ pub(super) fn options_materielles(
     }
     args.into_iter().map(OsString::from).collect()
 }
+
+#[cfg(test)]
+#[path = "encoders_tests.rs"]
+mod tests;

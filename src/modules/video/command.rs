@@ -20,7 +20,7 @@ pub(super) const TONEMAP_FILTER: &str = "zscale=t=linear:npl=100,format=gbrpf32l
 /// Converts a video or changes its container.
 /// `codec`: "auto" (h264 for mp4/mkv/mov, vp9 for webm), "h264", "hevc", "av1", "vp9".
 /// `accel`: "auto" (plausible hardware if available, else software), "software",
-///                    "nvenc", "qsv", "amf", "videotoolbox".
+///                    "nvenc", "qsv", "amf", "videotoolbox", "vaapi".
 #[allow(clippy::too_many_arguments)]
 pub fn traiter_video(
     input: &Path,
@@ -254,8 +254,14 @@ pub(super) fn construire_commande(
         if opts.height > 0 {
             filtres.push(format!("scale=-2:{}", opts.height));
         }
-        // H.264 players rarely read anything but 8 bit 4:2:0.
-        if codec_effectif == "h264" {
+        if encodeur.ends_with("_vaapi")
+            && let Some(vaapi) = vaapi()
+        {
+            filtres.push(filtre_vaapi(codec_effectif));
+            let peripherique = vaapi.peripherique.clone().into_os_string();
+            args.splice(1..1, ["-vaapi_device".into(), peripherique]);
+        } else if codec_effectif == "h264" {
+            // H.264 players rarely read anything but 8 bit 4:2:0.
             filtres.push("format=yuv420p".to_string());
         }
         // Covers are copied: a filter on every video stream would reject them.
