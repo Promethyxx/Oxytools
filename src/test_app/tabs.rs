@@ -377,7 +377,16 @@ fn drop_downs_and_check_boxes_work_on_every_action() -> Outcome {
             }
             for pos in of(&screen, Role::ComboBox) {
                 screen.press(&mut app, pos);
-                screen.press(&mut app, egui::pos2(1590.0, 3990.0));
+                screen.step(
+                    &mut app,
+                    vec![egui::Event::Key {
+                        key: egui::Key::Escape,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    }],
+                );
             }
         }
     }
