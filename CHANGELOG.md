@@ -1,3 +1,8 @@
+## [1.30.0] - 2026-12-30
+
+### 🚀 Features
+
+- *(linux)* Add a Dolphin service menu
 ## [1.29.0] - 2026-12-30
 
 ### 🚀 Features
