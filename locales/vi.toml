@@ -405,3 +405,6 @@ tut_actions = "Chọn một thẻ, rồi chọn thao tác và tùy chọn, sau �
 tut_output = "Kết quả chuyển đổi được ghi cạnh tệp gốc, thường có \"_oxytools\" trong tên. Đổi tên và gắn thẻ sẽ sửa chính các tệp."
 tut_workflow = "Trong thẻ Workflow, nối các thao tác bằng ➕, lưu lại rồi chạy tất cả cùng lúc."
 tut_hide = "Không hiển thị lại"
+section_search = "🔍 Tìm kiếm"
+section_library = "📚 Thư viện"
+section_api_keys = "🔑 Khóa API"

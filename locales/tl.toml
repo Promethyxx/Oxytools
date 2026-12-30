@@ -405,3 +405,6 @@ tut_actions = "Pumili ng tab, pagkatapos ng aksyon at mga opsyon nito, saka pata
 tut_output = "Isinusulat ng mga conversion ang resulta sa tabi ng orihinal, kadalasang may \"_oxytools\" sa pangalan. Binabago ng pag-rename at pag-tag ang mismong mga file."
 tut_workflow = "Sa tab na Workflow, pagdugtungin ang mga operasyon gamit ang ➕, i-save, at patakbuhin nang sabay."
 tut_hide = "Huwag nang ipakita muli"
+section_search = "🔍 Paghahanap"
+section_library = "📚 Aklatan"
+section_api_keys = "🔑 Mga API key"

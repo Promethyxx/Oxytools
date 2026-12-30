@@ -2,211 +2,227 @@ use super::*;
 
 impl OxytoolsApp {
     pub(super) fn ui_scrapper(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        // ── Key fields ───────────────────────────────────────────
-        ui.horizontal(|ui| {
-            ui.label(self.lang.scrap_tmdb_key);
-            ui.add(egui::TextEdit::singleline(&mut self.tmdb_api_key).password(true));
-        });
-        ui.horizontal(|ui| {
-            ui.label(self.lang.scrap_fanart_key);
-            ui.add(egui::TextEdit::singleline(&mut self.fanart_api_key).password(true));
-        });
-        // ── .env target path ─────────────────────────────────────
-        let default_env = self.config_dir().join(".env");
-        let save_target = self
-            .keys_env_path
-            .clone()
-            .unwrap_or_else(|| default_env.clone());
-        ui.horizontal(|ui| {
-            ui.label(self.lang.scrap_keys_path);
-            ui.label(
-                egui::RichText::new(save_target.to_string_lossy())
-                    .weak()
-                    .italics(),
-            );
-            if ui.small_button(self.lang.scrap_browse_keys).clicked()
-                && let Some(p) = rfd::FileDialog::new()
-                    .add_filter("env", &["env"])
-                    .set_file_name(".env")
-                    .save_file()
-            {
-                self.keys_env_path = Some(p);
-                self.save_config();
-            }
-        });
-        // ── Save / Load ──────────────────────────────────────────
-        ui.horizontal(|ui| {
-            if ui.button(self.lang.scrap_save_keys).clicked() {
-                let target = self
-                    .keys_env_path
-                    .clone()
-                    .unwrap_or_else(|| default_env.clone());
-                let do_write = if target.exists() {
-                    rfd::MessageDialog::new()
-                        .set_title("Oxytools")
-                        .set_description(format!(
-                            "{} — {}",
-                            target.to_string_lossy(),
-                            self.lang.scrap_overwrite
-                        ))
-                        .set_buttons(rfd::MessageButtons::YesNo)
-                        .show()
-                        == rfd::MessageDialogResult::Yes
-                } else {
-                    true
-                };
-                if do_write {
-                    let content = format!(
-                        "TMDB_API_KEY={}\nFANART_API_KEY={}\n",
-                        self.tmdb_api_key, self.fanart_api_key
-                    );
-                    match std::fs::write(&target, content) {
-                        Ok(_) => self.scrap_status = format!("✅ {}", target.to_string_lossy()),
-                        Err(e) => self.scrap_status = format!("⚠️ {}", e),
+        if self.shows("keys") {
+            // ── Key fields ───────────────────────────────────────────
+            ui.horizontal(|ui| {
+                ui.label(self.lang.scrap_tmdb_key);
+                ui.add(egui::TextEdit::singleline(&mut self.tmdb_api_key).password(true));
+            });
+            ui.horizontal(|ui| {
+                ui.label(self.lang.scrap_fanart_key);
+                ui.add(egui::TextEdit::singleline(&mut self.fanart_api_key).password(true));
+            });
+            // ── .env target path ─────────────────────────────────────
+            let default_env = self.config_dir().join(".env");
+            let save_target = self
+                .keys_env_path
+                .clone()
+                .unwrap_or_else(|| default_env.clone());
+            ui.horizontal(|ui| {
+                ui.label(self.lang.scrap_keys_path);
+                ui.label(
+                    egui::RichText::new(save_target.to_string_lossy())
+                        .weak()
+                        .italics(),
+                );
+                if ui.small_button(self.lang.scrap_browse_keys).clicked()
+                    && let Some(p) = rfd::FileDialog::new()
+                        .add_filter("env", &["env"])
+                        .set_file_name(".env")
+                        .save_file()
+                {
+                    self.keys_env_path = Some(p);
+                    self.save_config();
+                }
+            });
+            // ── Save / Load ──────────────────────────────────────────
+            ui.horizontal(|ui| {
+                if ui.button(self.lang.scrap_save_keys).clicked() {
+                    let target = self
+                        .keys_env_path
+                        .clone()
+                        .unwrap_or_else(|| default_env.clone());
+                    let do_write = if target.exists() {
+                        rfd::MessageDialog::new()
+                            .set_title("Oxytools")
+                            .set_description(format!(
+                                "{} — {}",
+                                target.to_string_lossy(),
+                                self.lang.scrap_overwrite
+                            ))
+                            .set_buttons(rfd::MessageButtons::YesNo)
+                            .show()
+                            == rfd::MessageDialogResult::Yes
+                    } else {
+                        true
+                    };
+                    if do_write {
+                        let content = format!(
+                            "TMDB_API_KEY={}\nFANART_API_KEY={}\n",
+                            self.tmdb_api_key, self.fanart_api_key
+                        );
+                        match std::fs::write(&target, content) {
+                            Ok(_) => self.scrap_status = format!("✅ {}", target.to_string_lossy()),
+                            Err(e) => self.scrap_status = format!("⚠️ {}", e),
+                        }
                     }
                 }
+                if ui.button(self.lang.scrap_load_keys).clicked()
+                    && let Some(p) = rfd::FileDialog::new()
+                        .add_filter("env", &["env", "txt"])
+                        .pick_file()
+                {
+                    self.import_keys_file(p);
+                }
+            });
+            // ── Save/load status ─────────────────────────────────────
+            if !self.scrap_status.is_empty() {
+                ui.label(egui::RichText::new(&self.scrap_status).weak().small());
             }
-            if ui.button(self.lang.scrap_load_keys).clicked()
-                && let Some(p) = rfd::FileDialog::new()
-                    .add_filter("env", &["env", "txt"])
-                    .pick_file()
-            {
-                self.import_keys_file(p);
-            }
-        });
-        // ── Save/load status ─────────────────────────────────────
-        if !self.scrap_status.is_empty() {
-            ui.label(egui::RichText::new(&self.scrap_status).weak().small());
-        }
-        ui.separator();
-        // ── Fanart/clearlogo options (point 2) ───────────────────
-        ui.horizontal(|ui| {
-            ui.checkbox(&mut self.fetch_fanart, self.lang.scrap_fetch_fanart);
-            ui.checkbox(&mut self.fetch_clearlogo, self.lang.scrap_fetch_clearlogo);
             ui.separator();
-            let was_enabled = self.scrap_manual_search_enabled;
-            ui.checkbox(
-                &mut self.scrap_manual_search_enabled,
-                self.lang.scrap_manual_search,
-            );
-            // Open the popup immediately when the box is checked
-            if self.scrap_manual_search_enabled && !was_enabled {
-                self.scrap_popup_query = Some(self.current_stem.clone());
-            }
-            // Close it when unchecked
-            if !self.scrap_manual_search_enabled && self.scrap_popup_query.is_some() {
-                self.scrap_popup_query = None;
-            }
-        });
-        self.ui_scrap_source(ui);
-        self.ui_scrap_rename(ui, ctx);
+        }
+        if self.shows("search") {
+            // ── Fanart/clearlogo options (point 2) ───────────────────
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut self.fetch_fanart, self.lang.scrap_fetch_fanart);
+                ui.checkbox(&mut self.fetch_clearlogo, self.lang.scrap_fetch_clearlogo);
+                ui.separator();
+                let was_enabled = self.scrap_manual_search_enabled;
+                ui.checkbox(
+                    &mut self.scrap_manual_search_enabled,
+                    self.lang.scrap_manual_search,
+                );
+                // Open the popup immediately when the box is checked
+                if self.scrap_manual_search_enabled && !was_enabled {
+                    self.scrap_popup_query = Some(self.current_stem.clone());
+                }
+                // Close it when unchecked
+                if !self.scrap_manual_search_enabled && self.scrap_popup_query.is_some() {
+                    self.scrap_popup_query = None;
+                }
+            });
+            self.ui_scrap_source(ui);
+        }
+        if self.shows("rename") {
+            self.ui_scrap_naming(ui);
+        }
+        #[cfg(target_os = "android")]
         ui.separator();
-        // ── Search ───────────────────────────────────────────────
-        ui.horizontal(|ui| {
-            let status_arc = Arc::clone(&self.status);
-            let lang = self.lang;
-            let tmdb_key = self.tmdb_api_key.clone();
-            let lang_id = self.metadata_language();
-            let anime = self.scrap_anime;
-            let search = |is_series: bool,
-                          res_arc: Arc<Mutex<Vec<ScrapeEntry>>>,
-                          stem: String,
-                          ctx_c: egui::Context,
-                          status_c: Arc<Mutex<String>>,
-                          tk: String,
-                          nrf: Arc<Mutex<bool>>| {
-                res_arc.lock().unwrap_or_else(|e| e.into_inner()).clear();
-                std::thread::spawn(move || {
-                    let found = if anime {
-                        modules::scrap::search_anilist(&stem, is_series)
-                    } else {
-                        modules::scrap::search_tmdb(&stem, is_series, &tk, lang_id)
-                    };
-                    match found {
-                        Ok(results) if results.is_empty() => {
-                            *status_c.lock().unwrap_or_else(|e| e.into_inner()) =
-                                lang.scrap_no_results.into();
-                            *nrf.lock().unwrap_or_else(|e| e.into_inner()) = true;
-                            ctx_c.request_repaint();
-                        }
-                        Ok(results) => {
-                            for r in results {
-                                let tex = r
-                                    .poster_path
-                                    .as_ref()
-                                    .and_then(|p| modules::scrap::download_image_bytes(p))
-                                    .and_then(|b| image::load_from_memory(&b).ok())
-                                    .map(|img| {
-                                        let ci = egui::ColorImage::from_rgba_unmultiplied(
-                                            [img.width() as usize, img.height() as usize],
-                                            img.to_rgba8().as_flat_samples().as_slice(),
-                                        );
-                                        ctx_c.load_texture(
-                                            format!("p_{}", r.id),
-                                            ci,
-                                            Default::default(),
-                                        )
-                                    });
-                                res_arc.lock().unwrap_or_else(|e| e.into_inner()).push(
-                                    ScrapeEntry {
-                                        data: r,
-                                        texture: tex,
-                                    },
-                                );
+        if self.shows("search") {
+            self.ui_scrap_batch(ui, ctx);
+        }
+        // A file of the queue waits for a choice, whatever the open section.
+        self.ui_scrap_choice(ui);
+        if self.shows("search") {
+            #[cfg(not(target_os = "android"))]
+            ui.separator();
+            // ── Search ───────────────────────────────────────────────
+            ui.horizontal(|ui| {
+                let status_arc = Arc::clone(&self.status);
+                let lang = self.lang;
+                let tmdb_key = self.tmdb_api_key.clone();
+                let lang_id = self.metadata_language();
+                let anime = self.scrap_anime;
+                let search = |is_series: bool,
+                              res_arc: Arc<Mutex<Vec<ScrapeEntry>>>,
+                              stem: String,
+                              ctx_c: egui::Context,
+                              status_c: Arc<Mutex<String>>,
+                              tk: String,
+                              nrf: Arc<Mutex<bool>>| {
+                    res_arc.lock().unwrap_or_else(|e| e.into_inner()).clear();
+                    std::thread::spawn(move || {
+                        let found = if anime {
+                            modules::scrap::search_anilist(&stem, is_series)
+                        } else {
+                            modules::scrap::search_tmdb(&stem, is_series, &tk, lang_id)
+                        };
+                        match found {
+                            Ok(results) if results.is_empty() => {
+                                *status_c.lock().unwrap_or_else(|e| e.into_inner()) =
+                                    lang.scrap_no_results.into();
+                                *nrf.lock().unwrap_or_else(|e| e.into_inner()) = true;
+                                ctx_c.request_repaint();
+                            }
+                            Ok(results) => {
+                                for r in results {
+                                    let tex = r
+                                        .poster_path
+                                        .as_ref()
+                                        .and_then(|p| modules::scrap::download_image_bytes(p))
+                                        .and_then(|b| image::load_from_memory(&b).ok())
+                                        .map(|img| {
+                                            let ci = egui::ColorImage::from_rgba_unmultiplied(
+                                                [img.width() as usize, img.height() as usize],
+                                                img.to_rgba8().as_flat_samples().as_slice(),
+                                            );
+                                            ctx_c.load_texture(
+                                                format!("p_{}", r.id),
+                                                ci,
+                                                Default::default(),
+                                            )
+                                        });
+                                    res_arc.lock().unwrap_or_else(|e| e.into_inner()).push(
+                                        ScrapeEntry {
+                                            data: r,
+                                            texture: tex,
+                                        },
+                                    );
+                                    ctx_c.request_repaint();
+                                }
+                            }
+                            Err(e) => {
+                                *status_c.lock().unwrap_or_else(|e| e.into_inner()) =
+                                    format!("⚠️ {}", e);
                                 ctx_c.request_repaint();
                             }
                         }
-                        Err(e) => {
-                            *status_c.lock().unwrap_or_else(|e| e.into_inner()) =
-                                format!("⚠️ {}", e);
-                            ctx_c.request_repaint();
-                        }
-                    }
-                });
-            };
-            let no_result_flag = Arc::clone(&self.no_result_flag);
-            if ui.button(self.lang.scrap_movie).clicked() && !self.record_scrap("movie") {
-                if tmdb_key.is_empty() && !anime {
-                    *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                        self.lang.scrap_error_no_key.into();
-                } else {
-                    self.scrap_last_is_series = false;
-                    search(
-                        false,
-                        Arc::clone(&self.results_ui),
-                        self.current_stem.clone(),
-                        ctx.clone(),
-                        Arc::clone(&status_arc),
-                        tmdb_key.clone(),
-                        Arc::clone(&no_result_flag),
-                    );
-                }
-            }
-            if ui.button(self.lang.scrap_series).clicked() && !self.record_scrap("series") {
-                if tmdb_key.is_empty() && !anime {
-                    *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
-                        self.lang.scrap_error_no_key.into();
-                } else {
-                    self.scrap_last_is_series = true;
-                    let query = if let Some((title, _)) =
-                        modules::scrap::detect_series(&self.current_files)
-                    {
-                        title
+                    });
+                };
+                let no_result_flag = Arc::clone(&self.no_result_flag);
+                if ui.button(self.lang.scrap_movie).clicked() && !self.record_scrap("movie") {
+                    if tmdb_key.is_empty() && !anime {
+                        *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                            self.lang.scrap_error_no_key.into();
                     } else {
-                        self.current_stem.clone()
-                    };
-                    search(
-                        true,
-                        Arc::clone(&self.results_ui),
-                        query,
-                        ctx.clone(),
-                        Arc::clone(&status_arc),
-                        tmdb_key.clone(),
-                        Arc::clone(&no_result_flag),
-                    );
+                        self.scrap_last_is_series = false;
+                        search(
+                            false,
+                            Arc::clone(&self.results_ui),
+                            self.current_stem.clone(),
+                            ctx.clone(),
+                            Arc::clone(&status_arc),
+                            tmdb_key.clone(),
+                            Arc::clone(&no_result_flag),
+                        );
+                    }
                 }
-            }
-        });
+                if ui.button(self.lang.scrap_series).clicked() && !self.record_scrap("series") {
+                    if tmdb_key.is_empty() && !anime {
+                        *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                            self.lang.scrap_error_no_key.into();
+                    } else {
+                        self.scrap_last_is_series = true;
+                        let query = if let Some((title, _)) =
+                            modules::scrap::detect_series(&self.current_files)
+                        {
+                            title
+                        } else {
+                            self.current_stem.clone()
+                        };
+                        search(
+                            true,
+                            Arc::clone(&self.results_ui),
+                            query,
+                            ctx.clone(),
+                            Arc::clone(&status_arc),
+                            tmdb_key.clone(),
+                            Arc::clone(&no_result_flag),
+                        );
+                    }
+                }
+            });
+        }
         // Check the no_result flag between frames and open the popup
         if *self
             .no_result_flag
@@ -330,119 +346,128 @@ impl OxytoolsApp {
                 self.scrap_manual_search_enabled = false;
             }
         }
-        self.ui_library(ui, ctx);
-        ui.separator();
-        // ── Results with year + larger images + fullscreen (point 3) ────────────
-        let entries = self
-            .results_ui
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
-        egui::ScrollArea::vertical()
-            .max_height(400.0)
-            .show(ui, |ui| {
-                for entry in &entries {
-                    ui.horizontal(|ui| {
-                        // Clickable image, size 90x135
-                        if let Some(t) = &entry.texture {
-                            let img = egui::Image::new((t.id(), egui::vec2(90.0, 135.0)))
-                                .sense(egui::Sense::click());
-                            let resp = ui.add(img);
-                            if resp.clicked() {
-                                self.scrap_fullscreen = Some(t.clone());
+        if self.shows("library") {
+            self.ui_library(ui, ctx);
+            if cfg!(not(target_os = "android")) && !self.scrap_status.is_empty() {
+                ui.label(egui::RichText::new(&self.scrap_status).weak().small());
+            }
+        }
+        if self.shows("search") {
+            ui.separator();
+            // ── Results with year + larger images + fullscreen (point 3) ────────────
+            let entries = self
+                .results_ui
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            egui::ScrollArea::vertical()
+                .max_height(400.0)
+                .show(ui, |ui| {
+                    for entry in &entries {
+                        ui.horizontal(|ui| {
+                            // Clickable image, size 90x135
+                            if let Some(t) = &entry.texture {
+                                let img = egui::Image::new((t.id(), egui::vec2(90.0, 135.0)))
+                                    .sense(egui::Sense::click());
+                                let resp = ui.add(img);
+                                if resp.clicked() {
+                                    self.scrap_fullscreen = Some(t.clone());
+                                }
+                                resp.on_hover_text(self.lang.scrap_enlarge);
+                            } else {
+                                ui.allocate_space(egui::vec2(90.0, 135.0));
                             }
-                            resp.on_hover_text(self.lang.scrap_enlarge);
-                        } else {
-                            ui.allocate_space(egui::vec2(90.0, 135.0));
-                        }
-                        ui.vertical(|ui| {
-                            // Title + year (point 3)
-                            let year = entry.data.release_date.split('-').next().unwrap_or("");
-                            ui.strong(format!("{} ({})", entry.data.title, year));
-                            ui.label(egui::RichText::new(&entry.data.overview).small().weak());
-                            if self.scrap_rename
-                                && !entry.data.is_series
-                                && let Some(file) = self.current_files.first()
-                                && file.is_file()
-                                && let Some(name) =
-                                    modules::scrap::video_stem(&entry.data, self.scrap_naming())
-                            {
-                                let old = file.file_stem().unwrap_or_default().to_string_lossy();
-                                ui.label(format!("{old} → {name}"));
-                            }
-                            if self.scrap_rename
-                                && entry.data.is_series
-                                && !self.current_files.is_empty()
-                            {
-                                self.ui_series_preview(ui, &entry.data);
-                            }
-                            if !self.current_files.is_empty()
-                                && !self.batch_running()
-                                && self.workflow.editing.is_none()
-                                && ui.button(self.lang.scrap_choose).clicked()
-                            {
-                                let fanart = self.fanart_api_key.clone();
-                                let ff = self.fetch_fanart;
-                                let fc = self.fetch_clearlogo;
-                                if entry.data.is_series {
-                                    let series_dir = if self.current_files[0].is_dir() {
-                                        self.current_files[0].clone()
+                            ui.vertical(|ui| {
+                                // Title + year (point 3)
+                                let year = entry.data.release_date.split('-').next().unwrap_or("");
+                                ui.strong(format!("{} ({})", entry.data.title, year));
+                                ui.label(egui::RichText::new(&entry.data.overview).small().weak());
+                                if self.scrap_rename
+                                    && !entry.data.is_series
+                                    && let Some(file) = self.current_files.first()
+                                    && file.is_file()
+                                    && let Some(name) =
+                                        modules::scrap::video_stem(&entry.data, self.scrap_naming())
+                                {
+                                    let old =
+                                        file.file_stem().unwrap_or_default().to_string_lossy();
+                                    ui.label(format!("{old} → {name}"));
+                                }
+                                if self.scrap_rename
+                                    && entry.data.is_series
+                                    && !self.current_files.is_empty()
+                                {
+                                    self.ui_series_preview(ui, &entry.data);
+                                }
+                                if !self.current_files.is_empty()
+                                    && !self.batch_running()
+                                    && self.workflow.editing.is_none()
+                                    && ui.button(self.lang.scrap_choose).clicked()
+                                {
+                                    let fanart = self.fanart_api_key.clone();
+                                    let ff = self.fetch_fanart;
+                                    let fc = self.fetch_clearlogo;
+                                    if entry.data.is_series {
+                                        let series_dir = if self.current_files[0].is_dir() {
+                                            self.current_files[0].clone()
+                                        } else {
+                                            self.current_files[0]
+                                                .parent()
+                                                .unwrap_or(&self.current_files[0])
+                                                .to_path_buf()
+                                        };
+                                        // Series name: if folder → folder name,
+                                        // if file → title extracted by extract_series_info (without S01E01),
+                                        // fallback to full stem
+                                        let series_name = if self.current_files[0].is_dir() {
+                                            self.current_files[0]
+                                                .file_name()
+                                                .unwrap_or_default()
+                                                .to_string_lossy()
+                                                .to_string()
+                                        } else {
+                                            let stem = self.current_files[0]
+                                                .file_stem()
+                                                .unwrap_or_default()
+                                                .to_string_lossy();
+                                            modules::scrap::extract_series_info(&stem)
+                                                .map(|(title, _)| title)
+                                                .unwrap_or_else(|| stem.to_string())
+                                        };
+                                        let detected = modules::scrap::collect_season_numbers(
+                                            &self.current_files,
+                                        );
+                                        let downloads = modules::scrap::save_series_metadata(
+                                            series_dir,
+                                            &series_name,
+                                            entry.data.clone(),
+                                            &detected,
+                                            &fanart,
+                                            ff,
+                                            fc,
+                                        );
+                                        if self.scrap_rename {
+                                            self.rename_after(downloads, &entry.data, ctx.clone());
+                                        }
                                     } else {
-                                        self.current_files[0]
-                                            .parent()
-                                            .unwrap_or(&self.current_files[0])
-                                            .to_path_buf()
-                                    };
-                                    // Series name: if folder → folder name,
-                                    // if file → title extracted by extract_series_info (without S01E01),
-                                    // fallback to full stem
-                                    let series_name = if self.current_files[0].is_dir() {
-                                        self.current_files[0]
-                                            .file_name()
-                                            .unwrap_or_default()
-                                            .to_string_lossy()
-                                            .to_string()
-                                    } else {
-                                        let stem = self.current_files[0]
-                                            .file_stem()
-                                            .unwrap_or_default()
-                                            .to_string_lossy();
-                                        modules::scrap::extract_series_info(&stem)
-                                            .map(|(title, _)| title)
-                                            .unwrap_or_else(|| stem.to_string())
-                                    };
-                                    let detected =
-                                        modules::scrap::collect_season_numbers(&self.current_files);
-                                    let downloads = modules::scrap::save_series_metadata(
-                                        series_dir,
-                                        &series_name,
-                                        entry.data.clone(),
-                                        &detected,
-                                        &fanart,
-                                        ff,
-                                        fc,
-                                    );
-                                    if self.scrap_rename {
-                                        self.rename_after(downloads, &entry.data, ctx.clone());
-                                    }
-                                } else {
-                                    let downloads = modules::scrap::save_metadata(
-                                        self.current_files[0].clone(),
-                                        entry.data.clone(),
-                                        &fanart,
-                                        ff,
-                                        fc,
-                                    );
-                                    if self.scrap_rename {
-                                        self.rename_after(downloads, &entry.data, ctx.clone());
+                                        let downloads = modules::scrap::save_metadata(
+                                            self.current_files[0].clone(),
+                                            entry.data.clone(),
+                                            &fanart,
+                                            ff,
+                                            fc,
+                                        );
+                                        if self.scrap_rename {
+                                            self.rename_after(downloads, &entry.data, ctx.clone());
+                                        }
                                     }
                                 }
-                            }
+                            });
                         });
-                    });
-                    ui.separator();
-                }
-            });
+                        ui.separator();
+                    }
+                });
+        }
         // ── Fullscreen image (point 3) ───────────────────────────
         if self.scrap_fullscreen.is_some() {
             let mut open = true;
@@ -647,7 +672,9 @@ impl OxytoolsApp {
         // A preview made with other choices is no longer shown.
         let key = format!(
             "{}|{naming:?}|{titles}|{}|{:?}",
-            data.id, self.metadata_language(), self.current_files
+            data.id,
+            self.metadata_language(),
+            self.current_files
         );
         if ui.button(self.lang.scrap_preview).clicked() {
             *self.scrap_preview.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -736,8 +763,7 @@ impl OxytoolsApp {
         }
     }
 
-    fn ui_scrap_rename(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        let idle = !self.batch_running();
+    fn ui_scrap_naming(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             let rename = ui.checkbox(&mut self.scrap_rename, self.lang.scrap_rename);
             let preset = self.scrap_style.is_preset();
@@ -760,10 +786,13 @@ impl OxytoolsApp {
         if self.scrap_rename {
             self.ui_scrap_style(ui);
         }
+    }
+
+    fn ui_scrap_batch(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if self.workflow.editing.is_some() {
             return;
         }
-        ui.add_enabled_ui(idle, |ui| {
+        ui.add_enabled_ui(!self.batch_running(), |ui| {
             ui.horizontal(|ui| {
                 if ui.button(self.lang.scrap_folder).clicked()
                     && let Some(folder) = rfd::FileDialog::new().pick_folder()
@@ -795,7 +824,6 @@ impl OxytoolsApp {
                 }
             });
         });
-        self.ui_scrap_choice(ui);
         if self.batch_running() {
             return;
         }

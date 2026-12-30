@@ -509,6 +509,11 @@ impl OxytoolsApp {
         self.module_actif = module;
         self.load_config();
         self.apply_params(&step.params);
+        // The search buttons are what completes this step.
+        #[cfg(feature = "full")]
+        if module == ModuleType::Scrapper {
+            self.scrap_section = "search".into();
+        }
         self.workflow.message.clear();
         self.workflow.editing = Some(Editing {
             index,

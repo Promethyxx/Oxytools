@@ -15,6 +15,13 @@ impl OxytoolsApp {
                 ("clean", lang.rename_clean),
                 ("extension", lang.rename_extension),
             ],
+            #[cfg(feature = "full")]
+            ModuleType::Scrapper => vec![
+                ("search", lang.section_search),
+                ("rename", lang.tab_rename),
+                ("library", lang.section_library),
+                ("keys", lang.section_api_keys),
+            ],
             _ => Vec::new(),
         }
     }
@@ -24,6 +31,8 @@ impl OxytoolsApp {
     pub(super) fn section_mut(&mut self) -> Option<&mut String> {
         match self.module_actif {
             ModuleType::Rename => Some(&mut self.rename_section),
+            #[cfg(feature = "full")]
+            ModuleType::Scrapper => Some(&mut self.scrap_section),
             _ => None,
         }
     }
@@ -56,6 +65,18 @@ impl OxytoolsApp {
         .into_iter()
         .filter_map(|(id, on)| on.then_some(id))
         .collect()
+    }
+
+    /// Whether this part of the tab is on screen.
+    #[cfg(all(feature = "full", not(target_os = "android")))]
+    pub(super) fn shows(&mut self, id: &str) -> bool {
+        self.section_mut().is_none_or(|open| open == id)
+    }
+
+    /// Android shows the whole tab.
+    #[cfg(all(feature = "full", target_os = "android"))]
+    pub(super) fn shows(&mut self, _id: &str) -> bool {
+        true
     }
 
     /// Draws `body` when its section is the open one.

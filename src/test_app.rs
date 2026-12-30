@@ -137,7 +137,10 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
                 "extension",
             ],
         ),
-        (ModuleType::Scrapper, &["scrap"]),
+        (
+            ModuleType::Scrapper,
+            &["search", "rename", "library", "keys"],
+        ),
         (ModuleType::Tag, &["tag"]),
         (
             ModuleType::Video,
@@ -166,6 +169,7 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
                     ModuleType::Image => app.image_action = (*action).into(),
                     ModuleType::Video => app.video_action = (*action).into(),
                     ModuleType::Rename => app.rename_section = (*action).into(),
+                    ModuleType::Scrapper => app.scrap_section = (*action).into(),
                     _ => {}
                 }
                 draw(&mut app);

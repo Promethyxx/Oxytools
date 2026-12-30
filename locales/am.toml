@@ -405,3 +405,6 @@ tut_actions = "ትር ይምረጡ፣ ከዚያም ተግባሩንና አማራ�
 tut_output = "የመቀየር ውጤት ከዋናው ፋይል አጠገብ ይጻፋል፣ ብዙውን ጊዜ በስሙ \"_oxytools\" ይኖረዋል። ስም መቀየርና መለያ መስጠት ፋይሎቹን ራሳቸውን ይቀይራሉ።"
 tut_workflow = "በ Workflow ትር ውስጥ ሥራዎችን በ ➕ ያገናኙ፣ ያስቀምጡ እና ሁሉንም በአንድ ጊዜ ያስኪዱ።"
 tut_hide = "ዳግም አታሳይ"
+section_search = "🔍 ፍለጋ"
+section_library = "📚 ቤተ-መጽሐፍት"
+section_api_keys = "🔑 የAPI ቁልፎች"

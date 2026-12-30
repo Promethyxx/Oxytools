@@ -162,12 +162,14 @@ fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome 
     let lang = app.lang;
     let mut screen = Screen::new(&mut app);
 
+    screen.click(&mut app, lang.section_api_keys)?;
     screen.click(&mut app, lang.scrap_save_keys)?;
     assert!(std::fs::read_to_string(dir.join("keys.env"))?.contains("TMDB_API_KEY="));
     app.keys_env_path = Some(dir.join("no/such/keys.env"));
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.scrap_save_keys)?;
     assert!(app.scrap_status.starts_with("⚠️"));
+    screen.click(&mut app, lang.section_search)?;
     screen.click(&mut app, lang.scrap_fetch_fanart)?;
     screen.click(&mut app, lang.scrap_fetch_fanart)?;
     screen.click(&mut app, lang.scrap_fetch_clearlogo)?;

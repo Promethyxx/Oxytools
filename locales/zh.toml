@@ -405,3 +405,6 @@ tut_actions = "选择一个标签页，再选择操作及其选项，然后运�
 tut_output = "转换结果会写在原文件旁，文件名通常带有“_oxytools”。重命名和标签操作会直接修改文件本身。"
 tut_workflow = "在 Workflow 标签页用 ➕ 串联操作，保存后一次性运行。"
 tut_hide = "不再显示"
+section_search = "🔍 搜索"
+section_library = "📚 媒体库"
+section_api_keys = "🔑 API 密钥"

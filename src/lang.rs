@@ -414,6 +414,11 @@ lang_keys! {
         wf_failed,
         wf_save_error,
 
+        // Sections
+        section_search,
+        section_library,
+        section_api_keys,
+
         // Tutorial
         tut_title,
         tut_open,

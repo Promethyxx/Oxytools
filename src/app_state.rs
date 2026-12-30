@@ -112,6 +112,8 @@ pub struct OxytoolsApp {
     pub(crate) fanart_api_key: String,
     pub(crate) keys_env_path: Option<PathBuf>,
     #[cfg(feature = "full")]
+    pub(crate) scrap_section: String,
+    #[cfg(feature = "full")]
     pub(crate) scrap_status: String,
     #[cfg(feature = "full")]
     pub(crate) fetch_fanart: bool,
@@ -359,6 +361,8 @@ impl Default for OxytoolsApp {
             tmdb_api_key: String::new(),
             fanart_api_key: String::new(),
             keys_env_path: None,
+            #[cfg(feature = "full")]
+            scrap_section: "search".into(),
             #[cfg(feature = "full")]
             scrap_status: String::new(),
             #[cfg(feature = "full")]

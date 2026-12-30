@@ -405,3 +405,6 @@ tut_actions = "Elige una pestaña, luego una acción y sus opciones, y ejecútal
 tut_output = "Las conversiones guardan el resultado junto al original, normalmente con «_oxytools» en el nombre. Renombrar y etiquetar modifican los propios archivos."
 tut_workflow = "En la pestaña Workflow, encadena operaciones con ➕, guárdalas y ejecútalas todas de una vez."
 tut_hide = "No volver a mostrar"
+section_search = "🔍 Búsqueda"
+section_library = "📚 Biblioteca"
+section_api_keys = "🔑 Claves API"
