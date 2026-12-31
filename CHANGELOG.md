@@ -1,3 +1,11 @@
+## [1.32.0] - 2027-01-01
+
+### 🚜 Refactor
+
+- Group the batch state behind a single lock
+- Split the application state into one struct per tab
+- Return the failure reason from archive, picture and document operations
+- Use enums for the tab actions, sections and modes
 ## [1.31.0] - 2026-12-30
 
 ### 🚀 Features
