@@ -84,10 +84,13 @@ Usage: [USAGE.md](USAGE.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshots/oxytools_1.png" alt="File renamer, dark theme" width="49%">
+  <img src="assets/screenshots/Oxytools_en_1.png" alt="File renamer, dark theme" width="49%">
 </p>
 <p align="center">
-  <img src="assets/screenshots/oxytools_2.png" alt="Picture conversion, light theme" width="49%">
+  <img src="assets/screenshots/Oxytools_en_2.png" alt="Picture conversion, light theme" width="49%">
+</p>
+<p align="center">
+  <img src="assets/screenshots/Oxytools_en_3.png" alt="MKV tagging, dark theme" width="49%">
 </p>
 
 ## Modules and key differences
