@@ -110,6 +110,8 @@ Usage: [USAGE.md](USAGE.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.
 
 1. Download the latest release from [Releases](https://github.com/Promethyxx/Oxytools/releases)
 
+   On Windows, Oxytools is also on the Microsoft Store: `winget install Oxytools --source msstore`. Only the full version is available through winget and the Microsoft Store for now, not Oxytools_Pro.
+
    On Windows, Oxytools can also be installed with [Scoop](https://scoop.sh):
 
    ```powershell
