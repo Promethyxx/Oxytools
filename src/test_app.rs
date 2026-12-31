@@ -45,9 +45,9 @@ fn run(app: &mut OxytoolsApp) -> Result<usize, String> {
     app.lancer_batch(egui::Context::default());
     let start = Instant::now();
     loop {
-        let done = *app.completed_jobs.lock().map_err(|e| e.to_string())?;
+        let done = app.run_state.lock().completed;
         if done >= total {
-            return Ok(*app.batch_failures.lock().map_err(|e| e.to_string())?);
+            return Ok(app.run_state.lock().failures);
         }
         if start.elapsed() > Duration::from_secs(120) {
             return Err("jobs did not finish".into());

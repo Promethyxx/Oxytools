@@ -105,9 +105,9 @@ impl OxytoolsApp {
 
     fn save_error_report(&mut self, path: &std::path::Path) {
         let report: String = self
-            .batch_errors
+            .run_state
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .errors
             .iter()
             .map(|(file, reason)| format!("{}\n    {}\n", file.display(), reason))
             .collect();

@@ -493,11 +493,11 @@ fn test_jobs_video_sans_ecrasement() {
             ..Default::default()
         };
         app.lancer_batch(Default::default());
-        while *app.completed_jobs.lock().expect("done") < 1 {
+        while app.run_state.lock().completed < 1 {
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
         std::thread::sleep(std::time::Duration::from_millis(200));
-        app.batch_outputs.lock().expect("outputs").clone()
+        app.run_state.lock().outputs.clone()
     };
     assert_eq!(
         run("Convert"),

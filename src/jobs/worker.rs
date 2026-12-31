@@ -15,19 +15,10 @@ impl OxytoolsApp {
         std::thread::spawn(move || {
             modules::progress::follow(Arc::clone(&batch.progress));
             loop {
-                while batch.saved.paused()
-                    && !batch
-                        .queue
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .is_empty()
-                {
+                while batch.saved.paused() && !batch.state.lock().waiting.is_empty() {
                     std::thread::sleep(std::time::Duration::from_millis(200));
                 }
-                let job = {
-                    let mut q = batch.queue.lock().unwrap_or_else(|e| e.into_inner());
-                    q.pop()
-                };
+                let job = batch.state.lock().waiting.pop();
                 let input = match job {
                     Some(path) => path,
                     None => break,
@@ -39,13 +30,8 @@ impl OxytoolsApp {
 }
 
 fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
-    let active = &batch.active;
-    let completed = &batch.completed;
-    let total = &batch.total;
     let status_arc = &batch.status_arc;
-    let batch_outputs = &batch.batch_outputs;
-    let batch_failures = &batch.batch_failures;
-    let batch_errors = &batch.batch_errors;
+
     let lang = batch.lang;
     let module = batch.module;
     let fmt = &batch.fmt;
@@ -60,7 +46,7 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
     let stems = &batch.stems;
     let grouped = &batch.grouped;
 
-    *active.lock().unwrap_or_else(|e| e.into_inner()) += 1;
+    batch.state.lock().active += 1;
     let effective_fmt = if module == ModuleType::Doc && doc_action != "Convert" {
         "pdf".to_string()
     } else {
@@ -132,10 +118,7 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
                 "FAILED | file={:?} | reason=file has no parent folder",
                 input
             ));
-            *active.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
-            *completed.lock().unwrap_or_else(|e| e.into_inner()) += 1;
-            let done = *completed.lock().unwrap_or_else(|e| e.into_inner());
-            let total_count = *total.lock().unwrap_or_else(|e| e.into_inner());
+            let (done, total_count) = batch.state.lock().finish_one();
             *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(
                 lang.processing_files,
                 &done.to_string(),
@@ -200,9 +183,10 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
         module, input, output
     ));
 
-    let current = *completed.lock().unwrap_or_else(|e| e.into_inner())
-        + *active.lock().unwrap_or_else(|e| e.into_inner());
-    let total_count = *total.lock().unwrap_or_else(|e| e.into_inner());
+    let (current, total_count) = {
+        let state = batch.state.lock();
+        (state.completed + state.active, state.total)
+    };
     *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(
         lang.processing_files,
         &current.to_string(),
@@ -306,10 +290,7 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
             };
             #[cfg(not(feature = "full"))]
             let outputs = written();
-            batch_outputs
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .extend(outputs);
+            batch.state.lock().outputs.extend(outputs);
             if elapsed.as_secs() > 30 {
                 log_warn(&format!(
                     "OK but SLOW ({:.1}s) | module={:?} | {:?}",
@@ -327,11 +308,11 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
             }
         }
         Err(raison) => {
-            *batch_failures.lock().unwrap_or_else(|e| e.into_inner()) += 1;
-            batch_errors
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .push((input.clone(), raison.clone()));
+            {
+                let mut state = batch.state.lock();
+                state.failures += 1;
+                state.errors.push((input.clone(), raison.clone()));
+            }
             log_error(&format!(
                 "FAILED ({:.2}s) | module={:?} | file={:?} | reason={}",
                 elapsed.as_secs_f32(),
@@ -342,10 +323,7 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
         }
     }
 
-    *active.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
-    *completed.lock().unwrap_or_else(|e| e.into_inner()) += 1;
-    let done = *completed.lock().unwrap_or_else(|e| e.into_inner());
-    let total_count = *total.lock().unwrap_or_else(|e| e.into_inner());
+    let (done, total_count) = batch.state.lock().finish_one();
     if done >= total_count {
         log_info(&format!(
             "=== BATCH END | {}/{} files processed ===",

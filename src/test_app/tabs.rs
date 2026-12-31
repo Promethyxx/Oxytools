@@ -413,14 +413,14 @@ fn the_main_window_shows_progress_and_clears_the_queue() -> Outcome {
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.run_all)?;
     let start = Instant::now();
-    while *app.completed_jobs.lock().map_err(|e| e.to_string())? < 1 {
+    while app.run_state.lock().completed < 1 {
         if start.elapsed() > Duration::from_secs(30) {
             return Err("job did not finish".into());
         }
         std::thread::sleep(Duration::from_millis(20));
     }
     screen.step(&mut app, Vec::new());
-    *app.total_jobs.lock().map_err(|e| e.to_string())? = 3;
+    app.run_state.lock().total = 3;
     screen.step(&mut app, Vec::new());
     app.conv_progress
         .lock()

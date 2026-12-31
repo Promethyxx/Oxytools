@@ -192,12 +192,12 @@ fn a_missing_key_is_reported_without_any_request() -> Outcome {
     };
     app.start_scrap_step("movie", egui::Context::default());
     for _ in 0..500 {
-        if *app.completed_jobs.lock().map_err(|e| e.to_string())? == 1 {
+        if app.run_state.lock().completed == 1 {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    assert_eq!(*app.batch_failures.lock().map_err(|e| e.to_string())?, 1);
+    assert_eq!(app.run_state.lock().failures, 1);
     assert!(
         app.status
             .lock()

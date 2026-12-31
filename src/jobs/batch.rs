@@ -6,22 +6,16 @@ use std::sync::Mutex;
 
 /// What the workers need from the interface, copied when the batch starts.
 pub(super) struct Batch {
-    pub(super) queue: Arc<Mutex<Vec<PathBuf>>>,
+    pub(super) state: SharedBatch,
     pub(super) saved: crate::queue::Queue,
     /// Entry of this batch in the saved queue.
     pub(super) ticket: Option<u64>,
-    pub(super) active: Arc<Mutex<usize>>,
-    pub(super) completed: Arc<Mutex<usize>>,
-    pub(super) total: Arc<Mutex<usize>>,
     pub(super) status_arc: Arc<Mutex<String>>,
     #[cfg(feature = "full")]
     pub(super) conv_progress: utils::Progress,
     #[cfg(feature = "full")]
     pub(super) active_pids: Arc<Mutex<Vec<u32>>>,
     pub(super) fichiers_produits: Arc<Mutex<Option<Vec<PathBuf>>>>,
-    pub(super) batch_outputs: Arc<Mutex<Vec<PathBuf>>>,
-    pub(super) batch_failures: Arc<Mutex<usize>>,
-    pub(super) batch_errors: Arc<Mutex<Vec<(PathBuf, String)>>>,
     pub(super) lang: &'static Lang,
     pub(super) module: ModuleType,
     pub(super) fmt: String,
@@ -120,21 +114,15 @@ pub(super) struct Batch {
 
 impl OxytoolsApp {
     pub(super) fn batch(&self) -> Batch {
-        let queue = Arc::clone(&self.job_queue);
+        let state = self.run_state.clone();
         let saved = self.queue.clone();
         let ticket = saved.journal().current;
-        let active = Arc::clone(&self.active_jobs);
-        let completed = Arc::clone(&self.completed_jobs);
-        let total = Arc::clone(&self.total_jobs);
         let status_arc = Arc::clone(&self.status);
         #[cfg(feature = "full")]
         let conv_progress = Arc::clone(&self.conv_progress);
         #[cfg(feature = "full")]
         let active_pids = Arc::clone(&self.active_pids);
         let fichiers_produits = Arc::clone(&self.fichiers_produits);
-        let batch_outputs = Arc::clone(&self.batch_outputs);
-        let batch_failures = Arc::clone(&self.batch_failures);
-        let batch_errors = Arc::clone(&self.batch_errors);
         let lang = self.lang;
         let module = self.module_actif;
         let fmt = self.format_choisi.clone();
@@ -300,21 +288,15 @@ impl OxytoolsApp {
         let progress = Arc::clone(&self.archive_progress);
         let listing = Arc::clone(&self.archive_listing);
         Batch {
-            queue,
+            state,
             saved,
             ticket,
-            active,
-            completed,
-            total,
             status_arc,
             #[cfg(feature = "full")]
             conv_progress,
             #[cfg(feature = "full")]
             active_pids,
             fichiers_produits,
-            batch_outputs,
-            batch_failures,
-            batch_errors,
             lang,
             module,
             fmt,

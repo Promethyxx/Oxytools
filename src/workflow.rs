@@ -453,11 +453,7 @@ impl OxytoolsApp {
     }
 
     pub(crate) fn batch_running(&self) -> bool {
-        let done = *self
-            .completed_jobs
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        done < *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner())
+        self.run_state.lock().running()
     }
 
     pub(crate) fn steps_complete(&self) -> bool {
@@ -646,11 +642,9 @@ impl OxytoolsApp {
         for e in &failed {
             log_error(&format!("Workflow: rename: {e}"));
         }
-        *self
-            .batch_failures
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = failed.len();
-        *self.batch_outputs.lock().unwrap_or_else(|e| e.into_inner()) = self.current_files.clone();
+        let mut batch = self.run_state.lock();
+        batch.failures = failed.len();
+        batch.outputs = self.current_files.clone();
     }
 
     /// True when the first step reads the file list and nothing has been dropped.
@@ -687,11 +681,9 @@ impl OxytoolsApp {
             }
         };
         *self.status.lock().unwrap_or_else(|e| e.into_inner()) = status;
-        *self
-            .batch_failures
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = failures;
-        *self.batch_outputs.lock().unwrap_or_else(|e| e.into_inner()) = outputs;
+        let mut batch = self.run_state.lock();
+        batch.failures = failures;
+        batch.outputs = outputs;
     }
 
     fn subfolders(&self) -> Vec<PathBuf> {
@@ -865,11 +857,9 @@ impl OxytoolsApp {
             }
         }
         *self.status.lock().unwrap_or_else(|e| e.into_inner()) = format!("✅ {ok} | ⚠️ {err}");
-        *self
-            .batch_failures
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = err;
-        *self.batch_outputs.lock().unwrap_or_else(|e| e.into_inner()) = if ok > 0 {
+        let mut batch = self.run_state.lock();
+        batch.failures = err;
+        batch.outputs = if ok > 0 {
             self.current_files.clone()
         } else {
             Vec::new()
@@ -895,12 +885,10 @@ impl OxytoolsApp {
         if self.workflow.run.is_none() || self.batch_running() {
             return;
         }
-        let failures = *self
-            .batch_failures
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        let mut outputs =
-            std::mem::take(&mut *self.batch_outputs.lock().unwrap_or_else(|e| e.into_inner()));
+        let (failures, mut outputs) = {
+            let mut batch = self.run_state.lock();
+            (batch.failures, std::mem::take(&mut batch.outputs))
+        };
         outputs.retain(|p| p.exists());
         outputs.sort();
         outputs.dedup();

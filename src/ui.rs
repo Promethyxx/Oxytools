@@ -175,11 +175,7 @@ impl OxytoolsApp {
     }
 
     fn ui_batch_errors(&mut self, ui: &mut egui::Ui) {
-        let errors = self
-            .batch_errors
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
+        let errors = self.run_state.lock().errors.clone();
         if errors.is_empty() {
             return;
         }
@@ -464,11 +460,15 @@ impl OxytoolsApp {
 
     /// Progress of the running batch, or the last status message.
     fn ui_status(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        let completed = *self
-            .completed_jobs
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        let total = *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner());
+        let (completed, total, active, pending) = {
+            let batch = self.run_state.lock();
+            (
+                batch.completed,
+                batch.total,
+                batch.active,
+                batch.waiting.len(),
+            )
+        };
         let running: Vec<f32> = self
             .conv_progress
             .lock()
@@ -476,7 +476,7 @@ impl OxytoolsApp {
             .values()
             .copied()
             .collect();
-        let active = *self.active_jobs.lock().unwrap_or_else(|e| e.into_inner());
+
         let ff_progress = !running.is_empty();
         if ff_progress && active <= 1 {
             // ffmpeg conversion running, progress bar for the current file
@@ -508,12 +508,7 @@ impl OxytoolsApp {
             ui.small(crate::lang::fmt2(
                 self.lang.active_pending,
                 &active.to_string(),
-                &self
-                    .job_queue
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .len()
-                    .to_string(),
+                &pending.to_string(),
             ));
         } else if self
             .backup_running
@@ -540,11 +535,11 @@ impl OxytoolsApp {
         #[cfg(feature = "full")]
         self.clear_scrap();
         if !self.batch_running() {
-            *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 0;
-            *self
-                .completed_jobs
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()) = 0;
+            {
+                let mut batch = self.run_state.lock();
+                batch.total = 0;
+                batch.completed = 0;
+            }
             *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self.lang.drop_files.into();
         }
     }
@@ -570,13 +565,7 @@ impl OxytoolsApp {
 
     /// Drops the waiting files and stops the conversions in progress.
     pub(crate) fn cancel_conversions(&mut self) {
-        let mut queue = self.job_queue.lock().unwrap_or_else(|e| e.into_inner());
-        let dropped = queue.len();
-        queue.clear();
-        let mut total = self.total_jobs.lock().unwrap_or_else(|e| e.into_inner());
-        *total = total.saturating_sub(dropped);
-        drop(total);
-        drop(queue);
+        self.run_state.lock().drop_waiting();
         self.stop_queue();
         self.kill_processes();
     }
@@ -586,11 +575,7 @@ impl OxytoolsApp {
         if !self.batch_running() {
             return;
         }
-        let waiting = !self
-            .job_queue
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .is_empty();
+        let waiting = !self.run_state.lock().waiting.is_empty();
         let paused = self.queue.paused();
         if paused && ui.button(self.lang.queue_resume).clicked() {
             self.queue.set_paused(false);

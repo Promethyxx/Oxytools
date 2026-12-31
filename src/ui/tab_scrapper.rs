@@ -626,12 +626,12 @@ impl OxytoolsApp {
         let naming = self.scrap_naming();
         let renamed = Arc::clone(&self.scrap_renamed);
         let status = Arc::clone(&self.status);
-        *self
-            .completed_jobs
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = 0;
-        *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 1;
-        let completed = Arc::clone(&self.completed_jobs);
+        {
+            let mut batch = self.run_state.lock();
+            batch.completed = 0;
+            batch.total = 1;
+        }
+        let batch = self.run_state.clone();
         std::thread::spawn(move || {
             for download in downloads {
                 if download.join().is_err() {
@@ -661,7 +661,7 @@ impl OxytoolsApp {
                 }
             }
             *renamed.lock().unwrap_or_else(|e| e.into_inner()) = results;
-            *completed.lock().unwrap_or_else(|e| e.into_inner()) = 1;
+            batch.lock().completed = 1;
             ctx.request_repaint();
         });
     }

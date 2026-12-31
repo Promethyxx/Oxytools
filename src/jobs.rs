@@ -16,9 +16,11 @@ mod image;
 #[cfg(feature = "full")]
 mod media;
 mod queued;
+mod state;
 mod worker;
 
 use batch::Batch;
+pub(crate) use state::SharedBatch;
 use worker::Job;
 
 impl OxytoolsApp {
@@ -60,33 +62,12 @@ impl OxytoolsApp {
             journal.current = queued.or_else(|| entry.map(|entry| journal.add(entry)));
         }
         *self.queue.stats() = crate::queue::Stats::start(&self.current_files);
-        *self
-            .completed_jobs
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = 0;
         let mut jobs = self.current_files.clone();
         if self.groups_into_one_archive() {
             jobs.truncate(1);
         }
-        *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = jobs.len();
-        *self.active_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 0;
-        self.batch_outputs
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
-        *self
-            .batch_failures
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = 0;
-        self.batch_errors
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
-        let mut queue = self.job_queue.lock().unwrap_or_else(|e| e.into_inner());
-        queue.clear();
         let count = jobs.len();
-        queue.extend(jobs);
-        drop(queue);
+        self.run_state.lock().start(jobs);
         *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
             self.lang.starting_tasks.replace("{}", &count.to_string());
         for _ in 0..self.max_parallel_jobs.min(count) {
@@ -122,11 +103,11 @@ impl OxytoolsApp {
         let lang = self.lang;
         progress.reset();
         // The bar of the previous batch would hide the result.
-        *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = 0;
-        *self
-            .completed_jobs
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = 0;
+        {
+            let mut batch = self.run_state.lock();
+            batch.total = 0;
+            batch.completed = 0;
+        }
         status.lock().unwrap_or_else(|e| e.into_inner()).clear();
         running.store(true, Ordering::Relaxed);
         std::thread::spawn(move || {
@@ -150,14 +131,7 @@ impl OxytoolsApp {
     pub(crate) fn cancel_archive_jobs(&mut self) {
         self.archive_progress.cancel();
         self.stop_queue();
-        let dropped = {
-            let mut queue = self.job_queue.lock().unwrap_or_else(|e| e.into_inner());
-            let dropped = queue.len();
-            queue.clear();
-            dropped
-        };
-        let mut total = self.total_jobs.lock().unwrap_or_else(|e| e.into_inner());
-        *total = total.saturating_sub(dropped);
+        self.run_state.lock().drop_waiting();
     }
 
     /// A cancelled batch is forgotten, and nothing follows it.

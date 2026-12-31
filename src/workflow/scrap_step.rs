@@ -291,22 +291,14 @@ impl OxytoolsApp {
             .clear();
         let stop = Arc::clone(&self.scrap_stop);
         let renamed = Arc::clone(&self.scrap_renamed);
-        *self
-            .completed_jobs
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = 0;
-        *self.total_jobs.lock().unwrap_or_else(|e| e.into_inner()) = targets.len();
-        *self
-            .batch_failures
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = 0;
-        self.batch_outputs
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
-        let completed = Arc::clone(&self.completed_jobs);
-        let failures = Arc::clone(&self.batch_failures);
-        let outputs = Arc::clone(&self.batch_outputs);
+        {
+            let mut batch = self.run_state.lock();
+            batch.completed = 0;
+            batch.total = targets.len();
+            batch.failures = 0;
+            batch.outputs.clear();
+        }
+        let batch = self.run_state.clone();
         let status = Arc::clone(&self.status);
         let searcher = Searcher {
             lang_id: self.metadata_language(),
@@ -382,8 +374,7 @@ impl OxytoolsApp {
                                             ));
                                             *status.lock().unwrap_or_else(|e| e.into_inner()) =
                                                 format!("⚠️ {e}");
-                                            *failures.lock().unwrap_or_else(|e| e.into_inner()) +=
-                                                1;
+                                            batch.lock().failures += 1;
                                         } else {
                                             target.files[i] =
                                                 result.original.with_file_name(&result.new_name);
@@ -395,10 +386,7 @@ impl OxytoolsApp {
                                     .unwrap_or_else(|e| e.into_inner())
                                     .extend(results);
                             }
-                            outputs
-                                .lock()
-                                .unwrap_or_else(|e| e.into_inner())
-                                .extend(target.files);
+                            batch.lock().outputs.extend(target.files);
                         } else {
                             log_info(&format!("Workflow: scrap skipped {}", target.label));
                         }
@@ -406,13 +394,13 @@ impl OxytoolsApp {
                     Err(e) => {
                         log_error(&format!("Workflow: scrap {}: {e}", target.label));
                         *status.lock().unwrap_or_else(|e| e.into_inner()) = format!("⚠️ {e}");
-                        *failures.lock().unwrap_or_else(|e| e.into_inner()) += 1;
+                        batch.lock().failures += 1;
                     }
                 }
-                *completed.lock().unwrap_or_else(|e| e.into_inner()) += 1;
+                batch.lock().completed += 1;
                 searcher.ctx.request_repaint();
             }
-            *completed.lock().unwrap_or_else(|e| e.into_inner()) = total;
+            batch.lock().completed = total;
             searcher.ctx.request_repaint();
         });
     }
