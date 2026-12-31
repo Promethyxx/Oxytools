@@ -24,7 +24,15 @@ jobs:
   linux:
     if: inputs.platform != 'windows'
     runs-on: ubuntu-latest
-    name: Format, Clippy, tests (Linux)
+    name: Format, Clippy, tests (Linux, ${{ matrix.variant }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: full
+            flags: ''
+          - variant: Pro
+            flags: --no-default-features
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
     - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
@@ -37,8 +45,8 @@ jobs:
           ~/.cargo/registry
           ~/.cargo/git
           target
-        key: check-linux-cargo-${{ hashFiles('**/Cargo.lock') }}
-        restore-keys: check-linux-cargo-
+        key: check-linux-${{ matrix.variant }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: check-linux-${{ matrix.variant }}-cargo-
     - name: Install system libraries
       run: |
         sudo apt-get update
@@ -55,14 +63,15 @@ jobs:
     - name: Verify assets
       run: tr -d '\r' < .github/checksums/Assets_Linux_x64.sha256 | (cd bin-linux-x64 && sha256sum --strict -c -)
       shell: bash
-    - run: cargo fmt --check
-    - run: cargo clippy --all-targets --locked -- -D warnings
-    - run: cargo clippy --all-targets --no-default-features --locked -- -D warnings
-    - run: cargo test --locked
-    - run: cargo test --no-default-features --locked
+    - if: matrix.variant == 'full'
+      run: cargo fmt --check
+    - run: cargo clippy --all-targets --locked ${{ matrix.flags }} -- -D warnings
+    - run: cargo test --locked ${{ matrix.flags }}
     - name: Install cargo-llvm-cov
+      if: matrix.variant == 'full'
       run: cargo install cargo-llvm-cov --locked
     - name: Coverage
+      if: matrix.variant == 'full'
       run: |
         {
           echo '### Test coverage'
@@ -74,7 +83,15 @@ jobs:
   windows:
     if: inputs.platform != 'linux'
     runs-on: windows-latest
-    name: Format, Clippy, tests (Windows)
+    name: Format, Clippy, tests (Windows, ${{ matrix.variant }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: full
+            flags: ''
+          - variant: Pro
+            flags: --no-default-features
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
     - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
@@ -87,8 +104,8 @@ jobs:
           ~/.cargo/registry
           ~/.cargo/git
           target
-        key: check-cargo-${{ hashFiles('**/Cargo.lock') }}
-        restore-keys: check-cargo-
+        key: check-${{ matrix.variant }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: check-${{ matrix.variant }}-cargo-
     - name: Download assets
       run: |
         New-Item -ItemType Directory -Force -Path bin
@@ -100,11 +117,10 @@ jobs:
     - name: Verify assets
       run: tr -d '\r' < .github/checksums/Assets_Windows_x64.sha256 | (cd bin && sha256sum --strict -c -)
       shell: bash
-    - run: cargo fmt --check
-    - run: cargo clippy --all-targets --locked -- -D warnings
-    - run: cargo clippy --all-targets --no-default-features --locked -- -D warnings
-    - run: cargo test --locked
-    - run: cargo test --no-default-features --locked
+    - if: matrix.variant == 'full'
+      run: cargo fmt --check
+    - run: cargo clippy --all-targets --locked ${{ matrix.flags }} -- -D warnings
+    - run: cargo test --locked ${{ matrix.flags }}
 
   deny:
     runs-on: ubuntu-latest
