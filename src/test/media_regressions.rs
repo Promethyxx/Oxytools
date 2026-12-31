@@ -486,10 +486,13 @@ fn test_jobs_video_sans_ecrasement() {
     let run = |action: &str| {
         let mut app = OxytoolsApp {
             module_actif: ModuleType::Video,
-            video_action: action.into(),
             format_choisi: "mp4".into(),
-            video_accel: "software".into(),
             current_files: vec![source.clone().into()],
+            video: crate::app_state::VideoState {
+                action: action.into(),
+                accel: "software".into(),
+                ..Default::default()
+            },
             ..Default::default()
         };
         app.lancer_batch(Default::default());

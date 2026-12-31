@@ -220,7 +220,8 @@ impl OxytoolsApp {
                 }
                 let name = file.file_name().unwrap_or_default().to_string_lossy();
                 let renamed = self
-                    .rename_previews
+                    .rename
+                    .previews
                     .get(index)
                     .filter(|_| self.module_actif == ModuleType::Rename);
                 ui.vertical(|ui| {

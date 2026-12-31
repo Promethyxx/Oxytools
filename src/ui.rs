@@ -58,7 +58,7 @@ impl OxytoolsApp {
         let single = false;
         if single || cfg!(target_os = "android") {
             self.current_files.clear();
-            self.archive_additions.clear();
+            self.archive.additions.clear();
         }
         for file in files {
             if !self.current_files.contains(&file) {
@@ -73,7 +73,8 @@ impl OxytoolsApp {
                 .into_owned();
         }
         #[cfg(feature = "full")]
-        self.results_ui
+        self.scrap
+            .results
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clear();
@@ -418,7 +419,7 @@ impl OxytoolsApp {
                 let ready = !self.current_files.is_empty() || self.workflow.editing.is_some();
                 ui.add_enabled_ui(ready, |ui| {
                     ui.horizontal(|ui| {
-                        match self.tag_section.as_str() {
+                        match self.tag.section.as_str() {
                             "fields" => self.ui_tag_apply(ui, "fields"),
                             "tracks" => self.ui_tag_apply(ui, "track"),
                             "chapters" => self.ui_tag_apply(ui, "chapters"),
@@ -511,6 +512,7 @@ impl OxytoolsApp {
                 &pending.to_string(),
             ));
         } else if self
+            .archive
             .backup_running
             .load(std::sync::atomic::Ordering::Relaxed)
         {
@@ -531,7 +533,7 @@ impl OxytoolsApp {
     pub(crate) fn clear_queue(&mut self) {
         self.current_files.clear();
         self.current_stem.clear();
-        self.archive_additions.clear();
+        self.archive.additions.clear();
         #[cfg(feature = "full")]
         self.clear_scrap();
         if !self.batch_running() {
@@ -648,7 +650,7 @@ impl OxytoolsApp {
 
     /// Bytes handled by the running archive work, with a button to stop it.
     fn ui_archive_progress(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        let (done, expected) = self.archive_progress.bytes();
+        let (done, expected) = self.archive.progress.bytes();
         if expected > 0 {
             let mb = |bytes: u64| bytes as f64 / 1_048_576.0;
             ui.add(

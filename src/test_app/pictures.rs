@@ -171,7 +171,7 @@ fn the_image_tab_keeps_its_options() -> Outcome {
     let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
     let mut app = app(&dir);
     app.module_actif = ModuleType::Image;
-    app.image_action = "Convert".into();
+    app.image.action = "Convert".into();
     app.format_choisi = "jpg".into();
     app.current_files = vec![photo];
     let lang = app.lang;
@@ -179,18 +179,18 @@ fn the_image_tab_keeps_its_options() -> Outcome {
     for label in [lang.save_format, lang.keep_quality] {
         screen.click(&mut app, label)?;
     }
-    assert!(app.save_image_format);
-    assert!(app.keep_quality_image);
+    assert!(app.image.save_format);
+    assert!(app.image.keep_quality);
     for (format, mode) in [("jxl", "lossless"), ("jxl", "folder"), ("jxl", "pivot")] {
         app.format_choisi = format.into();
-        app.jxl_mode = mode.into();
+        app.image.jxl_mode = mode.into();
         screen.step(&mut app, Vec::new());
     }
     app.format_choisi = "ico".into();
     screen.step(&mut app, Vec::new());
-    let before = app.ico_size_16;
+    let before = app.image.ico_size_16;
     screen.click(&mut app, "16×16")?;
-    assert_ne!(app.ico_size_16, before);
+    assert_ne!(app.image.ico_size_16, before);
     for label in [
         "32×32",
         "64×64",
@@ -201,12 +201,12 @@ fn the_image_tab_keeps_its_options() -> Outcome {
     ] {
         screen.click(&mut app, label)?;
     }
-    assert!(app.ico_size_custom);
-    app.image_action = "resize".into();
+    assert!(app.image.ico_size_custom);
+    app.image.action = "resize".into();
     screen.step(&mut app, Vec::new());
-    let before = app.save_image_format;
+    let before = app.image.save_format;
     screen.click(&mut app, lang.save_format)?;
-    assert_ne!(app.save_image_format, before);
+    assert_ne!(app.image.save_format, before);
     Ok(())
 }
 
@@ -299,7 +299,7 @@ fn image_jobs_never_overwrite_and_keep_their_format() -> Outcome {
     let mut app = app(&dir);
     app.module_actif = ModuleType::Image;
     app.format_choisi = String::new();
-    app.image_action = "rotate".into();
+    app.image.action = "rotate".into();
     for _ in 0..2 {
         app.current_files = vec![photo.clone()];
         assert_eq!(run(&mut app)?, 0);
@@ -307,17 +307,17 @@ fn image_jobs_never_overwrite_and_keep_their_format() -> Outcome {
     assert!(dir.join("photo_oxytools.jpg").exists());
     assert!(dir.join("photo_oxytools_2.jpg").exists());
 
-    app.image_action = "Convert".into();
+    app.image.action = "Convert".into();
     app.format_choisi = "ico".into();
-    app.ico_size_256 = false;
-    app.ico_size_custom = true;
-    app.ico_custom_w = "40".into();
-    app.ico_custom_h = "20".into();
+    app.image.ico_size_256 = false;
+    app.image.ico_size_custom = true;
+    app.image.ico_custom_w = "40".into();
+    app.image.ico_custom_h = "20".into();
     app.current_files = vec![photo.clone()];
     assert_eq!(run(&mut app)?, 0);
     assert!(dir.join("photo_40x20.ico").exists());
 
-    app.image_action = "resize".into();
+    app.image.action = "resize".into();
     app.format_choisi = "png".into();
     app.current_files = vec![photo.clone()];
     assert_eq!(run(&mut app)?, 0, "no size given");

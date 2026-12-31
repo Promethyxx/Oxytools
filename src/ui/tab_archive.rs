@@ -5,23 +5,23 @@ impl OxytoolsApp {
     pub(super) fn ui_archive(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
-        if matches!(self.archive_action.as_str(), "convert" | "multi")
+        if matches!(self.archive.action.as_str(), "convert" | "multi")
             && modules::archive::is_single_file_format(&self.format_choisi)
         {
             self.format_choisi = "zip".into();
         }
         let protectable = matches!(self.format_choisi.as_str(), "zip" | "7z" | "rar");
         if matches!(
-            self.archive_action.as_str(),
+            self.archive.action.as_str(),
             "extract" | "convert" | "test" | "modify"
-        ) || (matches!(self.archive_action.as_str(), "compress" | "multi") && protectable)
+        ) || (matches!(self.archive.action.as_str(), "compress" | "multi") && protectable)
         {
             ui.horizontal(|ui| {
                 ui.label(self.lang.arc_password);
-                ui.add(egui::TextEdit::singleline(&mut self.archive_password).password(true));
+                ui.add(egui::TextEdit::singleline(&mut self.archive.password).password(true));
             });
         }
-        match self.archive_action.as_str() {
+        match self.archive.action.as_str() {
             "compress" => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.format_label);
@@ -41,8 +41,8 @@ impl OxytoolsApp {
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .add_enabled(
-                            !self.keep_quality_archive,
-                            egui::Slider::new(&mut self.archive_niveau, 1..=9)
+                            !self.archive.keep_quality,
+                            egui::Slider::new(&mut self.archive.niveau, 1..=9)
                                 .text(self.lang.compression_slider),
                         )
                         .changed()
@@ -50,21 +50,21 @@ impl OxytoolsApp {
                         self.save_config();
                     }
                     if ui
-                        .checkbox(&mut self.keep_quality_archive, self.lang.keep_quality)
+                        .checkbox(&mut self.archive.keep_quality, self.lang.keep_quality)
                         .changed()
                     {
                         self.save_config();
                     }
                 });
                 if !modules::archive::is_single_file_format(&self.format_choisi) {
-                    ui.checkbox(&mut self.archive_single, self.lang.arc_single);
+                    ui.checkbox(&mut self.archive.single, self.lang.arc_single);
                 }
                 ui.horizontal(|ui| {
                     ui.label(self.lang.arc_volume);
-                    ui.add(egui::DragValue::new(&mut self.archive_volume).range(0..=100_000));
+                    ui.add(egui::DragValue::new(&mut self.archive.volume).range(0..=100_000));
                 });
                 if ui
-                    .checkbox(&mut self.save_archive_format, self.lang.save_format)
+                    .checkbox(&mut self.archive.save_format, self.lang.save_format)
                     .changed()
                 {
                     self.save_config();
@@ -96,7 +96,7 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.arc_source);
                     ui.add(
-                        egui::TextEdit::singleline(&mut self.archive_backup_source)
+                        egui::TextEdit::singleline(&mut self.archive.backup_source)
                             .desired_width(250.0),
                     );
                     if ui.button("📂").clicked() {
@@ -106,7 +106,7 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.arc_destination);
                     ui.add(
-                        egui::TextEdit::singleline(&mut self.archive_backup_dest)
+                        egui::TextEdit::singleline(&mut self.archive.backup_dest)
                             .desired_width(250.0),
                     );
                     if ui.button("📂").clicked() {
@@ -117,7 +117,7 @@ impl OxytoolsApp {
                     ui.label(self.lang.arc_exclusions);
                     if ui
                         .add(
-                            egui::TextEdit::singleline(&mut self.archive_backup_exclusions)
+                            egui::TextEdit::singleline(&mut self.archive.backup_exclusions)
                                 .desired_width(250.0),
                         )
                         .lost_focus()
@@ -128,10 +128,11 @@ impl OxytoolsApp {
                 ui.small(self.lang.arc_exclusions_hint);
                 ui.add_space(5.0);
                 let can_backup = self.workflow.editing.is_none()
-                    && !self.archive_backup_source.is_empty()
-                    && !self.archive_backup_dest.is_empty()
+                    && !self.archive.backup_source.is_empty()
+                    && !self.archive.backup_dest.is_empty()
                     && !self.batch_running()
                     && !self
+                        .archive
                         .backup_running
                         .load(std::sync::atomic::Ordering::Relaxed);
                 if ui
@@ -145,7 +146,7 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.arc_parent);
                     ui.add(
-                        egui::TextEdit::singleline(&mut self.archive_multi_source)
+                        egui::TextEdit::singleline(&mut self.archive.multi_source)
                             .desired_width(250.0),
                     );
                     if ui.button("📂").clicked() {
@@ -165,8 +166,8 @@ impl OxytoolsApp {
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .add_enabled(
-                            !self.keep_quality_archive,
-                            egui::Slider::new(&mut self.archive_niveau, 1..=9)
+                            !self.archive.keep_quality,
+                            egui::Slider::new(&mut self.archive.niveau, 1..=9)
                                 .text(self.lang.compression_slider),
                         )
                         .changed()
@@ -174,7 +175,7 @@ impl OxytoolsApp {
                         self.save_config();
                     }
                     if ui
-                        .checkbox(&mut self.keep_quality_archive, self.lang.keep_quality)
+                        .checkbox(&mut self.archive.keep_quality, self.lang.keep_quality)
                         .changed()
                     {
                         self.save_config();
@@ -183,12 +184,12 @@ impl OxytoolsApp {
                 ui.small(self.lang.arc_multi_hint);
                 ui.add_space(5.0);
                 let can_multi =
-                    self.workflow.editing.is_none() && !self.archive_multi_source.is_empty();
+                    self.workflow.editing.is_none() && !self.archive.multi_source.is_empty();
                 if ui
                     .add_enabled(can_multi, egui::Button::new(self.lang.arc_multi_run))
                     .clicked()
                 {
-                    let parent = std::path::Path::new(&self.archive_multi_source);
+                    let parent = std::path::Path::new(&self.archive.multi_source);
                     match std::fs::read_dir(parent) {
                         Ok(entries) => {
                             self.current_files = entries
@@ -229,7 +230,7 @@ impl OxytoolsApp {
             }
         });
         let mut dropped = None;
-        for (index, path) in self.archive_additions.iter().enumerate() {
+        for (index, path) in self.archive.additions.iter().enumerate() {
             ui.horizontal(|ui| {
                 if ui.small_button("✖").clicked() {
                     dropped = Some(index);
@@ -238,7 +239,7 @@ impl OxytoolsApp {
             });
         }
         if let Some(index) = dropped {
-            self.archive_additions.remove(index);
+            self.archive.additions.remove(index);
         }
     }
 
@@ -247,8 +248,8 @@ impl OxytoolsApp {
             return;
         };
         if ui.button(self.lang.arc_show).clicked() {
-            let slot = Arc::clone(&self.archive_listing);
-            let password = self.archive_password.clone();
+            let slot = Arc::clone(&self.archive.listing);
+            let password = self.archive.password.clone();
             let ctx = ctx.clone();
             let path = path.clone();
             std::thread::spawn(move || {
@@ -260,7 +261,8 @@ impl OxytoolsApp {
             });
         }
         let mut slot = self
-            .archive_listing
+            .archive
+            .listing
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         let Some(listing) = slot.as_mut().filter(|l| l.path == path) else {

@@ -126,148 +126,155 @@ impl OxytoolsApp {
         let lang = self.lang;
         let module = self.module_actif;
         let fmt = self.format_choisi.clone();
-        let ratio = if self.keep_quality_image {
+        let ratio = if self.image.keep_quality {
             10
         } else {
-            self.ratio_img
+            self.image.ratio
         };
         #[cfg(feature = "full")]
-        let copie = self.copie_flux;
+        let copie = self.video.copie_flux;
         #[cfg(feature = "full")]
-        let keep_video = self.keep_quality_video;
+        let keep_video = self.video.keep_quality;
         #[cfg(feature = "full")]
-        let video_speed = self.video_speed;
+        let video_speed = self.video.speed;
         #[cfg(feature = "full")]
-        let video_codec = self.video_codec.clone();
+        let video_codec = self.video.codec.clone();
         #[cfg(feature = "full")]
-        let video_accel = self.video_accel.clone();
+        let video_accel = self.video.accel.clone();
         #[cfg(feature = "full")]
-        let video_action = self.video_action.clone();
+        let video_action = self.video.action.clone();
         #[cfg(feature = "full")]
         let video_opts = modules::video::ConvertOpts {
-            rate_mode: self.video_rate_mode.clone(),
-            crf: self.video_crf,
-            bitrate_kbps: self.video_bitrate,
-            height: self.video_height,
-            tonemap: self.video_tonemap,
-            audio_langs: self.video_audio_langs.clone(),
-            no_subs: self.video_no_subs,
+            rate_mode: self.video.rate_mode.clone(),
+            crf: self.video.crf,
+            bitrate_kbps: self.video.bitrate,
+            height: self.video.height,
+            tonemap: self.video.tonemap,
+            audio_langs: self.video.audio_langs.clone(),
+            no_subs: self.video.no_subs,
             normalize: self
-                .video_normalize
-                .then(|| modules::loudness::target(self.video_broadcast)),
+                .video
+                .normalize
+                .then(|| modules::loudness::target(self.video.broadcast)),
             loudness: Vec::new(),
         };
         #[cfg(feature = "full")]
-        let video_trim_start = self.video_trim_start.clone();
+        let video_trim_start = self.video.trim_start.clone();
         #[cfg(feature = "full")]
-        let video_trim_end = self.video_trim_end.clone();
+        let video_trim_end = self.video.trim_end.clone();
         #[cfg(feature = "full")]
-        let video_thumb_time = self.video_thumb_time.clone();
+        let video_thumb_time = self.video.thumb_time.clone();
         #[cfg(feature = "full")]
-        let video_sub_format = self.video_sub_format.clone();
+        let video_sub_format = self.video.sub_format.clone();
         #[cfg(feature = "full")]
-        let video_sub_offset = self.video_sub_offset;
+        let video_sub_offset = self.video.sub_offset;
         #[cfg(feature = "full")]
-        let audio_action = self.audio_action.clone();
+        let audio_action = self.audio.action.clone();
         #[cfg(feature = "full")]
-        let audio_qualite = if self.keep_quality_audio {
+        let audio_qualite = if self.audio.keep_quality {
             0
         } else {
-            self.audio_qualite
+            self.audio.qualite
         };
         #[cfg(feature = "full")]
         let volume = modules::audio::Volume {
-            percent: self.audio_volume,
-            limiter: self.audio_limiter,
+            percent: self.audio.volume,
+            limiter: self.audio.limiter,
             normalize: self
-                .audio_normalize
-                .then(|| modules::loudness::target(self.audio_broadcast)),
+                .audio
+                .normalize
+                .then(|| modules::loudness::target(self.audio.broadcast)),
         };
-        let archive_niveau = if self.keep_quality_archive {
+        let archive_niveau = if self.archive.keep_quality {
             0
         } else {
-            self.archive_niveau
+            self.archive.niveau
         };
-        let archive_action = self.archive_action.clone();
+        let archive_action = self.archive.action.clone();
         // A password left in the field must not apply to a format that hides the field.
-        let archive_password = Some(self.archive_password.clone()).filter(|p| {
+        let archive_password = Some(self.archive.password.clone()).filter(|p| {
             !p.is_empty()
                 && (matches!(
-                    self.archive_action.as_str(),
+                    self.archive.action.as_str(),
                     "extract" | "convert" | "test" | "modify"
                 ) || matches!(fmt.as_str(), "zip" | "7z" | "rar"))
         });
-        let img_action = self.image_action.clone();
-        let jxl_mode = self.jxl_mode.clone();
-        let angle = self.rotation_angle;
-        let crop_x = self.crop_x;
-        let crop_y = self.crop_y;
-        let crop_w = self.crop_width;
-        let crop_h = self.crop_height;
-        let resize_w = self.resize_width.parse::<u32>().unwrap_or(0);
-        let resize_h = self.resize_height.parse::<u32>().unwrap_or(0);
-        let resize_kb = self.resize_max_kb.parse::<u32>().unwrap_or(0);
-        let doc_action = self.doc_action.clone();
-        let pdf_angle = self.pdf_rotation_angle;
-        let pdf_pages = self.pdf_pages_spec.clone();
+        let img_action = self.image.action.clone();
+        let jxl_mode = self.image.jxl_mode.clone();
+        let angle = self.image.rotation_angle;
+        let crop_x = self.image.crop_x;
+        let crop_y = self.image.crop_y;
+        let crop_w = self.image.crop_width;
+        let crop_h = self.image.crop_height;
+        let resize_w = self.image.resize_width.parse::<u32>().unwrap_or(0);
+        let resize_h = self.image.resize_height.parse::<u32>().unwrap_or(0);
+        let resize_kb = self.image.resize_max_kb.parse::<u32>().unwrap_or(0);
+        let doc_action = self.doc.action.clone();
+        let pdf_angle = self.doc.pdf_rotation_angle;
+        let pdf_pages = self.doc.pdf_pages_spec.clone();
         let pdf_merge_list = self.current_files.clone();
-        let pdf_crop_x = self.pdf_crop_x;
-        let pdf_crop_y = self.pdf_crop_y;
-        let pdf_crop_w = self.pdf_crop_w;
-        let pdf_crop_h = self.pdf_crop_h;
-        let pdf_num_debut = self.pdf_num_debut;
-        let pdf_num_position = self.pdf_num_position.clone();
-        let pdf_num_taille = self.pdf_num_taille;
-        let pdf_compress_niveau = self.pdf_compress_niveau;
-        let pdf_compress_images = self.pdf_compress_images;
-        let pdf_owner_pass = self.pdf_owner_pass.clone();
-        let pdf_user_pass = self.pdf_user_pass.clone();
-        let pdf_allow_print = self.pdf_allow_print;
-        let pdf_allow_copy = self.pdf_allow_copy;
-        let pdf_unlock_pass = self.pdf_unlock_pass.clone();
-        let pdf_wm_texte = self.pdf_wm_texte.clone();
-        let pdf_wm_taille = self.pdf_wm_taille;
-        let pdf_wm_opacite = self.pdf_wm_opacite;
-        let pdf_nouvel_ordre = self.pdf_nouvel_ordre.clone();
-        let pdf_annot_texte = self.pdf_annot_texte.clone();
-        let pdf_annot_x = self.pdf_annot_x;
-        let pdf_annot_y = self.pdf_annot_y;
-        let pdf_annot_w = self.pdf_annot_w;
-        let pdf_annot_h = self.pdf_annot_h;
-        let pdf_sign_nom = self.pdf_sign_nom.clone();
-        let pdf_sign_position = self.pdf_sign_position.clone();
-        let pdf_sign_taille = self.pdf_sign_taille;
-        let img_wm_texte = self.img_wm_texte.clone();
-        let img_wm_taille = self.img_wm_taille;
-        let img_wm_opacite = self.img_wm_opacite;
-        let img_meme_top = self.img_meme_top.clone();
-        let img_meme_bottom = self.img_meme_bottom.clone();
-        let img_upscale_factor = self.img_upscale_factor;
+        let pdf_crop_x = self.doc.pdf_crop_x;
+        let pdf_crop_y = self.doc.pdf_crop_y;
+        let pdf_crop_w = self.doc.pdf_crop_w;
+        let pdf_crop_h = self.doc.pdf_crop_h;
+        let pdf_num_debut = self.doc.pdf_num_debut;
+        let pdf_num_position = self.doc.pdf_num_position.clone();
+        let pdf_num_taille = self.doc.pdf_num_taille;
+        let pdf_compress_niveau = self.doc.pdf_compress_niveau;
+        let pdf_compress_images = self.doc.pdf_compress_images;
+        let pdf_owner_pass = self.doc.pdf_owner_pass.clone();
+        let pdf_user_pass = self.doc.pdf_user_pass.clone();
+        let pdf_allow_print = self.doc.pdf_allow_print;
+        let pdf_allow_copy = self.doc.pdf_allow_copy;
+        let pdf_unlock_pass = self.doc.pdf_unlock_pass.clone();
+        let pdf_wm_texte = self.doc.pdf_wm_texte.clone();
+        let pdf_wm_taille = self.doc.pdf_wm_taille;
+        let pdf_wm_opacite = self.doc.pdf_wm_opacite;
+        let pdf_nouvel_ordre = self.doc.pdf_nouvel_ordre.clone();
+        let pdf_annot_texte = self.doc.pdf_annot_texte.clone();
+        let pdf_annot_x = self.doc.pdf_annot_x;
+        let pdf_annot_y = self.doc.pdf_annot_y;
+        let pdf_annot_w = self.doc.pdf_annot_w;
+        let pdf_annot_h = self.doc.pdf_annot_h;
+        let pdf_sign_nom = self.doc.pdf_sign_nom.clone();
+        let pdf_sign_position = self.doc.pdf_sign_position.clone();
+        let pdf_sign_taille = self.doc.pdf_sign_taille;
+        let img_wm_texte = self.image.wm_texte.clone();
+        let img_wm_taille = self.image.wm_taille;
+        let img_wm_opacite = self.image.wm_opacite;
+        let img_meme_top = self.image.meme_top.clone();
+        let img_meme_bottom = self.image.meme_bottom.clone();
+        let img_upscale_factor = self.image.upscale_factor;
         let ico_sizes: Vec<(u32, u32)> = {
             let mut s = Vec::new();
-            if self.ico_size_16 {
+            if self.image.ico_size_16 {
                 s.push((16, 16));
             }
-            if self.ico_size_32 {
+            if self.image.ico_size_32 {
                 s.push((32, 32));
             }
-            if self.ico_size_64 {
+            if self.image.ico_size_64 {
                 s.push((64, 64));
             }
-            if self.ico_size_128 {
+            if self.image.ico_size_128 {
                 s.push((128, 128));
             }
-            if self.ico_size_256 {
+            if self.image.ico_size_256 {
                 s.push((256, 256));
             }
-            if self.ico_size_512 {
+            if self.image.ico_size_512 {
                 s.push((512, 512));
             }
-            if self.ico_size_custom
-                && let Ok(w) = self.ico_custom_w.parse::<u32>()
+            if self.image.ico_size_custom
+                && let Ok(w) = self.image.ico_custom_w.parse::<u32>()
                 && w > 0
             {
-                let h = self.ico_custom_h.parse::<u32>().ok().filter(|h| *h > 0);
+                let h = self
+                    .image
+                    .ico_custom_h
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|h| *h > 0);
                 s.push((w, h.unwrap_or(w)));
             }
             if s.is_empty() {
@@ -275,18 +282,18 @@ impl OxytoolsApp {
             }
             s
         };
-        let convert_resize_w = self.resize_width.parse::<u32>().unwrap_or(0);
-        let convert_resize_h = self.resize_height.parse::<u32>().unwrap_or(0);
+        let convert_resize_w = self.image.resize_width.parse::<u32>().unwrap_or(0);
+        let convert_resize_h = self.image.resize_height.parse::<u32>().unwrap_or(0);
         let selection = self.archive_selection();
         let removals = self.archive_removals();
-        let additions = self.archive_additions.clone();
-        let volume_size = u64::from(self.archive_volume) * 1024 * 1024;
+        let additions = self.archive.additions.clone();
+        let volume_size = u64::from(self.archive.volume) * 1024 * 1024;
         let stems = utils::output_stems(&self.current_files);
         let grouped = self
             .groups_into_one_archive()
             .then(|| self.current_files.clone());
-        let progress = Arc::clone(&self.archive_progress);
-        let listing = Arc::clone(&self.archive_listing);
+        let progress = Arc::clone(&self.archive.progress);
+        let listing = Arc::clone(&self.archive.listing);
         Batch {
             state,
             saved,

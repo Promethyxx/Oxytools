@@ -57,11 +57,11 @@ impl OxytoolsApp {
     /// The open section of the current tab.
     pub(super) fn section_mut(&mut self) -> Option<&mut String> {
         match self.module_actif {
-            ModuleType::Rename => Some(&mut self.rename_section),
+            ModuleType::Rename => Some(&mut self.rename.section),
             #[cfg(feature = "full")]
-            ModuleType::Scrapper => Some(&mut self.scrap_section),
+            ModuleType::Scrapper => Some(&mut self.scrap.section),
             #[cfg(feature = "full")]
-            ModuleType::Tag => Some(&mut self.tag_section),
+            ModuleType::Tag => Some(&mut self.tag.section),
             ModuleType::Settings => Some(&mut self.settings_section),
             _ => None,
         }
@@ -72,7 +72,7 @@ impl OxytoolsApp {
         if self.module_actif != ModuleType::Rename {
             return Vec::new();
         }
-        let cfg = &self.rename_cfg;
+        let cfg = &self.rename.cfg;
         let replace = if cfg.multi_replace {
             cfg.multi_replace_enabled
         } else {

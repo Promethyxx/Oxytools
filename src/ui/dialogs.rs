@@ -63,23 +63,23 @@ impl OxytoolsApp {
             Target::Files => self.add_files(paths),
             Target::ArchiveAdd | Target::ArchiveAddFolder => {
                 for path in paths {
-                    if !self.archive_additions.contains(&path) {
-                        self.archive_additions.push(path);
+                    if !self.archive.additions.contains(&path) {
+                        self.archive.additions.push(path);
                     }
                 }
             }
             Target::Report => self.save_error_report(&path),
             Target::InfoCsv => self.save_info(&path),
             Target::BackupSource => {
-                self.archive_backup_source = path.to_string_lossy().to_string();
+                self.archive.backup_source = path.to_string_lossy().to_string();
                 self.save_config();
             }
             Target::BackupDest => {
-                self.archive_backup_dest = path.to_string_lossy().to_string();
+                self.archive.backup_dest = path.to_string_lossy().to_string();
                 self.save_config();
             }
             Target::MultiSource => {
-                self.archive_multi_source = path.to_string_lossy().to_string();
+                self.archive.multi_source = path.to_string_lossy().to_string();
                 self.save_config();
             }
             Target::ConfigDir => {
@@ -87,14 +87,14 @@ impl OxytoolsApp {
                 self.save_config();
             }
             Target::SaveRules => {
-                if let Err(e) = self.rename_cfg.replace_list.save(&path) {
+                if let Err(e) = self.rename.cfg.replace_list.save(&path) {
                     log_error(&format!("Save replace list: {}", e));
                 }
             }
             Target::LoadRules => match modules::rename::ReplaceList::load(&path) {
                 Ok(list) => {
-                    self.rename_cfg.replace_list = list;
-                    self.rename_last_list_path = Some(path);
+                    self.rename.cfg.replace_list = list;
+                    self.rename.last_list_path = Some(path);
                     self.save_config();
                 }
                 Err(e) => log_error(&format!("Load replace list: {}", e)),
@@ -121,8 +121,8 @@ impl OxytoolsApp {
         match modules::rename::ReplaceList::list_ant_renamer_sets(&path) {
             Ok(sets) if sets.len() > 1 => {
                 // Several sets → show the selector
-                self.rename_ant_sets = sets;
-                self.rename_ant_path = Some(path);
+                self.rename.ant_sets = sets;
+                self.rename.ant_path = Some(path);
             }
             Ok(sets) => {
                 // No named set loads CurrentList, a single set is loaded directly
@@ -130,7 +130,7 @@ impl OxytoolsApp {
                     &path,
                     sets.first().map(String::as_str),
                 ) {
-                    Ok(list) => self.rename_cfg.replace_list = list,
+                    Ok(list) => self.rename.cfg.replace_list = list,
                     Err(e) => log_error(&format!("Import Ant Renamer: {}", e)),
                 }
             }

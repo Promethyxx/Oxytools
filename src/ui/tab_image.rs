@@ -4,7 +4,7 @@ impl OxytoolsApp {
     pub(super) fn ui_image(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
-        match self.image_action.as_str() {
+        match self.image.action.as_str() {
             "Convert" => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.format_label);
@@ -19,7 +19,7 @@ impl OxytoolsApp {
                         });
                 });
                 if ui
-                    .checkbox(&mut self.save_image_format, self.lang.save_format)
+                    .checkbox(&mut self.image.save_format, self.lang.save_format)
                     .changed()
                 {
                     self.save_config();
@@ -28,9 +28,9 @@ impl OxytoolsApp {
                     if ui
                         .add_enabled(
                             // Only JPEG and WebP can be lossy
-                            !self.keep_quality_image
+                            !self.image.keep_quality
                                 && matches!(self.format_choisi.as_str(), "" | "jpg" | "webp"),
-                            egui::Slider::new(&mut self.ratio_img, 1..=10)
+                            egui::Slider::new(&mut self.image.ratio, 1..=10)
                                 .text(self.lang.img_quality_slider),
                         )
                         .changed()
@@ -38,7 +38,7 @@ impl OxytoolsApp {
                         self.save_config();
                     }
                     if ui
-                        .checkbox(&mut self.keep_quality_image, self.lang.keep_quality)
+                        .checkbox(&mut self.image.keep_quality, self.lang.keep_quality)
                         .changed()
                     {
                         self.save_config();
@@ -51,13 +51,13 @@ impl OxytoolsApp {
                     ui.horizontal(|ui| {
                         ui.label("W:");
                         ui.add(
-                            egui::TextEdit::singleline(&mut self.resize_width)
+                            egui::TextEdit::singleline(&mut self.image.resize_width)
                                 .desired_width(60.0)
                                 .hint_text("px"),
                         );
                         ui.label("H:");
                         ui.add(
-                            egui::TextEdit::singleline(&mut self.resize_height)
+                            egui::TextEdit::singleline(&mut self.image.resize_height)
                                 .desired_width(60.0)
                                 .hint_text("px"),
                         );
@@ -69,7 +69,7 @@ impl OxytoolsApp {
                     ui.horizontal(|ui| {
                         ui.label(self.lang.img_jxl_mode);
                         egui::ComboBox::from_id_salt("jxl_mode")
-                            .selected_text(match self.jxl_mode.as_str() {
+                            .selected_text(match self.image.jxl_mode.as_str() {
                                 "folder" => self.lang.img_jxl_folder,
                                 "pivot" => self.lang.img_jxl_pivot,
                                 _ => self.lang.img_jxl_lossless,
@@ -82,11 +82,11 @@ impl OxytoolsApp {
                                 ];
                                 crate::lang::sort_options(self.lang_id, &mut modes);
                                 for (id, label) in modes {
-                                    ui.selectable_value(&mut self.jxl_mode, id.into(), label);
+                                    ui.selectable_value(&mut self.image.jxl_mode, id.into(), label);
                                 }
                             });
                     });
-                    match self.jxl_mode.as_str() {
+                    match self.image.jxl_mode.as_str() {
                         "folder" => {
                             ui.small(self.lang.img_jxl_folder_hint);
                         }
@@ -103,27 +103,27 @@ impl OxytoolsApp {
                     ui.separator();
                     ui.label(self.lang.img_ico_sizes);
                     ui.horizontal(|ui| {
-                        ui.checkbox(&mut self.ico_size_16, "16×16");
-                        ui.checkbox(&mut self.ico_size_32, "32×32");
-                        ui.checkbox(&mut self.ico_size_64, "64×64");
+                        ui.checkbox(&mut self.image.ico_size_16, "16×16");
+                        ui.checkbox(&mut self.image.ico_size_32, "32×32");
+                        ui.checkbox(&mut self.image.ico_size_64, "64×64");
                     });
                     ui.horizontal(|ui| {
-                        ui.checkbox(&mut self.ico_size_128, "128×128");
-                        ui.checkbox(&mut self.ico_size_256, "256×256");
-                        ui.checkbox(&mut self.ico_size_512, "512×512");
+                        ui.checkbox(&mut self.image.ico_size_128, "128×128");
+                        ui.checkbox(&mut self.image.ico_size_256, "256×256");
+                        ui.checkbox(&mut self.image.ico_size_512, "512×512");
                     });
                     ui.horizontal(|ui| {
-                        ui.checkbox(&mut self.ico_size_custom, self.lang.img_ico_custom);
+                        ui.checkbox(&mut self.image.ico_size_custom, self.lang.img_ico_custom);
                         ui.add_enabled(
-                            self.ico_size_custom,
-                            egui::TextEdit::singleline(&mut self.ico_custom_w)
+                            self.image.ico_size_custom,
+                            egui::TextEdit::singleline(&mut self.image.ico_custom_w)
                                 .desired_width(50.0)
                                 .hint_text("W"),
                         );
                         ui.label("×");
                         ui.add_enabled(
-                            self.ico_size_custom,
-                            egui::TextEdit::singleline(&mut self.ico_custom_h)
+                            self.image.ico_size_custom,
+                            egui::TextEdit::singleline(&mut self.image.ico_custom_h)
                                 .desired_width(50.0)
                                 .hint_text("H"),
                         );
@@ -143,7 +143,7 @@ impl OxytoolsApp {
                         });
                 });
                 if ui
-                    .checkbox(&mut self.save_image_format, self.lang.save_format)
+                    .checkbox(&mut self.image.save_format, self.lang.save_format)
                     .changed()
                 {
                     self.save_config();
@@ -152,25 +152,25 @@ impl OxytoolsApp {
                 ui.label(self.lang.img_resize_px);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.img_width);
-                    ui.text_edit_singleline(&mut self.resize_width);
+                    ui.text_edit_singleline(&mut self.image.resize_width);
                     ui.label(self.lang.img_height);
-                    ui.text_edit_singleline(&mut self.resize_height);
+                    ui.text_edit_singleline(&mut self.image.resize_height);
                 });
                 ui.label(self.lang.img_andor);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.img_max_size);
-                    ui.text_edit_singleline(&mut self.resize_max_kb);
+                    ui.text_edit_singleline(&mut self.image.resize_max_kb);
                 });
             }
             "rotate" => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.angle_label);
                     egui::ComboBox::from_id_salt("rot_angle")
-                        .selected_text(format!("{}°", self.rotation_angle))
+                        .selected_text(format!("{}°", self.image.rotation_angle))
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.rotation_angle, 90, "90°");
-                            ui.selectable_value(&mut self.rotation_angle, 180, "180°");
-                            ui.selectable_value(&mut self.rotation_angle, 270, "270°");
+                            ui.selectable_value(&mut self.image.rotation_angle, 90, "90°");
+                            ui.selectable_value(&mut self.image.rotation_angle, 180, "180°");
+                            ui.selectable_value(&mut self.image.rotation_angle, 270, "270°");
                         });
                 });
             }
@@ -178,33 +178,34 @@ impl OxytoolsApp {
                 ui.label(self.lang.img_coordinates);
                 ui.horizontal(|ui| {
                     ui.label("X:");
-                    ui.add(egui::Slider::new(&mut self.crop_x, 0..=100));
+                    ui.add(egui::Slider::new(&mut self.image.crop_x, 0..=100));
                     ui.label("Y:");
-                    ui.add(egui::Slider::new(&mut self.crop_y, 0..=100));
+                    ui.add(egui::Slider::new(&mut self.image.crop_y, 0..=100));
                 });
                 ui.horizontal(|ui| {
                     ui.label(self.lang.img_width);
-                    ui.add(egui::Slider::new(&mut self.crop_width, 1..=100));
+                    ui.add(egui::Slider::new(&mut self.image.crop_width, 1..=100));
                     ui.label(self.lang.img_height);
-                    ui.add(egui::Slider::new(&mut self.crop_height, 1..=100));
+                    ui.add(egui::Slider::new(&mut self.image.crop_height, 1..=100));
                 });
             }
             "watermark" => {
                 ui.label(self.lang.img_watermark_hint);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_text);
-                    ui.text_edit_singleline(&mut self.img_wm_texte);
+                    ui.text_edit_singleline(&mut self.image.wm_texte);
                 });
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_size);
                     ui.add(
-                        egui::Slider::new(&mut self.img_wm_taille, 12.0..=120.0).fixed_decimals(0),
+                        egui::Slider::new(&mut self.image.wm_taille, 12.0..=120.0)
+                            .fixed_decimals(0),
                     );
                 });
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_opacity);
                     ui.add(
-                        egui::Slider::new(&mut self.img_wm_opacite, 0.05..=1.0).fixed_decimals(2),
+                        egui::Slider::new(&mut self.image.wm_opacite, 0.05..=1.0).fixed_decimals(2),
                     );
                 });
             }
@@ -212,11 +213,11 @@ impl OxytoolsApp {
                 ui.label(self.lang.img_meme_hint);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.img_top_text);
-                    ui.text_edit_singleline(&mut self.img_meme_top);
+                    ui.text_edit_singleline(&mut self.image.meme_top);
                 });
                 ui.horizontal(|ui| {
                     ui.label(self.lang.img_bottom_text);
-                    ui.text_edit_singleline(&mut self.img_meme_bottom);
+                    ui.text_edit_singleline(&mut self.image.meme_bottom);
                 });
             }
             "upscale" => {
@@ -224,12 +225,12 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.img_factor);
                     egui::ComboBox::from_id_salt("upscale_factor")
-                        .selected_text(format!("{}x", self.img_upscale_factor))
+                        .selected_text(format!("{}x", self.image.upscale_factor))
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.img_upscale_factor, 2, "2x");
-                            ui.selectable_value(&mut self.img_upscale_factor, 3, "3x");
-                            ui.selectable_value(&mut self.img_upscale_factor, 4, "4x");
-                            ui.selectable_value(&mut self.img_upscale_factor, 8, "8x");
+                            ui.selectable_value(&mut self.image.upscale_factor, 2, "2x");
+                            ui.selectable_value(&mut self.image.upscale_factor, 3, "3x");
+                            ui.selectable_value(&mut self.image.upscale_factor, 4, "4x");
+                            ui.selectable_value(&mut self.image.upscale_factor, 8, "8x");
                         });
                 });
             }
@@ -247,10 +248,15 @@ impl OxytoolsApp {
         let Some(file) = self.current_files.first() else {
             return;
         };
-        if self.img_exif.as_ref().is_none_or(|(path, _)| path != file) {
-            self.img_exif = Some((file.clone(), modules::pic::lire_exif(file)));
+        if self
+            .image
+            .exif
+            .as_ref()
+            .is_none_or(|(path, _)| path != file)
+        {
+            self.image.exif = Some((file.clone(), modules::pic::lire_exif(file)));
         }
-        let Some((path, tags)) = &self.img_exif else {
+        let Some((path, tags)) = &self.image.exif else {
             return;
         };
         if let Some(name) = path.file_name() {

@@ -4,16 +4,16 @@ impl OxytoolsApp {
     pub(super) fn ui_video(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
-        match self.video_action.clone().as_str() {
+        match self.video.action.clone().as_str() {
             "trim" => {
                 self.video_format_row(ui, &["mkv", "mp4", "webm", "mov", "ts"]);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.video_trim_start);
-                    ui.text_edit_singleline(&mut self.video_trim_start);
+                    ui.text_edit_singleline(&mut self.video.trim_start);
                 });
                 ui.horizontal(|ui| {
                     ui.label(self.lang.video_trim_end);
-                    ui.text_edit_singleline(&mut self.video_trim_end);
+                    ui.text_edit_singleline(&mut self.video.trim_end);
                 });
             }
             "merge" => {
@@ -34,7 +34,7 @@ impl OxytoolsApp {
             "thumbnail" => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.video_thumb_time);
-                    ui.text_edit_singleline(&mut self.video_thumb_time);
+                    ui.text_edit_singleline(&mut self.video.thumb_time);
                 });
             }
             "check" => {
@@ -49,22 +49,22 @@ impl OxytoolsApp {
             ui.label(self.lang.format_label);
             let same = self.lang.sub_same_format;
             egui::ComboBox::from_id_salt("sub_format")
-                .selected_text(if self.video_sub_format.is_empty() {
+                .selected_text(if self.video.sub_format.is_empty() {
                     same
                 } else {
-                    &self.video_sub_format
+                    &self.video.sub_format
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.video_sub_format, String::new(), same);
+                    ui.selectable_value(&mut self.video.sub_format, String::new(), same);
                     for f in modules::subtitle::FORMATS {
-                        ui.selectable_value(&mut self.video_sub_format, f.into(), f);
+                        ui.selectable_value(&mut self.video.sub_format, f.into(), f);
                     }
                 });
         });
         ui.horizontal(|ui| {
             ui.label(self.lang.sub_offset);
             ui.add(
-                egui::DragValue::new(&mut self.video_sub_offset)
+                egui::DragValue::new(&mut self.video.sub_offset)
                     .speed(0.1)
                     .fixed_decimals(3)
                     .suffix(" s"),
@@ -109,7 +109,7 @@ impl OxytoolsApp {
                     }
                 });
             if ui
-                .checkbox(&mut self.copie_flux, self.lang.video_stream_copy)
+                .checkbox(&mut self.video.copie_flux, self.lang.video_stream_copy)
                 .changed()
             {
                 self.save_config();
@@ -117,27 +117,27 @@ impl OxytoolsApp {
         });
         // Codec/acceleration have no effect in stream copy mode
         // (-c copy keeps the source codec as is).
-        ui.add_enabled_ui(!self.copie_flux, |ui| {
+        ui.add_enabled_ui(!self.video.copie_flux, |ui| {
             let conteneur = modules::video::codecs_pour_conteneur(&self.format_choisi);
             let mut dispo = modules::video::codecs_et_accelerations_disponibles();
             dispo.retain(|(codec, _)| conteneur.contains(codec));
-            if self.video_codec != "auto" && !conteneur.contains(&self.video_codec.as_str()) {
-                self.video_codec = "auto".into();
+            if self.video.codec != "auto" && !conteneur.contains(&self.video.codec.as_str()) {
+                self.video.codec = "auto".into();
             }
             ui.horizontal(|ui| {
                 ui.label(self.lang.video_codec_label);
                 egui::ComboBox::from_id_salt("vcodec")
-                    .selected_text(&self.video_codec)
+                    .selected_text(&self.video.codec)
                     .show_ui(ui, |ui| {
                         if ui
-                            .selectable_value(&mut self.video_codec, "auto".into(), "auto")
+                            .selectable_value(&mut self.video.codec, "auto".into(), "auto")
                             .changed()
                         {
                             self.save_config();
                         }
                         for codec in crate::lang::by_name(dispo.iter().map(|(codec, _)| *codec)) {
                             if ui
-                                .selectable_value(&mut self.video_codec, codec.to_string(), codec)
+                                .selectable_value(&mut self.video.codec, codec.to_string(), codec)
                                 .changed()
                             {
                                 self.save_config();
@@ -148,7 +148,7 @@ impl OxytoolsApp {
             // List of accelerations actually usable for the selected codec
             // (or the union of all if "auto"), never offering an option
             // bound to fail on this machine.
-            let accels_pour_codec: Vec<&str> = if self.video_codec == "auto" {
+            let accels_pour_codec: Vec<&str> = if self.video.codec == "auto" {
                 let mut tous: Vec<&str> =
                     dispo.iter().flat_map(|(_, a)| a.iter().copied()).collect();
                 tous.sort();
@@ -157,24 +157,24 @@ impl OxytoolsApp {
             } else {
                 dispo
                     .iter()
-                    .find(|(c, _)| *c == self.video_codec)
+                    .find(|(c, _)| *c == self.video.codec)
                     .map(|(_, a)| a.clone())
                     .unwrap_or_else(|| vec!["software"])
             };
             ui.horizontal(|ui| {
                 ui.label(self.lang.video_accel_label);
                 egui::ComboBox::from_id_salt("vaccel")
-                    .selected_text(&self.video_accel)
+                    .selected_text(&self.video.accel)
                     .show_ui(ui, |ui| {
                         if ui
-                            .selectable_value(&mut self.video_accel, "auto".into(), "auto")
+                            .selectable_value(&mut self.video.accel, "auto".into(), "auto")
                             .changed()
                         {
                             self.save_config();
                         }
                         for accel in crate::lang::by_name(accels_pour_codec.iter().copied()) {
                             if ui
-                                .selectable_value(&mut self.video_accel, accel.to_string(), accel)
+                                .selectable_value(&mut self.video.accel, accel.to_string(), accel)
                                 .changed()
                             {
                                 self.save_config();
@@ -186,8 +186,8 @@ impl OxytoolsApp {
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(
-                    !self.keep_quality_video,
-                    egui::Slider::new(&mut self.video_speed, 0..=8)
+                    !self.video.keep_quality,
+                    egui::Slider::new(&mut self.video.speed, 0..=8)
                         .text(self.lang.video_quality_slider),
                 )
                 .changed()
@@ -195,17 +195,17 @@ impl OxytoolsApp {
                 self.save_config();
             }
             if ui
-                .checkbox(&mut self.keep_quality_video, self.lang.keep_quality)
+                .checkbox(&mut self.video.keep_quality, self.lang.keep_quality)
                 .changed()
             {
                 self.save_config();
             }
         });
-        ui.add_enabled_ui(!self.copie_flux, |ui| {
+        ui.add_enabled_ui(!self.video.copie_flux, |ui| {
             ui.horizontal(|ui| {
                 ui.label(self.lang.video_rate_label);
                 egui::ComboBox::from_id_salt("vrate")
-                    .selected_text(match self.video_rate_mode.as_str() {
+                    .selected_text(match self.video.rate_mode.as_str() {
                         "crf" => self.lang.video_rate_crf,
                         "bitrate" => self.lang.video_rate_bitrate,
                         _ => self.lang.video_rate_preset,
@@ -219,7 +219,7 @@ impl OxytoolsApp {
                         crate::lang::sort_options(self.lang_id, &mut modes);
                         for (cle, texte) in modes {
                             if ui
-                                .selectable_value(&mut self.video_rate_mode, cle.into(), texte)
+                                .selectable_value(&mut self.video.rate_mode, cle.into(), texte)
                                 .changed()
                             {
                                 self.save_config();
@@ -227,11 +227,11 @@ impl OxytoolsApp {
                         }
                     });
             });
-            match self.video_rate_mode.as_str() {
+            match self.video.rate_mode.as_str() {
                 "crf" => {
                     if ui
                         .add(
-                            egui::Slider::new(&mut self.video_crf, 0..=51)
+                            egui::Slider::new(&mut self.video.crf, 0..=51)
                                 .text(self.lang.video_crf_slider),
                         )
                         .changed()
@@ -244,7 +244,7 @@ impl OxytoolsApp {
                         ui.label(self.lang.video_bitrate_label);
                         if ui
                             .add(
-                                egui::DragValue::new(&mut self.video_bitrate)
+                                egui::DragValue::new(&mut self.video.bitrate)
                                     .range(100..=100_000)
                                     .speed(50),
                             )
@@ -259,10 +259,10 @@ impl OxytoolsApp {
             ui.horizontal(|ui| {
                 ui.label(self.lang.video_height_label);
                 egui::ComboBox::from_id_salt("vheight")
-                    .selected_text(if self.video_height == 0 {
+                    .selected_text(if self.video.height == 0 {
                         self.lang.video_height_original.to_string()
                     } else {
-                        format!("{}p", self.video_height)
+                        format!("{}p", self.video.height)
                     })
                     .show_ui(ui, |ui| {
                         for h in [0u32, 2160, 1440, 1080, 720, 480] {
@@ -272,7 +272,7 @@ impl OxytoolsApp {
                                 format!("{h}p")
                             };
                             if ui
-                                .selectable_value(&mut self.video_height, h, texte)
+                                .selectable_value(&mut self.video.height, h, texte)
                                 .changed()
                             {
                                 self.save_config();
@@ -281,7 +281,7 @@ impl OxytoolsApp {
                     });
             });
             if ui
-                .checkbox(&mut self.video_tonemap, self.lang.video_tonemap)
+                .checkbox(&mut self.video.tonemap, self.lang.video_tonemap)
                 .changed()
             {
                 self.save_config();
@@ -290,14 +290,14 @@ impl OxytoolsApp {
         ui.horizontal(|ui| {
             ui.label(self.lang.video_audio_langs);
             if ui
-                .text_edit_singleline(&mut self.video_audio_langs)
+                .text_edit_singleline(&mut self.video.audio_langs)
                 .changed()
             {
                 self.save_config();
             }
         });
         if ui
-            .checkbox(&mut self.video_no_subs, self.lang.video_no_subs)
+            .checkbox(&mut self.video.no_subs, self.lang.video_no_subs)
             .changed()
         {
             self.save_config();
@@ -305,13 +305,13 @@ impl OxytoolsApp {
         if super::loudness_row(
             ui,
             self.lang.loudness_normalize,
-            &mut self.video_normalize,
-            &mut self.video_broadcast,
+            &mut self.video.normalize,
+            &mut self.video.broadcast,
         ) {
             self.save_config();
         }
         if ui
-            .checkbox(&mut self.save_video_format, self.lang.save_format)
+            .checkbox(&mut self.video.save_format, self.lang.save_format)
             .changed()
         {
             self.save_config();
@@ -327,26 +327,27 @@ impl OxytoolsApp {
                 self.format_choisi.to_lowercase()
             ));
             let opts = modules::video::ConvertOpts {
-                rate_mode: self.video_rate_mode.clone(),
-                crf: self.video_crf,
-                bitrate_kbps: self.video_bitrate,
-                height: self.video_height,
-                tonemap: self.video_tonemap,
-                audio_langs: self.video_audio_langs.clone(),
-                no_subs: self.video_no_subs,
+                rate_mode: self.video.rate_mode.clone(),
+                crf: self.video.crf,
+                bitrate_kbps: self.video.bitrate,
+                height: self.video.height,
+                tonemap: self.video.tonemap,
+                audio_langs: self.video.audio_langs.clone(),
+                no_subs: self.video.no_subs,
                 normalize: self
-                    .video_normalize
-                    .then(|| modules::loudness::target(self.video_broadcast)),
+                    .video
+                    .normalize
+                    .then(|| modules::loudness::target(self.video.broadcast)),
                 loudness: Vec::new(),
             };
             let ligne = modules::video::apercu_commande(
                 &input,
                 &output,
-                self.copie_flux,
-                self.video_speed,
-                &self.video_codec,
-                &self.video_accel,
-                self.keep_quality_video,
+                self.video.copie_flux,
+                self.video.speed,
+                &self.video.codec,
+                &self.video.accel,
+                self.video.keep_quality,
                 &opts,
             );
             ui.add(egui::Label::new(egui::RichText::new(ligne).monospace()).selectable(true));

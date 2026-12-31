@@ -39,8 +39,8 @@ impl OxytoolsApp {
             self.max_parallel_jobs,
             self.module_actif,
             match self.module_actif {
-                ModuleType::Doc => self.doc_action.as_str(),
-                ModuleType::Image => self.image_action.as_str(),
+                ModuleType::Doc => self.doc.action.as_str(),
+                ModuleType::Image => self.image.action.as_str(),
                 _ => "-",
             }
         ));
@@ -49,10 +49,10 @@ impl OxytoolsApp {
         }
 
         // The progress is shared: a backup has to end first.
-        if self.backup_running.load(Ordering::Relaxed) {
+        if self.archive.backup_running.load(Ordering::Relaxed) {
             return;
         }
-        self.archive_progress.reset();
+        self.archive.progress.reset();
         self.queue.set_paused(false);
         // Saved before anything starts, so that a crash loses nothing.
         let entry = queued.is_none().then(|| self.queue_entry()).flatten();
@@ -80,7 +80,8 @@ impl OxytoolsApp {
             return None;
         }
         let listing = self
-            .archive_listing
+            .archive
+            .listing
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         let listing = listing.as_ref()?;
@@ -94,12 +95,12 @@ impl OxytoolsApp {
 
     /// Runs the backup on its own thread, so that the window shows its progress.
     pub(crate) fn lancer_backup(&mut self, ctx: egui::Context) {
-        let exclusions = self.archive_backup_exclusions.clone();
-        let source = PathBuf::from(&self.archive_backup_source);
-        let dest = PathBuf::from(&self.archive_backup_dest);
+        let exclusions = self.archive.backup_exclusions.clone();
+        let source = PathBuf::from(&self.archive.backup_source);
+        let dest = PathBuf::from(&self.archive.backup_dest);
         let status = Arc::clone(&self.status);
-        let progress = Arc::clone(&self.archive_progress);
-        let running = Arc::clone(&self.backup_running);
+        let progress = Arc::clone(&self.archive.progress);
+        let running = Arc::clone(&self.archive.backup_running);
         let lang = self.lang;
         progress.reset();
         // The bar of the previous batch would hide the result.
@@ -129,7 +130,7 @@ impl OxytoolsApp {
 
     /// Stops the running archive job and drops those still waiting.
     pub(crate) fn cancel_archive_jobs(&mut self) {
-        self.archive_progress.cancel();
+        self.archive.progress.cancel();
         self.stop_queue();
         self.run_state.lock().drop_waiting();
     }
@@ -147,7 +148,8 @@ impl OxytoolsApp {
             return None;
         }
         let listing = self
-            .archive_listing
+            .archive
+            .listing
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         let listing = listing.as_ref()?;
@@ -164,8 +166,8 @@ impl OxytoolsApp {
 
     fn groups_into_one_archive(&self) -> bool {
         self.module_actif == ModuleType::Archive
-            && self.archive_action == "compress"
-            && self.archive_single
+            && self.archive.action == "compress"
+            && self.archive.single
             && self.current_files.len() > 1
             && !modules::archive::is_single_file_format(&self.format_choisi)
     }

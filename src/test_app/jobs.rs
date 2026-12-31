@@ -42,11 +42,11 @@ fn every_job_action_succeeds_on_a_good_file_and_fails_on_a_broken_one() -> Outco
         app.module_actif = module;
         app.format_choisi = format.into();
         match module {
-            ModuleType::Archive => app.archive_action = action.into(),
-            ModuleType::Audio => app.audio_action = action.into(),
-            ModuleType::Doc => app.doc_action = action.into(),
-            ModuleType::Image => app.image_action = action.into(),
-            ModuleType::Video => app.video_action = action.into(),
+            ModuleType::Archive => app.archive.action = action.into(),
+            ModuleType::Audio => app.audio.action = action.into(),
+            ModuleType::Doc => app.doc.action = action.into(),
+            ModuleType::Image => app.image.action = action.into(),
+            ModuleType::Video => app.video.action = action.into(),
             _ => {}
         }
         app.current_files = vec![input.to_path_buf()];
@@ -166,12 +166,12 @@ fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
     let mut app = app(&dir);
     let lang = app.lang;
     app.current_files = vec![clip.clone()];
-    app.tag_edit_val = "A title".into();
+    app.tag.edit_val = "A title".into();
     for action in ["title", "reset", "watched", "nfo", "poster", "nfo_poster"] {
         app.add_step("tag", action);
     }
-    app.rename_cfg.insert_text = "done_".into();
-    app.rename_cfg.insert_enabled = true;
+    app.rename.cfg.insert_text = "done_".into();
+    app.rename.cfg.insert_enabled = true;
     app.add_step("rename", "apply");
     app.add_step("archive", "compress");
     assert_eq!(app.workflow.steps.len(), 8);
@@ -212,7 +212,7 @@ fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
     screen.click_nth(&mut app, lang.tab_archive, 1)?;
     assert!(app.workflow.editing.is_some());
     assert!(app.module_actif == ModuleType::Archive);
-    app.archive_action = "compress".into();
+    app.archive.action = "compress".into();
     screen.click(&mut app, &lang.wf_validate.replace("{}", "1"))?;
     assert_eq!(app.workflow.steps[0].action(), "compress");
     screen.click(&mut app, "➕")?;
@@ -238,20 +238,20 @@ fn a_workflow_stops_at_the_step_that_fails_and_runs_folder_steps() -> Outcome {
     std::fs::create_dir_all(&dest)?;
     let mut app = app(&dir);
     let lang = app.lang;
-    app.archive_backup_source = source.to_string_lossy().into();
-    app.archive_backup_dest = dest.to_string_lossy().into();
+    app.archive.backup_source = source.to_string_lossy().into();
+    app.archive.backup_dest = dest.to_string_lossy().into();
     app.add_step("archive", "backup");
     assert!(!app.needs_files());
     finish_workflow(&mut app)?;
     assert_eq!(app.workflow.message, lang.wf_done);
 
     app.workflow.steps.clear();
-    app.archive_multi_source = source.to_string_lossy().into();
+    app.archive.multi_source = source.to_string_lossy().into();
     app.format_choisi = "zip".into();
     app.add_step("archive", "multi");
     finish_workflow(&mut app)?;
     assert!(source.join("one.zip").exists());
-    app.archive_multi_source = dir.join("missing").to_string_lossy().into();
+    app.archive.multi_source = dir.join("missing").to_string_lossy().into();
     app.workflow.steps.clear();
     app.add_step("archive", "multi");
     finish_workflow(&mut app)?;
@@ -259,7 +259,7 @@ fn a_workflow_stops_at_the_step_that_fails_and_runs_folder_steps() -> Outcome {
 
     app.workflow.steps.clear();
     app.current_files = vec![photo.clone()];
-    app.rotation_angle = 90;
+    app.image.rotation_angle = 90;
     app.add_step("image", "rotate");
     app.format_choisi = "png".into();
     app.add_step("image", "Convert");

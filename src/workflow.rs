@@ -105,15 +105,15 @@ pub struct Workflow {
 
 // Passwords are left out on purpose: a preset is a plain text file.
 macro_rules! step_params {
-    ($($(#[$cfg:meta])? $field:ident),* $(,)?) => {
+    ($($(#[$cfg:meta])? $key:ident => $($field:ident).+),* $(,)?) => {
         impl OxytoolsApp {
             pub(crate) fn capture_params(&self) -> toml::Table {
                 let mut table = toml::Table::new();
                 $(
                     $(#[$cfg])?
                     {
-                        if let Ok(value) = toml::Value::try_from(&self.$field) {
-                            table.insert(stringify!($field).into(), value);
+                        if let Ok(value) = toml::Value::try_from(&self.$($field).+) {
+                            table.insert(stringify!($key).into(), value);
                         }
                     }
                 )*
@@ -122,17 +122,17 @@ macro_rules! step_params {
             pub(crate) fn apply_params(&mut self, table: &toml::Table) {
                 #[cfg(feature = "full")]
                 {
-                    self.tag_track_default = None;
-                    self.tag_track_forced = None;
+                    self.tag.track_default = None;
+                    self.tag.track_forced = None;
                 }
                 $(
                     $(#[$cfg])?
                     {
                         if let Some(value) = table
-                            .get(stringify!($field))
+                            .get(stringify!($key))
                             .and_then(|v| v.clone().try_into().ok())
                         {
-                            self.$field = value;
+                            self.$($field).+ = value;
                         }
                     }
                 )*
@@ -142,155 +142,155 @@ macro_rules! step_params {
 }
 
 step_params!(
-    format_choisi,
-    ratio_img,
-    keep_quality_image,
-    archive_action,
-    archive_single,
-    archive_volume,
-    archive_niveau,
-    keep_quality_archive,
-    archive_backup_source,
-    archive_backup_dest,
-    archive_backup_exclusions,
-    archive_multi_source,
+    format_choisi => format_choisi,
+    ratio_img => image.ratio,
+    keep_quality_image => image.keep_quality,
+    archive_action => archive.action,
+    archive_single => archive.single,
+    archive_volume => archive.volume,
+    archive_niveau => archive.niveau,
+    keep_quality_archive => archive.keep_quality,
+    archive_backup_source => archive.backup_source,
+    archive_backup_dest => archive.backup_dest,
+    archive_backup_exclusions => archive.backup_exclusions,
+    archive_multi_source => archive.multi_source,
     #[cfg(feature = "full")]
-    audio_action,
+    audio_action => audio.action,
     #[cfg(feature = "full")]
-    audio_qualite,
+    audio_qualite => audio.qualite,
     #[cfg(feature = "full")]
-    keep_quality_audio,
+    keep_quality_audio => audio.keep_quality,
     #[cfg(feature = "full")]
-    audio_volume,
+    audio_volume => audio.volume,
     #[cfg(feature = "full")]
-    audio_limiter,
+    audio_limiter => audio.limiter,
     #[cfg(feature = "full")]
-    audio_normalize,
+    audio_normalize => audio.normalize,
     #[cfg(feature = "full")]
-    audio_broadcast,
+    audio_broadcast => audio.broadcast,
     #[cfg(feature = "full")]
-    copie_flux,
+    copie_flux => video.copie_flux,
     #[cfg(feature = "full")]
-    video_speed,
+    video_speed => video.speed,
     #[cfg(feature = "full")]
-    keep_quality_video,
+    keep_quality_video => video.keep_quality,
     #[cfg(feature = "full")]
-    video_codec,
+    video_codec => video.codec,
     #[cfg(feature = "full")]
-    video_accel,
+    video_accel => video.accel,
     #[cfg(feature = "full")]
-    video_action,
+    video_action => video.action,
     #[cfg(feature = "full")]
-    video_rate_mode,
+    video_rate_mode => video.rate_mode,
     #[cfg(feature = "full")]
-    video_crf,
+    video_crf => video.crf,
     #[cfg(feature = "full")]
-    video_bitrate,
+    video_bitrate => video.bitrate,
     #[cfg(feature = "full")]
-    video_height,
+    video_height => video.height,
     #[cfg(feature = "full")]
-    video_tonemap,
+    video_tonemap => video.tonemap,
     #[cfg(feature = "full")]
-    video_audio_langs,
+    video_audio_langs => video.audio_langs,
     #[cfg(feature = "full")]
-    video_no_subs,
+    video_no_subs => video.no_subs,
     #[cfg(feature = "full")]
-    video_normalize,
+    video_normalize => video.normalize,
     #[cfg(feature = "full")]
-    video_broadcast,
+    video_broadcast => video.broadcast,
     #[cfg(feature = "full")]
-    video_trim_start,
+    video_trim_start => video.trim_start,
     #[cfg(feature = "full")]
-    video_trim_end,
+    video_trim_end => video.trim_end,
     #[cfg(feature = "full")]
-    video_thumb_time,
+    video_thumb_time => video.thumb_time,
     #[cfg(feature = "full")]
-    video_sub_format,
+    video_sub_format => video.sub_format,
     #[cfg(feature = "full")]
-    video_sub_offset,
+    video_sub_offset => video.sub_offset,
     #[cfg(feature = "full")]
-    tag_edit_val,
+    tag_edit_val => tag.edit_val,
     #[cfg(feature = "full")]
-    tag_fields,
+    tag_fields => tag.fields,
     #[cfg(feature = "full")]
-    tag_track_kind,
+    tag_track_kind => tag.track_kind,
     #[cfg(feature = "full")]
-    tag_track_number,
+    tag_track_number => tag.track_number,
     #[cfg(feature = "full")]
-    tag_track_default,
+    tag_track_default => tag.track_default,
     #[cfg(feature = "full")]
-    tag_track_forced,
+    tag_track_forced => tag.track_forced,
     #[cfg(feature = "full")]
-    tag_track_lang,
+    tag_track_lang => tag.track_lang,
     #[cfg(feature = "full")]
-    tag_track_name,
+    tag_track_name => tag.track_name,
     #[cfg(feature = "full")]
-    tag_chapter_minutes,
+    tag_chapter_minutes => tag.chapter_minutes,
     #[cfg(feature = "full")]
-    tag_chapters,
+    tag_chapters => tag.chapters,
     #[cfg(feature = "full")]
-    fetch_fanart,
+    fetch_fanart => scrap.fetch_fanart,
     #[cfg(feature = "full")]
-    fetch_clearlogo,
+    fetch_clearlogo => scrap.fetch_clearlogo,
     #[cfg(feature = "full")]
-    use_custom_nfo,
+    use_custom_nfo => tag.use_custom_nfo,
     #[cfg(feature = "full")]
-    custom_nfo_path,
+    custom_nfo_path => tag.custom_nfo_path,
     #[cfg(feature = "full")]
-    use_custom_poster,
+    use_custom_poster => tag.use_custom_poster,
     #[cfg(feature = "full")]
-    custom_poster_path,
-    rename_cfg,
-    image_action,
-    jxl_mode,
-    rotation_angle,
-    crop_x,
-    crop_y,
-    crop_width,
-    crop_height,
-    resize_width,
-    resize_height,
-    resize_max_kb,
-    img_wm_texte,
-    img_wm_taille,
-    img_wm_opacite,
-    img_meme_top,
-    img_meme_bottom,
-    img_upscale_factor,
-    ico_size_16,
-    ico_size_32,
-    ico_size_64,
-    ico_size_128,
-    ico_size_256,
-    ico_size_512,
-    ico_size_custom,
-    ico_custom_w,
-    doc_action,
-    pdf_rotation_angle,
-    pdf_pages_spec,
-    pdf_crop_x,
-    pdf_crop_y,
-    pdf_crop_w,
-    pdf_crop_h,
-    pdf_num_debut,
-    pdf_num_position,
-    pdf_num_taille,
-    pdf_compress_niveau,
-    pdf_compress_images,
-    pdf_allow_print,
-    pdf_allow_copy,
-    pdf_wm_texte,
-    pdf_wm_taille,
-    pdf_wm_opacite,
-    pdf_nouvel_ordre,
-    pdf_annot_texte,
-    pdf_annot_x,
-    pdf_annot_y,
-    pdf_annot_w,
-    pdf_annot_h,
-    pdf_sign_nom,
-    pdf_sign_position,
-    pdf_sign_taille,
+    custom_poster_path => tag.custom_poster_path,
+    rename_cfg => rename.cfg,
+    image_action => image.action,
+    jxl_mode => image.jxl_mode,
+    rotation_angle => image.rotation_angle,
+    crop_x => image.crop_x,
+    crop_y => image.crop_y,
+    crop_width => image.crop_width,
+    crop_height => image.crop_height,
+    resize_width => image.resize_width,
+    resize_height => image.resize_height,
+    resize_max_kb => image.resize_max_kb,
+    img_wm_texte => image.wm_texte,
+    img_wm_taille => image.wm_taille,
+    img_wm_opacite => image.wm_opacite,
+    img_meme_top => image.meme_top,
+    img_meme_bottom => image.meme_bottom,
+    img_upscale_factor => image.upscale_factor,
+    ico_size_16 => image.ico_size_16,
+    ico_size_32 => image.ico_size_32,
+    ico_size_64 => image.ico_size_64,
+    ico_size_128 => image.ico_size_128,
+    ico_size_256 => image.ico_size_256,
+    ico_size_512 => image.ico_size_512,
+    ico_size_custom => image.ico_size_custom,
+    ico_custom_w => image.ico_custom_w,
+    doc_action => doc.action,
+    pdf_rotation_angle => doc.pdf_rotation_angle,
+    pdf_pages_spec => doc.pdf_pages_spec,
+    pdf_crop_x => doc.pdf_crop_x,
+    pdf_crop_y => doc.pdf_crop_y,
+    pdf_crop_w => doc.pdf_crop_w,
+    pdf_crop_h => doc.pdf_crop_h,
+    pdf_num_debut => doc.pdf_num_debut,
+    pdf_num_position => doc.pdf_num_position,
+    pdf_num_taille => doc.pdf_num_taille,
+    pdf_compress_niveau => doc.pdf_compress_niveau,
+    pdf_compress_images => doc.pdf_compress_images,
+    pdf_allow_print => doc.pdf_allow_print,
+    pdf_allow_copy => doc.pdf_allow_copy,
+    pdf_wm_texte => doc.pdf_wm_texte,
+    pdf_wm_taille => doc.pdf_wm_taille,
+    pdf_wm_opacite => doc.pdf_wm_opacite,
+    pdf_nouvel_ordre => doc.pdf_nouvel_ordre,
+    pdf_annot_texte => doc.pdf_annot_texte,
+    pdf_annot_x => doc.pdf_annot_x,
+    pdf_annot_y => doc.pdf_annot_y,
+    pdf_annot_w => doc.pdf_annot_w,
+    pdf_annot_h => doc.pdf_annot_h,
+    pdf_sign_nom => doc.pdf_sign_nom,
+    pdf_sign_position => doc.pdf_sign_position,
+    pdf_sign_taille => doc.pdf_sign_taille,
 );
 
 fn action_key(module: &str) -> &'static str {
@@ -519,7 +519,7 @@ impl OxytoolsApp {
     #[cfg(feature = "full")]
     fn open_section_of(&mut self, module: ModuleType, action: &str) {
         match module {
-            ModuleType::Scrapper => self.scrap_section = "search".into(),
+            ModuleType::Scrapper => self.scrap.section = "search".into(),
             ModuleType::Tag => {
                 let section = match action {
                     "title" => "title",
@@ -528,7 +528,7 @@ impl OxytoolsApp {
                     "chapters" | "chapters_auto" | "chapters_remove" => "chapters",
                     _ => "nfo",
                 };
-                self.tag_section = section.into();
+                self.tag.section = section.into();
             }
             _ => {}
         }
@@ -587,8 +587,8 @@ impl OxytoolsApp {
 
     fn apply_rename(&mut self) {
         // Nothing is renamed with only part of the rules.
-        if let Some(error) = self.rename_cfg.regex_error() {
-            self.rename_results = self
+        if let Some(error) = self.rename.cfg.regex_error() {
+            self.rename.results = self
                 .current_files
                 .iter()
                 .map(|file| crate::modules::rename::RenameResult {
@@ -604,10 +604,10 @@ impl OxytoolsApp {
                 .collect();
             return;
         }
-        let previews = crate::modules::rename::preview(&self.current_files, &self.rename_cfg);
-        self.rename_results = crate::modules::rename::apply_renames(&previews);
+        let previews = crate::modules::rename::preview(&self.current_files, &self.rename.cfg);
+        self.rename.results = crate::modules::rename::apply_renames(&previews);
         let mut applied = Vec::new();
-        for r in self.rename_results.iter().filter(|r| r.success) {
+        for r in self.rename.results.iter().filter(|r| r.success) {
             let parent = r.original.parent().unwrap_or(Path::new(""));
             let renamed = parent.join(&r.new_name);
             let originals = self
@@ -628,14 +628,15 @@ impl OxytoolsApp {
             });
         }
         if !applied.is_empty() {
-            self.rename_undo_stack.push(applied);
+            self.rename.undo_stack.push(applied);
         }
     }
 
     fn run_rename(&mut self) {
         self.apply_rename();
         let failed: Vec<String> = self
-            .rename_results
+            .rename
+            .results
             .iter()
             .filter_map(|r| r.error.clone())
             .collect();
@@ -659,14 +660,15 @@ impl OxytoolsApp {
 
     fn run_backup(&mut self) {
         let exclusions: Vec<&str> = self
-            .archive_backup_exclusions
+            .archive
+            .backup_exclusions
             .split(',')
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .collect();
         let result = crate::modules::archive::backup_zip(
-            Path::new(&self.archive_backup_source),
-            Path::new(&self.archive_backup_dest),
+            Path::new(&self.archive.backup_source),
+            Path::new(&self.archive.backup_dest),
             &exclusions,
         );
         let (outputs, failures, status) = match result {
@@ -687,7 +689,7 @@ impl OxytoolsApp {
     }
 
     fn subfolders(&self) -> Vec<PathBuf> {
-        let parent = Path::new(&self.archive_multi_source);
+        let parent = Path::new(&self.archive.multi_source);
         match std::fs::read_dir(parent) {
             Ok(entries) => {
                 let mut folders: Vec<PathBuf> = entries
@@ -803,11 +805,16 @@ impl OxytoolsApp {
         } else {
             self.current_files.clone()
         };
-        let custom_nfo = self.custom_nfo_path.clone().filter(|_| self.use_custom_nfo);
+        let custom_nfo = self
+            .tag
+            .custom_nfo_path
+            .clone()
+            .filter(|_| self.tag.use_custom_nfo);
         let custom_poster = self
+            .tag
             .custom_poster_path
             .clone()
-            .filter(|_| self.use_custom_poster);
+            .filter(|_| self.tag.use_custom_poster);
         let (mut ok, mut err) = (0usize, 0usize);
         for path in &files {
             let nfo = custom_nfo
@@ -824,14 +831,14 @@ impl OxytoolsApp {
             };
             let result = saved.and_then(|()| match action {
                 "undo" => modules::mkv::restore(&backups, path),
-                "fields" => modules::mkv::set_fields(path, &self.tag_fields),
+                "fields" => modules::mkv::set_fields(path, &self.tag.fields),
                 "track" => modules::mkv::edit_track(path, &self.track_edit()),
-                "chapters" => modules::mkv::set_chapters(path, &self.tag_chapters),
+                "chapters" => modules::mkv::set_chapters(path, &self.tag.chapters),
                 "chapters_remove" => modules::mkv::set_chapters(path, ""),
                 "chapters_auto" => match crate::utils::get_duration_secs(path) {
                     Some(duration) => modules::mkv::set_chapters(
                         path,
-                        &modules::mkv::interval_chapters(duration, self.tag_chapter_minutes),
+                        &modules::mkv::interval_chapters(duration, self.tag.chapter_minutes),
                     ),
                     None => Err("unknown duration".into()),
                 },
@@ -845,7 +852,7 @@ impl OxytoolsApp {
                     tags.and(poster)
                 }
                 "reset" => tag::supprimer_tous_tags(path),
-                "title" => tag::modifier_tag(path, "title", &self.tag_edit_val),
+                "title" => tag::modifier_tag(path, "title", &self.tag.edit_val),
                 other => Err(format!("unknown tag action: {other}")),
             });
             match result {
@@ -870,13 +877,13 @@ impl OxytoolsApp {
     fn track_edit(&self) -> modules::mkv::TrackEdit {
         let filled = |text: &str| Some(text.trim().to_string()).filter(|t| !t.is_empty());
         modules::mkv::TrackEdit {
-            kind: self.tag_track_kind.clone(),
-            number: self.tag_track_number,
-            default: self.tag_track_default,
-            forced: self.tag_track_forced,
-            language: filled(&self.tag_track_lang),
+            kind: self.tag.track_kind.clone(),
+            number: self.tag.track_number,
+            default: self.tag.track_default,
+            forced: self.tag.track_forced,
+            language: filled(&self.tag.track_lang),
             // A lone dash removes the name.
-            name: filled(&self.tag_track_name).map(|n| if n == "-" { String::new() } else { n }),
+            name: filled(&self.tag.track_name).map(|n| if n == "-" { String::new() } else { n }),
         }
     }
 

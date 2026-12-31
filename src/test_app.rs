@@ -169,14 +169,14 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
             app.module_actif = *module;
             for action in *actions {
                 match module {
-                    ModuleType::Archive => app.archive_action = (*action).into(),
-                    ModuleType::Audio => app.audio_action = (*action).into(),
-                    ModuleType::Doc => app.doc_action = (*action).into(),
-                    ModuleType::Image => app.image_action = (*action).into(),
-                    ModuleType::Video => app.video_action = (*action).into(),
-                    ModuleType::Rename => app.rename_section = (*action).into(),
-                    ModuleType::Scrapper => app.scrap_section = (*action).into(),
-                    ModuleType::Tag => app.tag_section = (*action).into(),
+                    ModuleType::Archive => app.archive.action = (*action).into(),
+                    ModuleType::Audio => app.audio.action = (*action).into(),
+                    ModuleType::Doc => app.doc.action = (*action).into(),
+                    ModuleType::Image => app.image.action = (*action).into(),
+                    ModuleType::Video => app.video.action = (*action).into(),
+                    ModuleType::Rename => app.rename.section = (*action).into(),
+                    ModuleType::Scrapper => app.scrap.section = (*action).into(),
+                    ModuleType::Tag => app.tag.section = (*action).into(),
                     ModuleType::Settings => app.settings_section = (*action).into(),
                     _ => {}
                 }
@@ -199,10 +199,10 @@ fn image_jobs_run_from_the_queue() -> Outcome {
     let mut app = app(&dir);
     app.module_actif = ModuleType::Image;
     app.format_choisi = "png".into();
-    app.resize_width = "64".into();
-    app.img_meme_top = "top".into();
-    app.crop_width = 16;
-    app.crop_height = 16;
+    app.image.resize_width = "64".into();
+    app.image.meme_top = "top".into();
+    app.image.crop_width = 16;
+    app.image.crop_height = 16;
     for action in [
         "Convert",
         "resize",
@@ -212,12 +212,12 @@ fn image_jobs_run_from_the_queue() -> Outcome {
         "meme",
         "upscale",
     ] {
-        app.image_action = action.into();
+        app.image.action = action.into();
         app.current_files = vec![photo.clone()];
         assert_eq!(run(&mut app)?, 0, "{action}");
     }
     app.current_files = vec![dir.join("missing.jpg")];
-    app.image_action = "Convert".into();
+    app.image.action = "Convert".into();
     assert_eq!(run(&mut app)?, 1);
     Ok(())
 }
@@ -230,12 +230,12 @@ fn pdf_jobs_run_from_the_queue() -> Outcome {
     let mut app = app(&dir);
     app.module_actif = ModuleType::Doc;
     app.format_choisi = "pdf".into();
-    app.pdf_annot_texte = "note".into();
-    app.pdf_sign_nom = "me".into();
-    app.pdf_nouvel_ordre = "1".into();
-    app.pdf_owner_pass = "owner".into();
-    app.pdf_user_pass = "user".into();
-    app.pdf_unlock_pass = "user".into();
+    app.doc.pdf_annot_texte = "note".into();
+    app.doc.pdf_sign_nom = "me".into();
+    app.doc.pdf_nouvel_ordre = "1".into();
+    app.doc.pdf_owner_pass = "owner".into();
+    app.doc.pdf_user_pass = "user".into();
+    app.doc.pdf_unlock_pass = "user".into();
     for action in [
         "pdf_rotate",
         "pdf_compress",
@@ -249,11 +249,11 @@ fn pdf_jobs_run_from_the_queue() -> Outcome {
         "pdf_split",
         "pdf_protect",
     ] {
-        app.doc_action = action.into();
+        app.doc.action = action.into();
         app.current_files = vec![paper.clone()];
         assert_eq!(run(&mut app)?, 0, "{action}");
     }
-    app.doc_action = "pdf_unlock".into();
+    app.doc.action = "pdf_unlock".into();
     app.current_files = vec![dir.join("paper_oxytools.pdf")];
     assert_eq!(run(&mut app)?, 0, "unlock");
     for position in [
@@ -263,15 +263,15 @@ fn pdf_jobs_run_from_the_queue() -> Outcome {
         "HautGauche",
         "HautDroite",
     ] {
-        app.pdf_num_position = position.into();
-        app.pdf_sign_position = position.into();
+        app.doc.pdf_num_position = position.into();
+        app.doc.pdf_sign_position = position.into();
         for action in ["pdf_numbers", "pdf_sign"] {
-            app.doc_action = action.into();
+            app.doc.action = action.into();
             app.current_files = vec![paper.clone()];
             assert_eq!(run(&mut app)?, 0, "{action} {position}");
         }
     }
-    app.doc_action = "pdf_merge".into();
+    app.doc.action = "pdf_merge".into();
     app.current_files = vec![paper.clone(), second];
     assert_eq!(run(&mut app)?, 0, "merge");
     Ok(())
@@ -288,7 +288,7 @@ fn archive_and_media_jobs_run_from_the_queue() -> Outcome {
     app.format_choisi = "zip".into();
     app.current_files = vec![text];
     assert_eq!(run(&mut app)?, 0, "compress");
-    app.archive_action = "extract".into();
+    app.archive.action = "extract".into();
     app.current_files = vec![dir.join("notes_oxytools.zip")];
     assert_eq!(run(&mut app)?, 0, "extract");
 
@@ -296,16 +296,16 @@ fn archive_and_media_jobs_run_from_the_queue() -> Outcome {
     app.format_choisi = "mp3".into();
     app.current_files = vec![sound];
     assert_eq!(run(&mut app)?, 0, "audio");
-    app.audio_action = "extract".into();
+    app.audio.action = "extract".into();
     app.current_files = vec![clip.clone()];
     assert_eq!(run(&mut app)?, 0, "audio extract");
 
     app.module_actif = ModuleType::Video;
     app.format_choisi = "mp4".into();
-    app.video_trim_end = "1".into();
-    app.video_thumb_time = "0".into();
+    app.video.trim_end = "1".into();
+    app.video.thumb_time = "0".into();
     for action in ["trim", "thumbnail"] {
-        app.video_action = action.into();
+        app.video.action = action.into();
         app.current_files = vec![clip.clone()];
         assert_eq!(run(&mut app)?, 0, "{action}");
     }
@@ -356,10 +356,10 @@ fn the_volume_changes_without_converting() -> Outcome {
     ];
     let mut app = app(&dir);
     app.module_actif = ModuleType::Audio;
-    app.audio_action = "volume".into();
+    app.audio.action = "volume".into();
     for (percent, gain) in [(10, -20.0), (300, 0.0)] {
-        app.audio_volume = percent;
-        app.audio_limiter = percent > 100;
+        app.audio.volume = percent;
+        app.audio.limiter = percent > 100;
         app.current_files = sources.to_vec();
         assert_eq!(run(&mut app)?, 0, "{percent} %");
         for source in &sources {
@@ -436,18 +436,18 @@ fn settings_are_read_back() -> Outcome {
     saved.current_theme = "Light".into();
     saved.max_parallel_jobs = 2;
     saved.tutorial_hidden = true;
-    saved.save_doc_format = true;
-    saved.save_image_format = true;
-    saved.save_archive_format = true;
-    saved.save_audio_format = true;
-    saved.save_video_format = true;
-    saved.ratio_img = 7;
-    saved.archive_niveau = 9;
-    saved.archive_backup_dest = "backups".into();
-    saved.audio_qualite = 3;
-    saved.video_crf = 23;
-    saved.video_codec = "hevc".into();
-    saved.video_audio_langs = "fre".into();
+    saved.doc.save_format = true;
+    saved.image.save_format = true;
+    saved.archive.save_format = true;
+    saved.audio.save_format = true;
+    saved.video.save_format = true;
+    saved.image.ratio = 7;
+    saved.archive.niveau = 9;
+    saved.archive.backup_dest = "backups".into();
+    saved.audio.qualite = 3;
+    saved.video.crf = 23;
+    saved.video.codec = "hevc".into();
+    saved.video.audio_langs = "fre".into();
     let formats = [
         (ModuleType::Doc, "pdf"),
         (ModuleType::Image, "webp"),
@@ -468,12 +468,12 @@ fn settings_are_read_back() -> Outcome {
         assert_eq!(read.format_choisi, format, "{module:?}");
     }
     assert_eq!(read.current_theme, "Light");
-    assert_eq!((read.max_parallel_jobs, read.ratio_img), (2, 7));
-    assert_eq!((read.archive_niveau, read.audio_qualite), (9, 3));
-    assert_eq!((read.video_crf, read.video_codec.as_str()), (23, "hevc"));
+    assert_eq!((read.max_parallel_jobs, read.image.ratio), (2, 7));
+    assert_eq!((read.archive.niveau, read.audio.qualite), (9, 3));
+    assert_eq!((read.video.crf, read.video.codec.as_str()), (23, "hevc"));
     assert!(read.tutorial_hidden);
 
-    saved.save_image_format = false;
+    saved.image.save_format = false;
     saved.module_actif = ModuleType::Image;
     saved.save_config();
     read.module_actif = ModuleType::Image;

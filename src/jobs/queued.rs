@@ -27,21 +27,21 @@ impl OxytoolsApp {
         }
         let secret = match self.module_actif {
             ModuleType::Archive => {
-                !self.archive_password.is_empty()
-                    || self.archive_action == "modify"
-                    || (self.archive_action == "extract" && self.archive_selection().is_some())
+                !self.archive.password.is_empty()
+                    || self.archive.action == "modify"
+                    || (self.archive.action == "extract" && self.archive_selection().is_some())
             }
-            ModuleType::Doc => matches!(self.doc_action.as_str(), "pdf_protect" | "pdf_unlock"),
+            ModuleType::Doc => matches!(self.doc.action.as_str(), "pdf_protect" | "pdf_unlock"),
             _ => false,
         };
         if secret {
             return None;
         }
         let whole = self.groups_into_one_archive()
-            || (self.module_actif == ModuleType::Doc && self.doc_action == "pdf_merge");
+            || (self.module_actif == ModuleType::Doc && self.doc.action == "pdf_merge");
         #[cfg(feature = "full")]
         let whole =
-            whole || (self.module_actif == ModuleType::Video && self.video_action == "merge");
+            whole || (self.module_actif == ModuleType::Video && self.video.action == "merge");
         Some(Entry::new(
             module,
             self.capture_params(),
@@ -72,13 +72,13 @@ impl OxytoolsApp {
         let params = self.capture_params();
         let saved_module = self.module_actif;
         let files = std::mem::take(&mut self.current_files);
-        let password = std::mem::take(&mut self.archive_password);
+        let password = std::mem::take(&mut self.archive.password);
         self.module_actif = module;
         self.apply_params(&entry.params);
         self.current_files = entry.files;
         self.launch(ctx.clone(), Some(entry.id));
         self.current_files = files;
-        self.archive_password = password;
+        self.archive.password = password;
         self.module_actif = saved_module;
         self.apply_params(&params);
     }

@@ -10,54 +10,54 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     let lang = app.lang;
 
     app.module_actif = ModuleType::Archive;
-    app.archive_action = "compress".into();
+    app.archive.action = "compress".into();
     app.format_choisi = "zip".into();
     let mut screen = Screen::new(&mut app);
     screen.click(&mut app, lang.keep_quality)?;
     screen.click(&mut app, lang.save_format)?;
-    assert!(app.keep_quality_archive && app.save_archive_format);
+    assert!(app.archive.keep_quality && app.archive.save_format);
     screen.pick(&mut app, 0, "7z")?;
     assert_eq!(app.format_choisi, "7z");
     screen.click(&mut app, lang.act_multi)?;
-    assert_eq!(app.archive_action, "multi");
-    app.archive_multi_source = parent.to_string_lossy().into();
+    assert_eq!(app.archive.action, "multi");
+    app.archive.multi_source = parent.to_string_lossy().into();
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.arc_multi_run)?;
     assert_eq!(
         *app.status.lock().map_err(|e| e.to_string())?,
         lang.arc_no_subfolders
     );
-    app.archive_multi_source = dir.join("missing").to_string_lossy().into();
+    app.archive.multi_source = dir.join("missing").to_string_lossy().into();
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.arc_multi_run)?;
-    app.archive_action = "backup".into();
-    app.archive_backup_source = parent.to_string_lossy().into();
-    app.archive_backup_dest = dir.to_string_lossy().into();
+    app.archive.action = "backup".into();
+    app.archive.backup_source = parent.to_string_lossy().into();
+    app.archive.backup_dest = dir.to_string_lossy().into();
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.arc_run_backup)?;
-    app.archive_backup_source = dir.join("missing").to_string_lossy().into();
+    app.archive.backup_source = dir.join("missing").to_string_lossy().into();
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.arc_run_backup)?;
 
     app.module_actif = ModuleType::Audio;
-    app.audio_action = "Convert".into();
+    app.audio.action = "Convert".into();
     app.current_files = vec![sound];
     app.format_choisi = "flac".into();
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.audio_detect_codec)?;
-    assert!(!app.audio_formats_dispo.is_empty());
+    assert!(!app.audio.formats_dispo.is_empty());
     screen.click(&mut app, lang.keep_quality)?;
     screen.click(&mut app, lang.save_format)?;
-    assert!(app.save_audio_format);
+    assert!(app.audio.save_format);
     screen.click(&mut app, lang.audio_extract)?;
-    assert_eq!(app.audio_action, "extract");
+    assert_eq!(app.audio.action, "extract");
 
     app.module_actif = ModuleType::Video;
-    app.video_action = "Convert".into();
+    app.video.action = "Convert".into();
     app.format_choisi = "mkv".into();
-    app.video_codec = "auto".into();
-    app.video_accel = "auto".into();
-    app.copie_flux = false;
+    app.video.codec = "auto".into();
+    app.video.accel = "auto".into();
+    app.video.copie_flux = false;
     screen.step(&mut app, Vec::new());
     for label in [
         lang.video_stream_copy,
@@ -70,17 +70,17 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     ] {
         screen.click(&mut app, label)?;
     }
-    assert!(app.video_tonemap && app.video_no_subs && app.save_video_format);
+    assert!(app.video.tonemap && app.video.no_subs && app.video.save_format);
     screen.pick(&mut app, 3, lang.video_rate_crf)?;
-    assert_eq!(app.video_rate_mode, "crf");
+    assert_eq!(app.video.rate_mode, "crf");
     screen.pick(&mut app, 3, lang.video_rate_bitrate)?;
-    assert_eq!(app.video_rate_mode, "bitrate");
+    assert_eq!(app.video.rate_mode, "bitrate");
     screen.pick(&mut app, 4, "720p")?;
-    assert_eq!(app.video_height, 720);
+    assert_eq!(app.video.height, 720);
     screen.pick(&mut app, 1, "h264")?;
-    assert_eq!(app.video_codec, "h264");
+    assert_eq!(app.video.codec, "h264");
     screen.pick(&mut app, 2, "software")?;
-    assert_eq!(app.video_accel, "software");
+    assert_eq!(app.video.accel, "software");
     screen.pick(&mut app, 0, "mp4")?;
     assert_eq!(app.format_choisi, "mp4");
 
@@ -103,7 +103,7 @@ fn the_tag_tab_buttons_tag_the_queued_file() -> Outcome {
     let mut app = app(&dir);
     app.module_actif = ModuleType::Tag;
     app.current_files = vec![clip];
-    app.tag_edit_val = "Title".into();
+    app.tag.edit_val = "Title".into();
     let lang = app.lang;
     let mut screen = Screen::new(&mut app);
     screen.click(&mut app, lang.section_title)?;
@@ -120,9 +120,9 @@ fn the_tag_tab_buttons_tag_the_queued_file() -> Outcome {
     }
     screen.click(&mut app, lang.tag_custom_nfo)?;
     screen.click(&mut app, lang.tag_custom_poster)?;
-    assert!(app.use_custom_nfo && app.use_custom_poster);
-    app.custom_nfo_path = Some(dir.join("other.nfo"));
-    app.custom_poster_path = Some(dir.join("other.jpg"));
+    assert!(app.tag.use_custom_nfo && app.tag.use_custom_poster);
+    app.tag.custom_nfo_path = Some(dir.join("other.nfo"));
+    app.tag.custom_poster_path = Some(dir.join("other.jpg"));
     screen.step(&mut app, Vec::new());
     assert!(!screen.found("📄 other.nfo").is_empty());
     assert!(!screen.found("🖼 other.jpg").is_empty());
@@ -158,8 +158,8 @@ fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome 
     app.module_actif = ModuleType::Scrapper;
     app.tmdb_api_key.clear();
     app.fanart_api_key.clear();
-    app.fetch_fanart = false;
-    app.fetch_clearlogo = false;
+    app.scrap.fetch_fanart = false;
+    app.scrap.fetch_clearlogo = false;
     app.keys_env_path = Some(dir.join("keys.env"));
     let lang = app.lang;
     let mut screen = Screen::new(&mut app);
@@ -170,7 +170,7 @@ fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome 
     app.keys_env_path = Some(dir.join("no/such/keys.env"));
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.scrap_save_keys)?;
-    assert!(app.scrap_status.starts_with("⚠️"));
+    assert!(app.scrap.status.starts_with("⚠️"));
     screen.click(&mut app, lang.section_search)?;
     screen.click(&mut app, lang.scrap_fetch_fanart)?;
     screen.click(&mut app, lang.scrap_fetch_fanart)?;
@@ -184,13 +184,13 @@ fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome 
         );
     }
     screen.click(&mut app, lang.scrap_manual_search)?;
-    assert!(app.scrap_popup_query.is_some());
+    assert!(app.scrap.popup_query.is_some());
     screen.click(&mut app, lang.scrap_manual_search)?;
-    assert!(app.scrap_popup_query.is_none());
-    *app.no_result_flag.lock().map_err(|e| e.to_string())? = true;
+    assert!(app.scrap.popup_query.is_none());
+    *app.scrap.no_result_flag.lock().map_err(|e| e.to_string())? = true;
     screen.step(&mut app, Vec::new());
-    assert!(app.scrap_popup_query.is_some());
-    app.scrap_popup_query = None;
+    assert!(app.scrap.popup_query.is_some());
+    app.scrap.popup_query = None;
 
     let texture = screen.ctx.load_texture(
         "poster",
@@ -205,7 +205,7 @@ fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome 
             is_series,
             ..Default::default()
         };
-        let mut results = app.results_ui.lock().map_err(|e| e.to_string())?;
+        let mut results = app.scrap.results.lock().map_err(|e| e.to_string())?;
         *results = vec![ScrapeEntry {
             data,
             texture: (!is_series).then(|| texture.clone()),
@@ -225,10 +225,10 @@ fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome 
     }
     assert!(std::fs::read_dir(&season)?.count() > 1);
 
-    app.scrap_fullscreen = Some(texture.clone());
+    app.scrap.fullscreen = Some(texture.clone());
     screen.step(&mut app, Vec::new());
     screen.step(&mut app, Vec::new());
-    app.scrap_fullscreen = None;
+    app.scrap.fullscreen = None;
 
     for (button, kind) in [(lang.scrap_series, "series"), (lang.scrap_movie, "movie")] {
         app.workflow.steps.clear();
@@ -354,11 +354,11 @@ fn drop_downs_and_check_boxes_work_on_every_action() -> Outcome {
         for action in *names {
             app.module_actif = *module;
             match module {
-                ModuleType::Archive => app.archive_action = (*action).into(),
-                ModuleType::Audio => app.audio_action = (*action).into(),
-                ModuleType::Doc => app.doc_action = (*action).into(),
-                ModuleType::Image => app.image_action = (*action).into(),
-                ModuleType::Video => app.video_action = (*action).into(),
+                ModuleType::Archive => app.archive.action = (*action).into(),
+                ModuleType::Audio => app.audio.action = (*action).into(),
+                ModuleType::Doc => app.doc.action = (*action).into(),
+                ModuleType::Image => app.image.action = (*action).into(),
+                ModuleType::Video => app.video.action = (*action).into(),
                 _ => {}
             }
             screen.step(&mut app, Vec::new());
@@ -400,7 +400,7 @@ fn the_main_window_shows_progress_and_clears_the_queue() -> Outcome {
     let mut app = app(&dir);
     let lang = app.lang;
     app.module_actif = ModuleType::Archive;
-    app.archive_action = "compress".into();
+    app.archive.action = "compress".into();
     let mut screen = Screen::new(&mut app);
     for tab in [lang.tab_doc, lang.tab_image, lang.tab_archive] {
         screen.click(&mut app, tab)?;

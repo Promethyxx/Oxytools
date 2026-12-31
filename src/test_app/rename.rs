@@ -24,24 +24,24 @@ fn the_rename_tab_edits_the_rules_and_renames_the_files() -> Outcome {
 
     screen.click(&mut app, lang.rename_find_replace)?;
     screen.click(&mut app, lang.rename_multiple)?;
-    app.rename_multi_find = "holi".into();
-    app.rename_multi_replace = "work".into();
+    app.rename.multi_find = "holi".into();
+    app.rename.multi_replace = "work".into();
     screen.click(&mut app, "➕")?;
-    app.rename_multi_find = "day".into();
+    app.rename.multi_find = "day".into();
     screen.click(&mut app, "➕")?;
-    assert_eq!(app.rename_cfg.replace_list.rules.len(), 2);
+    assert_eq!(app.rename.cfg.replace_list.rules.len(), 2);
     screen.click_nth(&mut app, "▼", 0)?;
-    assert_eq!(app.rename_cfg.replace_list.rules[0].find, "day");
+    assert_eq!(app.rename.cfg.replace_list.rules[0].find, "day");
     screen.click_nth(&mut app, "▲", 1)?;
-    assert_eq!(app.rename_cfg.replace_list.rules[0].find, "holi");
+    assert_eq!(app.rename.cfg.replace_list.rules[0].find, "holi");
     let bins = screen.found("🗑").len();
     screen.click_nth(&mut app, "🗑", bins - 1)?;
-    assert_eq!(app.rename_cfg.replace_list.rules.len(), 1);
+    assert_eq!(app.rename.cfg.replace_list.rules.len(), 1);
 
-    app.rename_last_list_path = Some(dir.join("rules.tsv"));
+    app.rename.last_list_path = Some(dir.join("rules.tsv"));
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, "✖")?;
-    assert!(app.rename_last_list_path.is_none());
+    assert!(app.rename.last_list_path.is_none());
 
     let xml = dir.join("sets.xml");
     std::fs::write(
@@ -49,24 +49,24 @@ fn the_rename_tab_edits_the_rules_and_renames_the_files() -> Outcome {
         "<Set Name=\"one\"><![CDATA[a\tb]]></Set><CurrentList><![CDATA[c\td]]></CurrentList>",
     )?;
     for (button, found) in [("one", Some("a")), ("CurrentList", Some("c")), ("✖", None)] {
-        app.rename_cfg.replace_list.rules.clear();
-        app.rename_ant_sets = vec!["one".into()];
-        app.rename_ant_path = Some(xml.clone());
+        app.rename.cfg.replace_list.rules.clear();
+        app.rename.ant_sets = vec!["one".into()];
+        app.rename.ant_path = Some(xml.clone());
         screen.step(&mut app, Vec::new());
         screen.click(&mut app, button)?;
-        assert!(app.rename_ant_sets.is_empty(), "{button}");
-        let first = app.rename_cfg.replace_list.rules.first();
+        assert!(app.rename.ant_sets.is_empty(), "{button}");
+        let first = app.rename.cfg.replace_list.rules.first();
         assert_eq!(first.map(|r| r.find.as_str()), found, "{button}");
     }
     screen.click(&mut app, "🗑")?;
-    assert!(app.rename_cfg.replace_list.rules.is_empty());
+    assert!(app.rename.cfg.replace_list.rules.is_empty());
     screen.click(&mut app, lang.rename_simple)?;
 
-    app.rename_cfg.num_enabled = true;
-    app.rename_cfg.ext_mode = crate::modules::rename::ExtMode::Replace;
+    app.rename.cfg.num_enabled = true;
+    app.rename.cfg.ext_mode = crate::modules::rename::ExtMode::Replace;
     screen.click(&mut app, lang.rename_case)?;
     screen.click(&mut app, "UPPERCASE")?;
-    app.rename_cfg = crate::modules::rename::RenameConfig {
+    app.rename.cfg = crate::modules::rename::RenameConfig {
         case_enabled: true,
         case_mode: crate::modules::rename::CaseMode::Upper,
         ..Default::default()
@@ -80,7 +80,7 @@ fn the_rename_tab_edits_the_rules_and_renames_the_files() -> Outcome {
     assert_eq!(entries(&dir, "holiday.jpg")?, ["holiday.JPG"]);
 
     screen.click(&mut app, lang.rename_reset)?;
-    assert!(!app.rename_cfg.case_enabled);
+    assert!(!app.rename.cfg.case_enabled);
     screen.click(&mut app, lang.clear_all)?;
     assert!(app.current_files.is_empty());
     Ok(())

@@ -127,7 +127,10 @@ fn the_choice_panel_sends_the_answer() -> Outcome {
     let mut app = OxytoolsApp {
         custom_config_dir: Some(dir),
         module_actif: crate::app_state::ModuleType::Scrapper,
-        scrap_rename: true,
+        scrap: crate::app_state::ScrapState {
+            rename: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
     let lang = app.lang;
@@ -139,7 +142,7 @@ fn the_choice_panel_sends_the_answer() -> Outcome {
         (lang.scrap_stop, Vec::new()),
     ] {
         let (reply, replies) = channel();
-        app.scrap_stop.store(false, Ordering::Relaxed);
+        app.scrap.stop.store(false, Ordering::Relaxed);
         *app.workflow.pending.lock().map_err(|e| e.to_string())? = Some(Pending {
             label: "label".into(),
             query: "query".into(),
@@ -154,7 +157,7 @@ fn the_choice_panel_sends_the_answer() -> Outcome {
             Reply::Skip => {}
         }
         assert_eq!(
-            app.scrap_stop.load(Ordering::Relaxed),
+            app.scrap.stop.load(Ordering::Relaxed),
             button == lang.scrap_stop
         );
         assert!(

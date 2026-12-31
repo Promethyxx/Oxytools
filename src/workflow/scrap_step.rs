@@ -244,19 +244,21 @@ impl OxytoolsApp {
     }
 
     pub(crate) fn follow_scrap_renames(&mut self) {
-        let renames = Arc::clone(&self.scrap_renamed);
+        let renames = Arc::clone(&self.scrap.renamed);
         self.follow_renames(&renames.lock().unwrap_or_else(|e| e.into_inner()));
     }
 
     /// Drops the search results, the pending choice and the rename list.
     pub(crate) fn clear_scrap(&mut self) {
-        self.results_ui
+        self.scrap
+            .results
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clear();
-        self.scrap_popup_query = None;
-        self.scrap_fullscreen = None;
-        self.scrap_renamed
+        self.scrap.popup_query = None;
+        self.scrap.fullscreen = None;
+        self.scrap
+            .renamed
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clear();
@@ -270,7 +272,7 @@ impl OxytoolsApp {
             .unwrap_or_else(|e| e.into_inner())
             .take();
         if let Some(pending) = pending {
-            self.scrap_stop.store(true, Ordering::Relaxed);
+            self.scrap.stop.store(true, Ordering::Relaxed);
             if let Err(e) = pending.reply.send(Reply::Skip) {
                 log_error(&format!("Workflow: scrap choice lost: {e}"));
             }
@@ -280,17 +282,18 @@ impl OxytoolsApp {
     pub(crate) fn start_scrap_step(&mut self, kind: &str, ctx: egui::Context) {
         let is_series = kind == "series";
         let targets = targets(video_files(&self.current_files), is_series);
-        let rename = self.scrap_rename.then_some(self.scrap_naming());
-        let episode_titles = self.scrap_episode_title;
+        let rename = self.scrap.rename.then_some(self.scrap_naming());
+        let episode_titles = self.scrap.episode_title;
         let lang_id = self.metadata_language();
         let tmdb_key = self.tmdb_api_key.clone();
-        self.scrap_stop.store(false, Ordering::Relaxed);
-        self.scrap_renamed
+        self.scrap.stop.store(false, Ordering::Relaxed);
+        self.scrap
+            .renamed
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clear();
-        let stop = Arc::clone(&self.scrap_stop);
-        let renamed = Arc::clone(&self.scrap_renamed);
+        let stop = Arc::clone(&self.scrap.stop);
+        let renamed = Arc::clone(&self.scrap.renamed);
         {
             let mut batch = self.run_state.lock();
             batch.completed = 0;
@@ -309,8 +312,8 @@ impl OxytoolsApp {
             ctx,
         };
         let fanart_key = self.fanart_api_key.clone();
-        let fetch_fanart = self.fetch_fanart;
-        let fetch_clearlogo = self.fetch_clearlogo;
+        let fetch_fanart = self.scrap.fetch_fanart;
+        let fetch_clearlogo = self.scrap.fetch_clearlogo;
         let total = targets.len();
         std::thread::spawn(move || {
             let mut chosen: HashMap<String, Option<ScrapeResult>> = HashMap::new();
@@ -407,7 +410,7 @@ impl OxytoolsApp {
 
     pub(crate) fn ui_scrap_choice(&mut self, ui: &mut egui::Ui) {
         let lang: &Lang = self.lang;
-        let rename = self.scrap_rename.then_some(self.scrap_naming());
+        let rename = self.scrap.rename.then_some(self.scrap_naming());
         let mut slot = self
             .workflow
             .pending
@@ -424,7 +427,7 @@ impl OxytoolsApp {
                 reply = Some(Reply::Skip);
             }
             if ui.button(lang.scrap_stop).clicked() {
-                self.scrap_stop.store(true, Ordering::Relaxed);
+                self.scrap.stop.store(true, Ordering::Relaxed);
                 reply = Some(Reply::Skip);
             }
         });

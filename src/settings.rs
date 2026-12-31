@@ -96,13 +96,13 @@ impl OxytoolsApp {
                     .get(section)
                     .is_some_and(|s| s.get("format").is_some())
             };
-            self.save_doc_format = saved("doc");
-            self.save_image_format = saved("image");
-            self.save_archive_format = saved("archive");
+            self.doc.save_format = saved("doc");
+            self.image.save_format = saved("image");
+            self.archive.save_format = saved("archive");
             #[cfg(feature = "full")]
             {
-                self.save_audio_format = saved("audio");
-                self.save_video_format = saved("video");
+                self.audio.save_format = saved("audio");
+                self.video.save_format = saved("video");
             }
             if let Some(doc) = parsed.get("doc")
                 && let Some(fmt) = doc.get("format").and_then(|f| f.as_str())
@@ -117,7 +117,7 @@ impl OxytoolsApp {
                     self.format_choisi = fmt.to_string();
                 }
                 if let Some(ratio) = img.get("ratio_img").and_then(|r| r.as_integer()) {
-                    self.ratio_img = ratio as u32;
+                    self.image.ratio = ratio as u32;
                 }
             }
             if let Some(arc) = parsed.get("archive") {
@@ -127,22 +127,22 @@ impl OxytoolsApp {
                     self.format_choisi = fmt.to_string();
                 }
                 if let Some(n) = arc.get("niveau").and_then(|v| v.as_integer()) {
-                    self.archive_niveau = n as u32;
+                    self.archive.niveau = n as u32;
                 }
                 if let Some(k) = arc.get("keep_quality").and_then(|v| v.as_bool()) {
-                    self.keep_quality_archive = k;
+                    self.archive.keep_quality = k;
                 }
                 if let Some(s) = arc.get("backup_source").and_then(|v| v.as_str()) {
-                    self.archive_backup_source = s.to_string();
+                    self.archive.backup_source = s.to_string();
                 }
                 if let Some(s) = arc.get("backup_dest").and_then(|v| v.as_str()) {
-                    self.archive_backup_dest = s.to_string();
+                    self.archive.backup_dest = s.to_string();
                 }
                 if let Some(s) = arc.get("backup_exclusions").and_then(|v| v.as_str()) {
-                    self.archive_backup_exclusions = s.to_string();
+                    self.archive.backup_exclusions = s.to_string();
                 }
                 if let Some(s) = arc.get("multi_source").and_then(|v| v.as_str()) {
-                    self.archive_multi_source = s.to_string();
+                    self.archive.multi_source = s.to_string();
                 }
             }
             #[cfg(feature = "full")]
@@ -153,22 +153,22 @@ impl OxytoolsApp {
                     self.format_choisi = fmt.to_string();
                 }
                 if let Some(q) = aud.get("qualite").and_then(|v| v.as_integer()) {
-                    self.audio_qualite = q as u32;
+                    self.audio.qualite = q as u32;
                 }
                 if let Some(k) = aud.get("keep_quality").and_then(|v| v.as_bool()) {
-                    self.keep_quality_audio = k;
+                    self.audio.keep_quality = k;
                 }
                 if let Some(v) = aud.get("volume").and_then(|v| v.as_integer()) {
-                    self.audio_volume = v.clamp(1, 500) as u32;
+                    self.audio.volume = v.clamp(1, 500) as u32;
                 }
                 if let Some(l) = aud.get("limiter").and_then(|v| v.as_bool()) {
-                    self.audio_limiter = l;
+                    self.audio.limiter = l;
                 }
                 if let Some(n) = aud.get("normalize").and_then(|v| v.as_bool()) {
-                    self.audio_normalize = n;
+                    self.audio.normalize = n;
                 }
                 if let Some(v) = aud.get("broadcast").and_then(|v| v.as_bool()) {
-                    self.audio_broadcast = v;
+                    self.audio.broadcast = v;
                 }
             }
             #[cfg(feature = "full")]
@@ -179,46 +179,46 @@ impl OxytoolsApp {
                     self.format_choisi = fmt.to_string();
                 }
                 if let Some(copie) = vid.get("copie_flux").and_then(|c| c.as_bool()) {
-                    self.copie_flux = copie;
+                    self.video.copie_flux = copie;
                 }
                 if let Some(speed) = vid.get("speed").and_then(|s| s.as_integer()) {
-                    self.video_speed = speed as u32;
+                    self.video.speed = speed as u32;
                 }
                 if let Some(k) = vid.get("keep_quality").and_then(|v| v.as_bool()) {
-                    self.keep_quality_video = k;
+                    self.video.keep_quality = k;
                 }
                 if let Some(codec) = vid.get("codec").and_then(|c| c.as_str()) {
-                    self.video_codec = codec.to_string();
+                    self.video.codec = codec.to_string();
                 }
                 if let Some(accel) = vid.get("accel").and_then(|a| a.as_str()) {
-                    self.video_accel = accel.to_string();
+                    self.video.accel = accel.to_string();
                 }
                 if let Some(v) = vid.get("rate_mode").and_then(|v| v.as_str()) {
-                    self.video_rate_mode = v.to_string();
+                    self.video.rate_mode = v.to_string();
                 }
                 if let Some(v) = vid.get("crf").and_then(|v| v.as_integer()) {
-                    self.video_crf = v as u32;
+                    self.video.crf = v as u32;
                 }
                 if let Some(v) = vid.get("bitrate").and_then(|v| v.as_integer()) {
-                    self.video_bitrate = v as u32;
+                    self.video.bitrate = v as u32;
                 }
                 if let Some(v) = vid.get("height").and_then(|v| v.as_integer()) {
-                    self.video_height = v as u32;
+                    self.video.height = v as u32;
                 }
                 if let Some(v) = vid.get("tonemap").and_then(|v| v.as_bool()) {
-                    self.video_tonemap = v;
+                    self.video.tonemap = v;
                 }
                 if let Some(v) = vid.get("audio_langs").and_then(|v| v.as_str()) {
-                    self.video_audio_langs = v.to_string();
+                    self.video.audio_langs = v.to_string();
                 }
                 if let Some(v) = vid.get("no_subs").and_then(|v| v.as_bool()) {
-                    self.video_no_subs = v;
+                    self.video.no_subs = v;
                 }
                 if let Some(v) = vid.get("normalize").and_then(|v| v.as_bool()) {
-                    self.video_normalize = v;
+                    self.video.normalize = v;
                 }
                 if let Some(v) = vid.get("broadcast").and_then(|v| v.as_bool()) {
-                    self.video_broadcast = v;
+                    self.video.broadcast = v;
                 }
             }
         }
@@ -232,9 +232,9 @@ impl OxytoolsApp {
             if path.exists()
                 && let Ok(list) = modules::rename::ReplaceList::load(&path)
             {
-                self.rename_cfg.replace_list = list;
-                self.rename_cfg.multi_replace = true;
-                self.rename_last_list_path = Some(path);
+                self.rename.cfg.replace_list = list;
+                self.rename.cfg.multi_replace = true;
+                self.rename.last_list_path = Some(path);
             }
         }
         // Load the custom .env path if saved in settings.toml
@@ -263,21 +263,21 @@ impl OxytoolsApp {
                     .and_then(toml::Value::as_bool)
                     .unwrap_or(false)
             };
-            self.scrap_rename = flag("rename");
-            self.scrap_year = flag("year");
-            self.scrap_anime = flag("anime");
-            self.scrap_language = scrapper
+            self.scrap.rename = flag("rename");
+            self.scrap.year = flag("year");
+            self.scrap.anime = flag("anime");
+            self.scrap.language = scrapper
                 .as_ref()
                 .and_then(|s| s.get("language"))
                 .and_then(toml::Value::as_str)
                 .unwrap_or_default()
                 .to_string();
-            self.scrap_episode_title = scrapper
+            self.scrap.episode_title = scrapper
                 .as_ref()
                 .and_then(|s| s.get("episode_title"))
                 .and_then(toml::Value::as_bool)
                 .unwrap_or(true);
-            self.scrap_style = modules::scrap::NameStyle::from_key(
+            self.scrap.style = modules::scrap::NameStyle::from_key(
                 scrapper
                     .as_ref()
                     .and_then(|s| s.get("style"))
@@ -332,11 +332,11 @@ impl OxytoolsApp {
     #[cfg(feature = "full")]
     pub(crate) fn import_keys_file(&mut self, path: PathBuf) {
         if self.read_keys_file(&path) {
-            self.scrap_status = format!("📂 {}", path.to_string_lossy());
+            self.scrap.status = format!("📂 {}", path.to_string_lossy());
             self.keys_env_path = Some(path);
             self.save_config();
         } else {
-            self.scrap_status = format!("⚠️ {}", path.to_string_lossy());
+            self.scrap.status = format!("⚠️ {}", path.to_string_lossy());
         }
     }
     pub(crate) fn save_config(&self) {
@@ -398,24 +398,24 @@ impl OxytoolsApp {
             }
             #[cfg(feature = "full")]
             {
-                scrap_table.insert("rename".into(), toml::Value::Boolean(self.scrap_rename));
-                scrap_table.insert("year".into(), toml::Value::Boolean(self.scrap_year));
-                scrap_table.insert("anime".into(), toml::Value::Boolean(self.scrap_anime));
+                scrap_table.insert("rename".into(), toml::Value::Boolean(self.scrap.rename));
+                scrap_table.insert("year".into(), toml::Value::Boolean(self.scrap.year));
+                scrap_table.insert("anime".into(), toml::Value::Boolean(self.scrap.anime));
                 scrap_table.insert(
                     "language".into(),
-                    toml::Value::String(self.scrap_language.clone()),
+                    toml::Value::String(self.scrap.language.clone()),
                 );
                 scrap_table.insert(
                     "episode_title".into(),
-                    toml::Value::Boolean(self.scrap_episode_title),
+                    toml::Value::Boolean(self.scrap.episode_title),
                 );
                 scrap_table.insert(
                     "style".into(),
-                    toml::Value::String(self.scrap_style.key().into()),
+                    toml::Value::String(self.scrap.style.key().into()),
                 );
             }
         }
-        if self.save_doc_format
+        if self.doc.save_format
             && !self.format_choisi.is_empty()
             && self.module_actif == ModuleType::Doc
         {
@@ -428,13 +428,13 @@ impl OxytoolsApp {
                     toml::Value::String(self.format_choisi.clone()),
                 );
             }
-        } else if !self.save_doc_format
+        } else if !self.doc.save_format
             && self.module_actif == ModuleType::Doc
             && let Some(doc_table) = parsed.get_mut("doc").and_then(|v| v.as_table_mut())
         {
             doc_table.remove("format");
         }
-        if self.save_image_format
+        if self.image.save_format
             && !self.format_choisi.is_empty()
             && self.module_actif == ModuleType::Image
         {
@@ -448,10 +448,10 @@ impl OxytoolsApp {
                 );
                 img_table.insert(
                     "ratio_img".to_string(),
-                    toml::Value::Integer(self.ratio_img as i64),
+                    toml::Value::Integer(self.image.ratio as i64),
                 );
             }
-        } else if !self.save_image_format
+        } else if !self.image.save_format
             && self.module_actif == ModuleType::Image
             && let Some(img_table) = parsed.get_mut("image").and_then(|v| v.as_table_mut())
         {
@@ -464,11 +464,11 @@ impl OxytoolsApp {
             if let Some(img_table) = image.as_table_mut() {
                 img_table.insert(
                     "ratio_img".to_string(),
-                    toml::Value::Integer(self.ratio_img as i64),
+                    toml::Value::Integer(self.image.ratio as i64),
                 );
             }
         }
-        if self.save_archive_format
+        if self.archive.save_format
             && !self.format_choisi.is_empty()
             && self.module_actif == ModuleType::Archive
         {
@@ -481,7 +481,7 @@ impl OxytoolsApp {
                     toml::Value::String(self.format_choisi.clone()),
                 );
             }
-        } else if !self.save_archive_format
+        } else if !self.archive.save_format
             && self.module_actif == ModuleType::Archive
             && let Some(arc_table) = parsed.get_mut("archive").and_then(|v| v.as_table_mut())
         {
@@ -494,33 +494,33 @@ impl OxytoolsApp {
             if let Some(arc_table) = archive.as_table_mut() {
                 arc_table.insert(
                     "niveau".to_string(),
-                    toml::Value::Integer(self.archive_niveau as i64),
+                    toml::Value::Integer(self.archive.niveau as i64),
                 );
                 arc_table.insert(
                     "keep_quality".to_string(),
-                    toml::Value::Boolean(self.keep_quality_archive),
+                    toml::Value::Boolean(self.archive.keep_quality),
                 );
                 arc_table.insert(
                     "backup_source".to_string(),
-                    toml::Value::String(self.archive_backup_source.clone()),
+                    toml::Value::String(self.archive.backup_source.clone()),
                 );
                 arc_table.insert(
                     "backup_dest".to_string(),
-                    toml::Value::String(self.archive_backup_dest.clone()),
+                    toml::Value::String(self.archive.backup_dest.clone()),
                 );
                 arc_table.insert(
                     "backup_exclusions".to_string(),
-                    toml::Value::String(self.archive_backup_exclusions.clone()),
+                    toml::Value::String(self.archive.backup_exclusions.clone()),
                 );
                 arc_table.insert(
                     "multi_source".to_string(),
-                    toml::Value::String(self.archive_multi_source.clone()),
+                    toml::Value::String(self.archive.multi_source.clone()),
                 );
             }
         }
         #[cfg(feature = "full")]
         {
-            if self.save_audio_format
+            if self.audio.save_format
                 && !self.format_choisi.is_empty()
                 && self.module_actif == ModuleType::Audio
             {
@@ -533,7 +533,7 @@ impl OxytoolsApp {
                         toml::Value::String(self.format_choisi.clone()),
                     );
                 }
-            } else if !self.save_audio_format
+            } else if !self.audio.save_format
                 && self.module_actif == ModuleType::Audio
                 && let Some(aud_table) = parsed.get_mut("audio").and_then(|v| v.as_table_mut())
             {
@@ -546,31 +546,31 @@ impl OxytoolsApp {
                 if let Some(aud_table) = audio.as_table_mut() {
                     aud_table.insert(
                         "qualite".to_string(),
-                        toml::Value::Integer(self.audio_qualite as i64),
+                        toml::Value::Integer(self.audio.qualite as i64),
                     );
                     aud_table.insert(
                         "keep_quality".to_string(),
-                        toml::Value::Boolean(self.keep_quality_audio),
+                        toml::Value::Boolean(self.audio.keep_quality),
                     );
                     aud_table.insert(
                         "volume".to_string(),
-                        toml::Value::Integer(self.audio_volume.into()),
+                        toml::Value::Integer(self.audio.volume.into()),
                     );
                     aud_table.insert(
                         "limiter".to_string(),
-                        toml::Value::Boolean(self.audio_limiter),
+                        toml::Value::Boolean(self.audio.limiter),
                     );
                     aud_table.insert(
                         "normalize".to_string(),
-                        toml::Value::Boolean(self.audio_normalize),
+                        toml::Value::Boolean(self.audio.normalize),
                     );
                     aud_table.insert(
                         "broadcast".to_string(),
-                        toml::Value::Boolean(self.audio_broadcast),
+                        toml::Value::Boolean(self.audio.broadcast),
                     );
                 }
             }
-            if self.save_video_format
+            if self.video.save_format
                 && !self.format_choisi.is_empty()
                 && self.module_actif == ModuleType::Video
             {
@@ -583,7 +583,7 @@ impl OxytoolsApp {
                         toml::Value::String(self.format_choisi.clone()),
                     );
                 }
-            } else if !self.save_video_format
+            } else if !self.video.save_format
                 && self.module_actif == ModuleType::Video
                 && let Some(vid_table) = parsed.get_mut("video").and_then(|v| v.as_table_mut())
             {
@@ -596,59 +596,59 @@ impl OxytoolsApp {
                 if let Some(vid_table) = video.as_table_mut() {
                     vid_table.insert(
                         "copie_flux".to_string(),
-                        toml::Value::Boolean(self.copie_flux),
+                        toml::Value::Boolean(self.video.copie_flux),
                     );
                     vid_table.insert(
                         "speed".to_string(),
-                        toml::Value::Integer(self.video_speed as i64),
+                        toml::Value::Integer(self.video.speed as i64),
                     );
                     vid_table.insert(
                         "keep_quality".to_string(),
-                        toml::Value::Boolean(self.keep_quality_video),
+                        toml::Value::Boolean(self.video.keep_quality),
                     );
                     vid_table.insert(
                         "codec".to_string(),
-                        toml::Value::String(self.video_codec.clone()),
+                        toml::Value::String(self.video.codec.clone()),
                     );
                     vid_table.insert(
                         "accel".to_string(),
-                        toml::Value::String(self.video_accel.clone()),
+                        toml::Value::String(self.video.accel.clone()),
                     );
                     vid_table.insert(
                         "rate_mode".to_string(),
-                        toml::Value::String(self.video_rate_mode.clone()),
+                        toml::Value::String(self.video.rate_mode.clone()),
                     );
                     vid_table.insert(
                         "crf".to_string(),
-                        toml::Value::Integer(self.video_crf as i64),
+                        toml::Value::Integer(self.video.crf as i64),
                     );
                     vid_table.insert(
                         "bitrate".to_string(),
-                        toml::Value::Integer(self.video_bitrate as i64),
+                        toml::Value::Integer(self.video.bitrate as i64),
                     );
                     vid_table.insert(
                         "height".to_string(),
-                        toml::Value::Integer(self.video_height as i64),
+                        toml::Value::Integer(self.video.height as i64),
                     );
                     vid_table.insert(
                         "tonemap".to_string(),
-                        toml::Value::Boolean(self.video_tonemap),
+                        toml::Value::Boolean(self.video.tonemap),
                     );
                     vid_table.insert(
                         "audio_langs".to_string(),
-                        toml::Value::String(self.video_audio_langs.clone()),
+                        toml::Value::String(self.video.audio_langs.clone()),
                     );
                     vid_table.insert(
                         "no_subs".to_string(),
-                        toml::Value::Boolean(self.video_no_subs),
+                        toml::Value::Boolean(self.video.no_subs),
                     );
                     vid_table.insert(
                         "normalize".to_string(),
-                        toml::Value::Boolean(self.video_normalize),
+                        toml::Value::Boolean(self.video.normalize),
                     );
                     vid_table.insert(
                         "broadcast".to_string(),
-                        toml::Value::Boolean(self.video_broadcast),
+                        toml::Value::Boolean(self.video.broadcast),
                     );
                 }
             }
@@ -659,7 +659,7 @@ impl OxytoolsApp {
                 .entry("rename")
                 .or_insert(toml::Value::Table(toml::Table::new()));
             if let Some(rt) = rename_table.as_table_mut() {
-                if let Some(ref p) = self.rename_last_list_path {
+                if let Some(ref p) = self.rename.last_list_path {
                     rt.insert(
                         "last_list_path".to_string(),
                         toml::Value::String(p.to_string_lossy().to_string()),

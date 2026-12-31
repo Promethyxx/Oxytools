@@ -70,13 +70,13 @@ impl OxytoolsApp {
     /// The chosen action of the current tab.
     pub(super) fn action_mut(&mut self) -> Option<&mut String> {
         match self.module_actif {
-            ModuleType::Archive => Some(&mut self.archive_action),
+            ModuleType::Archive => Some(&mut self.archive.action),
             #[cfg(feature = "full")]
-            ModuleType::Audio => Some(&mut self.audio_action),
-            ModuleType::Doc => Some(&mut self.doc_action),
-            ModuleType::Image => Some(&mut self.image_action),
+            ModuleType::Audio => Some(&mut self.audio.action),
+            ModuleType::Doc => Some(&mut self.doc.action),
+            ModuleType::Image => Some(&mut self.image.action),
             #[cfg(feature = "full")]
-            ModuleType::Video => Some(&mut self.video_action),
+            ModuleType::Video => Some(&mut self.video.action),
             _ => None,
         }
     }

@@ -67,7 +67,7 @@ fn test_workflow_chains_ico_png_pdf() {
     };
     app.add_step("image", "Convert");
     app.format_choisi = "pdf".into();
-    app.pdf_owner_pass = "not-to-be-saved".into();
+    app.doc.pdf_owner_pass = "not-to-be-saved".into();
     app.add_step("image", "Convert");
     app.format_choisi = "webp".into();
 
@@ -124,18 +124,21 @@ fn test_workflow_tag_button_sets_the_edited_step() {
     let mut app = crate::app_state::OxytoolsApp {
         custom_config_dir: Some(dir.clone()),
         module_actif: ModuleType::Workflow,
-        tag_edit_val: "kept".into(),
+        tag: crate::app_state::TagState {
+            edit_val: "kept".into(),
+            ..Default::default()
+        },
         ..Default::default()
     };
     app.add_step("tag", "watched");
     app.edit_step(0);
     assert!(app.module_actif == ModuleType::Tag);
-    app.tag_edit_val = "for the step".into();
+    app.tag.edit_val = "for the step".into();
     app.tag_clicked("nfo_poster");
     assert!(app.module_actif == ModuleType::Workflow);
     assert_eq!(app.workflow.steps[0].action(), "nfo_poster");
     assert_eq!(app.workflow.steps[0].text("tag_edit_val"), "for the step");
-    assert_eq!(app.tag_edit_val, "kept");
+    assert_eq!(app.tag.edit_val, "kept");
 
     app.edit_step(0);
     app.close_edit();
@@ -196,14 +199,17 @@ fn test_workflow_runs_backup_and_multi_without_files() {
     let ctx = eframe::egui::Context::default();
     let mut app = crate::app_state::OxytoolsApp {
         module_actif: crate::app_state::ModuleType::Archive,
-        archive_action: "backup".into(),
-        archive_backup_source: source.to_string_lossy().into_owned(),
-        archive_backup_dest: dir.join("dest").to_string_lossy().into_owned(),
         format_choisi: "zip".into(),
+        archive: crate::app_state::ArchiveState {
+            action: "backup".into(),
+            backup_source: source.to_string_lossy().into_owned(),
+            backup_dest: dir.join("dest").to_string_lossy().into_owned(),
+            ..Default::default()
+        },
         ..Default::default()
     };
     app.add_step("archive", "backup");
-    app.archive_multi_source = parent.to_string_lossy().into_owned();
+    app.archive.multi_source = parent.to_string_lossy().into_owned();
     app.add_step("archive", "multi");
 
     app.start_workflow(&ctx);
@@ -231,16 +237,16 @@ fn test_workflow_records_and_runs_rename() {
         custom_config_dir: Some(dir.clone()),
         ..Default::default()
     };
-    app.rename_cfg.replace_enabled = true;
-    app.rename_cfg.find = "old".into();
-    app.rename_cfg.replace_with = "new".into();
+    app.rename.cfg.replace_enabled = true;
+    app.rename.cfg.find = "old".into();
+    app.rename.cfg.replace_with = "new".into();
     app.add_step("rename", "apply");
     app.workflow.name = "rename".into();
     app.save_preset();
     app.workflow.presets.clear();
     app.load_presets();
     app.workflow.steps = app.workflow.presets[0].steps.clone();
-    app.rename_cfg = Default::default();
+    app.rename.cfg = Default::default();
 
     let file = dir.join("old.txt");
     std::fs::write(&file, "x").expect("test file");
@@ -251,6 +257,6 @@ fn test_workflow_records_and_runs_rename() {
     assert_eq!(app.workflow.message, app.lang.wf_done);
     assert_eq!(app.current_files, vec![dir.join("new.txt")]);
     assert!(dir.join("new.txt").exists());
-    assert!(!app.rename_cfg.replace_enabled);
+    assert!(!app.rename.cfg.replace_enabled);
     let _ = std::fs::remove_dir_all(&dir);
 }

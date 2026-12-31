@@ -48,9 +48,12 @@ fn a_queued_batch_runs_with_its_own_settings() -> Result<(), String> {
 
     let mut app = OxytoolsApp {
         module_actif: ModuleType::Doc,
-        doc_action: "Convert".into(),
         format_choisi: "html".into(),
         current_files: vec![input.clone()],
+        doc: crate::app_state::DocState {
+            action: "Convert".into(),
+            ..Default::default()
+        },
         ..Default::default()
     };
     let entry = app.queue_entry().ok_or("not queueable")?;
