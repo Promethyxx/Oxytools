@@ -109,6 +109,14 @@ Usage: [USAGE.md](USAGE.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.
 ## Quick Start
 
 1. Download the latest release from [Releases](https://github.com/Promethyxx/Oxytools/releases)
+
+   On Windows, Oxytools can also be installed with [Scoop](https://scoop.sh):
+
+   ```powershell
+   scoop bucket add promethyxx https://github.com/Promethyxx/scoop-bucket
+   scoop install promethyxx/oxytools
+   ```
+
 2. Run it:
    - Windows: run the `.exe` - no installation needed
    - Linux: install the Flatpak with `flatpak install --user Oxytools_Lin_x64.flatpak`, then run `flatpak run io.github.Promethyxx.OxytoolsFull` (`OxytoolsPro` for Oxytools_Pro)
