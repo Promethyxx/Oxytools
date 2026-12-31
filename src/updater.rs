@@ -1,5 +1,5 @@
 //! Updates from the GitHub releases: Windows executable, macOS app and Flatpak.
-//! The Microsoft Store package is updated by the Store.
+//! The Microsoft Store package is updated by the Store, a Scoop install by Scoop.
 
 use reqwest::blocking::Client;
 use serde_json::Value;
@@ -38,7 +38,8 @@ impl Install {
 fn install() -> Option<Install> {
     let exe = std::env::current_exe().ok()?;
     if cfg!(windows) {
-        (!crate::shell::is_store_install()).then_some(Install::WindowsExe(exe))
+        (!crate::shell::is_store_install() && !is_scoop_install(&exe))
+            .then_some(Install::WindowsExe(exe))
     } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         bundle_of(&exe).map(Install::MacApp)
     } else if std::env::var("FLATPAK_ID").is_ok_and(|id| id == FLATPAK_ID) {
@@ -46,6 +47,15 @@ fn install() -> Option<Install> {
     } else {
         None
     }
+}
+
+/// Scoop writes these two files next to every app it installs.
+fn is_scoop_install(exe: &Path) -> bool {
+    exe.parent().is_some_and(|dir| {
+        ["install.json", "manifest.json"]
+            .iter()
+            .all(|name| dir.join(name).is_file())
+    })
 }
 
 /// `X.app` from `X.app/Contents/MacOS/x`.
@@ -297,6 +307,19 @@ mod tests {
         assert!(newer(&json, "1.10.0", windows.clone()).is_none());
         assert!(newer(&json, "2.0.0", windows).is_none());
         assert!(newer(&json, "1.9.3", Install::Flatpak).is_none());
+    }
+
+    #[test]
+    fn a_scoop_install_is_recognised() -> std::io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("oxytools_scoop_{}", std::process::id()));
+        std::fs::create_dir_all(&dir)?;
+        let exe = dir.join("Oxytools.exe");
+        assert!(!is_scoop_install(&exe));
+        std::fs::write(dir.join("install.json"), "{}")?;
+        assert!(!is_scoop_install(&exe));
+        std::fs::write(dir.join("manifest.json"), "{}")?;
+        assert!(is_scoop_install(&exe));
+        std::fs::remove_dir_all(&dir)
     }
 
     #[test]
