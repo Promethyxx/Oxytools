@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(feature = "full")]
+use crate::choices::{AudioAction, VideoAction};
 
 pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> Result<(), String> {
     let conv_progress = &batch.conv_progress;
@@ -10,13 +12,15 @@ pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> 
     let output = job.output;
     let stem = job.stem;
 
-    if audio_action == "check" {
+    if *audio_action == AudioAction::Check {
         log_info(&format!("Audio: integrity check | {:?}", input));
         return modules::integrity::check(input, false, active_pids);
     }
 
     // The loudness is measured first, so that the second pass stays linear.
-    let target = volume.normalize.filter(|_| audio_action != "extract");
+    let target = volume
+        .normalize
+        .filter(|_| *audio_action != AudioAction::Extract);
     let measured = if let Some(target) = target {
         let mut tracks: Vec<u32> = utils::probe_streams(input)
             .iter()
@@ -24,7 +28,7 @@ pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> 
             .map(|s| s.index)
             .collect();
         // A conversion keeps the first track only.
-        if audio_action != "volume" {
+        if *audio_action != AudioAction::Volume {
             tracks.truncate(1);
         }
         modules::loudness::measure(input, &tracks, target, active_pids)?
@@ -32,8 +36,8 @@ pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> 
         Vec::new()
     };
 
-    match audio_action.as_str() {
-        "extract" => {
+    match audio_action {
+        AudioAction::Extract => {
             log_info(&format!("Audio: extraction | {:?}", input));
             match input.parent() {
                 None => Err(format!(
@@ -62,7 +66,7 @@ pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> 
                 }
             }
         }
-        "volume" => {
+        AudioAction::Volume => {
             log_info(&format!("Audio: volume {} % | {:?}", volume.percent, input));
             let child = modules::audio::regler_volume_mesure(input, output, volume, &measured)?;
             let dur = utils::get_duration_secs(input);
@@ -109,12 +113,12 @@ pub(super) fn video(
     let attendre = |child: std::process::Child, dur: Option<f64>| {
         utils::wait_ffmpeg_with_progress(child, dur, conv_progress, active_pids)
     };
-    match video_action.as_str() {
-        "check" => {
+    match video_action {
+        VideoAction::Check => {
             log_info(&format!("Video: integrity check | {:?}", input));
             modules::integrity::check(input, true, active_pids)
         }
-        "trim" => modules::video::plage_decoupe(
+        VideoAction::Trim => modules::video::plage_decoupe(
             video_trim_start,
             video_trim_end,
             utils::get_duration_secs(input),
@@ -125,7 +129,7 @@ pub(super) fn video(
                 Err(e) => Err(format!("failed to start ffmpeg trim: {}", e)),
             }
         }),
-        "merge" => {
+        VideoAction::Merge => {
             if pdf_merge_list.first().map(PathBuf::as_path) != Some(input) {
                 Ok(())
             } else {
@@ -155,7 +159,7 @@ pub(super) fn video(
                 resultat
             }
         }
-        "mux" => {
+        VideoAction::Mux => {
             let externes = modules::video::trouver_pistes_externes(input);
             if externes.is_empty() {
                 Err(format!(
@@ -171,18 +175,18 @@ pub(super) fn video(
                 }
             }
         }
-        "sub_extract" => match modules::video::extraire_sous_titres(input, output) {
+        VideoAction::SubExtract => match modules::video::extraire_sous_titres(input, output) {
             Ok((child, autres)) => {
                 *en_plus = autres;
                 attendre(child, None)
             }
             Err(e) => Err(format!("failed to start ffmpeg: {}", e)),
         },
-        "sub_burn" => match modules::video::incruster_sous_titres(input, output) {
+        VideoAction::SubBurn => match modules::video::incruster_sous_titres(input, output) {
             Ok(child) => attendre(child, utils::get_duration_secs(input)),
             Err(e) => Err(format!("failed to start ffmpeg: {}", e)),
         },
-        "sub_convert" => {
+        VideoAction::SubConvert => {
             let offset_ms = (batch.video_sub_offset * 1000.0).round() as i64;
             match modules::subtitle::convert(input, output, offset_ms)? {
                 Some(conversion) => {
@@ -195,10 +199,12 @@ pub(super) fn video(
                 None => Ok(()),
             }
         }
-        "thumbnail" => match modules::video::miniature(input, output, video_thumb_time) {
-            Ok(child) => attendre(child, None),
-            Err(e) => Err(format!("failed to start ffmpeg: {}", e)),
-        },
+        VideoAction::Thumbnail => {
+            match modules::video::miniature(input, output, video_thumb_time) {
+                Ok(child) => attendre(child, None),
+                Err(e) => Err(format!("failed to start ffmpeg: {}", e)),
+            }
+        }
         _ => {
             log_info(&format!(
                 "Video: copie_flux={} speed={} codec={} accel={} | {:?}",

@@ -1,4 +1,7 @@
 use super::*;
+use crate::choices::{Choice, RenameSection, SettingsSection};
+#[cfg(feature = "full")]
+use crate::choices::{ScrapSection, TagSection};
 
 impl OxytoolsApp {
     /// Sections of the current tab in display order, empty for tabs without any.
@@ -6,35 +9,35 @@ impl OxytoolsApp {
         let lang = self.lang;
         match self.module_actif {
             ModuleType::Rename => vec![
-                ("replace", lang.rename_find_replace),
-                ("insert", lang.rename_insert),
-                ("delete", lang.rename_delete_range),
-                ("numbering", lang.rename_numbering),
-                ("case", lang.rename_case),
-                ("clean", lang.rename_clean),
-                ("extension", lang.rename_extension),
+                (RenameSection::Replace.id(), lang.rename_find_replace),
+                (RenameSection::Insert.id(), lang.rename_insert),
+                (RenameSection::Delete.id(), lang.rename_delete_range),
+                (RenameSection::Numbering.id(), lang.rename_numbering),
+                (RenameSection::Case.id(), lang.rename_case),
+                (RenameSection::Clean.id(), lang.rename_clean),
+                (RenameSection::Extension.id(), lang.rename_extension),
             ],
             #[cfg(feature = "full")]
             ModuleType::Scrapper => vec![
-                ("search", lang.section_search),
-                ("rename", lang.tab_rename),
-                ("library", lang.section_library),
-                ("keys", lang.section_api_keys),
+                (ScrapSection::Search.id(), lang.section_search),
+                (ScrapSection::Rename.id(), lang.tab_rename),
+                (ScrapSection::Library.id(), lang.section_library),
+                (ScrapSection::Keys.id(), lang.section_api_keys),
             ],
             #[cfg(feature = "full")]
             ModuleType::Tag => vec![
-                ("nfo", "📎 NFO / Poster"),
-                ("title", lang.section_title),
-                ("fields", lang.tag_fields),
-                ("tracks", lang.tag_tracks),
-                ("chapters", lang.tag_chapters),
+                (TagSection::Nfo.id(), "📎 NFO / Poster"),
+                (TagSection::Title.id(), lang.section_title),
+                (TagSection::Fields.id(), lang.tag_fields),
+                (TagSection::Tracks.id(), lang.tag_tracks),
+                (TagSection::Chapters.id(), lang.tag_chapters),
             ],
             ModuleType::Settings => {
                 let mut sections = vec![
-                    ("general", lang.section_general),
-                    ("performance", lang.settings_performance),
+                    (SettingsSection::General.id(), lang.section_general),
+                    (SettingsSection::Performance.id(), lang.settings_performance),
                     (
-                        "config",
+                        SettingsSection::Config.id(),
                         lang.settings_config_dir.trim_end_matches([' ', ':', '：']),
                     ),
                 ];
@@ -45,9 +48,9 @@ impl OxytoolsApp {
                     } else {
                         lang.settings_dolphin_heading
                     };
-                    sections.push(("menu", menu));
+                    sections.push((SettingsSection::Menu.id(), menu));
                 }
-                sections.push(("logs", lang.settings_logs));
+                sections.push((SettingsSection::Logs.id(), lang.settings_logs));
                 sections
             }
             _ => Vec::new(),
@@ -55,7 +58,7 @@ impl OxytoolsApp {
     }
 
     /// The open section of the current tab.
-    pub(super) fn section_mut(&mut self) -> Option<&mut String> {
+    pub(super) fn section_mut(&mut self) -> Option<&mut dyn Choice> {
         match self.module_actif {
             ModuleType::Rename => Some(&mut self.rename.section),
             #[cfg(feature = "full")]
@@ -98,7 +101,7 @@ impl OxytoolsApp {
 
     /// Whether this part of the tab is on screen. A phone shows them all.
     pub(super) fn shows(&mut self, id: &str) -> bool {
-        cfg!(target_os = "android") || self.section_mut().is_none_or(|open| open == id)
+        cfg!(target_os = "android") || self.section_mut().is_none_or(|open| open.id() == id)
     }
 
     /// Draws `body` when its section is the open one. On a phone only the rename
@@ -112,7 +115,7 @@ impl OxytoolsApp {
     ) {
         if cfg!(target_os = "android") && self.module_actif != ModuleType::Rename {
             ui.collapsing(title, |ui| body(self, ui));
-        } else if self.section_mut().is_none_or(|open| open == id) {
+        } else if self.section_mut().is_none_or(|open| open.id() == id) {
             body(self, ui);
         }
     }

@@ -4,6 +4,8 @@
 
 use crate::app_state::{ModuleType, OxytoolsApp};
 #[cfg(feature = "full")]
+use crate::choices::{ScrapSection, TagSection};
+#[cfg(feature = "full")]
 use crate::modules;
 use crate::{log_error, log_info};
 use eframe::egui;
@@ -519,16 +521,16 @@ impl OxytoolsApp {
     #[cfg(feature = "full")]
     fn open_section_of(&mut self, module: ModuleType, action: &str) {
         match module {
-            ModuleType::Scrapper => self.scrap.section = "search".into(),
+            ModuleType::Scrapper => self.scrap.section = ScrapSection::Search,
             ModuleType::Tag => {
                 let section = match action {
-                    "title" => "title",
-                    "fields" => "fields",
-                    "track" => "tracks",
-                    "chapters" | "chapters_auto" | "chapters_remove" => "chapters",
-                    _ => "nfo",
+                    "title" => TagSection::Title,
+                    "fields" => TagSection::Fields,
+                    "track" => TagSection::Tracks,
+                    "chapters" | "chapters_auto" | "chapters_remove" => TagSection::Chapters,
+                    _ => TagSection::Nfo,
                 };
-                self.tag.section = section.into();
+                self.tag.section = section;
             }
             _ => {}
         }

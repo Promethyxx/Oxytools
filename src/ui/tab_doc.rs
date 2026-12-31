@@ -1,11 +1,13 @@
 use super::*;
+use crate::choices::DocAction;
+use crate::modules::doc::PositionNumero;
 
 impl OxytoolsApp {
     pub(super) fn ui_doc(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
-        match self.doc.action.as_str() {
-            "Convert" => {
+        match self.doc.action {
+            DocAction::Convert => {
                 let input_exts: std::collections::HashSet<String> = self
                     .current_files
                     .iter()
@@ -42,15 +44,15 @@ impl OxytoolsApp {
                     self.save_config();
                 }
             }
-            "pdf_split" => {
+            DocAction::Split => {
                 ui.label(self.lang.doc_split_hint1);
                 ui.label(self.lang.doc_split_hint2);
             }
-            "pdf_merge" => {
+            DocAction::Merge => {
                 ui.label(self.lang.doc_merge_hint1);
                 ui.label(self.lang.doc_merge_hint2);
             }
-            "pdf_rotate" => {
+            DocAction::Rotate => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.angle_label);
                     egui::ComboBox::from_id_salt("pdf_rot")
@@ -66,7 +68,7 @@ impl OxytoolsApp {
                     ui.text_edit_singleline(&mut self.doc.pdf_pages_spec);
                 });
             }
-            "pdf_compress" => {
+            DocAction::Compress => {
                 ui.label(self.lang.doc_compress_hint);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_compress_niveau);
@@ -77,7 +79,7 @@ impl OxytoolsApp {
                     self.lang.doc_compress_images,
                 );
             }
-            "pdf_crop" => {
+            DocAction::Crop => {
                 ui.label(self.lang.doc_margins);
                 ui.horizontal(|ui| {
                     ui.label("X:");
@@ -105,15 +107,15 @@ impl OxytoolsApp {
                     ui.label(self.lang.pages_hint);
                 });
             }
-            "pdf_organize" => {
+            DocAction::Organize => {
                 ui.label(self.lang.doc_new_order);
                 ui.text_edit_singleline(&mut self.doc.pdf_nouvel_ordre);
             }
-            "pdf_delete_pages" => {
+            DocAction::DeletePages => {
                 ui.label(self.lang.doc_delete_pages);
                 ui.text_edit_singleline(&mut self.doc.pdf_pages_spec);
             }
-            "pdf_numbers" => {
+            DocAction::Numbers => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_start);
                     ui.add(egui::Slider::new(&mut self.doc.pdf_num_debut, 1..=999));
@@ -121,24 +123,20 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_position);
                     egui::ComboBox::from_id_salt("pdf_numpos")
-                        .selected_text(position_label(self.lang, &self.doc.pdf_num_position))
+                        .selected_text(position_label(self.lang, self.doc.pdf_num_position))
                         .show_ui(ui, |ui| {
                             let mut positions = [
-                                "BasCentre",
-                                "BasGauche",
-                                "BasDroite",
-                                "HautCentre",
-                                "HautGauche",
-                                "HautDroite",
+                                PositionNumero::BasCentre,
+                                PositionNumero::BasGauche,
+                                PositionNumero::BasDroite,
+                                PositionNumero::HautCentre,
+                                PositionNumero::HautGauche,
+                                PositionNumero::HautDroite,
                             ]
                             .map(|pos| (pos, position_label(self.lang, pos)));
                             crate::lang::sort_options(self.lang_id, &mut positions);
                             for (pos, label) in positions {
-                                ui.selectable_value(
-                                    &mut self.doc.pdf_num_position,
-                                    pos.into(),
-                                    label,
-                                );
+                                ui.selectable_value(&mut self.doc.pdf_num_position, pos, label);
                             }
                         });
                 });
@@ -150,7 +148,7 @@ impl OxytoolsApp {
                     );
                 });
             }
-            "pdf_protect" => {
+            DocAction::Protect => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_owner_password);
                     ui.add(egui::TextEdit::singleline(&mut self.doc.pdf_owner_pass).password(true));
@@ -162,7 +160,7 @@ impl OxytoolsApp {
                 ui.checkbox(&mut self.doc.pdf_allow_print, self.lang.doc_allow_print);
                 ui.checkbox(&mut self.doc.pdf_allow_copy, self.lang.doc_allow_copy);
             }
-            "pdf_unlock" => {
+            DocAction::Unlock => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_password);
                     ui.add(
@@ -170,12 +168,12 @@ impl OxytoolsApp {
                     );
                 });
             }
-            "pdf_repair" => {
+            DocAction::Repair => {
                 ui.label(self.lang.doc_repair_hint1);
                 ui.label(self.lang.doc_repair_hint2);
                 ui.label(self.lang.doc_repair_hint3);
             }
-            "pdf_watermark" => {
+            DocAction::Watermark => {
                 ui.label(self.lang.doc_watermark_hint1);
                 ui.label(self.lang.doc_repair_hint3);
                 ui.horizontal(|ui| {
@@ -202,7 +200,7 @@ impl OxytoolsApp {
                     ui.label(self.lang.pages_hint);
                 });
             }
-            "pdf_annotate" => {
+            DocAction::Annotate => {
                 ui.label(self.lang.doc_annotate_hint);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_text);
@@ -235,7 +233,7 @@ impl OxytoolsApp {
                     ui.label(self.lang.pages_hint);
                 });
             }
-            "pdf_sign" => {
+            DocAction::Sign => {
                 ui.label(self.lang.doc_sign_hint);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_name);
@@ -244,24 +242,20 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_position);
                     egui::ComboBox::from_id_salt("pdf_signpos")
-                        .selected_text(position_label(self.lang, &self.doc.pdf_sign_position))
+                        .selected_text(position_label(self.lang, self.doc.pdf_sign_position))
                         .show_ui(ui, |ui| {
                             let mut positions = [
-                                "BasCentre",
-                                "BasGauche",
-                                "BasDroite",
-                                "HautCentre",
-                                "HautGauche",
-                                "HautDroite",
+                                PositionNumero::BasCentre,
+                                PositionNumero::BasGauche,
+                                PositionNumero::BasDroite,
+                                PositionNumero::HautCentre,
+                                PositionNumero::HautGauche,
+                                PositionNumero::HautDroite,
                             ]
                             .map(|pos| (pos, position_label(self.lang, pos)));
                             crate::lang::sort_options(self.lang_id, &mut positions);
                             for (pos, label) in positions {
-                                ui.selectable_value(
-                                    &mut self.doc.pdf_sign_position,
-                                    pos.into(),
-                                    label,
-                                );
+                                ui.selectable_value(&mut self.doc.pdf_sign_position, pos, label);
                             }
                         });
                 });
@@ -278,19 +272,18 @@ impl OxytoolsApp {
                     ui.label(self.lang.pages_hint);
                 });
             }
-            _ => {}
         }
     }
 }
 
 /// The stored position ids are French; this is what the interface shows for them.
-fn position_label(lang: &crate::lang::Lang, id: &str) -> &'static str {
-    match id {
-        "BasGauche" => lang.pos_bottom_left,
-        "BasDroite" => lang.pos_bottom_right,
-        "HautCentre" => lang.pos_top_center,
-        "HautGauche" => lang.pos_top_left,
-        "HautDroite" => lang.pos_top_right,
-        _ => lang.pos_bottom_center,
+fn position_label(lang: &crate::lang::Lang, position: PositionNumero) -> &'static str {
+    match position {
+        PositionNumero::BasCentre => lang.pos_bottom_center,
+        PositionNumero::BasGauche => lang.pos_bottom_left,
+        PositionNumero::BasDroite => lang.pos_bottom_right,
+        PositionNumero::HautCentre => lang.pos_top_center,
+        PositionNumero::HautGauche => lang.pos_top_left,
+        PositionNumero::HautDroite => lang.pos_top_right,
     }
 }

@@ -1,11 +1,13 @@
 use super::*;
+#[cfg(feature = "full")]
+use crate::choices::{RateMode, VideoAction};
 
 impl OxytoolsApp {
     pub(super) fn ui_video(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
-        match self.video.action.clone().as_str() {
-            "trim" => {
+        match self.video.action {
+            VideoAction::Trim => {
                 self.video_format_row(ui, &["mkv", "mp4", "webm", "mov", "ts"]);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.video_trim_start);
@@ -16,28 +18,28 @@ impl OxytoolsApp {
                     ui.text_edit_singleline(&mut self.video.trim_end);
                 });
             }
-            "merge" => {
+            VideoAction::Merge => {
                 self.video_format_row(ui, &["mkv", "mp4", "webm", "mov", "ts"]);
                 ui.label(self.lang.video_merge_hint);
             }
-            "mux" => {
+            VideoAction::Mux => {
                 ui.label(self.lang.video_mux_hint);
             }
-            "sub_extract" => {
+            VideoAction::SubExtract => {
                 ui.label(self.lang.video_sub_extract_hint);
             }
-            "sub_burn" => {
+            VideoAction::SubBurn => {
                 self.video_format_row(ui, &["mkv", "mp4", "webm"]);
                 ui.label(self.lang.video_sub_burn_hint);
             }
-            "sub_convert" => self.ui_sub_convert(ui),
-            "thumbnail" => {
+            VideoAction::SubConvert => self.ui_sub_convert(ui),
+            VideoAction::Thumbnail => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.video_thumb_time);
                     ui.text_edit_singleline(&mut self.video.thumb_time);
                 });
             }
-            "check" => {
+            VideoAction::Check => {
                 ui.label(self.lang.video_check_hint);
             }
             _ => self.ui_video_convert(ui),
@@ -205,21 +207,21 @@ impl OxytoolsApp {
             ui.horizontal(|ui| {
                 ui.label(self.lang.video_rate_label);
                 egui::ComboBox::from_id_salt("vrate")
-                    .selected_text(match self.video.rate_mode.as_str() {
-                        "crf" => self.lang.video_rate_crf,
-                        "bitrate" => self.lang.video_rate_bitrate,
+                    .selected_text(match self.video.rate_mode {
+                        RateMode::Crf => self.lang.video_rate_crf,
+                        RateMode::Bitrate => self.lang.video_rate_bitrate,
                         _ => self.lang.video_rate_preset,
                     })
                     .show_ui(ui, |ui| {
                         let mut modes = [
-                            ("preset", self.lang.video_rate_preset),
-                            ("crf", self.lang.video_rate_crf),
-                            ("bitrate", self.lang.video_rate_bitrate),
+                            (RateMode::Preset, self.lang.video_rate_preset),
+                            (RateMode::Crf, self.lang.video_rate_crf),
+                            (RateMode::Bitrate, self.lang.video_rate_bitrate),
                         ];
                         crate::lang::sort_options(self.lang_id, &mut modes);
                         for (cle, texte) in modes {
                             if ui
-                                .selectable_value(&mut self.video.rate_mode, cle.into(), texte)
+                                .selectable_value(&mut self.video.rate_mode, cle, texte)
                                 .changed()
                             {
                                 self.save_config();
@@ -227,8 +229,8 @@ impl OxytoolsApp {
                         }
                     });
             });
-            match self.video.rate_mode.as_str() {
-                "crf" => {
+            match self.video.rate_mode {
+                RateMode::Crf => {
                     if ui
                         .add(
                             egui::Slider::new(&mut self.video.crf, 0..=51)
@@ -239,7 +241,7 @@ impl OxytoolsApp {
                         self.save_config();
                     }
                 }
-                "bitrate" => {
+                RateMode::Bitrate => {
                     ui.horizontal(|ui| {
                         ui.label(self.lang.video_bitrate_label);
                         if ui
@@ -327,7 +329,7 @@ impl OxytoolsApp {
                 self.format_choisi.to_lowercase()
             ));
             let opts = modules::video::ConvertOpts {
-                rate_mode: self.video.rate_mode.clone(),
+                rate_mode: self.video.rate_mode,
                 crf: self.video.crf,
                 bitrate_kbps: self.video.bitrate,
                 height: self.video.height,

@@ -15,6 +15,7 @@ pub mod lang;
 pub mod logging;
 pub use logging::{log_error, log_info, log_warn};
 pub mod app_state;
+mod choices;
 mod fonts;
 pub mod jobs;
 pub mod modules;

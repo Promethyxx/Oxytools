@@ -601,7 +601,7 @@ pub fn pdf_supprimer_pages(
 //  PDF PAGE NUMBERS
 // ════════════════════════════════════════════════════════════════════════
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PositionNumero {
     BasCentre,
     BasGauche,

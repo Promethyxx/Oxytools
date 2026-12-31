@@ -489,7 +489,7 @@ fn test_jobs_video_sans_ecrasement() {
             format_choisi: "mp4".into(),
             current_files: vec![source.clone().into()],
             video: crate::app_state::VideoState {
-                action: action.into(),
+                action: crate::choices::VideoAction::from_id(action).unwrap_or_default(),
                 accel: "software".into(),
                 ..Default::default()
             },

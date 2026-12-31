@@ -1,11 +1,13 @@
 use super::*;
+#[cfg(feature = "full")]
+use crate::choices::AudioAction;
 
 impl OxytoolsApp {
     pub(super) fn ui_audio(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
-        match self.audio.action.as_str() {
-            "Convert" => {
+        match self.audio.action {
+            AudioAction::Convert => {
                 // Detect codec when files are loaded
                 if let Some(f) = self.current_files.first()
                     && ui.button(self.lang.audio_detect_codec).clicked()
@@ -65,18 +67,17 @@ impl OxytoolsApp {
                     self.save_config();
                 }
             }
-            "extract" => {
+            AudioAction::Extract => {
                 ui.label(self.lang.audio_extract_hint1);
                 ui.label(self.lang.audio_extract_hint2);
             }
-            "check" => {
+            AudioAction::Check => {
                 ui.label(self.lang.audio_check_hint);
             }
-            "volume" => {
+            AudioAction::Volume => {
                 ui.label(self.lang.audio_volume_hint);
                 self.ui_volume(ui);
             }
-            _ => {}
         }
     }
 

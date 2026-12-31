@@ -1,4 +1,5 @@
 use super::*;
+use crate::choices::{ImageAction, JxlMode};
 
 pub(super) fn run(batch: &Batch, job: &Job, ico_written: &mut Vec<PathBuf>) -> Result<(), String> {
     let fmt = &batch.fmt;
@@ -31,13 +32,13 @@ pub(super) fn run(batch: &Batch, job: &Job, ico_written: &mut Vec<PathBuf>) -> R
         "Image: action={} fmt={} ratio={} | {:?}",
         img_action, fmt, ratio, input
     ));
-    let done = match img_action.as_str() {
-        "Convert" => {
+    let done = match img_action {
+        ImageAction::Convert => {
             // If JXL format, dispatch according to jxl_mode
             if fmt.to_uppercase() == "JXL" {
-                match jxl_mode.as_str() {
-                    "folder" => modules::pic::convertir_jxl_dossier(input, stem),
-                    "pivot" => modules::pic::convertir_jxl_pivot(input, stem),
+                match jxl_mode {
+                    JxlMode::Folder => modules::pic::convertir_jxl_dossier(input, stem),
+                    JxlMode::Pivot => modules::pic::convertir_jxl_pivot(input, stem),
                     _ => modules::pic::convertir_jxl_lossless(input, stem),
                 }
             } else if fmt.to_uppercase() == "ICO" {
@@ -90,7 +91,7 @@ pub(super) fn run(batch: &Batch, job: &Job, ico_written: &mut Vec<PathBuf>) -> R
                 modules::pic::compresser(input, output, ratio)
             }
         }
-        "resize" => {
+        ImageAction::Resize => {
             log_info(&format!(
                 "Image resize: w={} h={} kb={}",
                 resize_w, resize_h, resize_kb
@@ -123,46 +124,39 @@ pub(super) fn run(batch: &Batch, job: &Job, ico_written: &mut Vec<PathBuf>) -> R
                 modules::pic::convertir(input, output)
             }
         }
-        "rotate" => {
+        ImageAction::Rotate => {
             log_info(&format!("Image rotate: angle={}", angle));
             modules::pic::pivoter(input, output, angle)
         }
-        "crop" => {
+        ImageAction::Crop => {
             log_info(&format!(
                 "Image crop: x={} y={} w={} h={}",
                 crop_x, crop_y, crop_w, crop_h
             ));
             modules::pic::recadrer(input, output, crop_x, crop_y, crop_w, crop_h)
         }
-        "watermark" => {
+        ImageAction::Watermark => {
             log_info(&format!(
                 "Image watermark: text='{}' size={} opacity={}",
                 img_wm_texte, img_wm_taille, img_wm_opacite
             ));
             modules::pic::watermark(input, output, img_wm_texte, img_wm_taille, img_wm_opacite)
         }
-        "meme" => {
+        ImageAction::Meme => {
             log_info(&format!(
                 "Image meme: top='{}' bottom='{}'",
                 img_meme_top, img_meme_bottom
             ));
             modules::pic::meme(input, output, img_meme_top, img_meme_bottom)
         }
-        "upscale" => {
+        ImageAction::Upscale => {
             log_info(&format!("Image upscale: factor={}x", img_upscale_factor));
             modules::pic::upscale(input, output, img_upscale_factor)
         }
-        "exif" => modules::pic::supprimer_exif(input, output),
-        "html_to_image" => {
+        ImageAction::Exif => modules::pic::supprimer_exif(input, output),
+        ImageAction::HtmlToImage => {
             log_info(&format!("Image html_to_image: {:?} -> {:?}", input, output));
             modules::pic::html_to_image(input, output, 1024)
-        }
-        autre => {
-            log_warn(&format!(
-                "Image: unknown action '{}', fallback compresser",
-                autre
-            ));
-            modules::pic::compresser(input, output, ratio)
         }
     };
     done.inspect_err(|_| {

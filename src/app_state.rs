@@ -2,7 +2,13 @@
 //  OXYTOOLS — Application state (data only, no logic)
 // ═══════════════════════════════════════════════════════════════
 
+use crate::choices::{
+    ArchiveAction, DocAction, ImageAction, JxlMode, RenameSection, SettingsSection,
+};
+#[cfg(feature = "full")]
+use crate::choices::{AudioAction, RateMode, ScrapSection, TagSection, VideoAction};
 use crate::modules;
+use crate::modules::doc::PositionNumero;
 #[cfg(feature = "full")]
 use eframe::egui;
 use std::path::PathBuf;
@@ -51,8 +57,8 @@ pub(crate) struct VideoState {
     pub(crate) keep_quality: bool,
     pub(crate) codec: String,
     pub(crate) accel: String,
-    pub(crate) action: String,
-    pub(crate) rate_mode: String,
+    pub(crate) action: VideoAction,
+    pub(crate) rate_mode: RateMode,
     pub(crate) crf: u32,
     pub(crate) bitrate: u32,
     pub(crate) height: u32,
@@ -78,8 +84,8 @@ impl Default for VideoState {
             keep_quality: false,
             codec: "auto".to_string(),
             accel: "auto".to_string(),
-            action: "Convert".into(),
-            rate_mode: "preset".into(),
+            action: Default::default(),
+            rate_mode: Default::default(),
             crf: 20,
             bitrate: 4000,
             height: 0,
@@ -99,7 +105,7 @@ impl Default for VideoState {
 
 #[cfg(feature = "full")]
 pub(crate) struct AudioState {
-    pub(crate) action: String,
+    pub(crate) action: AudioAction,
     pub(crate) formats_dispo: Vec<String>,
     /// File and codec shown after "Detect codec".
     pub(crate) codec_detecte: Option<(PathBuf, String)>,
@@ -116,7 +122,7 @@ pub(crate) struct AudioState {
 impl Default for AudioState {
     fn default() -> Self {
         Self {
-            action: "Convert".into(),
+            action: Default::default(),
             formats_dispo: vec!["aac", "flac", "m4a", "mp3", "ogg", "opus", "wav"]
                 .into_iter()
                 .map(String::from)
@@ -135,7 +141,7 @@ impl Default for AudioState {
 
 #[cfg(feature = "full")]
 pub(crate) struct TagState {
-    pub(crate) section: String,
+    pub(crate) section: TagSection,
     pub(crate) edit_val: String,
     pub(crate) fields: Vec<(String, String)>,
     pub(crate) track_kind: String,
@@ -156,7 +162,7 @@ pub(crate) struct TagState {
 impl Default for TagState {
     fn default() -> Self {
         Self {
-            section: "nfo".into(),
+            section: Default::default(),
             edit_val: String::new(),
             fields: Vec::new(),
             track_kind: "a".into(),
@@ -178,7 +184,7 @@ impl Default for TagState {
 #[cfg(feature = "full")]
 pub(crate) struct ScrapState {
     pub(crate) results: Arc<Mutex<Vec<ScrapeEntry>>>,
-    pub(crate) section: String,
+    pub(crate) section: ScrapSection,
     pub(crate) status: String,
     pub(crate) fetch_fanart: bool,
     pub(crate) fetch_clearlogo: bool,
@@ -204,7 +210,7 @@ impl Default for ScrapState {
     fn default() -> Self {
         Self {
             results: Arc::new(Mutex::new(Vec::new())),
-            section: "search".into(),
+            section: Default::default(),
             status: String::new(),
             fetch_fanart: false,
             fetch_clearlogo: false,
@@ -231,7 +237,7 @@ pub(crate) struct ArchiveState {
     pub(crate) save_format: bool,
     pub(crate) niveau: u32,
     pub(crate) keep_quality: bool,
-    pub(crate) action: String,
+    pub(crate) action: ArchiveAction,
     pub(crate) single: bool,
     pub(crate) volume: u32,
     pub(crate) additions: Vec<PathBuf>,
@@ -251,7 +257,7 @@ impl Default for ArchiveState {
             save_format: false,
             niveau: 6,
             keep_quality: false,
-            action: "compress".into(),
+            action: Default::default(),
             single: false,
             volume: 0,
             additions: Vec::new(),
@@ -269,7 +275,7 @@ impl Default for ArchiveState {
 
 pub(crate) struct DocState {
     pub(crate) save_format: bool,
-    pub(crate) action: String,
+    pub(crate) action: DocAction,
     pub(crate) pdf_rotation_angle: u16,
     pub(crate) pdf_pages_spec: String,
     pub(crate) pdf_crop_x: f64,
@@ -279,7 +285,7 @@ pub(crate) struct DocState {
     pub(crate) pdf_num_debut: u32,
     pub(crate) pdf_compress_niveau: u32,
     pub(crate) pdf_compress_images: bool,
-    pub(crate) pdf_num_position: String,
+    pub(crate) pdf_num_position: PositionNumero,
     pub(crate) pdf_num_taille: f64,
     pub(crate) pdf_owner_pass: String,
     pub(crate) pdf_user_pass: String,
@@ -296,7 +302,7 @@ pub(crate) struct DocState {
     pub(crate) pdf_annot_w: f64,
     pub(crate) pdf_annot_h: f64,
     pub(crate) pdf_sign_nom: String,
-    pub(crate) pdf_sign_position: String,
+    pub(crate) pdf_sign_position: PositionNumero,
     pub(crate) pdf_sign_taille: f64,
 }
 
@@ -304,7 +310,7 @@ impl Default for DocState {
     fn default() -> Self {
         Self {
             save_format: false,
-            action: "Convert".into(),
+            action: Default::default(),
             pdf_rotation_angle: 90,
             pdf_pages_spec: "1-end".into(),
             pdf_crop_x: 0.0,
@@ -314,7 +320,7 @@ impl Default for DocState {
             pdf_num_debut: 1,
             pdf_compress_niveau: 9,
             pdf_compress_images: false,
-            pdf_num_position: "BasCentre".into(),
+            pdf_num_position: PositionNumero::BasCentre,
             pdf_num_taille: 10.0,
             pdf_owner_pass: String::new(),
             pdf_user_pass: String::new(),
@@ -331,7 +337,7 @@ impl Default for DocState {
             pdf_annot_w: 30.0,
             pdf_annot_h: 10.0,
             pdf_sign_nom: String::new(),
-            pdf_sign_position: "BasDroite".into(),
+            pdf_sign_position: PositionNumero::BasDroite,
             pdf_sign_taille: 10.0,
         }
     }
@@ -341,8 +347,8 @@ pub(crate) struct ImageState {
     pub(crate) ratio: u32,
     pub(crate) save_format: bool,
     pub(crate) keep_quality: bool,
-    pub(crate) action: String,
-    pub(crate) jxl_mode: String,
+    pub(crate) action: ImageAction,
+    pub(crate) jxl_mode: JxlMode,
     pub(crate) rotation_angle: u32,
     pub(crate) crop_x: u32,
     pub(crate) crop_y: u32,
@@ -376,8 +382,8 @@ impl Default for ImageState {
             ratio: 2,
             save_format: false,
             keep_quality: false,
-            action: "Convert".into(),
-            jxl_mode: "lossless".into(),
+            action: Default::default(),
+            jxl_mode: Default::default(),
             rotation_angle: 90,
             crop_x: 0,
             crop_y: 0,
@@ -406,8 +412,9 @@ impl Default for ImageState {
     }
 }
 
+#[derive(Default)]
 pub(crate) struct RenameState {
-    pub(crate) section: String,
+    pub(crate) section: RenameSection,
     pub(crate) cfg: modules::rename::RenameConfig,
     pub(crate) previews: Vec<(std::path::PathBuf, String)>,
     pub(crate) results: Vec<modules::rename::RenameResult>,
@@ -417,23 +424,6 @@ pub(crate) struct RenameState {
     pub(crate) ant_path: Option<PathBuf>,
     pub(crate) undo_stack: Vec<Vec<modules::rename::RenameResult>>,
     pub(crate) last_list_path: Option<PathBuf>,
-}
-
-impl Default for RenameState {
-    fn default() -> Self {
-        Self {
-            section: "replace".into(),
-            cfg: modules::rename::RenameConfig::default(),
-            previews: Vec::new(),
-            results: Vec::new(),
-            multi_find: String::new(),
-            multi_replace: String::new(),
-            ant_sets: Vec::new(),
-            ant_path: None,
-            undo_stack: Vec::new(),
-            last_list_path: None,
-        }
-    }
 }
 
 pub struct OxytoolsApp {
@@ -451,7 +441,7 @@ pub struct OxytoolsApp {
     pub(crate) custom_config_dir: Option<std::path::PathBuf>,
     pub(crate) lang: &'static crate::lang::Lang,
     pub(crate) lang_id: &'static str,
-    pub(crate) settings_section: String,
+    pub(crate) settings_section: SettingsSection,
     pub(crate) tmdb_api_key: String,
     pub(crate) fanart_api_key: String,
     pub(crate) keys_env_path: Option<PathBuf>,
@@ -504,7 +494,7 @@ impl Default for OxytoolsApp {
             custom_config_dir: None,
             lang: crate::lang::english(),
             lang_id: "en",
-            settings_section: "general".into(),
+            settings_section: Default::default(),
             tmdb_api_key: String::new(),
             fanart_api_key: String::new(),
             keys_env_path: None,

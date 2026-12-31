@@ -1,4 +1,7 @@
 use super::*;
+use crate::choices::{ArchiveAction, Choice, DocAction, ImageAction};
+#[cfg(feature = "full")]
+use crate::choices::{AudioAction, VideoAction};
 
 /// The file being processed and the names chosen for it.
 pub(super) struct Job<'a> {
@@ -47,22 +50,22 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
     let grouped = &batch.grouped;
 
     batch.state.lock().active += 1;
-    let effective_fmt = if module == ModuleType::Doc && doc_action != "Convert" {
+    let effective_fmt = if module == ModuleType::Doc && *doc_action != DocAction::Convert {
         "pdf".to_string()
     } else {
         fmt.to_lowercase()
     };
     #[cfg(feature = "full")]
     let effective_fmt = if module == ModuleType::Video {
-        match video_action.as_str() {
-            "thumbnail" => "jpg".to_string(),
-            "mux" => "mkv".to_string(),
-            "sub_extract" => "srt".to_string(),
+        match video_action {
+            VideoAction::Thumbnail => "jpg".to_string(),
+            VideoAction::Mux => "mkv".to_string(),
+            VideoAction::SubExtract => "srt".to_string(),
             // An empty choice keeps the format of the input.
-            "sub_convert" if batch.video_sub_format.is_empty() => input
+            VideoAction::SubConvert if batch.video_sub_format.is_empty() => input
                 .extension()
                 .map_or_else(|| "srt".into(), |e| e.to_string_lossy().to_lowercase()),
-            "sub_convert" => batch.video_sub_format.clone(),
+            VideoAction::SubConvert => batch.video_sub_format.clone(),
             _ => effective_fmt,
         }
     } else {
@@ -71,15 +74,17 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
     // A volume change keeps the format of the input.
     #[cfg(feature = "full")]
     let effective_fmt = match input.extension() {
-        Some(ext) if module == ModuleType::Audio && audio_action == "volume" => {
+        Some(ext) if module == ModuleType::Audio && *audio_action == AudioAction::Volume => {
             ext.to_string_lossy().into_owned()
         }
         _ => effective_fmt,
     };
     let effective_fmt = if module == ModuleType::Image {
-        match img_action.as_str() {
-            "html_to_image" => "png".to_string(),
-            "Convert" | "resize" if !effective_fmt.is_empty() => effective_fmt,
+        match img_action {
+            ImageAction::HtmlToImage => "png".to_string(),
+            ImageAction::Convert | ImageAction::Resize if !effective_fmt.is_empty() => {
+                effective_fmt
+            }
             // The other actions have no format picker: the input keeps its own
             _ => modules::pic::format_conserve(&input),
         }
@@ -132,26 +137,26 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
     // Archive jobs never overwrite an existing file or folder.
     // A test writes nothing: its input stands for the output, and must never be freed.
     // Modifying rewrites the input itself, which must not be freed either.
-    let testing =
-        module == ModuleType::Archive && matches!(archive_action.as_str(), "test" | "modify");
+    let testing = module == ModuleType::Archive
+        && matches!(archive_action, ArchiveAction::Test | ArchiveAction::Modify);
     // An integrity check only reads its input.
     #[cfg(feature = "full")]
     let testing = testing
-        || (module == ModuleType::Audio && audio_action == "check")
-        || (module == ModuleType::Video && video_action == "check");
+        || (module == ModuleType::Audio && *audio_action == AudioAction::Check)
+        || (module == ModuleType::Video && *video_action == VideoAction::Check);
     // Conversions never overwrite either. Extraction and merge name their
     // own file, further down.
     #[cfg(feature = "full")]
     let media = match module {
-        ModuleType::Audio => !matches!(audio_action.as_str(), "extract" | "check"),
-        ModuleType::Video => !matches!(video_action.as_str(), "merge" | "check"),
+        ModuleType::Audio => !matches!(audio_action, AudioAction::Extract | AudioAction::Check),
+        ModuleType::Video => !matches!(video_action, VideoAction::Merge | VideoAction::Check),
         _ => false,
     };
     #[cfg(not(feature = "full"))]
     let media = false;
     // ICO and the JXL modes of Convert name their own files
     let image = module == ModuleType::Image
-        && !(img_action == "Convert" && matches!(fmt.as_str(), "ico" | "jxl"));
+        && !(*img_action == ImageAction::Convert && matches!(fmt.as_str(), "ico" | "jxl"));
     let (output, reserved) = if testing {
         (input.clone(), Ok(()))
     } else if media || image {
@@ -160,15 +165,15 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
             Err(e) => (output, Err(e)),
         }
     } else if module == ModuleType::Archive {
-        let wanted = match archive_action.as_str() {
-            "extract" => output.with_file_name(modules::archive::folder_stem(&stem)),
-            "multi" => output.with_file_name(format!(
+        let wanted = match archive_action {
+            ArchiveAction::Extract => output.with_file_name(modules::archive::folder_stem(&stem)),
+            ArchiveAction::Multi => output.with_file_name(format!(
                 "{}.{fmt}",
                 input.file_name().unwrap_or_default().to_string_lossy()
             )),
             _ => output,
         };
-        match modules::archive::reserver(&wanted, archive_action == "extract") {
+        match modules::archive::reserver(&wanted, *archive_action == ArchiveAction::Extract) {
             Ok(path) => (path, Ok(())),
             Err(e) => (wanted, Err(e)),
         }
@@ -264,25 +269,33 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
     match &result {
         Ok(()) => {
             let action = match module {
-                ModuleType::Archive => archive_action.as_str(),
+                ModuleType::Archive => archive_action.id(),
                 #[cfg(feature = "full")]
-                ModuleType::Audio => audio_action.as_str(),
+                ModuleType::Audio => audio_action.id(),
                 #[cfg(feature = "full")]
-                ModuleType::Video => video_action.as_str(),
-                ModuleType::Doc => doc_action.as_str(),
-                ModuleType::Image => img_action.as_str(),
+                ModuleType::Video => video_action.id(),
+                ModuleType::Doc => doc_action.id(),
+                ModuleType::Image => img_action.id(),
                 _ => "",
             };
             let written = || {
                 if !ico_written.is_empty() {
                     return ico_written.clone();
                 }
-                crate::workflow::job_outputs(module, action, fmt, jxl_mode, &input, &stem, &output)
+                crate::workflow::job_outputs(
+                    module,
+                    action,
+                    fmt,
+                    jxl_mode.id(),
+                    &input,
+                    &stem,
+                    &output,
+                )
             };
             #[cfg(feature = "full")]
             let outputs = match module {
-                ModuleType::Audio if audio_action == "check" => written(),
-                ModuleType::Video if video_action == "check" => written(),
+                ModuleType::Audio if *audio_action == AudioAction::Check => written(),
+                ModuleType::Video if *video_action == VideoAction::Check => written(),
                 ModuleType::Audio | ModuleType::Video => {
                     produit.iter().chain(&en_plus).cloned().collect()
                 }

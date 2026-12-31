@@ -271,7 +271,7 @@ fn test_video_crf_resize_et_filtre_langues() {
     let input = std::path::PathBuf::from(&source);
     let output = format!("{out_dir}/vid_crf.mp4");
     let opts = crate::modules::video::ConvertOpts {
-        rate_mode: "crf".into(),
+        rate_mode: crate::choices::RateMode::Crf,
         crf: 28,
         height: 60,
         ..Default::default()
@@ -307,7 +307,7 @@ fn test_video_bitrate_et_gif() {
     creer_mkv_multi_audio(&source);
     let input = std::path::PathBuf::from(&source);
     let opts = crate::modules::video::ConvertOpts {
-        rate_mode: "bitrate".into(),
+        rate_mode: crate::choices::RateMode::Bitrate,
         bitrate_kbps: 300,
         ..Default::default()
     };

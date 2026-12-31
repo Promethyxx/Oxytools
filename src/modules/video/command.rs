@@ -1,10 +1,11 @@
 use super::*;
+use crate::choices::RateMode;
 
 /// Options of the Convert action beyond codec and acceleration.
 #[derive(Clone, Default)]
 pub struct ConvertOpts {
     /// "preset" (default), "crf" or "bitrate".
-    pub rate_mode: String,
+    pub(crate) rate_mode: RateMode,
     pub crf: u32,
     pub bitrate_kbps: u32,
     /// Target height in pixels, 0 keeps the source size.
@@ -287,12 +288,12 @@ pub(super) fn construire_commande(
                 "av1" => 20,
                 _ => 16,
             })
-        } else if opts.rate_mode == "crf" {
+        } else if opts.rate_mode == RateMode::Crf {
             Some(opts.crf)
         } else {
             None
         };
-        let debit: Option<u32> = if !garder_qualite && opts.rate_mode == "bitrate" {
+        let debit: Option<u32> = if !garder_qualite && opts.rate_mode == RateMode::Bitrate {
             Some(opts.bitrate_kbps)
         } else {
             None

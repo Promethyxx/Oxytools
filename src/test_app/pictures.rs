@@ -157,7 +157,7 @@ fn the_image_tab_keeps_its_options() -> Outcome {
     let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
     let mut app = app(&dir);
     app.module_actif = ModuleType::Image;
-    app.image.action = "Convert".into();
+    app.image.action = crate::choices::ImageAction::Convert;
     app.format_choisi = "jpg".into();
     app.current_files = vec![photo];
     let lang = app.lang;
@@ -169,7 +169,7 @@ fn the_image_tab_keeps_its_options() -> Outcome {
     assert!(app.image.keep_quality);
     for (format, mode) in [("jxl", "lossless"), ("jxl", "folder"), ("jxl", "pivot")] {
         app.format_choisi = format.into();
-        app.image.jxl_mode = mode.into();
+        crate::choices::Choice::set_id(&mut app.image.jxl_mode, mode);
         screen.step(&mut app, Vec::new());
     }
     app.format_choisi = "ico".into();
@@ -188,7 +188,7 @@ fn the_image_tab_keeps_its_options() -> Outcome {
         screen.click(&mut app, label)?;
     }
     assert!(app.image.ico_size_custom);
-    app.image.action = "resize".into();
+    app.image.action = crate::choices::ImageAction::Resize;
     screen.step(&mut app, Vec::new());
     let before = app.image.save_format;
     screen.click(&mut app, lang.save_format)?;
@@ -285,7 +285,7 @@ fn image_jobs_never_overwrite_and_keep_their_format() -> Outcome {
     let mut app = app(&dir);
     app.module_actif = ModuleType::Image;
     app.format_choisi = String::new();
-    app.image.action = "rotate".into();
+    app.image.action = crate::choices::ImageAction::Rotate;
     for _ in 0..2 {
         app.current_files = vec![photo.clone()];
         assert_eq!(run(&mut app)?, 0);
@@ -293,7 +293,7 @@ fn image_jobs_never_overwrite_and_keep_their_format() -> Outcome {
     assert!(dir.join("photo_oxytools.jpg").exists());
     assert!(dir.join("photo_oxytools_2.jpg").exists());
 
-    app.image.action = "Convert".into();
+    app.image.action = crate::choices::ImageAction::Convert;
     app.format_choisi = "ico".into();
     app.image.ico_size_256 = false;
     app.image.ico_size_custom = true;
@@ -303,7 +303,7 @@ fn image_jobs_never_overwrite_and_keep_their_format() -> Outcome {
     assert_eq!(run(&mut app)?, 0);
     assert!(dir.join("photo_40x20.ico").exists());
 
-    app.image.action = "resize".into();
+    app.image.action = crate::choices::ImageAction::Resize;
     app.format_choisi = "png".into();
     app.current_files = vec![photo.clone()];
     assert_eq!(run(&mut app)?, 0, "no size given");

@@ -1,4 +1,5 @@
 use super::*;
+use crate::modules::doc::PositionNumero;
 
 // ════════════════════════════════════════════════════════════════════════
 //  PDF PROTECT — AES-256, V5

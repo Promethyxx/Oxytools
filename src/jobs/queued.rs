@@ -1,6 +1,9 @@
 //! The queue of conversions, seen from the interface.
 
 use crate::app_state::{ModuleType, OxytoolsApp};
+#[cfg(feature = "full")]
+use crate::choices::VideoAction;
+use crate::choices::{ArchiveAction, DocAction};
 use crate::queue::Entry;
 use eframe::egui;
 
@@ -28,20 +31,21 @@ impl OxytoolsApp {
         let secret = match self.module_actif {
             ModuleType::Archive => {
                 !self.archive.password.is_empty()
-                    || self.archive.action == "modify"
-                    || (self.archive.action == "extract" && self.archive_selection().is_some())
+                    || self.archive.action == ArchiveAction::Modify
+                    || (self.archive.action == ArchiveAction::Extract
+                        && self.archive_selection().is_some())
             }
-            ModuleType::Doc => matches!(self.doc.action.as_str(), "pdf_protect" | "pdf_unlock"),
+            ModuleType::Doc => matches!(self.doc.action, DocAction::Protect | DocAction::Unlock),
             _ => false,
         };
         if secret {
             return None;
         }
         let whole = self.groups_into_one_archive()
-            || (self.module_actif == ModuleType::Doc && self.doc.action == "pdf_merge");
+            || (self.module_actif == ModuleType::Doc && self.doc.action == DocAction::Merge);
         #[cfg(feature = "full")]
-        let whole =
-            whole || (self.module_actif == ModuleType::Video && self.video.action == "merge");
+        let whole = whole
+            || (self.module_actif == ModuleType::Video && self.video.action == VideoAction::Merge);
         Some(Entry::new(
             module,
             self.capture_params(),

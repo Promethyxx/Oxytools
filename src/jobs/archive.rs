@@ -1,4 +1,5 @@
 use super::*;
+use crate::choices::ArchiveAction;
 
 pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
     let fmt = &batch.fmt;
@@ -15,8 +16,8 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
     let output = job.output;
     let testing = job.testing;
 
-    let done = match archive_action.as_str() {
-        "extract" => {
+    let done = match archive_action {
+        ArchiveAction::Extract => {
             log_info(&format!(
                 "Archive: extraction | {:?} -> {:?}",
                 input, output
@@ -29,7 +30,7 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
                 _ => modules::archive::extraire_avec(input, output, password),
             }
         }
-        "modify" => {
+        ArchiveAction::Modify => {
             let nothing = std::collections::HashSet::new();
             let removed = match &removals {
                 Some((path, removed)) if *path == input => removed,
@@ -47,9 +48,9 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
                 *listing.lock().unwrap_or_else(|e| e.into_inner()) = None;
             })
         }
-        "test" => modules::archive::tester(input, archive_password.as_deref())
+        ArchiveAction::Test => modules::archive::tester(input, archive_password.as_deref())
             .map_err(|e| format!("Archive test failed: {e}")),
-        "convert" => {
+        ArchiveAction::Convert => {
             log_info(&format!("Archive: convert fmt={} | {:?}", fmt, input));
             modules::archive::convertir_avec(input, output, fmt, archive_password.as_deref())
         }

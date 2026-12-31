@@ -40,11 +40,11 @@ fn every_job_action_succeeds_on_a_good_file_and_fails_on_a_broken_one() -> Outco
         app.module_actif = module;
         app.format_choisi = format.into();
         match module {
-            ModuleType::Archive => app.archive.action = action.into(),
-            ModuleType::Audio => app.audio.action = action.into(),
-            ModuleType::Doc => app.doc.action = action.into(),
-            ModuleType::Image => app.image.action = action.into(),
-            ModuleType::Video => app.video.action = action.into(),
+            ModuleType::Archive => crate::choices::Choice::set_id(&mut app.archive.action, action),
+            ModuleType::Audio => crate::choices::Choice::set_id(&mut app.audio.action, action),
+            ModuleType::Doc => crate::choices::Choice::set_id(&mut app.doc.action, action),
+            ModuleType::Image => crate::choices::Choice::set_id(&mut app.image.action, action),
+            ModuleType::Video => crate::choices::Choice::set_id(&mut app.video.action, action),
             _ => {}
         }
         app.current_files = vec![input.to_path_buf()];
@@ -85,8 +85,6 @@ fn every_job_action_succeeds_on_a_good_file_and_fails_on_a_broken_one() -> Outco
         (Image, "watermark", "png", &photo),
         (Image, "meme", "png", &photo),
         (Image, "upscale", "png", &photo),
-        (Image, "unknown", "png", &photo),
-        (Doc, "unknown", "pdf", &notes),
     ] {
         assert!(
             job(module, action, format, input)?,
@@ -133,7 +131,6 @@ fn every_job_action_succeeds_on_a_good_file_and_fails_on_a_broken_one() -> Outco
         (Image, "meme", "png", &smudge),
         (Image, "upscale", "png", &smudge),
         (Image, "html_to_image", "png", &lost),
-        (Image, "unknown", "png", &smudge),
     ] {
         let good = job(module, action, format, input)?;
         if action != "html_to_image" {
@@ -210,7 +207,7 @@ fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
     screen.click_nth(&mut app, lang.tab_archive, 1)?;
     assert!(app.workflow.editing.is_some());
     assert!(app.module_actif == ModuleType::Archive);
-    app.archive.action = "compress".into();
+    app.archive.action = crate::choices::ArchiveAction::Compress;
     screen.click(&mut app, &lang.wf_validate.replace("{}", "1"))?;
     assert_eq!(app.workflow.steps[0].action(), "compress");
     screen.click(&mut app, "➕")?;

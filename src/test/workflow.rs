@@ -201,7 +201,7 @@ fn test_workflow_runs_backup_and_multi_without_files() {
         module_actif: crate::app_state::ModuleType::Archive,
         format_choisi: "zip".into(),
         archive: crate::app_state::ArchiveState {
-            action: "backup".into(),
+            action: crate::choices::ArchiveAction::Backup,
             backup_source: source.to_string_lossy().into_owned(),
             backup_dest: dir.join("dest").to_string_lossy().into_owned(),
             ..Default::default()

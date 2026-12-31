@@ -10,7 +10,7 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     let lang = app.lang;
 
     app.module_actif = ModuleType::Archive;
-    app.archive.action = "compress".into();
+    app.archive.action = crate::choices::ArchiveAction::Compress;
     app.format_choisi = "zip".into();
     let mut screen = Screen::new(&mut app);
     screen.click(&mut app, lang.keep_quality)?;
@@ -19,7 +19,7 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     screen.pick(&mut app, 0, "7z")?;
     assert_eq!(app.format_choisi, "7z");
     screen.click(&mut app, lang.act_multi)?;
-    assert_eq!(app.archive.action, "multi");
+    assert_eq!(app.archive.action, crate::choices::ArchiveAction::Multi);
     app.archive.multi_source = parent.to_string_lossy().into();
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.arc_multi_run)?;
@@ -30,7 +30,7 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     app.archive.multi_source = dir.join("missing").to_string_lossy().into();
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.arc_multi_run)?;
-    app.archive.action = "backup".into();
+    app.archive.action = crate::choices::ArchiveAction::Backup;
     app.archive.backup_source = parent.to_string_lossy().into();
     app.archive.backup_dest = dir.to_string_lossy().into();
     screen.step(&mut app, Vec::new());
@@ -40,7 +40,7 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     screen.click(&mut app, lang.arc_run_backup)?;
 
     app.module_actif = ModuleType::Audio;
-    app.audio.action = "Convert".into();
+    app.audio.action = crate::choices::AudioAction::Convert;
     app.current_files = vec![sound];
     app.format_choisi = "flac".into();
     screen.step(&mut app, Vec::new());
@@ -50,10 +50,10 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     screen.click(&mut app, lang.save_format)?;
     assert!(app.audio.save_format);
     screen.click(&mut app, lang.audio_extract)?;
-    assert_eq!(app.audio.action, "extract");
+    assert_eq!(app.audio.action, crate::choices::AudioAction::Extract);
 
     app.module_actif = ModuleType::Video;
-    app.video.action = "Convert".into();
+    app.video.action = crate::choices::VideoAction::Convert;
     app.format_choisi = "mkv".into();
     app.video.codec = "auto".into();
     app.video.accel = "auto".into();
@@ -72,9 +72,9 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     }
     assert!(app.video.tonemap && app.video.no_subs && app.video.save_format);
     screen.pick(&mut app, 3, lang.video_rate_crf)?;
-    assert_eq!(app.video.rate_mode, "crf");
+    assert_eq!(app.video.rate_mode, crate::choices::RateMode::Crf);
     screen.pick(&mut app, 3, lang.video_rate_bitrate)?;
-    assert_eq!(app.video.rate_mode, "bitrate");
+    assert_eq!(app.video.rate_mode, crate::choices::RateMode::Bitrate);
     screen.pick(&mut app, 4, "720p")?;
     assert_eq!(app.video.height, 720);
     screen.pick(&mut app, 1, "h264")?;
@@ -348,11 +348,13 @@ fn drop_downs_and_check_boxes_work_on_every_action() -> Outcome {
         for action in *names {
             app.module_actif = *module;
             match module {
-                ModuleType::Archive => app.archive.action = (*action).into(),
-                ModuleType::Audio => app.audio.action = (*action).into(),
-                ModuleType::Doc => app.doc.action = (*action).into(),
-                ModuleType::Image => app.image.action = (*action).into(),
-                ModuleType::Video => app.video.action = (*action).into(),
+                ModuleType::Archive => {
+                    crate::choices::Choice::set_id(&mut app.archive.action, action)
+                }
+                ModuleType::Audio => crate::choices::Choice::set_id(&mut app.audio.action, action),
+                ModuleType::Doc => crate::choices::Choice::set_id(&mut app.doc.action, action),
+                ModuleType::Image => crate::choices::Choice::set_id(&mut app.image.action, action),
+                ModuleType::Video => crate::choices::Choice::set_id(&mut app.video.action, action),
                 _ => {}
             }
             screen.step(&mut app, Vec::new());
@@ -394,7 +396,7 @@ fn the_main_window_shows_progress_and_clears_the_queue() -> Outcome {
     let mut app = app(&dir);
     let lang = app.lang;
     app.module_actif = ModuleType::Archive;
-    app.archive.action = "compress".into();
+    app.archive.action = crate::choices::ArchiveAction::Compress;
     let mut screen = Screen::new(&mut app);
     for tab in [lang.tab_doc, lang.tab_image, lang.tab_archive] {
         screen.click(&mut app, tab)?;

@@ -3,6 +3,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 use crate::app_state::{ModuleType, OxytoolsApp};
+use crate::choices::{ArchiveAction, Choice};
 use crate::{log_error, log_info, log_warn, modules, utils};
 use eframe::egui;
 use std::path::{Path, PathBuf};
@@ -39,8 +40,8 @@ impl OxytoolsApp {
             self.max_parallel_jobs,
             self.module_actif,
             match self.module_actif {
-                ModuleType::Doc => self.doc.action.as_str(),
-                ModuleType::Image => self.image.action.as_str(),
+                ModuleType::Doc => self.doc.action.id(),
+                ModuleType::Image => self.image.action.id(),
                 _ => "-",
             }
         ));
@@ -166,7 +167,7 @@ impl OxytoolsApp {
 
     fn groups_into_one_archive(&self) -> bool {
         self.module_actif == ModuleType::Archive
-            && self.archive.action == "compress"
+            && self.archive.action == ArchiveAction::Compress
             && self.archive.single
             && self.current_files.len() > 1
             && !modules::archive::is_single_file_format(&self.format_choisi)

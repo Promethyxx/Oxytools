@@ -3,6 +3,8 @@
 // ═══════════════════════════════════════════════════════════════
 
 use crate::app_state::{ModuleType, OxytoolsApp};
+#[cfg(feature = "full")]
+use crate::choices::Choice;
 use crate::modules;
 use std::path::PathBuf;
 
@@ -194,7 +196,7 @@ impl OxytoolsApp {
                     self.video.accel = accel.to_string();
                 }
                 if let Some(v) = vid.get("rate_mode").and_then(|v| v.as_str()) {
-                    self.video.rate_mode = v.to_string();
+                    self.video.rate_mode.set_id(v);
                 }
                 if let Some(v) = vid.get("crf").and_then(|v| v.as_integer()) {
                     self.video.crf = v as u32;
@@ -616,7 +618,7 @@ impl OxytoolsApp {
                     );
                     vid_table.insert(
                         "rate_mode".to_string(),
-                        toml::Value::String(self.video.rate_mode.clone()),
+                        toml::Value::String(self.video.rate_mode.id().into()),
                     );
                     vid_table.insert(
                         "crf".to_string(),

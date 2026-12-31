@@ -30,6 +30,6 @@ fuzz_target!(|bytes: &[u8]| {
         OUTPUTS[usize::from(*output) % OUTPUTS.len()]
     ));
     if std::fs::write(&source, content).is_ok() {
-        modules::doc::convertir(&source, &target);
+        let _ = modules::doc::convertir(&source, &target);
     }
 });

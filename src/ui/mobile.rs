@@ -1,5 +1,6 @@
 use super::widgets::{ITEM_HEIGHT, MARK, rail_item};
 use super::*;
+use crate::choices::Choice;
 
 /// Height of anything meant to be touched.
 const TOUCH: f32 = 44.0;
@@ -111,7 +112,7 @@ impl OxytoolsApp {
         let mut open = ui.data(|data| data.get_temp::<bool>(id).unwrap_or(false));
         let label = format!(
             "{}  ⏷",
-            super::tab_workflow::action_label(lang, module, current)
+            super::tab_workflow::action_label(lang, module, current.id())
         );
         let width = ui.available_width();
         if ui
@@ -136,8 +137,8 @@ impl OxytoolsApp {
                             egui::Layout::top_down(egui::Align::LEFT).with_cross_justify(true);
                         ui.with_layout(layout, |ui| {
                             for (key, name) in actions {
-                                if ui.selectable_label(current == key, name).clicked() {
-                                    *current = key.into();
+                                if ui.selectable_label(current.id() == key, name).clicked() {
+                                    current.set_id(key);
                                     open = false;
                                 }
                             }
@@ -171,14 +172,15 @@ impl OxytoolsApp {
                         } else {
                             label.to_string()
                         };
-                        let chip = egui::Button::selectable(current == id, text).corner_radius(22);
+                        let chip =
+                            egui::Button::selectable(current.id() == id, text).corner_radius(22);
                         let response = ui.add(chip);
                         if enabled {
                             let dot = response.rect.right_center() - egui::vec2(12.0, 0.0);
                             ui.painter().circle_filled(dot, 4.0, MARK);
                         }
                         if response.clicked() {
-                            *current = id.into();
+                            current.set_id(id);
                         }
                     }
                 });

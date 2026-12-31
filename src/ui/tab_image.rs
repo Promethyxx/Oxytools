@@ -1,11 +1,12 @@
 use super::*;
+use crate::choices::{ImageAction, JxlMode};
 
 impl OxytoolsApp {
     pub(super) fn ui_image(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
-        match self.image.action.as_str() {
-            "Convert" => {
+        match self.image.action {
+            ImageAction::Convert => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.format_label);
                     egui::ComboBox::from_id_salt("ifmt")
@@ -69,28 +70,28 @@ impl OxytoolsApp {
                     ui.horizontal(|ui| {
                         ui.label(self.lang.img_jxl_mode);
                         egui::ComboBox::from_id_salt("jxl_mode")
-                            .selected_text(match self.image.jxl_mode.as_str() {
-                                "folder" => self.lang.img_jxl_folder,
-                                "pivot" => self.lang.img_jxl_pivot,
+                            .selected_text(match self.image.jxl_mode {
+                                JxlMode::Folder => self.lang.img_jxl_folder,
+                                JxlMode::Pivot => self.lang.img_jxl_pivot,
                                 _ => self.lang.img_jxl_lossless,
                             })
                             .show_ui(ui, |ui| {
                                 let mut modes = [
-                                    ("lossless", self.lang.img_jxl_lossless),
-                                    ("folder", self.lang.img_jxl_folder),
-                                    ("pivot", self.lang.img_jxl_pivot),
+                                    (JxlMode::Lossless, self.lang.img_jxl_lossless),
+                                    (JxlMode::Folder, self.lang.img_jxl_folder),
+                                    (JxlMode::Pivot, self.lang.img_jxl_pivot),
                                 ];
                                 crate::lang::sort_options(self.lang_id, &mut modes);
                                 for (id, label) in modes {
-                                    ui.selectable_value(&mut self.image.jxl_mode, id.into(), label);
+                                    ui.selectable_value(&mut self.image.jxl_mode, id, label);
                                 }
                             });
                     });
-                    match self.image.jxl_mode.as_str() {
-                        "folder" => {
+                    match self.image.jxl_mode {
+                        JxlMode::Folder => {
                             ui.small(self.lang.img_jxl_folder_hint);
                         }
-                        "pivot" => {
+                        JxlMode::Pivot => {
                             ui.small(self.lang.img_jxl_pivot_hint);
                         }
                         _ => {
@@ -131,7 +132,7 @@ impl OxytoolsApp {
                     ui.small(self.lang.img_ico_hint);
                 }
             }
-            "resize" => {
+            ImageAction::Resize => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.format_label);
                     egui::ComboBox::from_id_salt("ifmt_resize")
@@ -162,7 +163,7 @@ impl OxytoolsApp {
                     ui.text_edit_singleline(&mut self.image.resize_max_kb);
                 });
             }
-            "rotate" => {
+            ImageAction::Rotate => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.angle_label);
                     egui::ComboBox::from_id_salt("rot_angle")
@@ -174,7 +175,7 @@ impl OxytoolsApp {
                         });
                 });
             }
-            "crop" => {
+            ImageAction::Crop => {
                 ui.label(self.lang.img_coordinates);
                 ui.horizontal(|ui| {
                     ui.label("X:");
@@ -189,7 +190,7 @@ impl OxytoolsApp {
                     ui.add(egui::Slider::new(&mut self.image.crop_height, 1..=100));
                 });
             }
-            "watermark" => {
+            ImageAction::Watermark => {
                 ui.label(self.lang.img_watermark_hint);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.doc_text);
@@ -209,7 +210,7 @@ impl OxytoolsApp {
                     );
                 });
             }
-            "meme" => {
+            ImageAction::Meme => {
                 ui.label(self.lang.img_meme_hint);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.img_top_text);
@@ -220,7 +221,7 @@ impl OxytoolsApp {
                     ui.text_edit_singleline(&mut self.image.meme_bottom);
                 });
             }
-            "upscale" => {
+            ImageAction::Upscale => {
                 ui.label(self.lang.img_upscale_hint);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.img_factor);
@@ -234,12 +235,11 @@ impl OxytoolsApp {
                         });
                 });
             }
-            "exif" => self.ui_exif(ui),
-            "html_to_image" => {
+            ImageAction::Exif => self.ui_exif(ui),
+            ImageAction::HtmlToImage => {
                 ui.label(self.lang.img_html_hint1);
                 ui.small(self.lang.img_html_hint2);
             }
-            _ => {}
         }
     }
 

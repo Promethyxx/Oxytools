@@ -1,28 +1,37 @@
 use super::*;
+use crate::choices::ArchiveAction;
 use std::sync::Arc;
 
 impl OxytoolsApp {
     pub(super) fn ui_archive(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
-        if matches!(self.archive.action.as_str(), "convert" | "multi")
-            && modules::archive::is_single_file_format(&self.format_choisi)
+        if matches!(
+            self.archive.action,
+            ArchiveAction::Convert | ArchiveAction::Multi
+        ) && modules::archive::is_single_file_format(&self.format_choisi)
         {
             self.format_choisi = "zip".into();
         }
         let protectable = matches!(self.format_choisi.as_str(), "zip" | "7z" | "rar");
         if matches!(
-            self.archive.action.as_str(),
-            "extract" | "convert" | "test" | "modify"
-        ) || (matches!(self.archive.action.as_str(), "compress" | "multi") && protectable)
+            self.archive.action,
+            ArchiveAction::Extract
+                | ArchiveAction::Convert
+                | ArchiveAction::Test
+                | ArchiveAction::Modify
+        ) || (matches!(
+            self.archive.action,
+            ArchiveAction::Compress | ArchiveAction::Multi
+        ) && protectable)
         {
             ui.horizontal(|ui| {
                 ui.label(self.lang.arc_password);
                 ui.add(egui::TextEdit::singleline(&mut self.archive.password).password(true));
             });
         }
-        match self.archive.action.as_str() {
-            "compress" => {
+        match self.archive.action {
+            ArchiveAction::Compress => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.format_label);
                     egui::ComboBox::from_id_salt("arfmt")
@@ -70,16 +79,16 @@ impl OxytoolsApp {
                     self.save_config();
                 }
             }
-            "extract" => {
+            ArchiveAction::Extract => {
                 ui.label(self.lang.arc_extract_hint);
                 self.ui_archive_contents(ui, ctx);
             }
-            "modify" => {
+            ArchiveAction::Modify => {
                 ui.label(self.lang.arc_modify_hint);
                 self.ui_archive_contents(ui, ctx);
                 self.ui_archive_additions(ui);
             }
-            "convert" => {
+            ArchiveAction::Convert => {
                 ui.label(self.lang.arc_convert_hint);
                 ui.horizontal(|ui| {
                     ui.label(self.lang.format_label);
@@ -92,7 +101,7 @@ impl OxytoolsApp {
                         });
                 });
             }
-            "backup" => {
+            ArchiveAction::Backup => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.arc_source);
                     ui.add(
@@ -142,7 +151,7 @@ impl OxytoolsApp {
                     self.lancer_backup(ctx.clone());
                 }
             }
-            "multi" => {
+            ArchiveAction::Multi => {
                 ui.horizontal(|ui| {
                     ui.label(self.lang.arc_parent);
                     ui.add(

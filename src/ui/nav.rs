@@ -60,13 +60,13 @@ impl OxytoolsApp {
                 return;
             };
             for (id, label) in entries {
-                let response = column_item(ui, current == id, label);
+                let response = column_item(ui, current.id() == id, label);
                 if marked.contains(&id) {
                     let dot = response.rect.right_center() - egui::vec2(12.0, 0.0);
                     ui.painter().circle_filled(dot, 4.0, MARK);
                 }
                 if response.clicked() {
-                    *current = id.into();
+                    current.set_id(id);
                 }
             }
         });

@@ -1,4 +1,7 @@
 use super::*;
+use crate::choices::{ArchiveAction, Choice, DocAction, ImageAction};
+#[cfg(feature = "full")]
+use crate::choices::{AudioAction, VideoAction};
 
 impl OxytoolsApp {
     /// Actions of the current tab in display order, empty for tabs without any.
@@ -6,60 +9,60 @@ impl OxytoolsApp {
         let lang = self.lang;
         let mut actions = match self.module_actif {
             ModuleType::Archive => vec![
-                ("compress", lang.act_compress),
-                ("extract", lang.act_extract),
-                ("test", lang.act_test),
-                ("modify", lang.act_modify),
-                ("convert", lang.doc_convert),
-                ("backup", lang.act_backup),
-                ("multi", lang.act_multi),
+                (ArchiveAction::Compress.id(), lang.act_compress),
+                (ArchiveAction::Extract.id(), lang.act_extract),
+                (ArchiveAction::Test.id(), lang.act_test),
+                (ArchiveAction::Modify.id(), lang.act_modify),
+                (ArchiveAction::Convert.id(), lang.doc_convert),
+                (ArchiveAction::Backup.id(), lang.act_backup),
+                (ArchiveAction::Multi.id(), lang.act_multi),
             ],
             #[cfg(feature = "full")]
             ModuleType::Audio => vec![
-                ("Convert", lang.doc_convert),
-                ("extract", lang.audio_extract),
-                ("volume", lang.audio_volume),
-                ("check", lang.audio_check),
+                (AudioAction::Convert.id(), lang.doc_convert),
+                (AudioAction::Extract.id(), lang.audio_extract),
+                (AudioAction::Volume.id(), lang.audio_volume),
+                (AudioAction::Check.id(), lang.audio_check),
             ],
             ModuleType::Doc => vec![
-                ("Convert", lang.doc_convert),
-                ("pdf_annotate", lang.doc_pdf_annotate),
-                ("pdf_compress", lang.doc_pdf_compress),
-                ("pdf_crop", lang.doc_pdf_crop),
-                ("pdf_delete_pages", lang.doc_pdf_delete_pages),
-                ("pdf_merge", lang.doc_pdf_merge),
-                ("pdf_numbers", lang.doc_pdf_number_pages),
-                ("pdf_organize", lang.doc_pdf_organize),
-                ("pdf_protect", lang.doc_pdf_protect),
-                ("pdf_repair", lang.doc_pdf_repair),
-                ("pdf_rotate", lang.doc_pdf_rotate),
-                ("pdf_sign", lang.doc_pdf_sign),
-                ("pdf_split", lang.doc_pdf_split),
-                ("pdf_unlock", lang.doc_pdf_unlock),
-                ("pdf_watermark", lang.doc_pdf_watermark),
+                (DocAction::Convert.id(), lang.doc_convert),
+                (DocAction::Annotate.id(), lang.doc_pdf_annotate),
+                (DocAction::Compress.id(), lang.doc_pdf_compress),
+                (DocAction::Crop.id(), lang.doc_pdf_crop),
+                (DocAction::DeletePages.id(), lang.doc_pdf_delete_pages),
+                (DocAction::Merge.id(), lang.doc_pdf_merge),
+                (DocAction::Numbers.id(), lang.doc_pdf_number_pages),
+                (DocAction::Organize.id(), lang.doc_pdf_organize),
+                (DocAction::Protect.id(), lang.doc_pdf_protect),
+                (DocAction::Repair.id(), lang.doc_pdf_repair),
+                (DocAction::Rotate.id(), lang.doc_pdf_rotate),
+                (DocAction::Sign.id(), lang.doc_pdf_sign),
+                (DocAction::Split.id(), lang.doc_pdf_split),
+                (DocAction::Unlock.id(), lang.doc_pdf_unlock),
+                (DocAction::Watermark.id(), lang.doc_pdf_watermark),
             ],
             ModuleType::Image => vec![
-                ("Convert", lang.doc_convert),
-                ("crop", lang.img_crop),
-                ("exif", lang.img_exif),
-                ("html_to_image", lang.img_html_to_image),
-                ("meme", lang.img_meme),
-                ("resize", lang.img_resize),
-                ("rotate", lang.img_rotate),
-                ("upscale", lang.img_upscale),
-                ("watermark", lang.img_watermark),
+                (ImageAction::Convert.id(), lang.doc_convert),
+                (ImageAction::Crop.id(), lang.img_crop),
+                (ImageAction::Exif.id(), lang.img_exif),
+                (ImageAction::HtmlToImage.id(), lang.img_html_to_image),
+                (ImageAction::Meme.id(), lang.img_meme),
+                (ImageAction::Resize.id(), lang.img_resize),
+                (ImageAction::Rotate.id(), lang.img_rotate),
+                (ImageAction::Upscale.id(), lang.img_upscale),
+                (ImageAction::Watermark.id(), lang.img_watermark),
             ],
             #[cfg(feature = "full")]
             ModuleType::Video => vec![
-                ("Convert", lang.doc_convert),
-                ("trim", lang.video_act_trim),
-                ("merge", lang.video_act_merge),
-                ("mux", lang.video_act_mux),
-                ("sub_extract", lang.video_act_sub_extract),
-                ("sub_burn", lang.video_act_sub_burn),
-                ("sub_convert", lang.video_act_sub_convert),
-                ("thumbnail", lang.video_act_thumbnail),
-                ("check", lang.audio_check),
+                (VideoAction::Convert.id(), lang.doc_convert),
+                (VideoAction::Trim.id(), lang.video_act_trim),
+                (VideoAction::Merge.id(), lang.video_act_merge),
+                (VideoAction::Mux.id(), lang.video_act_mux),
+                (VideoAction::SubExtract.id(), lang.video_act_sub_extract),
+                (VideoAction::SubBurn.id(), lang.video_act_sub_burn),
+                (VideoAction::SubConvert.id(), lang.video_act_sub_convert),
+                (VideoAction::Thumbnail.id(), lang.video_act_thumbnail),
+                (VideoAction::Check.id(), lang.audio_check),
             ],
             _ => Vec::new(),
         };
@@ -68,7 +71,7 @@ impl OxytoolsApp {
     }
 
     /// The chosen action of the current tab.
-    pub(super) fn action_mut(&mut self) -> Option<&mut String> {
+    pub(super) fn action_mut(&mut self) -> Option<&mut dyn Choice> {
         match self.module_actif {
             ModuleType::Archive => Some(&mut self.archive.action),
             #[cfg(feature = "full")]

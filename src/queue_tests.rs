@@ -51,7 +51,7 @@ fn a_queued_batch_runs_with_its_own_settings() -> Result<(), String> {
         format_choisi: "html".into(),
         current_files: vec![input.clone()],
         doc: crate::app_state::DocState {
-            action: "Convert".into(),
+            action: crate::choices::DocAction::Convert,
             ..Default::default()
         },
         ..Default::default()

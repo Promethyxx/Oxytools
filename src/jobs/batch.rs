@@ -1,6 +1,10 @@
 use super::*;
 use crate::app_state::ArchiveListing;
+use crate::choices::{ArchiveAction, DocAction, ImageAction, JxlMode};
+#[cfg(feature = "full")]
+use crate::choices::{AudioAction, VideoAction};
 use crate::lang::Lang;
+use crate::modules::doc::PositionNumero;
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
@@ -31,7 +35,7 @@ pub(super) struct Batch {
     #[cfg(feature = "full")]
     pub(super) video_accel: String,
     #[cfg(feature = "full")]
-    pub(super) video_action: String,
+    pub(super) video_action: VideoAction,
     #[cfg(feature = "full")]
     pub(super) video_opts: modules::video::ConvertOpts,
     #[cfg(feature = "full")]
@@ -45,16 +49,16 @@ pub(super) struct Batch {
     #[cfg(feature = "full")]
     pub(super) video_sub_offset: f64,
     #[cfg(feature = "full")]
-    pub(super) audio_action: String,
+    pub(super) audio_action: AudioAction,
     #[cfg(feature = "full")]
     pub(super) audio_qualite: u32,
     #[cfg(feature = "full")]
     pub(super) volume: modules::audio::Volume,
     pub(super) archive_niveau: u32,
-    pub(super) archive_action: String,
+    pub(super) archive_action: ArchiveAction,
     pub(super) archive_password: Option<String>,
-    pub(super) img_action: String,
-    pub(super) jxl_mode: String,
+    pub(super) img_action: ImageAction,
+    pub(super) jxl_mode: JxlMode,
     pub(super) angle: u32,
     pub(super) crop_x: u32,
     pub(super) crop_y: u32,
@@ -63,7 +67,7 @@ pub(super) struct Batch {
     pub(super) resize_w: u32,
     pub(super) resize_h: u32,
     pub(super) resize_kb: u32,
-    pub(super) doc_action: String,
+    pub(super) doc_action: DocAction,
     pub(super) pdf_angle: u16,
     pub(super) pdf_pages: String,
     pub(super) pdf_merge_list: Vec<PathBuf>,
@@ -72,7 +76,7 @@ pub(super) struct Batch {
     pub(super) pdf_crop_w: f64,
     pub(super) pdf_crop_h: f64,
     pub(super) pdf_num_debut: u32,
-    pub(super) pdf_num_position: String,
+    pub(super) pdf_num_position: PositionNumero,
     pub(super) pdf_num_taille: f64,
     pub(super) pdf_compress_niveau: u32,
     pub(super) pdf_compress_images: bool,
@@ -91,7 +95,7 @@ pub(super) struct Batch {
     pub(super) pdf_annot_w: f64,
     pub(super) pdf_annot_h: f64,
     pub(super) pdf_sign_nom: String,
-    pub(super) pdf_sign_position: String,
+    pub(super) pdf_sign_position: PositionNumero,
     pub(super) pdf_sign_taille: f64,
     pub(super) img_wm_texte: String,
     pub(super) img_wm_taille: f32,
@@ -142,10 +146,10 @@ impl OxytoolsApp {
         #[cfg(feature = "full")]
         let video_accel = self.video.accel.clone();
         #[cfg(feature = "full")]
-        let video_action = self.video.action.clone();
+        let video_action = self.video.action;
         #[cfg(feature = "full")]
         let video_opts = modules::video::ConvertOpts {
-            rate_mode: self.video.rate_mode.clone(),
+            rate_mode: self.video.rate_mode,
             crf: self.video.crf,
             bitrate_kbps: self.video.bitrate,
             height: self.video.height,
@@ -169,7 +173,7 @@ impl OxytoolsApp {
         #[cfg(feature = "full")]
         let video_sub_offset = self.video.sub_offset;
         #[cfg(feature = "full")]
-        let audio_action = self.audio.action.clone();
+        let audio_action = self.audio.action;
         #[cfg(feature = "full")]
         let audio_qualite = if self.audio.keep_quality {
             0
@@ -190,17 +194,20 @@ impl OxytoolsApp {
         } else {
             self.archive.niveau
         };
-        let archive_action = self.archive.action.clone();
+        let archive_action = self.archive.action;
         // A password left in the field must not apply to a format that hides the field.
         let archive_password = Some(self.archive.password.clone()).filter(|p| {
             !p.is_empty()
                 && (matches!(
-                    self.archive.action.as_str(),
-                    "extract" | "convert" | "test" | "modify"
+                    self.archive.action,
+                    ArchiveAction::Extract
+                        | ArchiveAction::Convert
+                        | ArchiveAction::Test
+                        | ArchiveAction::Modify
                 ) || matches!(fmt.as_str(), "zip" | "7z" | "rar"))
         });
-        let img_action = self.image.action.clone();
-        let jxl_mode = self.image.jxl_mode.clone();
+        let img_action = self.image.action;
+        let jxl_mode = self.image.jxl_mode;
         let angle = self.image.rotation_angle;
         let crop_x = self.image.crop_x;
         let crop_y = self.image.crop_y;
@@ -209,7 +216,7 @@ impl OxytoolsApp {
         let resize_w = self.image.resize_width.parse::<u32>().unwrap_or(0);
         let resize_h = self.image.resize_height.parse::<u32>().unwrap_or(0);
         let resize_kb = self.image.resize_max_kb.parse::<u32>().unwrap_or(0);
-        let doc_action = self.doc.action.clone();
+        let doc_action = self.doc.action;
         let pdf_angle = self.doc.pdf_rotation_angle;
         let pdf_pages = self.doc.pdf_pages_spec.clone();
         let pdf_merge_list = self.current_files.clone();
@@ -218,7 +225,7 @@ impl OxytoolsApp {
         let pdf_crop_w = self.doc.pdf_crop_w;
         let pdf_crop_h = self.doc.pdf_crop_h;
         let pdf_num_debut = self.doc.pdf_num_debut;
-        let pdf_num_position = self.doc.pdf_num_position.clone();
+        let pdf_num_position = self.doc.pdf_num_position;
         let pdf_num_taille = self.doc.pdf_num_taille;
         let pdf_compress_niveau = self.doc.pdf_compress_niveau;
         let pdf_compress_images = self.doc.pdf_compress_images;
@@ -237,7 +244,7 @@ impl OxytoolsApp {
         let pdf_annot_w = self.doc.pdf_annot_w;
         let pdf_annot_h = self.doc.pdf_annot_h;
         let pdf_sign_nom = self.doc.pdf_sign_nom.clone();
-        let pdf_sign_position = self.doc.pdf_sign_position.clone();
+        let pdf_sign_position = self.doc.pdf_sign_position;
         let pdf_sign_taille = self.doc.pdf_sign_taille;
         let img_wm_texte = self.image.wm_texte.clone();
         let img_wm_taille = self.image.wm_taille;

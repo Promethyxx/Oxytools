@@ -169,15 +169,29 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
             app.module_actif = *module;
             for action in *actions {
                 match module {
-                    ModuleType::Archive => app.archive.action = (*action).into(),
-                    ModuleType::Audio => app.audio.action = (*action).into(),
-                    ModuleType::Doc => app.doc.action = (*action).into(),
-                    ModuleType::Image => app.image.action = (*action).into(),
-                    ModuleType::Video => app.video.action = (*action).into(),
-                    ModuleType::Rename => app.rename.section = (*action).into(),
-                    ModuleType::Scrapper => app.scrap.section = (*action).into(),
-                    ModuleType::Tag => app.tag.section = (*action).into(),
-                    ModuleType::Settings => app.settings_section = (*action).into(),
+                    ModuleType::Archive => {
+                        crate::choices::Choice::set_id(&mut app.archive.action, action)
+                    }
+                    ModuleType::Audio => {
+                        crate::choices::Choice::set_id(&mut app.audio.action, action)
+                    }
+                    ModuleType::Doc => crate::choices::Choice::set_id(&mut app.doc.action, action),
+                    ModuleType::Image => {
+                        crate::choices::Choice::set_id(&mut app.image.action, action)
+                    }
+                    ModuleType::Video => {
+                        crate::choices::Choice::set_id(&mut app.video.action, action)
+                    }
+                    ModuleType::Rename => {
+                        crate::choices::Choice::set_id(&mut app.rename.section, action)
+                    }
+                    ModuleType::Scrapper => {
+                        crate::choices::Choice::set_id(&mut app.scrap.section, action)
+                    }
+                    ModuleType::Tag => crate::choices::Choice::set_id(&mut app.tag.section, action),
+                    ModuleType::Settings => {
+                        crate::choices::Choice::set_id(&mut app.settings_section, action)
+                    }
                     _ => {}
                 }
                 draw(&mut app);
@@ -212,12 +226,12 @@ fn image_jobs_run_from_the_queue() -> Outcome {
         "meme",
         "upscale",
     ] {
-        app.image.action = action.into();
+        crate::choices::Choice::set_id(&mut app.image.action, action);
         app.current_files = vec![photo.clone()];
         assert_eq!(run(&mut app)?, 0, "{action}");
     }
     app.current_files = vec![dir.join("missing.jpg")];
-    app.image.action = "Convert".into();
+    app.image.action = crate::choices::ImageAction::Convert;
     assert_eq!(run(&mut app)?, 1);
     Ok(())
 }
@@ -249,11 +263,11 @@ fn pdf_jobs_run_from_the_queue() -> Outcome {
         "pdf_split",
         "pdf_protect",
     ] {
-        app.doc.action = action.into();
+        crate::choices::Choice::set_id(&mut app.doc.action, action);
         app.current_files = vec![paper.clone()];
         assert_eq!(run(&mut app)?, 0, "{action}");
     }
-    app.doc.action = "pdf_unlock".into();
+    app.doc.action = crate::choices::DocAction::Unlock;
     app.current_files = vec![dir.join("paper_oxytools.pdf")];
     assert_eq!(run(&mut app)?, 0, "unlock");
     for position in [
@@ -263,15 +277,15 @@ fn pdf_jobs_run_from_the_queue() -> Outcome {
         "HautGauche",
         "HautDroite",
     ] {
-        app.doc.pdf_num_position = position.into();
-        app.doc.pdf_sign_position = position.into();
+        crate::choices::Choice::set_id(&mut app.doc.pdf_num_position, position);
+        crate::choices::Choice::set_id(&mut app.doc.pdf_sign_position, position);
         for action in ["pdf_numbers", "pdf_sign"] {
-            app.doc.action = action.into();
+            crate::choices::Choice::set_id(&mut app.doc.action, action);
             app.current_files = vec![paper.clone()];
             assert_eq!(run(&mut app)?, 0, "{action} {position}");
         }
     }
-    app.doc.action = "pdf_merge".into();
+    app.doc.action = crate::choices::DocAction::Merge;
     app.current_files = vec![paper.clone(), second];
     assert_eq!(run(&mut app)?, 0, "merge");
     Ok(())
@@ -288,7 +302,7 @@ fn archive_and_media_jobs_run_from_the_queue() -> Outcome {
     app.format_choisi = "zip".into();
     app.current_files = vec![text];
     assert_eq!(run(&mut app)?, 0, "compress");
-    app.archive.action = "extract".into();
+    app.archive.action = crate::choices::ArchiveAction::Extract;
     app.current_files = vec![dir.join("notes_oxytools.zip")];
     assert_eq!(run(&mut app)?, 0, "extract");
 
@@ -296,7 +310,7 @@ fn archive_and_media_jobs_run_from_the_queue() -> Outcome {
     app.format_choisi = "mp3".into();
     app.current_files = vec![sound];
     assert_eq!(run(&mut app)?, 0, "audio");
-    app.audio.action = "extract".into();
+    app.audio.action = crate::choices::AudioAction::Extract;
     app.current_files = vec![clip.clone()];
     assert_eq!(run(&mut app)?, 0, "audio extract");
 
@@ -305,7 +319,7 @@ fn archive_and_media_jobs_run_from_the_queue() -> Outcome {
     app.video.trim_end = "1".into();
     app.video.thumb_time = "0".into();
     for action in ["trim", "thumbnail"] {
-        app.video.action = action.into();
+        crate::choices::Choice::set_id(&mut app.video.action, action);
         app.current_files = vec![clip.clone()];
         assert_eq!(run(&mut app)?, 0, "{action}");
     }
@@ -356,7 +370,7 @@ fn the_volume_changes_without_converting() -> Outcome {
     ];
     let mut app = app(&dir);
     app.module_actif = ModuleType::Audio;
-    app.audio.action = "volume".into();
+    app.audio.action = crate::choices::AudioAction::Volume;
     for (percent, gain) in [(10, -20.0), (300, 0.0)] {
         app.audio.volume = percent;
         app.audio.limiter = percent > 100;

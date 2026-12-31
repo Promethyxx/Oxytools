@@ -1,4 +1,5 @@
 use super::*;
+use crate::choices::DocAction;
 
 pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
     let fichiers_produits = &batch.fichiers_produits;
@@ -37,8 +38,8 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
     let stem = job.stem;
 
     log_info(&format!("Doc: action={} | {:?}", doc_action, input));
-    match doc_action.as_str() {
-        "Convert" => {
+    match doc_action {
+        DocAction::Convert => {
             let format_entree = modules::doc::detecter_format_entree(input);
             let format_sortie = modules::doc::detecter_format_sortie(output);
             log_info(&format!(
@@ -47,7 +48,7 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
             ));
             modules::doc::convertir_avec_formats(input, output, format_entree, format_sortie)
         }
-        "pdf_split" => match input.parent() {
+        DocAction::Split => match input.parent() {
             None => Err(format!(
                 "pdf_split: file has no parent folder | {:?}",
                 input
@@ -62,8 +63,8 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
             }
         },
         // The first file of the list merges them all.
-        "pdf_merge" if pdf_merge_list.first().map(PathBuf::as_path) != Some(input) => Ok(()),
-        "pdf_merge" => {
+        DocAction::Merge if pdf_merge_list.first().map(PathBuf::as_path) != Some(input) => Ok(()),
+        DocAction::Merge => {
             match input.parent() {
                 None => Err(format!(
                     "pdf_merge: file has no parent folder | {:?}",
@@ -91,7 +92,7 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
                 }
             }
         }
-        "pdf_rotate" => utils::parse_pages_spec(pdf_pages).and_then(|pages_opt| {
+        DocAction::Rotate => utils::parse_pages_spec(pdf_pages).and_then(|pages_opt| {
             log_info(&format!(
                 "Doc pdf_rotate: angle={} pages={:?}",
                 pdf_angle, pages_opt
@@ -99,7 +100,7 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
             modules::doc::pdf_rotate(input, output, pdf_angle, pages_opt.as_deref())
                 .map_err(|e| format!("pdf_rotate failed: {}", e))
         }),
-        "pdf_compress" => {
+        DocAction::Compress => {
             log_info(&format!(
                 "Doc pdf_compress: level={} images={} | {:?}",
                 pdf_compress_niveau, pdf_compress_images, input
@@ -112,7 +113,7 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
             .map(|_| ())
             .map_err(|e| format!("pdf_compress failed: {}", e))
         }
-        "pdf_crop" => utils::parse_pages_spec(pdf_pages).and_then(|pages_opt| {
+        DocAction::Crop => utils::parse_pages_spec(pdf_pages).and_then(|pages_opt| {
             log_info(&format!(
                 "Doc pdf_crop: x={} y={} w={} h={} pages={:?}",
                 pdf_crop_x, pdf_crop_y, pdf_crop_w, pdf_crop_h, pages_opt
@@ -128,7 +129,7 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
             )
             .map_err(|e| format!("pdf_crop failed: {}", e))
         }),
-        "pdf_organize" => utils::parse_pages_spec(pdf_nouvel_ordre).and_then(|pages| {
+        DocAction::Organize => utils::parse_pages_spec(pdf_nouvel_ordre).and_then(|pages| {
             let ordre = pages.unwrap_or_default();
             log_info(&format!("Doc pdf_organize: order={:?}", ordre));
             if ordre.is_empty() {
@@ -138,7 +139,7 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
                     .map_err(|e| format!("pdf_organize failed: {}", e))
             }
         }),
-        "pdf_delete_pages" => utils::parse_pages_spec(pdf_pages).and_then(|pages| {
+        DocAction::DeletePages => utils::parse_pages_spec(pdf_pages).and_then(|pages| {
             let pages_a_sup = pages.unwrap_or_default();
             log_info(&format!("Doc pdf_delete_pages: pages={:?}", pages_a_sup));
             if pages_a_sup.is_empty() {
@@ -148,15 +149,8 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
                     .map_err(|e| format!("pdf_delete_pages failed: {}", e))
             }
         }),
-        "pdf_numbers" => {
-            let position = match pdf_num_position.as_str() {
-                "BasGauche" => modules::doc::PositionNumero::BasGauche,
-                "BasDroite" => modules::doc::PositionNumero::BasDroite,
-                "HautCentre" => modules::doc::PositionNumero::HautCentre,
-                "HautGauche" => modules::doc::PositionNumero::HautGauche,
-                "HautDroite" => modules::doc::PositionNumero::HautDroite,
-                _ => modules::doc::PositionNumero::BasCentre,
-            };
+        DocAction::Numbers => {
+            let position = batch.pdf_num_position;
             log_info(&format!(
                 "Doc pdf_numbers: start={} position={} size={}",
                 pdf_num_debut, pdf_num_position, pdf_num_taille
@@ -164,7 +158,7 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
             modules::doc::pdf_numeroter(input, output, pdf_num_debut, position, pdf_num_taille)
                 .map_err(|e| format!("pdf_number_pages failed: {}", e))
         }
-        "pdf_protect" => {
+        DocAction::Protect => {
             log_info(&format!(
                 "Doc pdf_protect: print={} copy={}",
                 pdf_allow_print, pdf_allow_copy
@@ -179,17 +173,17 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
             )
             .map_err(|e| format!("pdf_protect failed: {}", e))
         }
-        "pdf_unlock" => {
+        DocAction::Unlock => {
             log_info("Doc pdf_unlock");
             modules::doc::pdf_dechiffrer(input, output, pdf_unlock_pass)
                 .map_err(|e| format!("pdf_unlock failed: {}", e))
         }
-        "pdf_repair" => {
+        DocAction::Repair => {
             log_info(&format!("Doc pdf_repair: {:?}", input));
             modules::doc::pdf_reparer(input, output)
                 .map_err(|e| format!("pdf_repair failed: {}", e))
         }
-        "pdf_watermark" => utils::parse_pages_spec(pdf_pages).and_then(|pages_opt| {
+        DocAction::Watermark => utils::parse_pages_spec(pdf_pages).and_then(|pages_opt| {
             log_info(&format!(
                 "Doc pdf_watermark: text='{}' size={} opacity={}",
                 pdf_wm_texte, pdf_wm_taille, pdf_wm_opacite
@@ -204,7 +198,7 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
             )
             .map_err(|e| format!("pdf_watermark failed: {}", e))
         }),
-        "pdf_annotate" => utils::parse_pages_spec(pdf_pages).and_then(|pages_opt| {
+        DocAction::Annotate => utils::parse_pages_spec(pdf_pages).and_then(|pages_opt| {
             log_info(&format!(
                 "Doc pdf_annotate: text='{}' x={} y={} w={} h={}",
                 pdf_annot_texte, pdf_annot_x, pdf_annot_y, pdf_annot_w, pdf_annot_h
@@ -223,15 +217,8 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
             )
             .map_err(|e| format!("pdf_annotate failed: {}", e))
         }),
-        "pdf_sign" => utils::parse_pages_spec(pdf_pages).and_then(|pages_opt| {
-            let sign_pos = match pdf_sign_position.as_str() {
-                "BasGauche" => modules::doc::PositionNumero::BasGauche,
-                "BasDroite" => modules::doc::PositionNumero::BasDroite,
-                "HautCentre" => modules::doc::PositionNumero::HautCentre,
-                "HautGauche" => modules::doc::PositionNumero::HautGauche,
-                "HautDroite" => modules::doc::PositionNumero::HautDroite,
-                _ => modules::doc::PositionNumero::BasDroite,
-            };
+        DocAction::Sign => utils::parse_pages_spec(pdf_pages).and_then(|pages_opt| {
+            let sign_pos = batch.pdf_sign_position;
             log_info(&format!(
                 "Doc pdf_sign: name='{}' position={} size={}",
                 pdf_sign_nom, pdf_sign_position, pdf_sign_taille
@@ -246,12 +233,5 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
             )
             .map_err(|e| format!("pdf_sign failed: {}", e))
         }),
-        autre => {
-            log_warn(&format!(
-                "Doc: unknown action '{}', fallback Convert()",
-                autre
-            ));
-            modules::doc::convertir(input, output)
-        }
     }
 }
