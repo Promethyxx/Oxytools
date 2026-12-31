@@ -11,44 +11,40 @@ fn image_functions_report_every_kind_of_bad_input_and_output() -> Outcome {
     let nowhere = dir.join("no/such/out.png");
     let out = dir.join("out.png");
     for bad in [&junk, &missing] {
-        assert!(!pic::compresser(bad, &out, 5));
-        assert!(!pic::compresser(bad, &dir.join("out.pdf"), 5));
-        assert!(!pic::convertir(bad, &out));
-        assert!(!pic::supprimer_exif(bad, &out));
-        assert!(!pic::pivoter(bad, &out, 90));
-        assert!(!pic::recadrer(bad, &out, 0, 0, 50, 50));
-        assert!(!pic::redimensionner_pixels(bad, &out, 8, 8));
-        assert!(!pic::redimensionner_poids(bad, &out, 100));
-        assert!(!pic::watermark(bad, &out, "x", 12.0, 0.5));
-        assert!(!pic::meme(bad, &out, "a", "b"));
-        assert!(!pic::upscale(bad, &out, 2));
+        assert!(pic::compresser(bad, &out, 5).is_err());
+        assert!(pic::compresser(bad, &dir.join("out.pdf"), 5).is_err());
+        assert!(pic::convertir(bad, &out).is_err());
+        assert!(pic::supprimer_exif(bad, &out).is_err());
+        assert!(pic::pivoter(bad, &out, 90).is_err());
+        assert!(pic::recadrer(bad, &out, 0, 0, 50, 50).is_err());
+        assert!(pic::redimensionner_pixels(bad, &out, 8, 8).is_err());
+        assert!(pic::redimensionner_poids(bad, &out, 100).is_err());
+        assert!(pic::watermark(bad, &out, "x", 12.0, 0.5).is_err());
+        assert!(pic::meme(bad, &out, "a", "b").is_err());
+        assert!(pic::upscale(bad, &out, 2).is_err());
     }
     for name in ["x.svg", "x.psd", "x.jxl", "x.dng"] {
         let broken = dir.join(name);
         for _ in 0..2 {
-            assert!(!pic::convertir(&broken, &out), "{name}");
-            assert!(!pic::compresser(&broken, &out, 5), "{name}");
-            assert!(!pic::generer_ico_multi(
-                &broken,
-                &dir.join("x.ico"),
-                &[(16, 16)]
-            ));
+            assert!(pic::convertir(&broken, &out).is_err(), "{name}");
+            assert!(pic::compresser(&broken, &out, 5).is_err(), "{name}");
+            assert!(pic::generer_ico_multi(&broken, &dir.join("x.ico"), &[(16, 16)]).is_err());
             std::fs::write(&broken, b"broken")?;
         }
     }
-    assert!(!pic::html_to_image(&dir.join("none.html"), &out, 200));
-    assert!(!pic::compresser(&photo, &dir.join("no/such/out.pdf"), 5));
+    assert!(pic::html_to_image(&dir.join("none.html"), &out, 200).is_err());
+    assert!(pic::compresser(&photo, &dir.join("no/such/out.pdf"), 5).is_err());
     for ext in ["png", "jpg", "webp", "ico", "jxl"] {
         let target = dir.join(format!("no/such/out.{ext}"));
-        assert!(!pic::compresser(&photo, &target, 5), "{ext}");
-        assert!(!pic::convertir(&photo, &target), "{ext}");
+        assert!(pic::compresser(&photo, &target, 5).is_err(), "{ext}");
+        assert!(pic::convertir(&photo, &target).is_err(), "{ext}");
     }
-    assert!(!pic::pivoter(&photo, &nowhere, 90));
-    assert!(!pic::recadrer(&photo, &nowhere, 0, 0, 50, 50));
-    assert!(!pic::recadrer(&photo, &out, 60, 0, 60, 50));
-    assert!(!pic::redimensionner_pixels(&photo, &nowhere, 8, 8));
-    assert!(!pic::upscale(&photo, &nowhere, 2));
-    assert!(pic::pivoter(&photo, &out, 45));
+    assert!(pic::pivoter(&photo, &nowhere, 90).is_err());
+    assert!(pic::recadrer(&photo, &nowhere, 0, 0, 50, 50).is_err());
+    assert!(pic::recadrer(&photo, &out, 60, 0, 60, 50).is_err());
+    assert!(pic::redimensionner_pixels(&photo, &nowhere, 8, 8).is_err());
+    assert!(pic::upscale(&photo, &nowhere, 2).is_err());
+    assert!(pic::pivoter(&photo, &out, 45).is_ok());
     assert!(pic::lire_exif(&missing).is_empty());
     Ok(())
 }
@@ -59,43 +55,33 @@ fn image_conversions_cover_the_less_common_formats() -> Outcome {
     let dir = folder("pic_formats")?;
     let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
     let jxl = dir.join("photo.jxl");
-    assert!(pic::convertir(&photo, &jxl));
+    assert!(pic::convertir(&photo, &jxl).is_ok());
     let size = image::image_dimensions(&photo)?;
     for ext in ["png", "jxl"] {
         let a = dir.join(format!("from_jxl_a.{ext}"));
         let b = dir.join(format!("from_jxl_b.{ext}"));
-        assert!(pic::convertir(&jxl, &a));
-        assert!(pic::compresser(&jxl, &b, 5));
+        assert!(pic::convertir(&jxl, &a).is_ok());
+        assert!(pic::compresser(&jxl, &b, 5).is_ok());
     }
     assert_eq!(image::image_dimensions(dir.join("from_jxl_a.png"))?, size);
     for ext in ["jpg", "webp", "gif", "tiff", "bmp", "ico", "pdf", "jxl"] {
         assert!(
-            pic::compresser(&photo, &dir.join(format!("c.{ext}")), 7),
+            pic::compresser(&photo, &dir.join(format!("c.{ext}")), 7).is_ok(),
             "{ext}"
         );
     }
     for source in [&photo, &jxl] {
-        assert!(pic::generer_ico_multi(
-            source,
-            &dir.join("m.ico"),
-            &[(16, 16), (300, 200)]
-        ));
+        assert!(
+            pic::generer_ico_multi(source, &dir.join("m.ico"), &[(16, 16), (300, 200)]).is_ok()
+        );
     }
     let svg = dir.join("shape.svg");
     std::fs::write(
         &svg,
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="red"/></svg>"#,
     )?;
-    assert!(pic::generer_ico_multi(
-        &svg,
-        &dir.join("s.ico"),
-        &[(32, 32)]
-    ));
-    assert!(!pic::generer_ico_multi(
-        &photo,
-        &dir.join("no/such.ico"),
-        &[(16, 16)]
-    ));
+    assert!(pic::generer_ico_multi(&svg, &dir.join("s.ico"), &[(32, 32)]).is_ok());
+    assert!(pic::generer_ico_multi(&photo, &dir.join("no/such.ico"), &[(16, 16)]).is_err());
     for format in [
         ImageFormat::Gif,
         ImageFormat::Jpg,
@@ -149,16 +135,16 @@ fn text_drawn_on_images_changes_the_pixels() -> Outcome {
     let base = dir.join("base.png");
     image::RgbImage::new(200, 120).save(&base)?;
     let out = dir.join("out.png");
-    assert!(pic::watermark(&base, &out, "<A&B>", 30.0, 1.0));
+    assert!(pic::watermark(&base, &out, "<A&B>", 30.0, 1.0).is_ok());
     assert!(image::open(&out)?.to_rgb8().pixels().any(|p| p.0 != [0; 3]));
     for (top, bottom, height) in [("up", "", 160), ("", "down", 160), ("up", "down", 200)] {
-        assert!(pic::meme(&base, &out, top, bottom));
+        assert!(pic::meme(&base, &out, top, bottom).is_ok());
         assert_eq!(image::image_dimensions(&out)?, (200, height));
     }
     let html = dir.join("page.html");
     let long = "word ".repeat(80);
     std::fs::write(&html, format!("<h1>T &amp; U</h1><p>{long}</p>"))?;
-    assert!(pic::html_to_image(&html, &out, 240));
+    assert!(pic::html_to_image(&html, &out, 240).is_ok());
     let (width, height) = image::image_dimensions(&out)?;
     assert_eq!(width, 240);
     assert!(height > 100);
@@ -219,7 +205,7 @@ fn image_outputs_hold_the_expected_pixels() -> Outcome {
 
     let clear = path("clear.png");
     RgbaImage::from_pixel(20, 10, Rgba([0, 0, 0, 0])).save(&clear)?;
-    assert!(pic::convertir(&clear, &path("clear.jpg")));
+    assert!(pic::convertir(&clear, &path("clear.jpg")).is_ok());
     assert!(image::open(path("clear.jpg"))?.get_pixel(5, 5).0[0] > 250);
 
     let mut jpeg = Vec::new();
@@ -230,7 +216,7 @@ fn image_outputs_hold_the_expected_pixels() -> Outcome {
     jpeg.splice(2..2, exif);
     let turned = path("turned.jpg");
     std::fs::write(&turned, jpeg)?;
-    assert!(pic::convertir(&turned, &path("turned.png")));
+    assert!(pic::convertir(&turned, &path("turned.png")).is_ok());
     assert_eq!(image::image_dimensions(path("turned.png"))?, (40, 80));
 
     let svg = path("shape.svg");
@@ -238,20 +224,20 @@ fn image_outputs_hold_the_expected_pixels() -> Outcome {
         &svg,
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><rect width="20" height="20" fill="red" fill-opacity="0.5"/><text x="40" y="30" font-size="30">HELLO</text></svg>"#,
     )?;
-    assert!(pic::convertir(&svg, &path("shape.png")));
+    assert!(pic::convertir(&svg, &path("shape.png")).is_ok());
     let shape = image::open(path("shape.png"))?;
     assert_eq!(shape.get_pixel(5, 5).0, [255, 0, 0, 128]);
     let written = shape.pixels().any(|(x, _, p)| x >= 40 && p.0[3] > 0);
     assert!(written, "SVG text");
-    assert!(pic::compresser(&svg, &path("shape.pdf"), 5));
+    assert!(pic::compresser(&svg, &path("shape.pdf"), 5).is_ok());
     pic::convertir_jxl_lossless(&svg, "shape")?;
-    assert!(pic::pivoter(&path("shape.jxl"), &path("back.jxl"), 90));
+    assert!(pic::pivoter(&path("shape.jxl"), &path("back.jxl"), 90).is_ok());
 
     let deep = path("deep.png");
     let color = image::Rgb([1000u16, 30000, 60000]);
     image::ImageBuffer::from_pixel(16, 16, color).save(&deep)?;
     pic::convertir_jxl_lossless(&deep, "deep")?;
-    assert!(pic::convertir(&path("deep.jxl"), &path("deep_back.png")));
+    assert!(pic::convertir(&path("deep.jxl"), &path("deep_back.png")).is_ok());
     let back = image::open(path("deep_back.png"))?.into_rgb16();
     assert_eq!(*back.get_pixel(3, 3), color);
 
@@ -264,7 +250,7 @@ fn image_outputs_hold_the_expected_pixels() -> Outcome {
             encoder.encode_frame(image::Frame::new(frame))?;
         }
     }
-    assert!(pic::pivoter(&gif, &path("moved.gif"), 180));
+    assert!(pic::pivoter(&gif, &path("moved.gif"), 180).is_ok());
     let reader = std::io::BufReader::new(std::fs::File::open(path("moved.gif"))?);
     let frames = image::AnimationDecoder::into_frames(image::codecs::gif::GifDecoder::new(reader)?)
         .collect_frames()?;
@@ -273,19 +259,19 @@ fn image_outputs_hold_the_expected_pixels() -> Outcome {
     assert_eq!(second.get_pixel(7, 7).0[3], 255);
     assert_eq!(second.get_pixel(15, 7).0[3], 0, "first frame left behind");
 
-    assert!(pic::redimensionner_pixels(&clear, &path("wide.png"), 60, 0));
+    assert!(pic::redimensionner_pixels(&clear, &path("wide.png"), 60, 0).is_ok());
     assert_eq!(image::image_dimensions(path("wide.png"))?, (60, 30));
-    assert!(pic::redimensionner_poids(&clear, &path("fits.png"), 1000));
+    assert!(pic::redimensionner_poids(&clear, &path("fits.png"), 1000).is_ok());
     assert_eq!(image::image_dimensions(path("fits.png"))?, (20, 10));
 
     let html = path("page.html");
     let long = format!("<style>p {{ }}</style><p>a{}</p>", "é".repeat(200));
     std::fs::write(&html, long)?;
-    assert!(pic::html_to_image(&html, &path("page.png"), 1024));
+    assert!(pic::html_to_image(&html, &path("page.png"), 1024).is_ok());
 
     let black = path("black.png");
     RgbaImage::from_pixel(300, 160, Rgba([0, 0, 0, 255])).save(&black)?;
-    assert!(pic::meme(&black, &path("meme.png"), &"W".repeat(40), ""));
+    assert!(pic::meme(&black, &path("meme.png"), &"W".repeat(40), "").is_ok());
     let meme = image::open(path("meme.png"))?;
     let edge = (0..meme.height()).any(|y| meme.get_pixel(299, y).0[0] > 0);
     assert!(!edge, "meme text cut off");
@@ -361,20 +347,17 @@ fn image_metadata_is_kept_by_edits_and_removed_on_demand() -> Outcome {
 
     for name in ["kept.jpg", "kept.png", "kept.webp"] {
         let out = dir.join(name);
-        assert!(pic::convertir(&photo, &out), "{name}");
+        assert!(pic::convertir(&photo, &out).is_ok(), "{name}");
         assert_eq!(image::image_dimensions(&out)?, (40, 80), "{name}");
         let tags = pic::lire_exif(&out).join("\n");
         assert!(tags.contains("Cam"), "{name}: {tags}");
         assert!(!holds(&out, b"THUMB")?, "{name} keeps the thumbnail");
     }
-    assert!(pic::convertir(
-        &dir.join("kept.jpg"),
-        &dir.join("again.jpg")
-    ));
+    assert!(pic::convertir(&dir.join("kept.jpg"), &dir.join("again.jpg")).is_ok());
     assert_eq!(image::image_dimensions(dir.join("again.jpg"))?, (40, 80));
 
     let clean = dir.join("clean.jpg");
-    assert!(pic::supprimer_exif(&photo, &clean));
+    assert!(pic::supprimer_exif(&photo, &clean).is_ok());
     let tags = pic::lire_exif(&clean);
     assert_eq!(tags.len(), 1, "only the orientation: {tags:?}");
     for leftover in [&b"Cam\0"[..], b"THUMB", b"TRAILER"] {
@@ -385,10 +368,7 @@ fn image_metadata_is_kept_by_edits_and_removed_on_demand() -> Outcome {
         image::load_from_memory(&plain)?.into_rgb8()
     );
 
-    assert!(pic::supprimer_exif(
-        &dir.join("kept.png"),
-        &dir.join("clean.png")
-    ));
+    assert!(pic::supprimer_exif(&dir.join("kept.png"), &dir.join("clean.png")).is_ok());
     assert!(pic::lire_exif(&dir.join("clean.png")).is_empty());
     Ok(())
 }
@@ -400,18 +380,21 @@ fn image_edits_work_on_layered_and_raw_files() -> Outcome {
     for name in ["psd.psd", "dng.dng", "svg.svg", "jxl.jxl"] {
         let source = copy(&format!("pic/{name}"), &dir, name)?;
         let out = dir.join(format!("{name}.png"));
-        assert!(pic::pivoter(&source, &out, 90), "{name} rotate");
-        assert!(pic::recadrer(&source, &out, 0, 0, 50, 50), "{name} crop");
+        assert!(pic::pivoter(&source, &out, 90).is_ok(), "{name} rotate");
         assert!(
-            pic::redimensionner_pixels(&source, &out, 64, 0),
+            pic::recadrer(&source, &out, 0, 0, 50, 50).is_ok(),
+            "{name} crop"
+        );
+        assert!(
+            pic::redimensionner_pixels(&source, &out, 64, 0).is_ok(),
             "{name} resize"
         );
         assert!(
-            pic::watermark(&source, &out, "x", 12.0, 0.5),
+            pic::watermark(&source, &out, "x", 12.0, 0.5).is_ok(),
             "{name} watermark"
         );
-        assert!(pic::meme(&source, &out, "a", "b"), "{name} meme");
-        assert!(pic::supprimer_exif(&source, &out), "{name} exif");
+        assert!(pic::meme(&source, &out, "a", "b").is_ok(), "{name} meme");
+        assert!(pic::supprimer_exif(&source, &out).is_ok(), "{name} exif");
     }
     Ok(())
 }
@@ -424,7 +407,7 @@ fn image_formats_keep_frames_profile_and_quality() -> Outcome {
     let path = |name: &str| dir.join(name);
 
     let heic = copy("pic/heic.heic", &dir, "photo.heic")?;
-    assert!(pic::convertir(&heic, &path("heic.png")));
+    assert!(pic::convertir(&heic, &path("heic.png")).is_ok());
     let red = image::open(path("heic.png"))?.into_rgb8();
     assert_eq!(red.dimensions(), (64, 64));
     let pixel = red.get_pixel(32, 32).0;
@@ -432,7 +415,7 @@ fn image_formats_keep_frames_profile_and_quality() -> Outcome {
         pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60,
         "{pixel:?}"
     );
-    assert!(pic::pivoter(&heic, &path("turned.jpg"), 90));
+    assert!(pic::pivoter(&heic, &path("turned.jpg"), 90).is_ok());
     assert_eq!(pic::format_conserve(&heic), "jpg");
 
     let noise = path("noise.png");
@@ -441,7 +424,10 @@ fn image_formats_keep_frames_profile_and_quality() -> Outcome {
     })
     .save(&noise)?;
     for (name, quality) in [("low.webp", 2), ("high.webp", 8), ("exact.webp", 10)] {
-        assert!(pic::compresser(&noise, &path(name), quality), "{name}");
+        assert!(
+            pic::compresser(&noise, &path(name), quality).is_ok(),
+            "{name}"
+        );
     }
     let size = |name: &str| std::fs::metadata(path(name)).map(|m| m.len());
     assert!(size("low.webp")? < size("high.webp")?);
@@ -466,7 +452,10 @@ fn image_formats_keep_frames_profile_and_quality() -> Outcome {
         ("a.webp", 8),
         ("b.webp", 10),
     ] {
-        assert!(pic::compresser(&tagged, &path(name), quality), "{name}");
+        assert!(
+            pic::compresser(&tagged, &path(name), quality).is_ok(),
+            "{name}"
+        );
         let kept = image::ImageReader::open(path(name))?
             .into_decoder()?
             .icc_profile()?;
@@ -492,20 +481,17 @@ fn image_formats_keep_frames_profile_and_quality() -> Outcome {
         let decoder = image::codecs::png::PngDecoder::new(file)?;
         Ok(decoder.apng()?.into_frames().collect_frames()?.len())
     };
-    assert!(pic::convertir(&gif, &path("moving.webp")));
+    assert!(pic::convertir(&gif, &path("moving.webp")).is_ok());
     assert_eq!(webp_frames("moving.webp")?, 2);
-    assert!(pic::pivoter(&path("moving.webp"), &path("turned.webp"), 90));
+    assert!(pic::pivoter(&path("moving.webp"), &path("turned.webp"), 90).is_ok());
     assert_eq!(webp_frames("turned.webp")?, 2);
-    assert!(pic::compresser(&gif, &path("lossy.webp"), 5));
+    assert!(pic::compresser(&gif, &path("lossy.webp"), 5).is_ok());
     assert_eq!(webp_frames("lossy.webp")?, 2);
-    assert!(pic::convertir(&gif, &path("moving.png")));
+    assert!(pic::convertir(&gif, &path("moving.png")).is_ok());
     assert_eq!(png_frames("moving.png")?, 2);
-    assert!(pic::upscale(&path("moving.png"), &path("big.png"), 2));
+    assert!(pic::upscale(&path("moving.png"), &path("big.png"), 2).is_ok());
     assert_eq!(png_frames("big.png")?, 2);
-    assert!(pic::supprimer_exif(
-        &path("moving.webp"),
-        &path("clean.webp")
-    ));
+    assert!(pic::supprimer_exif(&path("moving.webp"), &path("clean.webp")).is_ok());
     assert_eq!(webp_frames("clean.webp")?, 2);
     Ok(())
 }

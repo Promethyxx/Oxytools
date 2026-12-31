@@ -103,12 +103,12 @@ fn test_archive_convert_writes_next_to_source() {
     let text = dir.join("note.txt");
     std::fs::write(&text, "hello").expect("test file");
     let zip = dir.join("note.zip");
-    assert!(crate::modules::archive::compresser(&text, &zip, "zip", 6));
+    assert!(crate::modules::archive::compresser(&text, &zip, "zip", 6).is_ok());
 
     let output = dir.join("note_oxytools.7z");
-    assert!(crate::modules::archive::convertir(&zip, &output, "7z"));
+    assert!(crate::modules::archive::convertir(&zip, &output, "7z").is_ok());
     let extracted = dir.join("out");
-    assert!(crate::modules::archive::extraire(&output, &extracted));
+    assert!(crate::modules::archive::extraire(&output, &extracted).is_ok());
     assert_eq!(
         std::fs::read_to_string(extracted.join("note.txt")).expect("extracted file"),
         "hello"

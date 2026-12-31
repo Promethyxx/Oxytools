@@ -137,11 +137,12 @@ pub fn compresser_multi(parent: &Path, format_archive: &str, niveau: u32) -> (us
             output.display()
         ));
 
-        if compresser(&path, &output, format_archive, niveau) {
-            ok += 1;
-        } else {
-            liberer(&output);
-            erreurs.push(format!("{} → compression failed", name));
+        match compresser(&path, &output, format_archive, niveau) {
+            Ok(()) => ok += 1,
+            Err(e) => {
+                liberer(&output);
+                erreurs.push(format!("{name} → {e}"));
+            }
         }
     }
 

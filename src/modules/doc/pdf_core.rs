@@ -28,14 +28,8 @@ pub(super) fn chemin_temporaire(input: &Path, extension: &str) -> PathBuf {
 pub(super) fn vers_pdf_temp(input: &Path) -> Result<PathBuf, String> {
     let tmp = chemin_temporaire(input, "pdf");
     crate::log_info(&format!("vers_pdf_temp | {:?} -> {}", input, tmp.display()));
-    if convertir(input, &tmp) {
-        Ok(tmp)
-    } else {
-        Err(format!(
-            "Conversion to temporary PDF failed for {}",
-            input.display()
-        ))
-    }
+    convertir(input, &tmp)?;
+    Ok(tmp)
 }
 
 /// Converts a temporary PDF back to the original format
@@ -52,14 +46,7 @@ pub(super) fn depuis_pdf_temp(pdf_path: &Path, output: &Path) -> Result<(), Stri
         })?;
         return Ok(());
     }
-    if convertir(pdf_path, output) {
-        Ok(())
-    } else {
-        Err(format!(
-            "Conversion back from PDF failed for {}",
-            output.display()
-        ))
-    }
+    convertir(pdf_path, output)
 }
 
 pub(super) fn nettoyer_temp(path: &Path) {

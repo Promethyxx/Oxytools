@@ -46,29 +46,30 @@ pub(super) fn run(batch: &Batch, job: &Job, ico_written: &mut Vec<PathBuf>) -> R
                 match input.parent() {
                     None => Err(format!("ICO: file has no parent folder | {:?}", input)),
                     Some(parent) => {
-                        let mut all_ok = true;
+                        let mut failed = Vec::new();
                         for &(w, h) in ico_sizes {
                             let wanted = parent.join(format!("{stem}_{w}x{h}.ico"));
                             let ico_out = match modules::archive::reserver(&wanted, false) {
                                 Ok(path) => path,
                                 Err(e) => {
                                     log_error(&e);
-                                    all_ok = false;
+                                    failed.push(format!("{w}x{h}: {e}"));
                                     continue;
                                 }
                             };
                             log_info(&format!("ICO entry: {}x{} -> {:?}", w, h, ico_out));
-                            if modules::pic::generer_ico_multi(input, &ico_out, &[(w, h)]) {
-                                ico_written.push(ico_out);
-                            } else {
-                                let _ = std::fs::remove_file(&ico_out);
-                                all_ok = false;
+                            match modules::pic::generer_ico_multi(input, &ico_out, &[(w, h)]) {
+                                Ok(()) => ico_written.push(ico_out),
+                                Err(e) => {
+                                    let _ = std::fs::remove_file(&ico_out);
+                                    failed.push(format!("{w}x{h}: {e}"));
+                                }
                             }
                         }
-                        if all_ok {
+                        if failed.is_empty() {
                             Ok(())
                         } else {
-                            Err(format!("ICO: some sizes failed | {:?}", input))
+                            Err(format!("ICO: {}", failed.join(", ")))
                         }
                     }
                 }
@@ -78,27 +79,15 @@ pub(super) fn run(batch: &Batch, job: &Job, ico_written: &mut Vec<PathBuf>) -> R
                     "Image Convert+resize: {}x{} fmt={}",
                     convert_resize_w, convert_resize_h, fmt
                 ));
-                if modules::pic::convertir_redimensionne(
+                modules::pic::convertir_redimensionne(
                     input,
                     output,
                     convert_resize_w,
                     convert_resize_h,
                     ratio,
-                ) {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "pic::resize for convert failed | {}x{} | {:?}",
-                        convert_resize_w, convert_resize_h, input
-                    ))
-                }
-            } else if modules::pic::compresser(input, output, ratio) {
-                Ok(())
+                )
             } else {
-                Err(format!(
-                    "pic::compresser failed | fmt={} ratio={} | {:?}",
-                    fmt, ratio, input
-                ))
+                modules::pic::compresser(input, output, ratio)
             }
         }
         "resize" => {
@@ -118,127 +107,62 @@ pub(super) fn run(batch: &Batch, job: &Job, ico_written: &mut Vec<PathBuf>) -> R
                     temp_name.push(format!("_temp.{ext}"));
                     let temp = PathBuf::from(temp_name);
                     let done =
-                        if !modules::pic::redimensionner_pixels(input, &temp, resize_w, resize_h) {
-                            Err(format!(
-                                "resize by pixels failed | w={} h={} | file={:?}",
-                                resize_w, resize_h, input
-                            ))
-                        } else if modules::pic::redimensionner_poids(&temp, output, resize_kb) {
-                            Ok(())
-                        } else {
-                            Err(format!(
-                                "resize by size failed | max_kb={} | file={:?}",
-                                resize_kb, input
-                            ))
-                        };
+                        modules::pic::redimensionner_pixels(input, &temp, resize_w, resize_h)
+                            .and_then(|()| {
+                                modules::pic::redimensionner_poids(&temp, output, resize_kb)
+                            });
                     let _ = std::fs::remove_file(&temp);
                     done
-                } else if modules::pic::redimensionner_pixels(input, output, resize_w, resize_h) {
-                    Ok(())
                 } else {
-                    Err(format!(
-                        "resize by pixels failed | w={} h={} | file={:?}",
-                        resize_w, resize_h, input
-                    ))
+                    modules::pic::redimensionner_pixels(input, output, resize_w, resize_h)
                 }
             } else if resize_kb > 0 {
-                if modules::pic::redimensionner_poids(input, output, resize_kb) {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "resize by size only failed | max_kb={} | file={:?}",
-                        resize_kb, input
-                    ))
-                }
+                modules::pic::redimensionner_poids(input, output, resize_kb)
             } else {
                 log_warn("Image resize: no size given, converting only");
-                if modules::pic::convertir(input, output) {
-                    Ok(())
-                } else {
-                    Err(format!("pic::convertir failed for {:?}", input))
-                }
+                modules::pic::convertir(input, output)
             }
         }
         "rotate" => {
             log_info(&format!("Image rotate: angle={}", angle));
-            if modules::pic::pivoter(input, output, angle) {
-                Ok(())
-            } else {
-                Err(format!(
-                    "pic::rotate failed | angle={} | file={:?}",
-                    angle, input
-                ))
-            }
+            modules::pic::pivoter(input, output, angle)
         }
         "crop" => {
             log_info(&format!(
                 "Image crop: x={} y={} w={} h={}",
                 crop_x, crop_y, crop_w, crop_h
             ));
-            if modules::pic::recadrer(input, output, crop_x, crop_y, crop_w, crop_h) {
-                Ok(())
-            } else {
-                Err(format!(
-                    "pic::crop failed | x={} y={} w={} h={} | file={:?}",
-                    crop_x, crop_y, crop_w, crop_h, input
-                ))
-            }
+            modules::pic::recadrer(input, output, crop_x, crop_y, crop_w, crop_h)
         }
         "watermark" => {
             log_info(&format!(
                 "Image watermark: text='{}' size={} opacity={}",
                 img_wm_texte, img_wm_taille, img_wm_opacite
             ));
-            if modules::pic::watermark(input, output, img_wm_texte, img_wm_taille, img_wm_opacite) {
-                Ok(())
-            } else {
-                Err(format!("pic::watermark failed for {:?}", input))
-            }
+            modules::pic::watermark(input, output, img_wm_texte, img_wm_taille, img_wm_opacite)
         }
         "meme" => {
             log_info(&format!(
                 "Image meme: top='{}' bottom='{}'",
                 img_meme_top, img_meme_bottom
             ));
-            if modules::pic::meme(input, output, img_meme_top, img_meme_bottom) {
-                Ok(())
-            } else {
-                Err(format!("pic::meme failed for {:?}", input))
-            }
+            modules::pic::meme(input, output, img_meme_top, img_meme_bottom)
         }
         "upscale" => {
             log_info(&format!("Image upscale: factor={}x", img_upscale_factor));
-            if modules::pic::upscale(input, output, img_upscale_factor) {
-                Ok(())
-            } else {
-                Err(format!("pic::upscale failed for {:?}", input))
-            }
+            modules::pic::upscale(input, output, img_upscale_factor)
         }
-        "exif" => {
-            if modules::pic::supprimer_exif(input, output) {
-                Ok(())
-            } else {
-                Err(format!("pic::supprimer_exif failed for {:?}", input))
-            }
-        }
+        "exif" => modules::pic::supprimer_exif(input, output),
         "html_to_image" => {
             log_info(&format!("Image html_to_image: {:?} -> {:?}", input, output));
-            if modules::pic::html_to_image(input, output, 1024) {
-                Ok(())
-            } else {
-                Err(format!("pic::html_to_image failed for {:?}", input))
-            }
+            modules::pic::html_to_image(input, output, 1024)
         }
         autre => {
             log_warn(&format!(
                 "Image: unknown action '{}', fallback compresser",
                 autre
             ));
-            if modules::pic::compresser(input, output, ratio) {
-                Ok(())
-            } else {
-                Err(format!("pic::compresser fallback failed for {:?}", input))
-            }
+            modules::pic::compresser(input, output, ratio)
         }
     };
     done.inspect_err(|_| {

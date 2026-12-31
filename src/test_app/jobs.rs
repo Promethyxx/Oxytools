@@ -24,9 +24,7 @@ fn every_job_action_succeeds_on_a_good_file_and_fails_on_a_broken_one() -> Outco
     std::fs::create_dir_all(bundle.join("inner"))?;
     std::fs::write(bundle.join("inner/file.txt"), "content")?;
     let zipped = dir.join("zipped.zip");
-    assert!(crate::modules::archive::compresser(
-        &notes, &zipped, "zip", 5
-    ));
+    assert!(crate::modules::archive::compresser(&notes, &zipped, "zip", 5).is_ok());
 
     let broken = dir.join("broken");
     std::fs::create_dir_all(&broken)?;

@@ -8,12 +8,15 @@ fn test_archive_compresser_zip() {
     let out_dir = setup("test_archive_compresser_zip");
     let output = format!("{out_dir}/arc_test.zip");
     cleanup(&output);
-    assert!(crate::modules::archive::compresser(
-        Path::new(&format!("{TEST_PIC}/jpg.jpg")),
-        Path::new(&output),
-        "zip",
-        6
-    ));
+    assert!(
+        crate::modules::archive::compresser(
+            Path::new(&format!("{TEST_PIC}/jpg.jpg")),
+            Path::new(&output),
+            "zip",
+            6
+        )
+        .is_ok()
+    );
     assert_output(&output, "archive zip");
     let file = fs::File::open(&output).unwrap();
     let archive = zip::ZipArchive::new(file)
@@ -32,12 +35,15 @@ fn test_archive_compresser_7z() {
     let out_dir = setup("test_archive_compresser_7z");
     let output = format!("{out_dir}/arc_test.7z");
     cleanup(&output);
-    assert!(crate::modules::archive::compresser(
-        Path::new(&format!("{TEST_PIC}/jpg.jpg")),
-        Path::new(&output),
-        "7z",
-        6
-    ));
+    assert!(
+        crate::modules::archive::compresser(
+            Path::new(&format!("{TEST_PIC}/jpg.jpg")),
+            Path::new(&output),
+            "7z",
+            6
+        )
+        .is_ok()
+    );
     assert_output(&output, "archive 7z");
     cleanup(&output);
 }
@@ -47,12 +53,15 @@ fn test_archive_compresser_tar() {
     let out_dir = setup("test_archive_compresser_tar");
     let output = format!("{out_dir}/arc_test.tar.gz");
     cleanup(&output);
-    assert!(crate::modules::archive::compresser(
-        Path::new(&format!("{TEST_PIC}/jpg.jpg")),
-        Path::new(&output),
-        "tar.gz",
-        6
-    ));
+    assert!(
+        crate::modules::archive::compresser(
+            Path::new(&format!("{TEST_PIC}/jpg.jpg")),
+            Path::new(&output),
+            "tar.gz",
+            6
+        )
+        .is_ok()
+    );
     assert_output(&output, "archive tar");
     cleanup(&output);
 }
@@ -64,15 +73,18 @@ fn test_archive_extraire_zip() {
     let dir = format!("{out_dir}/arc_ext_zip");
     cleanup(&zip);
     let _ = fs::remove_dir_all(&dir);
-    assert!(crate::modules::archive::compresser(
-        Path::new(&format!("{TEST_PIC}/jpg.jpg")),
-        Path::new(&zip),
-        "zip",
-        6
-    ));
+    assert!(
+        crate::modules::archive::compresser(
+            Path::new(&format!("{TEST_PIC}/jpg.jpg")),
+            Path::new(&zip),
+            "zip",
+            6
+        )
+        .is_ok()
+    );
     let _ = fs::create_dir_all(&dir);
     assert!(
-        crate::modules::archive::extraire(Path::new(&zip), Path::new(&dir)),
+        crate::modules::archive::extraire(Path::new(&zip), Path::new(&dir)).is_ok(),
         "zip extraction failed"
     );
     let extrait = Path::new(&dir).join("jpg.jpg");
@@ -97,15 +109,18 @@ fn test_archive_extraire_7z() {
     let dir = format!("{out_dir}/arc_ext_7z");
     cleanup(&sz);
     let _ = fs::remove_dir_all(&dir);
-    assert!(crate::modules::archive::compresser(
-        Path::new(&format!("{TEST_PIC}/jpg.jpg")),
-        Path::new(&sz),
-        "7z",
-        6
-    ));
+    assert!(
+        crate::modules::archive::compresser(
+            Path::new(&format!("{TEST_PIC}/jpg.jpg")),
+            Path::new(&sz),
+            "7z",
+            6
+        )
+        .is_ok()
+    );
     let _ = fs::create_dir_all(&dir);
     assert!(
-        crate::modules::archive::extraire(Path::new(&sz), Path::new(&dir)),
+        crate::modules::archive::extraire(Path::new(&sz), Path::new(&dir)).is_ok(),
         "7z extraction failed"
     );
     let extrait = Path::new(&dir).join("jpg.jpg");
@@ -130,15 +145,18 @@ fn test_archive_extraire_tar() {
     let dir = format!("{out_dir}/arc_ext_tar");
     cleanup(&tar);
     let _ = fs::remove_dir_all(&dir);
-    assert!(crate::modules::archive::compresser(
-        Path::new(&format!("{TEST_PIC}/jpg.jpg")),
-        Path::new(&tar),
-        "tar.gz",
-        6
-    ));
+    assert!(
+        crate::modules::archive::compresser(
+            Path::new(&format!("{TEST_PIC}/jpg.jpg")),
+            Path::new(&tar),
+            "tar.gz",
+            6
+        )
+        .is_ok()
+    );
     let _ = fs::create_dir_all(&dir);
     assert!(
-        crate::modules::archive::extraire(Path::new(&tar), Path::new(&dir)),
+        crate::modules::archive::extraire(Path::new(&tar), Path::new(&dir)).is_ok(),
         "tar extraction failed"
     );
     let extrait = Path::new(&dir).join("jpg.jpg");

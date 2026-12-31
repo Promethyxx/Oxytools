@@ -252,48 +252,42 @@ fn archives_keep_their_folder_tree_in_every_format() -> Outcome {
     std::fs::write(tree.join("a/b/deep.txt"), "deep")?;
     for format in ["zip", "7z", "tar.gz", "tgz"] {
         let packed = dir.join(format!("packed.{format}"));
-        assert!(archive::compresser(&tree, &packed, format, 5), "{format}");
+        assert!(
+            archive::compresser(&tree, &packed, format, 5).is_ok(),
+            "{format}"
+        );
         let out = dir.join(format!("out_{}", format.replace('.', "_")));
-        assert!(archive::extraire(&packed, &out), "{format}");
+        assert!(archive::extraire(&packed, &out).is_ok(), "{format}");
         let target = dir.join(format!("again_{}.zip", format.replace('.', "_")));
-        assert!(archive::convertir(&packed, &target, "zip"), "{format}");
-        assert!(!archive::compresser(
-            &dir.join("missing"),
-            &packed,
-            format,
-            5
-        ));
+        assert!(
+            archive::convertir(&packed, &target, "zip").is_ok(),
+            "{format}"
+        );
+        assert!(archive::compresser(&dir.join("missing"), &packed, format, 5).is_err());
         std::fs::write(&packed, b"broken")?;
-        assert!(!archive::extraire(&packed, &out), "{format}");
-        assert!(!archive::convertir(&packed, &target, "zip"), "{format}");
+        assert!(archive::extraire(&packed, &out).is_err(), "{format}");
+        assert!(
+            archive::convertir(&packed, &target, "zip").is_err(),
+            "{format}"
+        );
     }
     let plain = dir.join("plain.tar");
     let mut builder = tar::Builder::new(std::fs::File::create(&plain)?);
     builder.append_dir_all("tree", &tree)?;
     builder.finish()?;
-    assert!(archive::extraire(&plain, &dir.join("out_plain")));
+    assert!(archive::extraire(&plain, &dir.join("out_plain")).is_ok());
     assert!(dir.join("out_plain/tree/a/b/deep.txt").exists());
-    assert!(archive::compresser(
-        &tree.join("top.txt"),
-        &dir.join("one.tar"),
-        "tar",
-        5
-    ));
-    assert!(!archive::compresser(
-        &dir.join("missing"),
-        &dir.join("no.tar"),
-        "tar",
-        5
-    ));
+    assert!(archive::compresser(&tree.join("top.txt"), &dir.join("one.tar"), "tar", 5).is_ok());
+    assert!(archive::compresser(&dir.join("missing"), &dir.join("no.tar"), "tar", 5).is_err());
     std::fs::write(&plain, b"broken")?;
-    assert!(!archive::extraire(&plain, &dir.join("out_broken")));
+    assert!(archive::extraire(&plain, &dir.join("out_broken")).is_err());
     let unknown = dir.join("x.rar");
     std::fs::write(&unknown, b"x")?;
-    assert!(!archive::compresser(&tree, &unknown, "cab", 5));
-    assert!(!archive::extraire(&unknown, &dir.join("none")));
+    assert!(archive::compresser(&tree, &unknown, "cab", 5).is_err());
+    assert!(archive::extraire(&unknown, &dir.join("none")).is_err());
     let odd = dir.join("noext");
     std::fs::write(&odd, b"x")?;
-    assert!(!archive::extraire(&odd, &dir.join("none")));
+    assert!(archive::extraire(&odd, &dir.join("none")).is_err());
     Ok(())
 }
 

@@ -153,7 +153,7 @@ pub(super) fn ecrire_ico(
 
 /// Public entry point for multi-size ICO conversion.
 /// `sizes` holds the requested (width, height) entries.
-pub fn generer_ico_multi(input: &Path, output: &Path, sizes: &[(u32, u32)]) -> bool {
+pub fn generer_ico_multi(input: &Path, output: &Path, sizes: &[(u32, u32)]) -> Result<(), String> {
     crate::log_info(&format!(
         "pic::generer_ico_multi | sizes={:?} | {:?} -> {}",
         sizes,

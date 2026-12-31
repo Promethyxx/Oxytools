@@ -20,7 +20,7 @@ pub fn lire_exif(input: &Path) -> Vec<String> {
 }
 
 /// Removes the metadata. A JPEG is cleaned without re-encoding its pixels.
-pub fn supprimer_exif(input: &Path, output: &Path) -> bool {
+pub fn supprimer_exif(input: &Path, output: &Path) -> Result<(), String> {
     let res = if matches!(extension_de(input).as_str(), "jpg" | "jpeg")
         && matches!(extension_de(output).as_str(), "jpg" | "jpeg")
         && format_reel(input) == Some(image::ImageFormat::Jpeg)

@@ -138,7 +138,13 @@ pub(super) fn composer_texte(
     }
 }
 
-pub fn watermark(input: &Path, output: &Path, texte: &str, taille: f32, opacite: f32) -> bool {
+pub fn watermark(
+    input: &Path,
+    output: &Path,
+    texte: &str,
+    taille: f32,
+    opacite: f32,
+) -> Result<(), String> {
     crate::log_info(&format!(
         "pic::watermark | text='{}' size={} opacity={} | {:?} -> {}",
         texte,
@@ -201,7 +207,7 @@ pub(super) fn blend_channel(bg: u8, fg: u8, alpha: u8) -> u8 {
 
 /// Adds meme-style text (top + bottom) on the image.
 /// Black bar with white text, classic style.
-pub fn meme(input: &Path, output: &Path, top_text: &str, bottom_text: &str) -> bool {
+pub fn meme(input: &Path, output: &Path, top_text: &str, bottom_text: &str) -> Result<(), String> {
     crate::log_info(&format!(
         "pic::meme | top='{}' bottom='{}' | {:?} -> {}",
         top_text,
@@ -267,7 +273,7 @@ pub(super) fn draw_meme_text(
 
 /// Converts an HTML file to a PNG image by rendering the HTML as styled text.
 /// Simple approach without a browser: extracts the text and renders it on a canvas.
-pub fn html_to_image(input: &Path, output: &Path, width: u32) -> bool {
+pub fn html_to_image(input: &Path, output: &Path, width: u32) -> Result<(), String> {
     crate::log_info(&format!(
         "pic::html_to_image | width={} | {:?} -> {}",
         width,
@@ -278,11 +284,11 @@ pub fn html_to_image(input: &Path, output: &Path, width: u32) -> bool {
     let html = match std::fs::read_to_string(input) {
         Ok(h) => h,
         Err(e) => {
-            crate::log_error(&format!(
-                "pic::html_to_image could not read {:?} : {}",
-                input, e
-            ));
-            return false;
+            return journaliser(
+                "html_to_image",
+                input,
+                Err(format!("could not read the file: {e}")),
+            );
         }
     };
 
@@ -315,7 +321,10 @@ pub fn html_to_image(input: &Path, output: &Path, width: u32) -> bool {
         }
     }
 
-    image::DynamicImage::ImageRgba8(canvas).save(output).is_ok()
+    let res = image::DynamicImage::ImageRgba8(canvas)
+        .save(output)
+        .map_err(|e| e.to_string());
+    journaliser("html_to_image", input, res)
 }
 
 /// Cuts a line at spaces so that no piece is longer than `max` characters

@@ -1,7 +1,7 @@
 use super::*;
 
 /// Simple rotation (90, 180, 270)
-pub fn pivoter(input: &Path, output: &Path, angle: u32) -> bool {
+pub fn pivoter(input: &Path, output: &Path, angle: u32) -> Result<(), String> {
     crate::log_info(&format!(
         "pic::pivoter | angle={} | {:?} -> {}",
         angle,
@@ -35,7 +35,7 @@ pub fn recadrer(
     y_pct: u32,
     width_pct: u32,
     height_pct: u32,
-) -> bool {
+) -> Result<(), String> {
     crate::log_info(&format!(
         "pic::recadrer | x={}% y={}% w={}% h={}% | {:?} -> {}",
         x_pct,
@@ -85,7 +85,7 @@ pub fn redimensionner_pixels(
     output: &Path,
     target_width: u32,
     target_height: u32,
-) -> bool {
+) -> Result<(), String> {
     crate::log_info(&format!(
         "pic::redimensionner_pixels | {}x{} | {:?} -> {}",
         target_width,
@@ -104,7 +104,7 @@ pub fn convertir_redimensionne(
     width: u32,
     height: u32,
     qualite: u32,
-) -> bool {
+) -> Result<(), String> {
     let res = redimensionner(input, output, width, height, pourcent_qualite(qualite));
     journaliser("convertir_redimensionne", input, res)
 }
@@ -124,7 +124,7 @@ pub(super) fn redimensionner(
 
 /// Resizes to reach a maximum file size (in KB)
 /// Shrinks progressively until the target size is reached
-pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bool {
+pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> Result<(), String> {
     crate::log_info(&format!(
         "pic::redimensionner_poids | max={}KB | {:?} -> {}",
         max_size_kb,
@@ -148,11 +148,11 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
     let img = match charger(input) {
         Ok(i) => i,
         Err(e) => {
-            crate::log_error(&format!(
-                "pic::redimensionner_poids could not open {:?} : {}",
-                input, e
-            ));
-            return false;
+            return journaliser(
+                "redimensionner_poids",
+                input,
+                Err(format!("could not open the file: {e}")),
+            );
         }
     };
 
@@ -160,11 +160,11 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
     let animation = match lire_animation(input, output) {
         Ok(a) => a,
         Err(e) => {
-            crate::log_error(&format!(
-                "pic::redimensionner_poids could not read {:?} : {}",
-                input, e
-            ));
-            return false;
+            return journaliser(
+                "redimensionner_poids",
+                input,
+                Err(format!("could not read the file: {e}")),
+            );
         }
     };
     let avec_perte =
@@ -187,7 +187,7 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
                     max_size_kb
                 ));
                 if taille <= max_size_bytes {
-                    return true;
+                    return Ok(());
                 }
             }
         }
@@ -231,7 +231,7 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
                 max_size_kb
             ));
             if taille <= max_size_bytes {
-                return true;
+                return Ok(());
             }
         }
     }
@@ -240,18 +240,18 @@ pub fn redimensionner_poids(input: &Path, output: &Path, max_size_kb: u32) -> bo
     // reported as failed, otherwise the caller believes no file was
     // produced while the last (too large) attempt remains on disk.
     let _ = std::fs::remove_file(output);
-    crate::log_error(&format!(
-        "pic::redimensionner_poids could not reach {}KB for {:?}",
-        max_size_kb, input
-    ));
-    false
+    journaliser(
+        "redimensionner_poids",
+        input,
+        Err(format!("could not reach {max_size_kb} KB")),
+    )
 }
 
 // === FUNCTIONS FOR SPECIAL FORMATS ===
 
 /// Enlarges the image by an integer factor (2x, 3x, 4x).
 /// Uses Lanczos3 for decent quality.
-pub fn upscale(input: &Path, output: &Path, factor: u32) -> bool {
+pub fn upscale(input: &Path, output: &Path, factor: u32) -> Result<(), String> {
     let factor = factor.clamp(2, 8);
     crate::log_info(&format!(
         "pic::upscale | factor={}x | {:?} -> {}",

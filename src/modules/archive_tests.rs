@@ -23,21 +23,15 @@ fn several_items_go_into_one_archive() -> Outcome {
     for format in CONTAINER_FORMATS {
         let output = dir.join(format!("all.{format}"));
         assert!(
-            compresser_ensemble(&inputs, &output, format, 6, None),
+            compresser_ensemble(&inputs, &output, format, 6, None).is_ok(),
             "{format}"
         );
         let out = dir.join(format!("out_{format}"));
-        assert!(extraire(&output, &out), "{format}");
+        assert!(extraire(&output, &out).is_ok(), "{format}");
         assert!(out.join("photos/a.txt").is_file(), "{format}");
         assert!(out.join("notes.txt").is_file(), "{format}");
     }
-    assert!(!compresser_ensemble(
-        &inputs,
-        &dir.join("all.gz"),
-        "gz",
-        6,
-        None
-    ));
+    assert!(compresser_ensemble(&inputs, &dir.join("all.gz"), "gz", 6, None).is_err());
     Ok(())
 }
 
@@ -47,15 +41,18 @@ fn a_password_protects_zip_and_7z() -> Outcome {
     let inputs = sample(&dir)?;
     for format in ["zip", "7z"] {
         let output = dir.join(format!("secret.{format}"));
-        assert!(compresser_ensemble(&inputs, &output, format, 6, Some("pw")));
+        assert!(compresser_ensemble(&inputs, &output, format, 6, Some("pw")).is_ok());
         assert!(
-            !extraire(&output, &dir.join(format!("none_{format}"))),
+            extraire(&output, &dir.join(format!("none_{format}"))).is_err(),
             "{format}"
         );
         let wrong = dir.join(format!("wrong_{format}"));
-        assert!(!extraire_avec(&output, &wrong, Some("no")), "{format}");
+        assert!(
+            extraire_avec(&output, &wrong, Some("no")).is_err(),
+            "{format}"
+        );
         let out = dir.join(format!("out_{format}"));
-        assert!(extraire_avec(&output, &out, Some("pw")), "{format}");
+        assert!(extraire_avec(&output, &out, Some("pw")).is_ok(), "{format}");
         assert_eq!(fs::read_to_string(out.join("notes.txt"))?, "notes");
     }
     Ok(())
@@ -85,7 +82,7 @@ fn zip_entries_of_other_methods_are_extracted() -> Outcome {
         writer.write_all(data.as_bytes())?;
         writer.finish()?;
         let out = dir.join(name);
-        assert!(extraire(&path, &out), "{name}");
+        assert!(extraire(&path, &out).is_ok(), "{name}");
         assert_eq!(fs::read_to_string(out.join("a.txt"))?, data);
     }
     Ok(())
@@ -137,7 +134,7 @@ fn a_zstd_zip_entry_is_extracted() -> Outcome {
     zip.extend([0, 0]);
     let path = dir.join("z.zip");
     fs::write(&path, zip)?;
-    assert!(extraire(&path, &dir.join("out")));
+    assert!(extraire(&path, &dir.join("out")).is_ok());
     assert_eq!(fs::read_to_string(dir.join("out/a.txt"))?, data);
     Ok(())
 }
@@ -149,7 +146,7 @@ fn the_contents_are_listed_and_partly_extracted() -> Outcome {
     for format in CONTAINER_FORMATS {
         let output = dir.join(format!("all.{format}"));
         assert!(
-            compresser_ensemble(&inputs, &output, format, 6, None),
+            compresser_ensemble(&inputs, &output, format, 6, None).is_ok(),
             "{format}"
         );
         let listed = lister(&output, None)?;
@@ -160,7 +157,10 @@ fn the_contents_are_listed_and_partly_extracted() -> Outcome {
         assert_eq!((listed.len(), note.size), (2, 5), "{format}");
         let out = dir.join(format!("part_{format}"));
         let wanted = [note.name.clone()].into();
-        assert!(extraire_selection(&output, &out, None, &wanted), "{format}");
+        assert!(
+            extraire_selection(&output, &out, None, &wanted).is_ok(),
+            "{format}"
+        );
         assert!(out.join("notes.txt").is_file(), "{format}");
         assert!(!out.join("photos/a.txt").exists(), "{format}");
     }
@@ -174,7 +174,7 @@ fn a_damaged_archive_fails_the_test() -> Outcome {
     for format in ["zip", "7z", "tar.gz", "tar.xz", "tar.bz2"] {
         let output = dir.join(format!("all.{format}"));
         assert!(
-            compresser_ensemble(&inputs, &output, format, 6, None),
+            compresser_ensemble(&inputs, &output, format, 6, None).is_ok(),
             "{format}"
         );
         assert_eq!(tester(&output, None), Ok(()), "{format}");
@@ -204,7 +204,7 @@ fn the_level_changes_the_size_of_a_7z() -> Outcome {
     fs::write(&input, data)?;
     let size = |level: u32| -> io::Result<u64> {
         let output = dir.join(format!("{level}.7z"));
-        assert!(compresser(&input, &output, "7z", level));
+        assert!(compresser(&input, &output, "7z", level).is_ok());
         Ok(fs::metadata(output)?.len())
     };
     assert!(size(9)? < size(1)?);
@@ -226,7 +226,7 @@ fn a_rar_is_listed_tested_and_extracted() -> Outcome {
         assert_eq!(tester(&path, None), Ok(()), "{name}");
         assert_eq!(lister(&path, None)?.len(), 1, "{name}");
         let out = dir.join(format!("out_{name}"));
-        assert!(extraire(&path, &out), "{name}");
+        assert!(extraire(&path, &out).is_ok(), "{name}");
         assert_eq!(fs::read(out.join("a.txt"))?, data, "{name}");
     }
     let mut builder = rars::Builder::new(rars::ArchiveVersion::Rar50);
@@ -235,7 +235,7 @@ fn a_rar_is_listed_tested_and_extracted() -> Outcome {
         .ok();
     let path = dir.join("evil.rar");
     fs::write(&path, builder.to_bytes()?)?;
-    extraire(&path, &dir.join("evil"));
+    let _ = extraire(&path, &dir.join("evil"));
     assert!(!dir.join("escape.txt").exists());
     Ok(())
 }
@@ -254,14 +254,14 @@ fn an_archive_is_cut_into_volumes_and_read_back() -> Outcome {
     fs::write(dir.join("photos/noise.bin"), noise)?;
     for round in ["all.7z.001", "all_2.7z.001"] {
         let output = dir.join("all.7z");
-        assert!(compresser_ensemble(&inputs, &output, "7z", 6, None));
+        assert!(compresser_ensemble(&inputs, &output, "7z", 6, None).is_ok());
         let first = decouper(&output, 1000)?;
         assert_eq!(first, dir.join(round));
         assert!(!output.exists());
         assert_eq!(tester(&first, None), Ok(()));
         assert_eq!(lister(&first, None)?.len(), 3);
         let out = dir.join(format!("out_{round}"));
-        assert!(extraire(&first, &out));
+        assert!(extraire(&first, &out).is_ok());
         assert_eq!(fs::read_to_string(out.join("notes.txt"))?, "notes");
     }
     assert_eq!(folder_stem("all.zip"), "all");
@@ -284,9 +284,9 @@ fn a_split_rar_is_read_from_its_first_volume() -> Outcome {
     let first = dir.join("set.part1.rar");
     assert_eq!(tester(&first, None), Ok(()));
     assert_eq!(lister(&first, None)?.len(), 1);
-    assert!(extraire(&first, &dir.join("out")));
+    assert!(extraire(&first, &dir.join("out")).is_ok());
     assert_eq!(fs::read(dir.join("out/big.bin"))?, data);
-    assert!(!extraire(&dir.join("set.part2.rar"), &dir.join("no")));
+    assert!(extraire(&dir.join("set.part2.rar"), &dir.join("no")).is_err());
     Ok(())
 }
 
@@ -301,7 +301,7 @@ fn progress_follows_the_bytes_and_a_cancelled_job_leaves_nothing() -> Outcome {
         progress.reset();
         let output = dir.join(format!("big.{format}"));
         assert!(
-            compresser(&dir.join("big.txt"), &output, format, 1),
+            compresser(&dir.join("big.txt"), &output, format, 1).is_ok(),
             "{format}"
         );
         let (done, total) = progress.bytes();
@@ -313,7 +313,7 @@ fn progress_follows_the_bytes_and_a_cancelled_job_leaves_nothing() -> Outcome {
 
         progress.reset();
         assert!(
-            extraire(&output, &dir.join(format!("out_{format}"))),
+            extraire(&output, &dir.join(format!("out_{format}"))).is_ok(),
             "{format}"
         );
         let (done, total) = progress.bytes();
@@ -322,12 +322,12 @@ fn progress_follows_the_bytes_and_a_cancelled_job_leaves_nothing() -> Outcome {
         progress.reset();
         progress.cancel();
         assert!(
-            !extraire(&output, &dir.join(format!("no_{format}"))),
+            extraire(&output, &dir.join(format!("no_{format}"))).is_err(),
             "{format}"
         );
         let again = dir.join(format!("again.{format}"));
         assert!(
-            !compresser(&dir.join("big.txt"), &again, format, 1),
+            compresser(&dir.join("big.txt"), &again, format, 1).is_err(),
             "{format}"
         );
         assert!(!again.exists(), "{format}");
@@ -355,12 +355,12 @@ fn zstd_and_lz4_levels_change_the_size_and_read_back() -> Outcome {
         for level in [1, 6, 9] {
             let output = dir.join(format!("l{level}.txt.{format}"));
             assert!(
-                compresser(&input, &output, format, level),
+                compresser(&input, &output, format, level).is_ok(),
                 "{format} {level}"
             );
             assert_eq!(tester(&output, None), Ok(()), "{format} {level}");
             let out = dir.join(format!("out_{format}_{level}"));
-            assert!(extraire(&output, &out), "{format} {level}");
+            assert!(extraire(&output, &out).is_ok(), "{format} {level}");
             assert_eq!(fs::read_to_string(out.join(format!("l{level}.txt")))?, data);
             sizes.push(fs::metadata(&output)?.len());
         }
@@ -400,12 +400,12 @@ fn an_archive_is_modified_in_place() -> Outcome {
         let box_dir = dir.join(format!("in_{format}"));
         fs::create_dir(&box_dir)?;
         let archive = box_dir.join(format!("all.{format}"));
-        assert!(compresser_ensemble(&inputs, &archive, format, 6, None));
+        assert!(compresser_ensemble(&inputs, &archive, format, 6, None).is_ok());
         modifier(&archive, &removed, &added, 6, None)?;
         assert_eq!(names_of(&archive, None)?, expected, "{format}");
         assert_eq!(fs::read_dir(&box_dir)?.count(), 1, "{format}");
         let out = dir.join(format!("out_{format}"));
-        assert!(extraire(&archive, &out), "{format}");
+        assert!(extraire(&archive, &out).is_ok(), "{format}");
         assert_eq!(fs::read_to_string(out.join("notes.txt"))?, "notes");
         assert!(out.join("photos/hollow").is_dir(), "{format}");
 
@@ -426,13 +426,7 @@ fn a_protected_archive_stays_protected_when_modified() -> Outcome {
     let none = std::collections::HashSet::new();
     for format in ["zip", "7z"] {
         let archive = dir.join(format!("secret.{format}"));
-        assert!(compresser_ensemble(
-            &inputs,
-            &archive,
-            format,
-            6,
-            Some("pw")
-        ));
+        assert!(compresser_ensemble(&inputs, &archive, format, 6, Some("pw")).is_ok());
         let before = fs::read(&archive)?;
         for wrong in [None, Some("nope")] {
             assert!(
@@ -456,7 +450,7 @@ fn a_split_archive_is_modified_and_stays_split() -> Outcome {
     fs::write(dir.join("big.bin"), &data)?;
     fs::write(dir.join("new.txt"), "new")?;
     let archive = dir.join("all.tar");
-    assert!(compresser(&dir.join("big.bin"), &archive, "tar", 6));
+    assert!(compresser(&dir.join("big.bin"), &archive, "tar", 6).is_ok());
     let first = decouper(&archive, 4000)?;
     let none = std::collections::HashSet::new();
     modifier(&first, &none, &[dir.join("new.txt")], 6, None)?;
@@ -507,7 +501,7 @@ fn a_zip_is_split_the_zip_way_and_read_back() -> Outcome {
         .collect();
     for (password, name) in [(None, "all"), (Some("pw"), "secret")] {
         let output = dir.join(format!("{name}.zip"));
-        assert!(compresser_ensemble(&inputs, &output, "zip", 6, password));
+        assert!(compresser_ensemble(&inputs, &output, "zip", 6, password).is_ok());
         assert_eq!(decouper(&output, 3000)?, output);
         assert!(dir.join(format!("{name}.z07")).is_file());
         assert!(fs::metadata(dir.join(format!("{name}.z01")))?.len() <= 3000);
@@ -516,14 +510,14 @@ fn a_zip_is_split_the_zip_way_and_read_back() -> Outcome {
             assert_eq!(lister(&first, password)?.len(), 41);
         }
         let out = dir.join(format!("out_{name}"));
-        assert!(extraire_avec(&output, &out, password));
+        assert!(extraire_avec(&output, &out, password).is_ok());
         assert_eq!(fs::read(out.join("noise.bin"))?, noise);
         assert_eq!(fs::read_to_string(out.join("small_39.txt"))?, "file 39");
     }
     // A second run does not overwrite the volumes of the first.
     let output = dir.join("all_again.zip");
     fs::copy(dir.join("noise.bin"), dir.join("copy.bin"))?;
-    assert!(compresser(&dir.join("copy.bin"), &output, "zip", 6));
+    assert!(compresser(&dir.join("copy.bin"), &output, "zip", 6).is_ok());
     fs::rename(&output, dir.join("all.zip.new"))?;
     fs::rename(dir.join("all.zip"), dir.join("all.zip.kept"))?;
     fs::rename(dir.join("all.zip.new"), dir.join("all.zip"))?;
@@ -546,7 +540,7 @@ fn a_split_zip_is_modified_and_stays_split() -> Outcome {
     fs::write(dir.join("big.bin"), &data)?;
     fs::write(dir.join("new.txt"), "new")?;
     let archive = dir.join("all.zip");
-    assert!(compresser(&dir.join("big.bin"), &archive, "zip", 6));
+    assert!(compresser(&dir.join("big.bin"), &archive, "zip", 6).is_ok());
     decouper(&archive, 4000)?;
     assert!(dir.join("all.z01").is_file());
     let none = std::collections::HashSet::new();
@@ -554,7 +548,7 @@ fn a_split_zip_is_modified_and_stays_split() -> Outcome {
     assert!(dir.join("all.z01").is_file());
     assert_eq!(names_of(&archive, None)?, ["big.bin", "new.txt"]);
     let out = dir.join("out");
-    assert!(extraire(&archive, &out));
+    assert!(extraire(&archive, &out).is_ok());
     assert_eq!(fs::read(out.join("big.bin"))?, data);
     Ok(())
 }
@@ -580,15 +574,9 @@ fn a_rar_is_created_with_a_password_and_modified() -> Outcome {
     fs::write(dir.join("new.txt"), "new")?;
     for password in [None, Some("secret")] {
         let archive = dir.join(format!("out{}.rar", password.is_some()));
-        assert!(compresser_ensemble(
-            &[dir.join("in")],
-            &archive,
-            "rar",
-            6,
-            password
-        ));
+        assert!(compresser_ensemble(&[dir.join("in")], &archive, "rar", 6, password).is_ok());
         let out = dir.join(format!("plain{}", password.is_some()));
-        assert!(extraire_avec(&archive, &out, password));
+        assert!(extraire_avec(&archive, &out, password).is_ok());
         assert_eq!(
             fs::read(out.join("sub/noise.bin"))?,
             fs::read(dir.join("in/sub/noise.bin"))?
@@ -600,7 +588,7 @@ fn a_rar_is_created_with_a_password_and_modified() -> Outcome {
         assert!(names.contains(&"new.txt".to_string()), "{names:?}");
         assert!(!names.contains(&"café.txt".to_string()), "{names:?}");
         let out = dir.join(format!("changed{}", password.is_some()));
-        assert!(extraire_avec(&archive, &out, password));
+        assert!(extraire_avec(&archive, &out, password).is_ok());
         assert_eq!(
             fs::read(out.join("sub/noise.bin"))?,
             fs::read(dir.join("in/sub/noise.bin"))?
@@ -624,14 +612,10 @@ fn a_split_rar_is_created_and_stays_split_when_modified() -> Outcome {
         let name = format!("all{}", password.is_some());
         let output = dir.join(format!("{name}.rar"));
         fs::write(&output, "")?;
-        assert!(compresser_en_volumes(
-            &[dir.join("big.bin")],
-            &output,
-            "rar",
-            6,
-            password,
-            6000
-        ));
+        assert!(
+            compresser_en_volumes(&[dir.join("big.bin")], &output, "rar", 6, password, 6000)
+                .is_ok()
+        );
         assert!(!output.exists());
         let mut volumes: Vec<PathBuf> = fs::read_dir(&dir)?
             .flatten()
@@ -648,7 +632,7 @@ fn a_split_rar_is_created_and_stays_split_when_modified() -> Outcome {
         modifier(&first, &none, &[dir.join("new.txt")], 6, password)?;
         assert_eq!(names_of(&first, password)?, ["big.bin", "new.txt"]);
         let out = dir.join(format!("out{}", password.is_some()));
-        assert!(extraire_avec(&first, &out, password));
+        assert!(extraire_avec(&first, &out, password).is_ok());
         assert_eq!(fs::read(out.join("big.bin"))?, data);
     }
     Ok(())

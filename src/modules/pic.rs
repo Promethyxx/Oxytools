@@ -85,7 +85,7 @@ pub fn format_conserve(input: &Path) -> String {
 
 /// Converts/compresses the image with quality control (1=fast, 10=max quality).
 /// The resolution is NEVER modified.
-pub fn compresser(input: &Path, output: &Path, qualite: u32) -> bool {
+pub fn compresser(input: &Path, output: &Path, qualite: u32) -> Result<(), String> {
     crate::log_info(&format!(
         "pic::compresser | quality={} | {:?} -> {}",
         qualite,
@@ -101,14 +101,8 @@ fn pourcent_qualite(qualite: u32) -> u8 {
     (qualite.clamp(1, 10) * 10) as u8
 }
 
-fn journaliser(action: &str, input: &Path, res: Result<(), String>) -> bool {
-    match res {
-        Ok(()) => true,
-        Err(e) => {
-            crate::log_error(&format!("pic::{action} failed | {:?}: {}", input, e));
-            false
-        }
-    }
+fn journaliser(action: &str, input: &Path, res: Result<(), String>) -> Result<(), String> {
+    res.inspect_err(|e| crate::log_error(&format!("pic::{action} failed | {:?}: {}", input, e)))
 }
 
 /// Opens an image, detecting the format by content (ignores the extension)
@@ -268,7 +262,7 @@ fn sur_blanc(img: &DynamicImage) -> image::RgbImage {
 }
 
 /// Format conversion (e.g. PNG -> JPG, WEBP -> PNG)
-pub fn convertir(input: &Path, output: &Path) -> bool {
+pub fn convertir(input: &Path, output: &Path) -> Result<(), String> {
     let res = transformer(input, output, 100, Ok);
     journaliser("convertir", input, res)
 }

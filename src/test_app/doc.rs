@@ -12,7 +12,7 @@ fn documents_convert_between_every_pair_of_formats() -> Outcome {
     let inputs = ["md", "html", "docx", "odt", "pdf", "txt"];
     for ext in ["html", "docx", "odt", "pdf", "txt"] {
         let out = dir.join(format!("source.{ext}"));
-        assert!(doc::convertir(&md, &out), "md -> {ext}");
+        assert!(doc::convertir(&md, &out).is_ok(), "md -> {ext}");
     }
     for input in inputs {
         let source = dir.join(format!("source.{input}"));
@@ -20,37 +20,35 @@ fn documents_convert_between_every_pair_of_formats() -> Outcome {
             "html", "md", "txt", "docx", "odt", "rtf", "epub", "pdf", "tex",
         ] {
             let target = dir.join(format!("{input}_to.{output}"));
-            assert!(doc::convertir(&source, &target), "{input} -> {output}");
+            assert!(
+                doc::convertir(&source, &target).is_ok(),
+                "{input} -> {output}"
+            );
             assert!(std::fs::metadata(&target)?.len() > 0, "{input} -> {output}");
         }
         let text = dir.join(format!("{input}_text.txt"));
-        assert!(doc::extraire_texte(&source, &text), "{input}");
+        assert!(doc::extraire_texte(&source, &text).is_ok(), "{input}");
         assert!(std::fs::read_to_string(&text)?.contains("Title"), "{input}");
     }
     let missing = dir.join("missing.docx");
     for output in [
         "html", "md", "txt", "docx", "odt", "rtf", "epub", "pdf", "tex",
     ] {
-        assert!(!doc::convertir(&missing, &dir.join(format!("no.{output}"))));
+        assert!(doc::convertir(&missing, &dir.join(format!("no.{output}"))).is_err());
     }
-    assert!(!doc::extraire_texte(&missing, &dir.join("no.txt")));
+    assert!(doc::extraire_texte(&missing, &dir.join("no.txt")).is_err());
     for output in ["docx", "odt", "rtf", "epub", "pdf", "html"] {
         let target = dir.join(format!("no/such/out.{output}"));
-        assert!(!doc::convertir(&md, &target), "{output}");
+        assert!(doc::convertir(&md, &target).is_err(), "{output}");
     }
     let format = || crate::modules::doc::FormatSortie::Html;
     let made = |name: &str| dir.join(name);
-    assert!(doc::convertir_csv(&md, &made("a.html"), format()));
-    assert!(doc::traiter_log(&md, &made("b.html")));
-    assert!(doc::convertir_yaml(&md, &made("c.html"), format()));
-    assert!(doc::convertir_typst(&md, &made("d.html"), format()));
-    assert!(doc::convertir_pdf(&md, &made("e.html"), format()));
-    assert!(doc::convertir_avec_formats(
-        &md,
-        &made("f.html"),
-        None,
-        None
-    ));
+    assert!(doc::convertir_csv(&md, &made("a.html"), format()).is_ok());
+    assert!(doc::traiter_log(&md, &made("b.html")).is_ok());
+    assert!(doc::convertir_yaml(&md, &made("c.html"), format()).is_ok());
+    assert!(doc::convertir_typst(&md, &made("d.html"), format()).is_ok());
+    assert!(doc::convertir_pdf(&md, &made("e.html"), format()).is_ok());
+    assert!(doc::convertir_avec_formats(&md, &made("f.html"), None, None).is_ok());
     assert!(doc::convertir_vers_pdf(&md, None).is_ok());
     assert!(doc::convertir_vers_pdf(&missing, None).is_err());
     Ok(())
@@ -66,29 +64,29 @@ fn unsupported_documents_fail_instead_of_being_copied() -> Outcome {
         "docx", "epub", "html", "md", "odt", "pdf", "rtf", "txt", "tex",
     ] {
         let out = dir.join(format!("slides.{ext}"));
-        assert!(!doc::convertir(&pptx, &out), "pptx -> {ext}");
+        assert!(doc::convertir(&pptx, &out).is_err(), "pptx -> {ext}");
         assert!(!out.exists(), "pptx -> {ext}");
     }
 
     let deck = dir.join("deck.pptx");
     minimal_pptx(&deck)?;
     let deck_pdf = dir.join("deck.pdf");
-    assert!(doc::convertir(&deck, &deck_pdf));
+    assert!(doc::convertir(&deck, &deck_pdf).is_ok());
     assert!(std::fs::read(&deck_pdf)?.starts_with(b"%PDF"));
     let deck_txt = dir.join("deck.txt");
-    assert!(!doc::convertir(&deck, &deck_txt));
+    assert!(doc::convertir(&deck, &deck_txt).is_err());
     assert!(!deck_txt.exists());
 
     let tex = dir.join("source.tex");
     std::fs::write(&tex, "Title")?;
     let pdf = dir.join("tex.pdf");
-    assert!(doc::convertir(&tex, &pdf));
+    assert!(doc::convertir(&tex, &pdf).is_ok());
     assert!(std::fs::read(&pdf)?.starts_with(b"%PDF"));
 
     let odt = dir.join("source.odt");
-    assert!(doc::convertir(&tex, &odt));
+    assert!(doc::convertir(&tex, &odt).is_ok());
     let md = dir.join("odt.md");
-    assert!(doc::convertir(&odt, &md));
+    assert!(doc::convertir(&odt, &md).is_ok());
     assert!(std::fs::read_to_string(&md)?.contains("Title"));
     Ok(())
 }

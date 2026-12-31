@@ -146,7 +146,12 @@ fn file_name_of(path: &Path) -> String {
 // ════════════════════════════════════════════════════════════════════════
 
 /// Compression: creates an archive (7z, zip, tar)
-pub fn compresser(input: &Path, output: &Path, format_archive: &str, niveau: u32) -> bool {
+pub fn compresser(
+    input: &Path,
+    output: &Path,
+    format_archive: &str,
+    niveau: u32,
+) -> Result<(), String> {
     compresser_ensemble(&[input.to_path_buf()], output, format_archive, niveau, None)
 }
 
@@ -157,7 +162,7 @@ pub fn compresser_ensemble(
     format_archive: &str,
     niveau: u32,
     password: Option<&str>,
-) -> bool {
+) -> Result<(), String> {
     compresser_en_volumes(inputs, output, format_archive, niveau, password, 0)
 }
 
@@ -169,10 +174,10 @@ pub fn compresser_en_volumes(
     niveau: u32,
     password: Option<&str>,
     volume: u64,
-) -> bool {
+) -> Result<(), String> {
     let password = password.filter(|p| !p.is_empty());
     let Some(input) = inputs.first().map(PathBuf::as_path) else {
-        return false;
+        return Err("Nothing to compress".to_string());
     };
     crate::log_info(&format!(
         "archive::compresser | format={} | level={} | {:?} -> {} | items={}",
@@ -228,7 +233,7 @@ pub fn compresser_en_volumes(
             format_archive, input, e
         )),
     }
-    result.is_ok()
+    result
 }
 
 /// The bytes of the archive are what gets counted, except for RAR.
@@ -239,16 +244,20 @@ fn expect_archive(input: &Path) {
 }
 
 /// Extraction: decompresses an archive
-pub fn extraire(input: &Path, destination: &Path) -> bool {
+pub fn extraire(input: &Path, destination: &Path) -> Result<(), String> {
     extraire_avec(input, destination, None)
 }
 
-pub fn extraire_avec(input: &Path, destination: &Path, password: Option<&str>) -> bool {
+pub fn extraire_avec(
+    input: &Path,
+    destination: &Path,
+    password: Option<&str>,
+) -> Result<(), String> {
     let source = match ouvrir_volumes(input) {
         Ok(source) => source,
         Err(e) => {
             crate::log_error(&format!("archive::extraire FAILED | {input:?} | {e}"));
-            return false;
+            return Err(e);
         }
     };
     let input = source.path.as_path();
@@ -286,7 +295,7 @@ pub fn extraire_avec(input: &Path, destination: &Path, password: Option<&str>) -
     } else {
         crate::log_info(&format!("archive::extraire OK | {:?}", input));
     }
-    result.is_ok()
+    result
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -294,7 +303,7 @@ pub fn extraire_avec(input: &Path, destination: &Path, password: Option<&str>) -
 // ════════════════════════════════════════════════════════════════════════
 
 /// Conversion: changes the format through a temporary folder
-pub fn convertir(input: &Path, output: &Path, format_cible: &str) -> bool {
+pub fn convertir(input: &Path, output: &Path, format_cible: &str) -> Result<(), String> {
     convertir_avec(input, output, format_cible, None)
 }
 
@@ -304,7 +313,7 @@ pub fn convertir_avec(
     output: &Path,
     format_cible: &str,
     password: Option<&str>,
-) -> bool {
+) -> Result<(), String> {
     // One folder per conversion: several run in parallel.
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
     let work_dir = std::env::temp_dir().join(format!(
@@ -317,21 +326,22 @@ pub fn convertir_avec(
     let content_dir = work_dir.join(folder_stem(&stem));
 
     // 1. Extract, 2. Recompress
-    let success = extraire_avec(input, &content_dir, password)
-        && compresser_ensemble(
+    let result = extraire_avec(input, &content_dir, password).and_then(|()| {
+        compresser_ensemble(
             std::slice::from_ref(&content_dir),
             output,
             format_cible,
             6,
             password,
-        );
+        )
+    });
     // 3. Clean up
     if work_dir.exists()
         && let Err(e) = fs::remove_dir_all(&work_dir)
     {
         crate::log_warn(&format!("archive::convertir cleanup | {work_dir:?}: {e}"));
     }
-    success
+    result
 }
 
 #[path = "archive_rar.rs"]

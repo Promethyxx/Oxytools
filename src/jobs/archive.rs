@@ -22,16 +22,11 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
                 input, output
             ));
             let password = archive_password.as_deref();
-            let extracted = match &selection {
+            match &selection {
                 Some((path, wanted)) if *path == input => {
                     modules::archive::extraire_selection(input, output, password, wanted)
                 }
                 _ => modules::archive::extraire_avec(input, output, password),
-            };
-            if extracted {
-                Ok(())
-            } else {
-                Err(format!("extraire() failed | file={:?}", input))
             }
         }
         "modify" => {
@@ -56,14 +51,7 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
             .map_err(|e| format!("Archive test failed: {e}")),
         "convert" => {
             log_info(&format!("Archive: convert fmt={} | {:?}", fmt, input));
-            if modules::archive::convertir_avec(input, output, fmt, archive_password.as_deref()) {
-                Ok(())
-            } else {
-                Err(format!(
-                    "convertir() failed | fmt={} | file={:?}",
-                    fmt, input
-                ))
-            }
+            modules::archive::convertir_avec(input, output, fmt, archive_password.as_deref())
         }
         // "compress", and "multi" where input is a subfolder
         _ => {
@@ -72,21 +60,14 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
                 fmt, archive_niveau, input, output
             ));
             let inputs = grouped.clone().unwrap_or_else(|| vec![input.to_path_buf()]);
-            if modules::archive::compresser_en_volumes(
+            modules::archive::compresser_en_volumes(
                 &inputs,
                 output,
                 fmt,
                 archive_niveau,
                 archive_password.as_deref(),
                 volume_size,
-            ) {
-                Ok(())
-            } else {
-                Err(format!(
-                    "compresser() returned false | fmt={} | file={:?}",
-                    fmt, input
-                ))
-            }
+            )
         }
     };
     done.inspect_err(|_| {

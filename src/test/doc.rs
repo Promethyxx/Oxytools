@@ -9,7 +9,8 @@ fn test_doc_convertir_md_vers_pdf() {
     let output = format!("{out_dir}/doc_md2pdf.pdf");
     cleanup(&output);
     assert!(
-        crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output)),
+        crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output))
+            .is_ok(),
         "MD→PDF failed"
     );
     assert_output(&output, "MD→PDF");
@@ -26,7 +27,8 @@ fn test_doc_convertir_md_vers_html() {
     let output = format!("{out_dir}/doc_md2html.html");
     cleanup(&output);
     assert!(
-        crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output)),
+        crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output))
+            .is_ok(),
         "MD→HTML failed"
     );
     assert_output(&output, "MD→HTML");
@@ -40,7 +42,8 @@ fn test_doc_convertir_md_vers_docx() {
     let output = format!("{out_dir}/doc_md2docx.docx");
     cleanup(&output);
     assert!(
-        crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output)),
+        crate::modules::doc::convertir(Path::new(&format!("{TEST_DOC}/md.md")), Path::new(&output))
+            .is_ok(),
         "MD→DOCX failed"
     );
     assert_output(&output, "MD→DOCX");
@@ -57,7 +60,8 @@ fn test_doc_convertir_docx_vers_pdf() {
         crate::modules::doc::convertir(
             Path::new(&format!("{TEST_DOC}/docx.docx")),
             Path::new(&output)
-        ),
+        )
+        .is_ok(),
         "DOCX→PDF failed"
     );
     assert_output(&output, "DOCX→PDF");
@@ -77,7 +81,8 @@ fn test_doc_convertir_docx_vers_html() {
         crate::modules::doc::convertir(
             Path::new(&format!("{TEST_DOC}/docx.docx")),
             Path::new(&output)
-        ),
+        )
+        .is_ok(),
         "DOCX→HTML failed"
     );
     assert_output(&output, "DOCX→HTML");
@@ -94,7 +99,8 @@ fn test_doc_convertir_html_vers_pdf() {
         crate::modules::doc::convertir(
             Path::new(&format!("{TEST_DOC}/html.html")),
             Path::new(&output)
-        ),
+        )
+        .is_ok(),
         "HTML→PDF failed"
     );
     assert_output(&output, "HTML→PDF");
@@ -115,7 +121,7 @@ fn test_doc_html_vers_md_keeps_struck_text_and_drops_code() -> Result<(), String
         "<head><title>T</title><style>p{}</style></head><h1>A</h1><p><s>old</s></p><script>x()</script>",
     )
     .map_err(|e| e.to_string())?;
-    assert!(crate::modules::doc::convertir(&input, &output));
+    assert!(crate::modules::doc::convertir(&input, &output).is_ok());
     let md = std::fs::read_to_string(&output).map_err(|e| e.to_string())?;
     assert_eq!(md.trim(), "# A\n\n~~old~~");
     std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
@@ -129,8 +135,8 @@ fn doc_round_trip(name: &str, source: &str, via: &str) -> Result<String, String>
         .map_err(|e| e.to_string())?;
     let middle = dir.join(format!("middle.{via}"));
     let output = dir.join("output.txt");
-    assert!(crate::modules::doc::convertir(&input, &middle));
-    assert!(crate::modules::doc::extraire_texte(&middle, &output));
+    assert!(crate::modules::doc::convertir(&input, &middle).is_ok());
+    assert!(crate::modules::doc::extraire_texte(&middle, &output).is_ok());
     let text = std::fs::read_to_string(&output).map_err(|e| e.to_string())?;
     std::fs::remove_dir_all(dir).map_err(|e| e.to_string())?;
     Ok(text)
@@ -275,11 +281,11 @@ fn test_doc_docx_and_odt_keep_formatting() -> Result<(), String> {
     for (from, via) in [("docx", "odt"), ("odt", "docx")] {
         let first = file(&format!("first.{from}"));
         let second = file(&format!("second.{via}"));
-        assert!(convertir(&file("in.md"), &first));
-        assert!(convertir(&first, &second));
-        assert!(convertir(&second, &file("out.md")));
+        assert!(convertir(&file("in.md"), &first).is_ok());
+        assert!(convertir(&first, &second).is_ok());
+        assert!(convertir(&second, &file("out.md")).is_ok());
         assert_eq!(read("out.md")?, expected, "{from} -> {via}");
-        assert!(convertir(&first, &file("out.html")));
+        assert!(convertir(&first, &file("out.html")).is_ok());
         let html = read("out.html")?;
         for part in [
             "<h1>Title</h1>",
@@ -289,7 +295,7 @@ fn test_doc_docx_and_odt_keep_formatting() -> Result<(), String> {
         ] {
             assert!(html.contains(part), "{from}: {part}");
         }
-        assert!(convertir(&first, &file("out.pdf")), "{from} -> pdf");
+        assert!(convertir(&first, &file("out.pdf")).is_ok(), "{from} -> pdf");
         assert!(pdf_page_count(file("out.pdf").to_str().ok_or("path")?) > 0);
     }
     std::fs::remove_dir_all(dir).map_err(|e| e.to_string())
@@ -311,9 +317,9 @@ fn test_doc_rich_formats_keep_lists_images_and_styles() -> Result<(), String> {
     for (from, via) in [("docx", "odt"), ("odt", "docx")] {
         let first = file(&format!("first.{from}"));
         let second = file(&format!("second.{via}"));
-        assert!(convertir(&file("in.md"), &first));
-        assert!(convertir(&first, &second));
-        assert!(convertir(&second, &file("out.md")));
+        assert!(convertir(&file("in.md"), &first).is_ok());
+        assert!(convertir(&first, &second).is_ok());
+        assert!(convertir(&second, &file("out.md")).is_ok());
         let md = read("out.md")?;
         for part in [
             "# Title",
@@ -325,7 +331,7 @@ fn test_doc_rich_formats_keep_lists_images_and_styles() -> Result<(), String> {
         }
         for target in ["html", "rtf", "epub", "pdf"] {
             assert!(
-                convertir(&second, &file(&format!("out.{target}"))),
+                convertir(&second, &file(&format!("out.{target}"))).is_ok(),
                 "{via} -> {target}"
             );
         }
@@ -338,7 +344,7 @@ fn test_doc_rich_formats_keep_lists_images_and_styles() -> Result<(), String> {
 
     // Colour, alignment and page size survive between DOCX and ODT
     let rtf_of = |input: &std::path::Path| -> Result<String, String> {
-        assert!(convertir(input, &file("style.rtf")));
+        assert!(convertir(input, &file("style.rtf")).is_ok());
         read("style.rtf")
     };
     let mut bytes = Vec::new();
@@ -357,7 +363,7 @@ fn test_doc_rich_formats_keep_lists_images_and_styles() -> Result<(), String> {
         zip.finish().map_err(|e| e.to_string())?;
     }
     std::fs::write(file("style.docx"), bytes).map_err(|e| e.to_string())?;
-    assert!(convertir(&file("style.docx"), &file("style.odt")));
+    assert!(convertir(&file("style.docx"), &file("style.odt")).is_ok());
     for input in ["style.docx", "style.odt"] {
         let rtf = rtf_of(&file(input))?;
         for part in [
@@ -371,8 +377,8 @@ fn test_doc_rich_formats_keep_lists_images_and_styles() -> Result<(), String> {
     }
 
     // PDF input: the large line becomes a heading and the image is kept
-    assert!(convertir(&file("first.docx"), &file("source.pdf")));
-    assert!(convertir(&file("source.pdf"), &file("from_pdf.md")));
+    assert!(convertir(&file("first.docx"), &file("source.pdf")).is_ok());
+    assert!(convertir(&file("source.pdf"), &file("from_pdf.md")).is_ok());
     let md = read("from_pdf.md")?;
     assert!(md.contains("# Title"), "{md}");
     assert!(md.contains("data:image/"), "no image in {md}");
@@ -388,7 +394,8 @@ fn test_doc_convertir_html_vers_md() {
         crate::modules::doc::convertir(
             Path::new(&format!("{TEST_DOC}/html.html")),
             Path::new(&output)
-        ),
+        )
+        .is_ok(),
         "HTML→MD failed"
     );
     assert_output(&output, "HTML→MD");
@@ -404,7 +411,8 @@ fn test_doc_convertir_txt_vers_pdf() {
         crate::modules::doc::convertir(
             Path::new(&format!("{TEST_DOC}/txt.txt")),
             Path::new(&output)
-        ),
+        )
+        .is_ok(),
         "TXT→PDF failed"
     );
     assert_output(&output, "TXT→PDF");
@@ -424,7 +432,8 @@ fn test_doc_convertir_txt_vers_html() {
         crate::modules::doc::convertir(
             Path::new(&format!("{TEST_DOC}/txt.txt")),
             Path::new(&output)
-        ),
+        )
+        .is_ok(),
         "TXT→HTML failed"
     );
     assert_output(&output, "TXT→HTML");
@@ -441,7 +450,8 @@ fn test_doc_convertir_odt_vers_pdf() {
         crate::modules::doc::convertir(
             Path::new(&format!("{TEST_DOC}/odt.odt")),
             Path::new(&output)
-        ),
+        )
+        .is_ok(),
         "ODT→PDF failed"
     );
     assert_output(&output, "ODT→PDF");
@@ -461,7 +471,8 @@ fn test_doc_convertir_odt_vers_html() {
         crate::modules::doc::convertir(
             Path::new(&format!("{TEST_DOC}/odt.odt")),
             Path::new(&output)
-        ),
+        )
+        .is_ok(),
         "ODT→HTML failed"
     );
     assert_output(&output, "ODT→HTML");
@@ -806,7 +817,7 @@ fn text_to_pdf(dir: &str, name: &str, content: &str) -> String {
     let pdf = format!("{dir}/{name}.pdf");
     fs::write(&txt, content).expect("cannot write text file");
     assert!(
-        crate::modules::doc::convertir(Path::new(&txt), Path::new(&pdf)),
+        crate::modules::doc::convertir(Path::new(&txt), Path::new(&pdf)).is_ok(),
         "FAIL txt to pdf conversion for {txt}"
     );
     pdf

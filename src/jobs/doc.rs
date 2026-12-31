@@ -45,14 +45,7 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
                 "Doc Convert: input={:?} output={:?}",
                 format_entree, format_sortie
             ));
-            if modules::doc::convertir_avec_formats(input, output, format_entree, format_sortie) {
-                Ok(())
-            } else {
-                Err(format!(
-                    "Convert_avec_formats failed | input={:?} output={:?} | file={:?}",
-                    format_entree, format_sortie, input
-                ))
-            }
+            modules::doc::convertir_avec_formats(input, output, format_entree, format_sortie)
         }
         "pdf_split" => match input.parent() {
             None => Err(format!(
@@ -258,11 +251,7 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
                 "Doc: unknown action '{}', fallback Convert()",
                 autre
             ));
-            if modules::doc::convertir(input, output) {
-                Ok(())
-            } else {
-                Err(format!("Convert() fallback failed for {:?}", input))
-            }
+            modules::doc::convertir(input, output)
         }
     }
 }

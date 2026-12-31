@@ -5,7 +5,7 @@ use super::*;
 // ════════════════════════════════════════════════════════════════════════
 
 /// General conversion: detects input/output formats and converts
-pub fn convertir(input: &Path, output: &Path) -> bool {
+pub fn convertir(input: &Path, output: &Path) -> Result<(), String> {
     crate::log_info(&format!(
         "doc::convertir | {:?} -> {}",
         input,
@@ -137,11 +137,11 @@ pub fn convertir(input: &Path, output: &Path) -> bool {
                 input,
                 output.display()
             ));
-            true
+            Ok(())
         }
         Err(e) => {
             crate::log_error(&format!("doc::convertir FAILED | {}", e));
-            false
+            Err(e)
         }
     }
 }
@@ -257,13 +257,13 @@ pub fn convertir_avec_formats(
     output: &Path,
     _format_entree: Option<FormatEntree>,
     _format_sortie: Option<FormatSortie>,
-) -> bool {
+) -> Result<(), String> {
     // Delegates to convertir(), which detects formats from extensions
     convertir(input, output)
 }
 
 /// Extracts the plain text of a document
-pub fn extraire_texte(input: &Path, output: &Path) -> bool {
+pub fn extraire_texte(input: &Path, output: &Path) -> Result<(), String> {
     let result = match detecter_format_entree(input) {
         Some(FormatEntree::Docx) | Some(FormatEntree::Dotx) => {
             lire_docx(input).map(|c| blocs_vers_texte(&c.blocks))
@@ -278,28 +278,28 @@ pub fn extraire_texte(input: &Path, output: &Path) -> bool {
         _ => lire_texte(input),
     };
     match result {
-        Ok(texte) => std::fs::write(output, texte).is_ok(),
+        Ok(texte) => std::fs::write(output, texte).map_err(|e| format!("Write error: {}", e)),
         Err(e) => {
             crate::log_error(&format!("doc::extraire_texte FAILED | {}", e));
-            false
+            Err(e)
         }
     }
 }
 
 // Compatibility functions (dead code but kept for the API)
-pub fn convertir_csv(input: &Path, output: &Path, _fmt: FormatSortie) -> bool {
+pub fn convertir_csv(input: &Path, output: &Path, _fmt: FormatSortie) -> Result<(), String> {
     convertir(input, output)
 }
-pub fn traiter_log(input: &Path, output: &Path) -> bool {
+pub fn traiter_log(input: &Path, output: &Path) -> Result<(), String> {
     convertir(input, output)
 }
-pub fn convertir_yaml(input: &Path, output: &Path, _fmt: FormatSortie) -> bool {
+pub fn convertir_yaml(input: &Path, output: &Path, _fmt: FormatSortie) -> Result<(), String> {
     convertir(input, output)
 }
-pub fn convertir_typst(input: &Path, output: &Path, _fmt: FormatSortie) -> bool {
+pub fn convertir_typst(input: &Path, output: &Path, _fmt: FormatSortie) -> Result<(), String> {
     convertir(input, output)
 }
-pub fn convertir_pdf(input: &Path, output: &Path, _fmt: FormatSortie) -> bool {
+pub fn convertir_pdf(input: &Path, output: &Path, _fmt: FormatSortie) -> Result<(), String> {
     convertir(input, output)
 }
 pub fn convertir_vers_pdf(
@@ -307,9 +307,6 @@ pub fn convertir_vers_pdf(
     _format_entree: Option<FormatEntree>,
 ) -> Result<String, String> {
     let output = input.with_extension("pdf");
-    if convertir(input, &output) {
-        Ok(output.to_string_lossy().to_string())
-    } else {
-        Err("Conversion to PDF failed".into())
-    }
+    convertir(input, &output)?;
+    Ok(output.to_string_lossy().to_string())
 }

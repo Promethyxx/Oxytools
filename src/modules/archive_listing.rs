@@ -244,7 +244,7 @@ pub fn extraire_selection(
     destination: &Path,
     password: Option<&str>,
     wanted: &std::collections::HashSet<String>,
-) -> bool {
+) -> Result<(), String> {
     let password = password.filter(|p| !p.is_empty());
     let done = if wanted.is_empty() {
         Err("Nothing selected".to_string())
@@ -263,7 +263,7 @@ pub fn extraire_selection(
     if let Err(e) = &done {
         crate::log_error(&format!("archive::extraire_selection | {input:?} | {e}"));
     }
-    done.is_ok()
+    done
 }
 
 // ════════════════════════════════════════════════════════════════════════
