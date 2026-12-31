@@ -5,18 +5,7 @@ use std::sync::{Arc, Mutex};
 
 const SETTLE_FRAMES: u32 = 8;
 
-const MODULES: [ModuleType; 10] = [
-    ModuleType::Archive,
-    ModuleType::Audio,
-    ModuleType::Doc,
-    ModuleType::Image,
-    ModuleType::Rename,
-    ModuleType::Scrapper,
-    ModuleType::Tag,
-    ModuleType::Video,
-    ModuleType::Workflow,
-    ModuleType::Settings,
-];
+const MODULES: [ModuleType; 3] = [ModuleType::Rename, ModuleType::Image, ModuleType::Tag];
 
 pub(crate) struct Shots {
     step: usize,
