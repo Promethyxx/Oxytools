@@ -68,9 +68,9 @@ impl OxytoolsApp {
         self.run_state.lock().start(jobs);
         *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
             self.lang.starting_tasks.replace("{}", &count.to_string());
-        for _ in 0..self.max_parallel_jobs.min(count) {
-            self.spawn_worker(ctx.clone());
-        }
+        worker::start(self.batch(), self.max_parallel_jobs, move || {
+            ctx.request_repaint()
+        });
     }
     /// The listed archive and the files unticked in it.
     fn archive_removals(&self) -> Option<(PathBuf, std::collections::HashSet<String>)> {

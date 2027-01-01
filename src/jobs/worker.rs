@@ -12,27 +12,35 @@ pub(super) struct Job<'a> {
     pub(super) image: bool,
 }
 
-impl OxytoolsApp {
-    pub(crate) fn spawn_worker(&mut self, ctx: egui::Context) {
-        let batch = self.batch();
-        std::thread::spawn(move || {
-            modules::progress::follow(Arc::clone(&batch.progress));
-            loop {
-                while batch.saved.paused() && !batch.state.lock().waiting.is_empty() {
-                    std::thread::sleep(std::time::Duration::from_millis(200));
-                }
-                let job = batch.state.lock().waiting.pop();
-                let input = match job {
-                    Some(path) => path,
-                    None => break,
-                };
-                process(&batch, input, &ctx);
-            }
-        });
+/// Runs the waiting files of `batch` on up to `workers` threads.
+/// `repaint` is called each time there is something new to show.
+pub(super) fn start(batch: Batch, workers: usize, repaint: impl Fn() + Send + Sync + 'static) {
+    let count = batch.state.lock().waiting.len();
+    let batch = Arc::new(batch);
+    let repaint = Arc::new(repaint);
+    for _ in 0..workers.min(count) {
+        let batch = Arc::clone(&batch);
+        let repaint = Arc::clone(&repaint);
+        std::thread::spawn(move || work(&batch, repaint.as_ref()));
     }
 }
 
-fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
+fn work(batch: &Batch, repaint: &dyn Fn()) {
+    modules::progress::follow(Arc::clone(&batch.progress));
+    loop {
+        while batch.saved.paused() && !batch.state.lock().waiting.is_empty() {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        let job = batch.state.lock().waiting.pop();
+        let input = match job {
+            Some(path) => path,
+            None => break,
+        };
+        process(batch, input, repaint);
+    }
+}
+
+fn process(batch: &Batch, input: PathBuf, repaint: &dyn Fn()) {
     let status_arc = &batch.status_arc;
 
     let lang = batch.lang;
@@ -129,7 +137,7 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
                 &done.to_string(),
                 &total_count.to_string(),
             );
-            ctx.request_repaint();
+            repaint();
             return;
         }
     };
@@ -197,7 +205,7 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
         &current.to_string(),
         &total_count.to_string(),
     );
-    ctx.request_repaint();
+    repaint();
 
     let input_bytes = crate::queue::size(&input);
     if let Some(ticket) = batch.ticket {
@@ -351,5 +359,5 @@ fn process(batch: &Batch, input: PathBuf, ctx: &egui::Context) {
             &total_count.to_string(),
         );
     }
-    ctx.request_repaint();
+    repaint();
 }
