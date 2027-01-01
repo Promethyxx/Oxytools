@@ -30,9 +30,7 @@ const OUT: &str = "tests/_output";
 static INIT: Once = Once::new();
 
 pub(crate) fn setup_tools() {
-    INIT.call_once(|| {
-        let _ = crate::modules::binaries::extraire_deps();
-    });
+    INIT.call_once(crate::modules::binaries::prepare);
 }
 
 /// Returns a clean output directory that belongs to a single test,

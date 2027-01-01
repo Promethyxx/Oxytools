@@ -1,14 +1,5 @@
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::OnceLock;
-#[cfg(feature = "full")]
-use std::sync::atomic::{AtomicUsize, Ordering};
-
-static TOOLS_DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
-
-/// Shared lock held while this instance uses the extracted tools.
-#[cfg(feature = "full")]
-static TOOLS_LOCK: OnceLock<std::fs::File> = OnceLock::new();
 
 #[cfg(target_os = "windows")]
 const EXT: &str = ".exe";
@@ -42,125 +33,273 @@ mod embedded {
 }
 
 // ════════════════════════════════════════════════════════════════════════
-//  INTEGRITY — SHA-256 of the embedded/extracted binaries
+//  EXTRACTION — each tool on its first use, kept from one launch to the next
 // ════════════════════════════════════════════════════════════════════════
 #[cfg(feature = "full")]
-fn sha256_hex(data: &[u8]) -> String {
-    use sha2::{Digest, Sha256};
-    let mut hasher = Sha256::new();
-    hasher.update(data);
-    let result = hasher.finalize();
-    result.iter().map(|b| format!("{:02x}", b)).collect()
-}
+mod extraction {
+    use super::{EXT, embedded};
+    use std::fs::{File, OpenOptions};
+    use std::io::{Read, Write};
+    use std::path::{Path, PathBuf};
+    use std::sync::OnceLock;
 
-// ════════════════════════════════════════════════════════════════════════
-//  EXTRACTION
-// ════════════════════════════════════════════════════════════════════════
-pub fn extraire_deps() -> Result<(), String> {
-    #[cfg(feature = "full")]
-    {
-        // One folder per version, so that two versions never replace each other's tools.
-        let root = std::env::temp_dir().join("oxytools_tools");
-        let temp_dir = root.join(crate::VERSION);
-        crate::log_info(&format!(
-            "binaries::extraire_deps | temp folder={:?}",
-            temp_dir
-        ));
-        std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    /// The folder of this version, and the shared lock held while this instance uses it.
+    struct Folder {
+        path: PathBuf,
+        _lock: File,
+    }
 
-        // Restricts folder access to the process owner only.
-        // Prevents another user of the machine from reading, replacing
-        // or pre-creating the binaries before us (multi-user / TOCTOU).
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700))
-                .map_err(|e| e.to_string())?;
+    /// Where the tools can go. Temporary folders are often kept in memory outside
+    /// Windows, so the cache of the user comes first there.
+    fn roots() -> Vec<PathBuf> {
+        let mut bases = Vec::new();
+        if !cfg!(windows) {
+            let home = std::env::var_os("HOME").map(PathBuf::from);
+            let cache = if cfg!(target_os = "macos") {
+                home.map(|h| h.join("Library/Caches"))
+            } else {
+                std::env::var_os("XDG_CACHE_HOME")
+                    .map(PathBuf::from)
+                    .filter(|p| p.is_absolute())
+                    .or_else(|| home.map(|h| h.join(".cache")))
+            };
+            bases.extend(cache);
         }
+        bases.push(std::env::temp_dir());
+        bases.iter().map(|b| b.join("oxytools_tools")).collect()
+    }
 
-        // Taken before extracting: another instance cannot remove the folder meanwhile.
-        let lock = std::fs::OpenOptions::new()
+    fn open_lock(path: &Path) -> std::io::Result<File> {
+        OpenOptions::new()
             .write(true)
             .create(true)
             .truncate(false)
-            .open(root.join(format!("{}.lock", crate::VERSION)))
-            .map_err(|e| e.to_string())?;
-        lock.lock_shared().map_err(|e| e.to_string())?;
-        std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
-
-        let f = |name: &str, bytes: &[u8]| -> Result<(), String> {
-            let path = temp_dir.join(name);
-            let expected = sha256_hex(bytes);
-
-            // Re-extract if missing OR if the content on disk no longer matches
-            // the embedded binary (corruption, interrupted extraction, or file
-            // replaced between two launches).
-            let deja_valide = path.exists()
-                && std::fs::read(&path)
-                    .map(|existing| sha256_hex(&existing) == expected)
-                    .unwrap_or(false);
-
-            if !deja_valide {
-                // Written aside then renamed: another instance never sees half a file.
-                static COUNTER: AtomicUsize = AtomicUsize::new(0);
-                let partial = path.with_extension(format!(
-                    "{}-{}.part",
-                    std::process::id(),
-                    COUNTER.fetch_add(1, Ordering::Relaxed)
-                ));
-                std::fs::write(&partial, bytes).map_err(|e| e.to_string())?;
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    std::fs::set_permissions(&partial, std::fs::Permissions::from_mode(0o755))
-                        .map_err(|e| e.to_string())?;
-                }
-                // Fails if another instance already put the file there and is running it:
-                // the check below then decides.
-                if let Err(e) = std::fs::rename(&partial, &path) {
-                    crate::log_warn(&format!("binaries::extraire_deps | {name}: {e}"));
-                    let _ = std::fs::remove_file(&partial);
-                }
-                crate::log_info(&format!("binaries::extraire_deps | extracted {}", name));
-            } else {
-                crate::log_info(&format!(
-                    "binaries::extraire_deps | already present and verified {}",
-                    name
-                ));
-            }
-
-            // Final check: what is on disk must match exactly what is embedded
-            // in the binary, otherwise refuse to use this file.
-            let on_disk = std::fs::read(&path).map_err(|e| e.to_string())?;
-            if sha256_hex(&on_disk) != expected {
-                return Err(format!(
-                    "binaries::extraire_deps | integrity check failed for {}",
-                    name
-                ));
-            }
-            Ok(())
-        };
-        #[cfg(target_os = "macos")]
-        {
-            std::fs::create_dir_all(temp_dir.join("libs")).map_err(|e| e.to_string())?;
-            f("libs/libQt6Core.6.dylib", embedded::QT_CORE)?;
-        }
-        f(&format!("ffmpeg{EXT}"), embedded::FFMPEG)?;
-        f(&format!("ffprobe{EXT}"), embedded::FFPROBE)?;
-        f(&format!("mkvpropedit{EXT}"), embedded::MKVPROPEDIT)?;
-        f(&format!("mkvmerge{EXT}"), embedded::MKVMERGE)?;
-        TOOLS_LOCK.set(lock).ok();
-        TOOLS_DIR.set(Some(temp_dir)).ok();
-        return Ok(());
+            .open(path)
     }
-    #[allow(unreachable_code)]
-    {
-        crate::log_info(
-            "binaries::extraire_deps | system mode (not bundled), binaries from PATH or /app/bin/",
-        );
-        TOOLS_DIR.set(None).ok();
+
+    /// One folder per version, so that two versions never replace each other's tools.
+    fn open_folder(root: &Path) -> std::io::Result<Folder> {
+        std::fs::create_dir_all(root)?;
+        // Only the owner may read or replace the tools. Fails when the folder
+        // was created beforehand by another user of the machine.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700))?;
+        }
+        let path = root.join(crate::VERSION);
+        let lock = open_lock(&root.join(format!("{}.lock", crate::VERSION)))?;
+        if lock.try_lock().is_ok() {
+            // Nobody else is extracting: what is half written was interrupted.
+            remove_partial(&path);
+            lock.unlock()?;
+        }
+        lock.lock_shared()?;
+        std::fs::create_dir_all(&path)?;
+        Ok(Folder { path, _lock: lock })
+    }
+
+    fn remove_partial(folder: &Path) {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            if entry.path().extension().is_some_and(|e| e == "part") {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+
+    fn folder() -> Option<&'static Path> {
+        static FOLDER: OnceLock<Option<Folder>> = OnceLock::new();
+        FOLDER
+            .get_or_init(|| {
+                roots().iter().find_map(|root| {
+                    open_folder(root)
+                        .inspect_err(|e| crate::log_warn(&format!("Tools: {root:?}: {e}")))
+                        .ok()
+                })
+            })
+            .as_ref()
+            .map(|folder| folder.path.as_path())
+    }
+
+    /// Whether the file on disk is exactly the embedded one.
+    pub(super) fn is_intact(path: &Path, expected: &[u8]) -> std::io::Result<bool> {
+        let mut file = File::open(path)?;
+        if file.metadata()?.len() != expected.len() as u64 {
+            return Ok(false);
+        }
+        let mut buffer = vec![0; 1 << 20];
+        for chunk in expected.chunks(buffer.len()) {
+            let read = &mut buffer[..chunk.len()];
+            file.read_exact(read)?;
+            if read != chunk {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Writes `bytes` to `path`, unless an earlier launch already did.
+    pub(super) fn extract(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+        if is_intact(path, bytes).unwrap_or(false) {
+            return Ok(());
+        }
+        // Written aside then renamed: another instance never sees half a file.
+        let partial = path.with_extension(format!("{}.part", std::process::id()));
+        let mut file = File::create(&partial)?;
+        file.write_all(bytes)?;
+        drop(file);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&partial, std::fs::Permissions::from_mode(0o755))?;
+        }
+        // Fails if another instance already put the file there and is running it:
+        // the check below then decides.
+        if let Err(e) = std::fs::rename(&partial, path) {
+            crate::log_warn(&format!("Tools: {path:?}: {e}"));
+            let _ = std::fs::remove_file(&partial);
+        }
+        if is_intact(path, bytes)? {
+            crate::log_info(&format!("Tools: extracted {path:?}"));
+            Ok(())
+        } else {
+            Err(std::io::Error::other("integrity check failed"))
+        }
+    }
+
+    /// The MKVToolNix programs need Qt next to them.
+    #[cfg(target_os = "macos")]
+    fn extract_libraries(folder: &Path) -> std::io::Result<()> {
+        static DONE: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
+        let mut done = DONE.lock().unwrap_or_else(|e| e.into_inner());
+        if !*done {
+            std::fs::create_dir_all(folder.join("libs"))?;
+            extract(&folder.join("libs/libQt6Core.6.dylib"), embedded::QT_CORE)?;
+            *done = true;
+        }
         Ok(())
     }
+
+    /// Path of an embedded tool, extracted if needed. A second caller waits for the first.
+    pub(super) fn tool(name: &str) -> Option<PathBuf> {
+        static FFMPEG: OnceLock<Option<PathBuf>> = OnceLock::new();
+        static FFPROBE: OnceLock<Option<PathBuf>> = OnceLock::new();
+        static MKVPROPEDIT: OnceLock<Option<PathBuf>> = OnceLock::new();
+        static MKVMERGE: OnceLock<Option<PathBuf>> = OnceLock::new();
+        let (slot, bytes) = match name {
+            "ffmpeg" => (&FFMPEG, embedded::FFMPEG),
+            "ffprobe" => (&FFPROBE, embedded::FFPROBE),
+            "mkvpropedit" => (&MKVPROPEDIT, embedded::MKVPROPEDIT),
+            "mkvmerge" => (&MKVMERGE, embedded::MKVMERGE),
+            _ => return None,
+        };
+        slot.get_or_init(|| {
+            let folder = folder()?;
+            let path = folder.join(format!("{name}{EXT}"));
+            #[cfg(target_os = "macos")]
+            let ready = if name.starts_with("mkv") {
+                extract_libraries(folder)
+            } else {
+                Ok(())
+            };
+            #[cfg(not(target_os = "macos"))]
+            let ready = std::io::Result::Ok(());
+            ready
+                .and_then(|()| extract(&path, bytes))
+                .inspect_err(|e| crate::log_error(&format!("Tools: {path:?}: {e}")))
+                .ok()?;
+            Some(path)
+        })
+        .clone()
+    }
+
+    /// Removes the tools of the versions which are not running any more.
+    pub(super) fn remove_other_versions(root: &Path) {
+        for entry in std::fs::read_dir(root).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Some(version) = name.strip_suffix(".lock") else {
+                continue;
+            };
+            if version.is_empty() || version == crate::VERSION {
+                continue;
+            }
+            let Ok(lock) = open_lock(&path) else {
+                continue;
+            };
+            if lock.try_lock().is_ok() {
+                let folder = root.join(version);
+                let removed = !folder.exists() || std::fs::remove_dir_all(&folder).is_ok();
+                drop(lock);
+                if removed {
+                    let _ = std::fs::remove_file(&path);
+                }
+            }
+        }
+    }
+
+    pub(super) fn prepare() {
+        for name in ["ffprobe", "ffmpeg", "mkvpropedit", "mkvmerge"] {
+            tool(name);
+        }
+        if let Some(root) = folder().and_then(Path::parent) {
+            remove_other_versions(root);
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn a_damaged_tool_is_written_again() -> std::io::Result<()> {
+            let dir = std::env::temp_dir().join(format!("oxytools_extract_{}", std::process::id()));
+            std::fs::create_dir_all(&dir)?;
+            let tool = dir.join("tool");
+            let bytes = vec![7; (1 << 20) + 5];
+            extract(&tool, &bytes)?;
+            let first = std::fs::metadata(&tool)?.modified()?;
+            extract(&tool, &bytes)?;
+            assert_eq!(std::fs::metadata(&tool)?.modified()?, first);
+
+            let mut damaged = bytes.clone();
+            damaged[1 << 20] = 0;
+            for content in [&damaged[..], &bytes[..10]] {
+                std::fs::write(&tool, content)?;
+                assert!(!is_intact(&tool, &bytes)?);
+                extract(&tool, &bytes)?;
+                assert!(is_intact(&tool, &bytes)?);
+            }
+            std::fs::write(dir.join("tool.1.part"), "half")?;
+            remove_partial(&dir);
+            assert_eq!(std::fs::read_dir(&dir)?.count(), 1);
+            std::fs::remove_dir_all(&dir)
+        }
+
+        #[test]
+        fn only_the_versions_not_running_are_removed() -> std::io::Result<()> {
+            let root = std::env::temp_dir().join(format!("oxytools_old_{}", std::process::id()));
+            for version in ["0.0.1", "0.0.2", crate::VERSION] {
+                std::fs::create_dir_all(root.join(version))?;
+                std::fs::write(root.join(version).join("ffmpeg"), "x")?;
+                std::fs::write(root.join(format!("{version}.lock")), "")?;
+            }
+            let running = File::open(root.join("0.0.2.lock"))?;
+            running.lock_shared()?;
+            remove_other_versions(&root);
+            assert!(!root.join("0.0.1").exists() && !root.join("0.0.1.lock").exists());
+            assert!(root.join("0.0.2/ffmpeg").exists());
+            assert!(root.join(crate::VERSION).join("ffmpeg").exists());
+            drop(running);
+            std::fs::remove_dir_all(&root)
+        }
+    }
+}
+
+/// Gets every tool ready, so that the first conversion does not wait for them.
+pub fn prepare() {
+    #[cfg(feature = "full")]
+    extraction::prepare();
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -179,12 +318,13 @@ pub fn silent_cmd(program: PathBuf) -> Command {
 }
 
 fn get_tool(name: &str) -> PathBuf {
-    match TOOLS_DIR.get() {
-        Some(Some(dir)) => dir.join(format!("{name}{EXT}")),
-        // Non-bundled mode: search the system PATH first, and only fall back
-        // to the Flatpak path if nothing was found.
-        _ => which::which(name).unwrap_or_else(|_| PathBuf::from(format!("/app/bin/{name}"))),
+    #[cfg(feature = "full")]
+    if let Some(path) = extraction::tool(name) {
+        return path;
     }
+    // Nothing bundled: search the system PATH first, and only fall back
+    // to the Flatpak path if nothing was found.
+    which::which(name).unwrap_or_else(|_| PathBuf::from(format!("/app/bin/{name}{EXT}")))
 }
 
 pub fn get_ffmpeg() -> PathBuf {
@@ -198,17 +338,4 @@ pub fn get_mkvpropedit() -> PathBuf {
 }
 pub fn get_mkvmerge() -> PathBuf {
     get_tool("mkvmerge")
-}
-
-/// Removes the extracted tools, unless another instance is still using them.
-pub fn cleanup() {
-    #[cfg(feature = "full")]
-    if let Some(Some(dir)) = TOOLS_DIR.get()
-        && let Some(lock) = TOOLS_LOCK.get()
-        && lock.unlock().is_ok()
-        && lock.try_lock().is_ok()
-    {
-        let _ = std::fs::remove_dir_all(dir);
-        let _ = lock.unlock();
-    }
 }

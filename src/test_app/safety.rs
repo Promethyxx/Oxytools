@@ -64,22 +64,6 @@ fn a_rename_never_leaves_the_folder() -> Result<(), Box<dyn std::error::Error>> 
 }
 
 #[test]
-fn cleanup_keeps_the_tools_of_another_instance() -> Result<(), Box<dyn std::error::Error>> {
-    use crate::modules::binaries;
-    binaries::extraire_deps()?;
-    let ffmpeg = binaries::get_ffmpeg();
-    let lock = std::env::temp_dir()
-        .join("oxytools_tools")
-        .join(format!("{}.lock", crate::VERSION));
-    let other = std::fs::File::open(lock)?;
-    other.lock_shared()?;
-    binaries::cleanup();
-    assert!(ffmpeg.exists());
-    other.unlock()?;
-    Ok(())
-}
-
-#[test]
 fn an_invalid_regex_is_reported() {
     use crate::modules::rename::{RenameConfig, ReplaceRule};
     let mut cfg = RenameConfig {

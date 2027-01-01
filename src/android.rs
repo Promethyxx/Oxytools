@@ -20,7 +20,6 @@ fn android_main(app: AndroidApp) {
         crate::utils::set_default_config_dir(dir);
     }
     crate::log_info(&format!("=== OXYTOOLS {} START ===", crate::VERSION));
-    let _ = crate::modules::binaries::extraire_deps();
     let options = eframe::NativeOptions {
         android_app: Some(app),
         ..Default::default()

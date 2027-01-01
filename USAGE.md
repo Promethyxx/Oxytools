@@ -144,6 +144,8 @@ A settings or workflow file that can no longer be read is kept next to the new o
 
 By default, settings and the log file are kept in an `oxytools_config` folder next to the application. If that location is read-only, they go to your user folder. The log can be opened from the settings and is useful when reporting a bug. Above 5 MB it is renamed `oxytools.log.old` and a new one is started.
 
+The bundled tools (ffmpeg, ffprobe, mkvmerge, mkvpropedit) are extracted once per version and checked at each launch. They take about 400 MB in an `oxytools_tools` folder: in the temporary folder on Windows, in the cache of your user on Linux and macOS. It can be deleted when Oxytools is closed; the tools of an older version are removed on their own.
+
 See also: [PRIVACY.md](PRIVACY.md) · [Report a problem](https://github.com/Promethyxx/Oxytools/issues)
 
 ## Verifying a download

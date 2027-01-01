@@ -62,16 +62,16 @@ pub fn run() -> eframe::Result {
         return Ok(());
     }
     log_info(&format!("=== OXYTOOLS {} START ===", VERSION));
-    let _ = modules::binaries::extraire_deps();
     #[cfg(feature = "full")]
     if let shell::Launch::Tag(action, files) = &launch {
         let mut app = OxytoolsApp::default();
         app.core.load_config();
         shell::run_tag(*action, files, app.core.lang_id, &app.core.tag_backups());
         log_info("=== OXYTOOLS FERMETURE ===");
-        modules::binaries::cleanup();
         return Ok(());
     }
+    // In the background: the window does not wait for the tools.
+    std::thread::spawn(modules::binaries::prepare);
     let mut options = eframe::NativeOptions::default();
     options.viewport.app_id = Some(APP_ID.into());
     #[cfg(target_os = "windows")]
@@ -118,7 +118,6 @@ pub fn run() -> eframe::Result {
         }),
     );
     log_info("=== OXYTOOLS FERMETURE ===");
-    modules::binaries::cleanup();
     #[cfg(feature = "full")]
     updater::relaunch();
     result
