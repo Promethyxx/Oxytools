@@ -371,16 +371,31 @@ fn save_pictures(file: &Path, dir: &Path) -> Result<Vec<Picture>, String> {
 pub fn backup(root: &Path, file: &Path) -> Result<(), String> {
     let info = identify(file)?;
     let dir = snapshot_dir(root, file);
-    if dir.exists() {
-        std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
+    // The earlier snapshot is only replaced by a complete one.
+    let fresh = dir.with_extension("new");
+    if fresh.exists() {
+        std::fs::remove_dir_all(&fresh).map_err(|e| e.to_string())?;
     }
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&fresh).map_err(|e| e.to_string())?;
+    let written = write_snapshot(file, &info, &fresh).and_then(|()| {
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
+        }
+        std::fs::rename(&fresh, &dir).map_err(|e| e.to_string())
+    });
+    if written.is_err() {
+        let _ = std::fs::remove_dir_all(&fresh);
+    }
+    written
+}
+
+fn write_snapshot(file: &Path, info: &Value, dir: &Path) -> Result<(), String> {
     let snapshot = Snapshot {
-        title: title_of(&info),
+        title: title_of(info),
         tags: read_tags(file)?,
-        tracks: tracks_of(&info),
+        tracks: tracks_of(info),
         chapters: read_chapters(file)?,
-        pictures: save_pictures(file, &dir)?,
+        pictures: save_pictures(file, dir)?,
     };
     let json = serde_json::to_vec(&snapshot).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("snapshot.json"), json).map_err(|e| e.to_string())
