@@ -86,6 +86,8 @@ pub struct ReplaceList {
     pub rules: Vec<ReplaceRule>,
 }
 
+const HEADER: &str = "#find\treplace\tregex\tenabled";
+
 impl ReplaceList {
     pub fn new() -> Self {
         Self { rules: Vec::new() }
@@ -144,7 +146,7 @@ impl ReplaceList {
     /// Format: find\treplace\tregex\tenabled
     pub fn save(&self, path: &Path) -> Result<(), String> {
         let mut f = std::fs::File::create(path).map_err(|e| e.to_string())?;
-        writeln!(f, "#find\treplace\tregex\tenabled").map_err(|e| e.to_string())?;
+        writeln!(f, "{HEADER}").map_err(|e| e.to_string())?;
         for r in &self.rules {
             let find_esc = r.find.replace('\t', "\\t").replace('\n', "\\n");
             let repl_esc = r.replace.replace('\t', "\\t").replace('\n', "\\n");
@@ -165,8 +167,8 @@ impl ReplaceList {
         let mut rules = Vec::new();
         for line in reader.lines() {
             let line = line.map_err(|e| e.to_string())?;
-            let line = line.trim();
-            if line.is_empty() || line.starts_with('#') {
+            // Not trimmed: the spaces of a rule are part of it.
+            if line.is_empty() || line == HEADER {
                 continue;
             }
             let parts: Vec<&str> = line.splitn(4, '\t').collect();

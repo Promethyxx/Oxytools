@@ -177,6 +177,12 @@ fn rename_lists_are_saved_and_loaded_back() -> Outcome {
     list.save(&tsv)?;
     let loaded = ReplaceList::load(&tsv)?;
     assert_eq!(loaded.apply("a\tb"), "c\nd");
+    let mut spaced = ReplaceList::new();
+    spaced.add(" copy", "");
+    spaced.add("#", " ");
+    spaced.save(&tsv)?;
+    assert_eq!(ReplaceList::load(&tsv)?.apply("a#b copy"), "a b");
+
     std::fs::write(&tsv, "# comment\n\nlonely\nx\ty\n")?;
     assert_eq!(ReplaceList::load(&tsv)?.rules.len(), 1);
     assert!(ReplaceList::load(&dir.join("none")).is_err());
