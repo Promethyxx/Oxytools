@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 pub(crate) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> Result<(), String> {
     let conv_progress = &batch.exec.progress;
     let active_pids = &batch.exec.pids;
-    let audio_action = &batch.audio_action;
-    let audio_qualite = batch.audio_qualite;
-    let volume = batch.volume;
+    let audio_action = &batch.media.audio_action;
+    let audio_qualite = batch.media.audio_qualite;
+    let volume = batch.media.volume;
     let input = job.input;
     let output = job.output;
     let stem = job.stem;
@@ -98,16 +98,16 @@ pub(crate) fn video(
     let active_pids = &batch.exec.pids;
     let fichiers_produits = &batch.exec.produced;
     let fmt = &batch.fmt;
-    let copie = batch.copie;
-    let keep_video = batch.keep_video;
-    let video_speed = batch.video_speed;
-    let video_codec = &batch.video_codec;
-    let video_accel = &batch.video_accel;
-    let video_action = &batch.video_action;
-    let video_opts = &batch.video_opts;
-    let video_trim_start = &batch.video_trim_start;
-    let video_trim_end = &batch.video_trim_end;
-    let video_thumb_time = &batch.video_thumb_time;
+    let copie = batch.media.copie;
+    let keep_video = batch.media.keep_video;
+    let video_speed = batch.media.video_speed;
+    let video_codec = &batch.media.video_codec;
+    let video_accel = &batch.media.video_accel;
+    let video_action = &batch.media.video_action;
+    let video_opts = &batch.media.video_opts;
+    let video_trim_start = &batch.media.video_trim_start;
+    let video_trim_end = &batch.media.video_trim_end;
+    let video_thumb_time = &batch.media.video_thumb_time;
     let pdf_merge_list = &batch.pdf_merge_list;
     let input = job.input;
     let output = job.output;
@@ -189,7 +189,7 @@ pub(crate) fn video(
             Err(e) => Err(format!("failed to start ffmpeg: {}", e)),
         },
         VideoAction::SubConvert => {
-            let offset_ms = (batch.video_sub_offset * 1000.0).round() as i64;
+            let offset_ms = (batch.media.video_sub_offset * 1000.0).round() as i64;
             match modules::subtitle::convert(input, output, offset_ms)? {
                 Some(conversion) => {
                     let resultat = attendre(conversion.child, None);

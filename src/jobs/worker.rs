@@ -46,9 +46,9 @@ fn process(batch: &Batch, input: PathBuf) {
     let module = batch.module;
     let fmt = &batch.fmt;
     #[cfg(feature = "full")]
-    let video_action = &batch.video_action;
+    let video_action = &batch.media.video_action;
     #[cfg(feature = "full")]
-    let audio_action = &batch.audio_action;
+    let audio_action = &batch.media.audio_action;
     let archive_action = &batch.archive_action;
     let img_action = &batch.img_action;
     let jxl_mode = &batch.jxl_mode;
@@ -69,10 +69,10 @@ fn process(batch: &Batch, input: PathBuf) {
             VideoAction::Mux => "mkv".to_string(),
             VideoAction::SubExtract => "srt".to_string(),
             // An empty choice keeps the format of the input.
-            VideoAction::SubConvert if batch.video_sub_format.is_empty() => input
+            VideoAction::SubConvert if batch.media.video_sub_format.is_empty() => input
                 .extension()
                 .map_or_else(|| "srt".into(), |e| e.to_string_lossy().to_lowercase()),
-            VideoAction::SubConvert => batch.video_sub_format.clone(),
+            VideoAction::SubConvert => batch.media.video_sub_format.clone(),
             _ => effective_fmt,
         }
     } else {

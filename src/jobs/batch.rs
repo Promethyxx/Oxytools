@@ -1,8 +1,6 @@
 use super::*;
 use crate::app_state::ArchiveListing;
 use crate::choices::{ArchiveAction, DocAction, ImageAction, JxlMode};
-#[cfg(feature = "full")]
-use crate::choices::{AudioAction, VideoAction};
 use crate::lang::Lang;
 use crate::modules::doc::PositionNumero;
 use std::collections::{HashMap, HashSet};
@@ -19,35 +17,7 @@ pub(crate) struct Batch {
     pub(crate) fmt: String,
     pub(crate) ratio: u32,
     #[cfg(feature = "full")]
-    pub(crate) copie: bool,
-    #[cfg(feature = "full")]
-    pub(crate) keep_video: bool,
-    #[cfg(feature = "full")]
-    pub(crate) video_speed: u32,
-    #[cfg(feature = "full")]
-    pub(crate) video_codec: String,
-    #[cfg(feature = "full")]
-    pub(crate) video_accel: String,
-    #[cfg(feature = "full")]
-    pub(crate) video_action: VideoAction,
-    #[cfg(feature = "full")]
-    pub(crate) video_opts: modules::video::ConvertOpts,
-    #[cfg(feature = "full")]
-    pub(crate) video_trim_start: String,
-    #[cfg(feature = "full")]
-    pub(crate) video_trim_end: String,
-    #[cfg(feature = "full")]
-    pub(crate) video_thumb_time: String,
-    #[cfg(feature = "full")]
-    pub(crate) video_sub_format: String,
-    #[cfg(feature = "full")]
-    pub(crate) video_sub_offset: f64,
-    #[cfg(feature = "full")]
-    pub(crate) audio_action: AudioAction,
-    #[cfg(feature = "full")]
-    pub(crate) audio_qualite: u32,
-    #[cfg(feature = "full")]
-    pub(crate) volume: modules::audio::Volume,
+    pub(crate) media: crate::full::batch::Media,
     pub(crate) archive_niveau: u32,
     pub(crate) archive_action: ArchiveAction,
     pub(crate) archive_password: Option<String>,
@@ -122,60 +92,6 @@ impl Core {
             10
         } else {
             self.image.ratio
-        };
-        #[cfg(feature = "full")]
-        let copie = self.video.copie_flux;
-        #[cfg(feature = "full")]
-        let keep_video = self.video.keep_quality;
-        #[cfg(feature = "full")]
-        let video_speed = self.video.speed;
-        #[cfg(feature = "full")]
-        let video_codec = self.video.codec.clone();
-        #[cfg(feature = "full")]
-        let video_accel = self.video.accel.clone();
-        #[cfg(feature = "full")]
-        let video_action = self.video.action;
-        #[cfg(feature = "full")]
-        let video_opts = modules::video::ConvertOpts {
-            rate_mode: self.video.rate_mode,
-            crf: self.video.crf,
-            bitrate_kbps: self.video.bitrate,
-            height: self.video.height,
-            tonemap: self.video.tonemap,
-            audio_langs: self.video.audio_langs.clone(),
-            no_subs: self.video.no_subs,
-            normalize: self
-                .video
-                .normalize
-                .then(|| modules::loudness::target(self.video.broadcast)),
-            loudness: Vec::new(),
-        };
-        #[cfg(feature = "full")]
-        let video_trim_start = self.video.trim_start.clone();
-        #[cfg(feature = "full")]
-        let video_trim_end = self.video.trim_end.clone();
-        #[cfg(feature = "full")]
-        let video_thumb_time = self.video.thumb_time.clone();
-        #[cfg(feature = "full")]
-        let video_sub_format = self.video.sub_format.clone();
-        #[cfg(feature = "full")]
-        let video_sub_offset = self.video.sub_offset;
-        #[cfg(feature = "full")]
-        let audio_action = self.audio.action;
-        #[cfg(feature = "full")]
-        let audio_qualite = if self.audio.keep_quality {
-            0
-        } else {
-            self.audio.qualite
-        };
-        #[cfg(feature = "full")]
-        let volume = modules::audio::Volume {
-            percent: self.audio.volume,
-            limiter: self.audio.limiter,
-            normalize: self
-                .audio
-                .normalize
-                .then(|| modules::loudness::target(self.audio.broadcast)),
         };
         let archive_niveau = if self.archive.keep_quality {
             0
@@ -298,35 +214,7 @@ impl Core {
             fmt,
             ratio,
             #[cfg(feature = "full")]
-            copie,
-            #[cfg(feature = "full")]
-            keep_video,
-            #[cfg(feature = "full")]
-            video_speed,
-            #[cfg(feature = "full")]
-            video_codec,
-            #[cfg(feature = "full")]
-            video_accel,
-            #[cfg(feature = "full")]
-            video_action,
-            #[cfg(feature = "full")]
-            video_opts,
-            #[cfg(feature = "full")]
-            video_trim_start,
-            #[cfg(feature = "full")]
-            video_trim_end,
-            #[cfg(feature = "full")]
-            video_thumb_time,
-            #[cfg(feature = "full")]
-            video_sub_format,
-            #[cfg(feature = "full")]
-            video_sub_offset,
-            #[cfg(feature = "full")]
-            audio_action,
-            #[cfg(feature = "full")]
-            audio_qualite,
-            #[cfg(feature = "full")]
-            volume,
+            media: self.media_batch(),
             archive_niveau,
             archive_action,
             archive_password,

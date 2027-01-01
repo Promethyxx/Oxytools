@@ -3,8 +3,6 @@
 // ═══════════════════════════════════════════════════════════════
 
 use crate::app_state::{Core, ModuleType};
-#[cfg(feature = "full")]
-use crate::choices::Choice;
 use crate::modules;
 use std::path::PathBuf;
 
@@ -101,11 +99,7 @@ impl Core {
             self.doc.save_format = saved("doc");
             self.image.save_format = saved("image");
             self.archive.save_format = saved("archive");
-            #[cfg(feature = "full")]
-            {
-                self.audio.save_format = saved("audio");
-                self.video.save_format = saved("video");
-            }
+
             if let Some(doc) = parsed.get("doc")
                 && let Some(fmt) = doc.get("format").and_then(|f| f.as_str())
                 && self.module_actif == ModuleType::Doc
@@ -148,81 +142,7 @@ impl Core {
                 }
             }
             #[cfg(feature = "full")]
-            if let Some(aud) = parsed.get("audio") {
-                if let Some(fmt) = aud.get("format").and_then(|f| f.as_str())
-                    && self.module_actif == ModuleType::Audio
-                {
-                    self.format_choisi = fmt.to_string();
-                }
-                if let Some(q) = aud.get("qualite").and_then(|v| v.as_integer()) {
-                    self.audio.qualite = q as u32;
-                }
-                if let Some(k) = aud.get("keep_quality").and_then(|v| v.as_bool()) {
-                    self.audio.keep_quality = k;
-                }
-                if let Some(v) = aud.get("volume").and_then(|v| v.as_integer()) {
-                    self.audio.volume = v.clamp(1, 500) as u32;
-                }
-                if let Some(l) = aud.get("limiter").and_then(|v| v.as_bool()) {
-                    self.audio.limiter = l;
-                }
-                if let Some(n) = aud.get("normalize").and_then(|v| v.as_bool()) {
-                    self.audio.normalize = n;
-                }
-                if let Some(v) = aud.get("broadcast").and_then(|v| v.as_bool()) {
-                    self.audio.broadcast = v;
-                }
-            }
-            #[cfg(feature = "full")]
-            if let Some(vid) = parsed.get("video") {
-                if let Some(fmt) = vid.get("format").and_then(|f| f.as_str())
-                    && self.module_actif == ModuleType::Video
-                {
-                    self.format_choisi = fmt.to_string();
-                }
-                if let Some(copie) = vid.get("copie_flux").and_then(|c| c.as_bool()) {
-                    self.video.copie_flux = copie;
-                }
-                if let Some(speed) = vid.get("speed").and_then(|s| s.as_integer()) {
-                    self.video.speed = speed as u32;
-                }
-                if let Some(k) = vid.get("keep_quality").and_then(|v| v.as_bool()) {
-                    self.video.keep_quality = k;
-                }
-                if let Some(codec) = vid.get("codec").and_then(|c| c.as_str()) {
-                    self.video.codec = codec.to_string();
-                }
-                if let Some(accel) = vid.get("accel").and_then(|a| a.as_str()) {
-                    self.video.accel = accel.to_string();
-                }
-                if let Some(v) = vid.get("rate_mode").and_then(|v| v.as_str()) {
-                    self.video.rate_mode.set_id(v);
-                }
-                if let Some(v) = vid.get("crf").and_then(|v| v.as_integer()) {
-                    self.video.crf = v as u32;
-                }
-                if let Some(v) = vid.get("bitrate").and_then(|v| v.as_integer()) {
-                    self.video.bitrate = v as u32;
-                }
-                if let Some(v) = vid.get("height").and_then(|v| v.as_integer()) {
-                    self.video.height = v as u32;
-                }
-                if let Some(v) = vid.get("tonemap").and_then(|v| v.as_bool()) {
-                    self.video.tonemap = v;
-                }
-                if let Some(v) = vid.get("audio_langs").and_then(|v| v.as_str()) {
-                    self.video.audio_langs = v.to_string();
-                }
-                if let Some(v) = vid.get("no_subs").and_then(|v| v.as_bool()) {
-                    self.video.no_subs = v;
-                }
-                if let Some(v) = vid.get("normalize").and_then(|v| v.as_bool()) {
-                    self.video.normalize = v;
-                }
-                if let Some(v) = vid.get("broadcast").and_then(|v| v.as_bool()) {
-                    self.video.broadcast = v;
-                }
-            }
+            self.load_media_settings(&parsed);
         }
         // ── Load the last multi-replace profile ──────────────────
         if let Ok(c) = std::fs::read_to_string(self.config_dir().join("settings.toml"))
@@ -253,40 +173,7 @@ impl Core {
                 })
         };
         #[cfg(feature = "full")]
-        {
-            let scrapper = std::fs::read_to_string(self.config_dir().join("settings.toml"))
-                .ok()
-                .and_then(|c| c.parse::<toml::Table>().ok())
-                .and_then(|mut t| t.remove("scrapper"));
-            let flag = |key: &str| {
-                scrapper
-                    .as_ref()
-                    .and_then(|s| s.get(key))
-                    .and_then(toml::Value::as_bool)
-                    .unwrap_or(false)
-            };
-            self.scrap.rename = flag("rename");
-            self.scrap.year = flag("year");
-            self.scrap.anime = flag("anime");
-            self.scrap.language = scrapper
-                .as_ref()
-                .and_then(|s| s.get("language"))
-                .and_then(toml::Value::as_str)
-                .unwrap_or_default()
-                .to_string();
-            self.scrap.episode_title = scrapper
-                .as_ref()
-                .and_then(|s| s.get("episode_title"))
-                .and_then(toml::Value::as_bool)
-                .unwrap_or(true);
-            self.scrap.style = modules::scrap::NameStyle::from_key(
-                scrapper
-                    .as_ref()
-                    .and_then(|s| s.get("style"))
-                    .and_then(toml::Value::as_str)
-                    .unwrap_or_default(),
-            );
-        }
+        self.load_scrap_settings();
         let env_path = custom_env_path
             .clone()
             .unwrap_or_else(|| self.config_dir().join(".env"));
@@ -304,7 +191,7 @@ impl Core {
             self.read_keys_file(p);
         }
     }
-    fn read_keys_file(&mut self, path: &std::path::Path) -> bool {
+    pub(crate) fn read_keys_file(&mut self, path: &std::path::Path) -> bool {
         let Ok(content) = std::fs::read_to_string(path) else {
             return false;
         };
@@ -331,16 +218,7 @@ impl Core {
         }
         true
     }
-    #[cfg(feature = "full")]
-    pub(crate) fn import_keys_file(&mut self, path: PathBuf) {
-        if self.read_keys_file(&path) {
-            self.scrap.status = format!("📂 {}", path.to_string_lossy());
-            self.keys_env_path = Some(path);
-            self.save_config();
-        } else {
-            self.scrap.status = format!("⚠️ {}", path.to_string_lossy());
-        }
-    }
+
     pub(crate) fn save_config(&self) {
         let mut parsed =
             if let Ok(c) = std::fs::read_to_string(self.config_dir().join("settings.toml")) {
@@ -399,23 +277,7 @@ impl Core {
                 scrap_table.remove("keys_path");
             }
             #[cfg(feature = "full")]
-            {
-                scrap_table.insert("rename".into(), toml::Value::Boolean(self.scrap.rename));
-                scrap_table.insert("year".into(), toml::Value::Boolean(self.scrap.year));
-                scrap_table.insert("anime".into(), toml::Value::Boolean(self.scrap.anime));
-                scrap_table.insert(
-                    "language".into(),
-                    toml::Value::String(self.scrap.language.clone()),
-                );
-                scrap_table.insert(
-                    "episode_title".into(),
-                    toml::Value::Boolean(self.scrap.episode_title),
-                );
-                scrap_table.insert(
-                    "style".into(),
-                    toml::Value::String(self.scrap.style.key().into()),
-                );
-            }
+            self.save_scrap_settings(scrap_table);
         }
         if self.doc.save_format
             && !self.format_choisi.is_empty()
@@ -521,140 +383,7 @@ impl Core {
             }
         }
         #[cfg(feature = "full")]
-        {
-            if self.audio.save_format
-                && !self.format_choisi.is_empty()
-                && self.module_actif == ModuleType::Audio
-            {
-                let audio = parsed
-                    .entry("audio")
-                    .or_insert(toml::Value::Table(toml::Table::new()));
-                if let Some(aud_table) = audio.as_table_mut() {
-                    aud_table.insert(
-                        "format".to_string(),
-                        toml::Value::String(self.format_choisi.clone()),
-                    );
-                }
-            } else if !self.audio.save_format
-                && self.module_actif == ModuleType::Audio
-                && let Some(aud_table) = parsed.get_mut("audio").and_then(|v| v.as_table_mut())
-            {
-                aud_table.remove("format");
-            }
-            if self.module_actif == ModuleType::Audio {
-                let audio = parsed
-                    .entry("audio")
-                    .or_insert(toml::Value::Table(toml::Table::new()));
-                if let Some(aud_table) = audio.as_table_mut() {
-                    aud_table.insert(
-                        "qualite".to_string(),
-                        toml::Value::Integer(self.audio.qualite as i64),
-                    );
-                    aud_table.insert(
-                        "keep_quality".to_string(),
-                        toml::Value::Boolean(self.audio.keep_quality),
-                    );
-                    aud_table.insert(
-                        "volume".to_string(),
-                        toml::Value::Integer(self.audio.volume.into()),
-                    );
-                    aud_table.insert(
-                        "limiter".to_string(),
-                        toml::Value::Boolean(self.audio.limiter),
-                    );
-                    aud_table.insert(
-                        "normalize".to_string(),
-                        toml::Value::Boolean(self.audio.normalize),
-                    );
-                    aud_table.insert(
-                        "broadcast".to_string(),
-                        toml::Value::Boolean(self.audio.broadcast),
-                    );
-                }
-            }
-            if self.video.save_format
-                && !self.format_choisi.is_empty()
-                && self.module_actif == ModuleType::Video
-            {
-                let video = parsed
-                    .entry("video")
-                    .or_insert(toml::Value::Table(toml::Table::new()));
-                if let Some(vid_table) = video.as_table_mut() {
-                    vid_table.insert(
-                        "format".to_string(),
-                        toml::Value::String(self.format_choisi.clone()),
-                    );
-                }
-            } else if !self.video.save_format
-                && self.module_actif == ModuleType::Video
-                && let Some(vid_table) = parsed.get_mut("video").and_then(|v| v.as_table_mut())
-            {
-                vid_table.remove("format");
-            }
-            if self.module_actif == ModuleType::Video {
-                let video = parsed
-                    .entry("video")
-                    .or_insert(toml::Value::Table(toml::Table::new()));
-                if let Some(vid_table) = video.as_table_mut() {
-                    vid_table.insert(
-                        "copie_flux".to_string(),
-                        toml::Value::Boolean(self.video.copie_flux),
-                    );
-                    vid_table.insert(
-                        "speed".to_string(),
-                        toml::Value::Integer(self.video.speed as i64),
-                    );
-                    vid_table.insert(
-                        "keep_quality".to_string(),
-                        toml::Value::Boolean(self.video.keep_quality),
-                    );
-                    vid_table.insert(
-                        "codec".to_string(),
-                        toml::Value::String(self.video.codec.clone()),
-                    );
-                    vid_table.insert(
-                        "accel".to_string(),
-                        toml::Value::String(self.video.accel.clone()),
-                    );
-                    vid_table.insert(
-                        "rate_mode".to_string(),
-                        toml::Value::String(self.video.rate_mode.id().into()),
-                    );
-                    vid_table.insert(
-                        "crf".to_string(),
-                        toml::Value::Integer(self.video.crf as i64),
-                    );
-                    vid_table.insert(
-                        "bitrate".to_string(),
-                        toml::Value::Integer(self.video.bitrate as i64),
-                    );
-                    vid_table.insert(
-                        "height".to_string(),
-                        toml::Value::Integer(self.video.height as i64),
-                    );
-                    vid_table.insert(
-                        "tonemap".to_string(),
-                        toml::Value::Boolean(self.video.tonemap),
-                    );
-                    vid_table.insert(
-                        "audio_langs".to_string(),
-                        toml::Value::String(self.video.audio_langs.clone()),
-                    );
-                    vid_table.insert(
-                        "no_subs".to_string(),
-                        toml::Value::Boolean(self.video.no_subs),
-                    );
-                    vid_table.insert(
-                        "normalize".to_string(),
-                        toml::Value::Boolean(self.video.normalize),
-                    );
-                    vid_table.insert(
-                        "broadcast".to_string(),
-                        toml::Value::Boolean(self.video.broadcast),
-                    );
-                }
-            }
-        }
+        self.save_media_settings(&mut parsed);
         // ── Persist the last multi-replace profile ───────────────
         {
             let rename_table = parsed

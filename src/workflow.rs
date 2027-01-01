@@ -180,43 +180,34 @@ pub struct Workflow {
 
 // Passwords are left out on purpose: a preset is a plain text file.
 macro_rules! step_params {
-    ($($(#[$cfg:meta])? $key:ident => $($field:ident).+),* $(,)?) => {
+    ($capture:ident, $apply:ident; $($key:ident => $($field:ident).+),* $(,)?) => {
         impl Core {
-            pub(crate) fn capture_params(&self) -> toml::Table {
-                let mut table = toml::Table::new();
+            fn $capture(&self, table: &mut toml::Table) {
                 $(
-                    $(#[$cfg])?
-                    {
-                        if let Ok(value) = toml::Value::try_from(&self.$($field).+) {
-                            table.insert(stringify!($key).into(), value);
-                        }
+                    if let Ok(value) = toml::Value::try_from(&self.$($field).+) {
+                        table.insert(stringify!($key).into(), value);
                     }
                 )*
-                table
             }
-            pub(crate) fn apply_params(&mut self, table: &toml::Table) {
-                #[cfg(feature = "full")]
-                {
-                    self.tag.track_default = None;
-                    self.tag.track_forced = None;
-                }
+
+            fn $apply(&mut self, table: &toml::Table) {
                 $(
-                    $(#[$cfg])?
+                    if let Some(value) = table
+                        .get(stringify!($key))
+                        .and_then(|v| v.clone().try_into().ok())
                     {
-                        if let Some(value) = table
-                            .get(stringify!($key))
-                            .and_then(|v| v.clone().try_into().ok())
-                        {
-                            self.$($field).+ = value;
-                        }
+                        self.$($field).+ = value;
                     }
                 )*
             }
         }
     };
 }
+#[cfg(feature = "full")]
+pub(crate) use step_params;
 
 step_params!(
+    capture_common, apply_common;
     format_choisi => format_choisi,
     ratio_img => image.ratio,
     keep_quality_image => image.keep_quality,
@@ -229,92 +220,6 @@ step_params!(
     archive_backup_dest => archive.backup_dest,
     archive_backup_exclusions => archive.backup_exclusions,
     archive_multi_source => archive.multi_source,
-    #[cfg(feature = "full")]
-    audio_action => audio.action,
-    #[cfg(feature = "full")]
-    audio_qualite => audio.qualite,
-    #[cfg(feature = "full")]
-    keep_quality_audio => audio.keep_quality,
-    #[cfg(feature = "full")]
-    audio_volume => audio.volume,
-    #[cfg(feature = "full")]
-    audio_limiter => audio.limiter,
-    #[cfg(feature = "full")]
-    audio_normalize => audio.normalize,
-    #[cfg(feature = "full")]
-    audio_broadcast => audio.broadcast,
-    #[cfg(feature = "full")]
-    copie_flux => video.copie_flux,
-    #[cfg(feature = "full")]
-    video_speed => video.speed,
-    #[cfg(feature = "full")]
-    keep_quality_video => video.keep_quality,
-    #[cfg(feature = "full")]
-    video_codec => video.codec,
-    #[cfg(feature = "full")]
-    video_accel => video.accel,
-    #[cfg(feature = "full")]
-    video_action => video.action,
-    #[cfg(feature = "full")]
-    video_rate_mode => video.rate_mode,
-    #[cfg(feature = "full")]
-    video_crf => video.crf,
-    #[cfg(feature = "full")]
-    video_bitrate => video.bitrate,
-    #[cfg(feature = "full")]
-    video_height => video.height,
-    #[cfg(feature = "full")]
-    video_tonemap => video.tonemap,
-    #[cfg(feature = "full")]
-    video_audio_langs => video.audio_langs,
-    #[cfg(feature = "full")]
-    video_no_subs => video.no_subs,
-    #[cfg(feature = "full")]
-    video_normalize => video.normalize,
-    #[cfg(feature = "full")]
-    video_broadcast => video.broadcast,
-    #[cfg(feature = "full")]
-    video_trim_start => video.trim_start,
-    #[cfg(feature = "full")]
-    video_trim_end => video.trim_end,
-    #[cfg(feature = "full")]
-    video_thumb_time => video.thumb_time,
-    #[cfg(feature = "full")]
-    video_sub_format => video.sub_format,
-    #[cfg(feature = "full")]
-    video_sub_offset => video.sub_offset,
-    #[cfg(feature = "full")]
-    tag_edit_val => tag.edit_val,
-    #[cfg(feature = "full")]
-    tag_fields => tag.fields,
-    #[cfg(feature = "full")]
-    tag_track_kind => tag.track_kind,
-    #[cfg(feature = "full")]
-    tag_track_number => tag.track_number,
-    #[cfg(feature = "full")]
-    tag_track_default => tag.track_default,
-    #[cfg(feature = "full")]
-    tag_track_forced => tag.track_forced,
-    #[cfg(feature = "full")]
-    tag_track_lang => tag.track_lang,
-    #[cfg(feature = "full")]
-    tag_track_name => tag.track_name,
-    #[cfg(feature = "full")]
-    tag_chapter_minutes => tag.chapter_minutes,
-    #[cfg(feature = "full")]
-    tag_chapters => tag.chapters,
-    #[cfg(feature = "full")]
-    fetch_fanart => scrap.fetch_fanart,
-    #[cfg(feature = "full")]
-    fetch_clearlogo => scrap.fetch_clearlogo,
-    #[cfg(feature = "full")]
-    use_custom_nfo => tag.use_custom_nfo,
-    #[cfg(feature = "full")]
-    custom_nfo_path => tag.custom_nfo_path,
-    #[cfg(feature = "full")]
-    use_custom_poster => tag.use_custom_poster,
-    #[cfg(feature = "full")]
-    custom_poster_path => tag.custom_poster_path,
     rename_cfg => rename.cfg,
     image_action => image.action,
     jxl_mode => image.jxl_mode,
@@ -367,6 +272,22 @@ step_params!(
     pdf_sign_position => doc.pdf_sign_position,
     pdf_sign_taille => doc.pdf_sign_taille,
 );
+
+impl Core {
+    pub(crate) fn capture_params(&self) -> toml::Table {
+        let mut table = toml::Table::new();
+        self.capture_common(&mut table);
+        #[cfg(feature = "full")]
+        self.capture_full(&mut table);
+        table
+    }
+
+    pub(crate) fn apply_params(&mut self, table: &toml::Table) {
+        self.apply_common(table);
+        #[cfg(feature = "full")]
+        self.apply_full(table);
+    }
+}
 
 /// The output formats an operation offers, the default one first.
 fn formats(module: &Module, action: &str) -> &'static [&'static str] {
