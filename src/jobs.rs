@@ -16,6 +16,8 @@ mod image;
 #[cfg(feature = "full")]
 mod media;
 mod queued;
+#[cfg(feature = "full")]
+mod scrape;
 mod state;
 mod worker;
 

@@ -208,7 +208,7 @@ fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome 
         let mut results = app.scrap.results.lock().map_err(|e| e.to_string())?;
         *results = vec![ScrapeEntry {
             data,
-            texture: (!is_series).then(|| texture.clone()),
+            poster: (!is_series).then(|| std::sync::Arc::new(image::RgbaImage::new(2, 2))),
         }];
         Ok(())
     };
@@ -225,10 +225,10 @@ fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome 
     }
     assert!(std::fs::read_dir(&season)?.count() > 1);
 
-    app.scrap.fullscreen = Some(texture.clone());
+    app.view.fullscreen = Some(texture.clone());
     screen.step(&mut app, Vec::new());
     screen.step(&mut app, Vec::new());
-    app.scrap.fullscreen = None;
+    app.view.fullscreen = None;
 
     for (button, kind) in [(lang.scrap_series, "series"), (lang.scrap_movie, "movie")] {
         app.workflow.steps.clear();

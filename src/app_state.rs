@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 #[derive(Clone)]
 pub struct ScrapeEntry {
     pub(crate) data: modules::scrap::ScrapeResult,
-    pub(crate) texture: Option<egui::TextureHandle>,
+    pub(crate) poster: Option<Arc<image::RgbaImage>>,
 }
 
 #[derive(PartialEq, Clone, Copy, Debug)]
@@ -199,7 +199,6 @@ pub(crate) struct ScrapState {
     pub(crate) preview: SeriesPreview,
     pub(crate) stop: Arc<std::sync::atomic::AtomicBool>,
     pub(crate) manual_search_enabled: bool,
-    pub(crate) fullscreen: Option<egui::TextureHandle>,
     pub(crate) popup_query: Option<String>,
     pub(crate) no_result_flag: Arc<Mutex<bool>>,
     pub(crate) last_is_series: bool,
@@ -225,7 +224,6 @@ impl Default for ScrapState {
             preview: Default::default(),
             stop: Arc::default(),
             manual_search_enabled: false,
-            fullscreen: None,
             popup_query: None,
             no_result_flag: Arc::new(Mutex::new(false)),
             last_is_series: false,
@@ -429,6 +427,11 @@ pub(crate) struct RenameState {
 /// State that only matters to the window.
 #[derive(Default)]
 pub(crate) struct ViewState {
+    /// Posters already uploaded to the window, by address.
+    #[cfg(feature = "full")]
+    pub(crate) posters: std::collections::HashMap<String, egui::TextureHandle>,
+    #[cfg(feature = "full")]
+    pub(crate) fullscreen: Option<egui::TextureHandle>,
     #[cfg(feature = "screenshots")]
     pub(crate) shots: crate::ui::shots::Shots,
     pub(crate) window_geometry: Option<crate::window::Geometry>,

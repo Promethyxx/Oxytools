@@ -1,11 +1,9 @@
 use crate::app_state::OxytoolsApp;
 use crate::choices::{Choice, ScrapKind};
 use crate::jobs::Execution;
-use crate::lang::Lang;
 use crate::modules::rename::RenameResult;
 use crate::modules::scrap::{self, ScrapeResult, VIDEO_EXTENSIONS};
 use crate::{log_error, log_info};
-use eframe::egui;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -20,10 +18,10 @@ pub enum Reply {
 }
 
 pub struct Pending {
-    label: String,
-    query: String,
-    results: Vec<ScrapeResult>,
-    reply: Sender<Reply>,
+    pub(crate) label: String,
+    pub(crate) query: String,
+    pub(crate) results: Vec<ScrapeResult>,
+    pub(crate) reply: Sender<Reply>,
 }
 
 pub type PendingChoice = Arc<Mutex<Option<Pending>>>;
@@ -258,7 +256,7 @@ impl OxytoolsApp {
             .unwrap_or_else(|e| e.into_inner())
             .clear();
         self.scrap.popup_query = None;
-        self.scrap.fullscreen = None;
+        self.view.fullscreen = None;
         self.scrap
             .renamed
             .lock()
@@ -408,66 +406,6 @@ impl OxytoolsApp {
             batch.lock().completed = total;
             searcher.exec.repaint();
         });
-    }
-
-    pub(crate) fn ui_scrap_choice(&mut self, ui: &mut egui::Ui) {
-        let lang: &Lang = self.lang;
-        let rename = self.scrap.rename.then_some(self.scrap_naming());
-        let mut slot = self
-            .workflow
-            .pending
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        let Some(pending) = slot.as_mut() else {
-            return;
-        };
-        let mut reply = None;
-        ui.separator();
-        ui.horizontal(|ui| {
-            ui.strong(&pending.label);
-            if ui.button("✖").clicked() {
-                reply = Some(Reply::Skip);
-            }
-            if ui.button(lang.scrap_stop).clicked() {
-                self.scrap.stop.store(true, Ordering::Relaxed);
-                reply = Some(Reply::Skip);
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.text_edit_singleline(&mut pending.query);
-            if ui.button(lang.scrap_retry_search).clicked() {
-                reply = Some(Reply::Search(pending.query.clone()));
-            }
-        });
-        if pending.results.is_empty() {
-            ui.label(lang.scrap_no_results);
-        }
-        egui::ScrollArea::vertical()
-            .id_salt("wf_scrap_choice")
-            .max_height(250.0)
-            .show(ui, |ui| {
-                for result in &pending.results {
-                    let year = result.release_date.split('-').next().unwrap_or("");
-                    ui.strong(format!("{} ({year})", result.title));
-                    if let Some(name) = rename
-                        .filter(|_| !result.is_series)
-                        .and_then(|naming| scrap::video_stem(result, naming))
-                    {
-                        ui.label(format!("→ {name}"));
-                    }
-                    ui.label(egui::RichText::new(&result.overview).small().weak());
-                    if ui.button(lang.scrap_choose).clicked() {
-                        reply = Some(Reply::Pick(Box::new(result.clone())));
-                    }
-                    ui.separator();
-                }
-            });
-        if let Some(reply) = reply {
-            if let Err(e) = pending.reply.send(reply) {
-                log_error(&format!("Workflow: scrap choice lost: {e}"));
-            }
-            *slot = None;
-        }
     }
 }
 

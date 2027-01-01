@@ -1,16 +1,12 @@
 // ═══════════════════════════════════════════════════════════════
 //  OXYTOOLS — Interface rendering (egui)
 // ═══════════════════════════════════════════════════════════════
-#[cfg(feature = "full")]
-use crate::app_state::ScrapeEntry;
 use crate::app_state::{ModuleType, OxytoolsApp};
 #[cfg(feature = "full")]
 use crate::choices::{TagAction, TagSection};
 use crate::picker::Target;
 use crate::{VERSION, log_error, modules};
 use eframe::egui;
-#[cfg(feature = "full")]
-use std::sync::{Arc, Mutex};
 mod actions;
 mod dialogs;
 #[cfg(not(target_os = "android"))]
