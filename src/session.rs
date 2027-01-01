@@ -130,5 +130,9 @@ impl Core {
         self.exec.batch.lock().drop_waiting();
         self.stop_queue();
         self.kill_processes();
+        #[cfg(feature = "full")]
+        self.full
+            .tag_stop
+            .store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }

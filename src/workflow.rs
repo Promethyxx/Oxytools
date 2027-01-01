@@ -6,8 +6,6 @@ use crate::app_state::{Core, ModuleType};
 use crate::choices::ArchiveAction;
 #[cfg(feature = "full")]
 use crate::choices::{Choice, ScrapKind, ScrapSection, TagAction, TagSection};
-#[cfg(feature = "full")]
-use crate::modules;
 use crate::{log_error, log_info};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -653,34 +651,25 @@ impl Core {
             })
     }
 
+    /// The workflow goes on once the batch of one is counted as done.
     fn run_backup(&mut self) {
-        let exclusions: Vec<&str> = self
-            .archive
-            .backup_exclusions
-            .split(',')
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .collect();
-        let result = crate::modules::archive::backup_zip(
-            Path::new(&self.archive.backup_source),
-            Path::new(&self.archive.backup_dest),
-            &exclusions,
-        );
-        let (outputs, failures, status) = match result {
-            Ok(path) => {
-                let status = self.lang.arc_backup_ok.replace("{}", &path.to_string());
-                (vec![PathBuf::from(path.to_string())], 0, status)
+        {
+            let mut batch = self.exec.batch.lock();
+            batch.start(Vec::new());
+            batch.total = 1;
+        }
+        let exec = self.exec.clone();
+        self.spawn_backup(move |result| {
+            let mut batch = exec.batch.lock();
+            match result {
+                Ok(path) => batch.outputs = vec![PathBuf::from(path)],
+                Err(e) => {
+                    log_error(&format!("Workflow: backup: {e}"));
+                    batch.failures = 1;
+                }
             }
-            Err(e) => {
-                log_error(&format!("Workflow: backup: {e}"));
-                let status = self.lang.arc_backup_error.replace("{}", &e.to_string());
-                (Vec::new(), 1, status)
-            }
-        };
-        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = status;
-        let mut batch = self.exec.batch.lock();
-        batch.failures = failures;
-        batch.outputs = outputs;
+            batch.completed = 1;
+        });
     }
 
     fn subfolders(&self) -> Vec<PathBuf> {
@@ -811,101 +800,6 @@ impl Core {
             self.finish_edit(Some(action.id()));
         } else {
             self.run_tag(action);
-        }
-    }
-
-    #[cfg(feature = "full")]
-    fn run_tag(&mut self, action: TagAction) {
-        use modules::tag;
-        let backups = self.tag_backups();
-        let files = if action == TagAction::Reset {
-            crate::utils::expand_to_mkv(&self.selection.current_files)
-        } else {
-            self.selection.current_files.clone()
-        };
-        let custom_nfo = self
-            .full
-            .tag
-            .custom_nfo_path
-            .clone()
-            .filter(|_| self.full.tag.use_custom_nfo);
-        let custom_poster = self
-            .full
-            .tag
-            .custom_poster_path
-            .clone()
-            .filter(|_| self.full.tag.use_custom_poster);
-        let (mut ok, mut err) = (0usize, 0usize);
-        for path in &files {
-            let nfo = custom_nfo
-                .clone()
-                .unwrap_or_else(|| path.with_extension("nfo"));
-            let add_poster = || match &custom_poster {
-                Some(poster) => tag::injecter_poster_custom(path, poster),
-                None => tag::ajouter_images_mkv(path),
-            };
-            // Nothing is written to a file that could not be saved first.
-            let saved = match action {
-                TagAction::Undo | TagAction::ChaptersExport => Ok(()),
-                _ => modules::mkv::backup(&backups, path),
-            };
-            let result = saved.and_then(|()| match action {
-                TagAction::Undo => modules::mkv::restore(&backups, path),
-                TagAction::Fields => modules::mkv::set_fields(path, &self.full.tag.fields),
-                TagAction::Track => modules::mkv::edit_track(path, &self.track_edit()),
-                TagAction::Chapters => modules::mkv::set_chapters(path, &self.full.tag.chapters),
-                TagAction::ChaptersRemove => modules::mkv::set_chapters(path, ""),
-                TagAction::ChaptersAuto => match crate::utils::get_duration_secs(path) {
-                    Some(duration) => modules::mkv::set_chapters(
-                        path,
-                        &modules::mkv::interval_chapters(duration, self.full.tag.chapter_minutes),
-                    ),
-                    None => Err("unknown duration".into()),
-                },
-                TagAction::ChaptersExport => modules::mkv::export_chapters(path).map(|_| ()),
-                TagAction::Watched => {
-                    tag::marquer_vu(path, &path.with_extension("nfo"), self.lang_id)
-                }
-                TagAction::Nfo => tag::appliquer_tags(path, &nfo),
-                TagAction::Poster => add_poster(),
-                TagAction::NfoPoster => {
-                    let tags = tag::appliquer_tags(path, &nfo);
-                    let poster = add_poster();
-                    tags.and(poster)
-                }
-                TagAction::Reset => tag::supprimer_tous_tags(path),
-                TagAction::Title => tag::modifier_tag(path, "title", &self.full.tag.edit_val),
-            });
-            match result {
-                Ok(()) => ok += 1,
-                Err(e) => {
-                    log_error(&format!("tag {action} {path:?}: {e}"));
-                    err += 1;
-                }
-            }
-        }
-        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = format!("✅ {ok} | ⚠️ {err}");
-        let mut batch = self.exec.batch.lock();
-        batch.failures = err;
-        batch.outputs = if ok > 0 {
-            self.selection.current_files.clone()
-        } else {
-            Vec::new()
-        };
-    }
-
-    #[cfg(feature = "full")]
-    fn track_edit(&self) -> modules::mkv::TrackEdit {
-        let filled = |text: &str| Some(text.trim().to_string()).filter(|t| !t.is_empty());
-        modules::mkv::TrackEdit {
-            kind: self.full.tag.track_kind.clone(),
-            number: self.full.tag.track_number,
-            default: self.full.tag.track_default,
-            forced: self.full.tag.track_forced,
-            language: filled(&self.full.tag.track_lang),
-            // A lone dash removes the name.
-            name: filled(&self.full.tag.track_name)
-                .map(|n| if n == "-" { String::new() } else { n }),
         }
     }
 

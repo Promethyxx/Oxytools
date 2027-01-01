@@ -135,6 +135,8 @@ impl eframe::App for OxytoolsApp {
         crate::window::save(self.view.window_geometry);
         // Kill all running ffmpeg processes on exit
         self.core.kill_processes();
+        #[cfg(feature = "full")]
+        self.core.end_tagging();
     }
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
@@ -389,6 +391,8 @@ impl OxytoolsApp {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .is_empty();
+        #[cfg(feature = "full")]
+        let converting = converting || self.core.tagging();
         if converting
             && self.core.workflow.run.is_none()
             && ui.button(self.core.lang.wf_cancel).clicked()

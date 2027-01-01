@@ -90,22 +90,32 @@ impl Core {
 
     /// Runs the backup on its own thread, so that the window shows its progress.
     pub(crate) fn lancer_backup(&mut self) {
-        let exclusions = self.archive.backup_exclusions.clone();
-        let source = PathBuf::from(&self.archive.backup_source);
-        let dest = PathBuf::from(&self.archive.backup_dest);
-        let exec = self.exec.clone();
-        let status = Arc::clone(&self.exec.status);
-        let progress = Arc::clone(&self.archive.progress);
-        let running = Arc::clone(&self.archive.backup_running);
-        let lang = self.lang;
-        progress.reset();
         // The bar of the previous batch would hide the result.
         {
             let mut batch = self.exec.batch.lock();
             batch.total = 0;
             batch.completed = 0;
         }
-        status.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.spawn_backup(|_| {});
+    }
+
+    /// `done` is given the path of the backup, or the error.
+    pub(crate) fn spawn_backup(
+        &mut self,
+        done: impl FnOnce(Result<String, String>) + Send + 'static,
+    ) {
+        let exclusions = self.archive.backup_exclusions.clone();
+        let source = PathBuf::from(&self.archive.backup_source);
+        let dest = PathBuf::from(&self.archive.backup_dest);
+        let exec = self.exec.clone();
+        let progress = Arc::clone(&self.archive.progress);
+        let running = Arc::clone(&self.archive.backup_running);
+        let lang = self.lang;
+        progress.reset();
+        exec.status
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         running.store(true, Ordering::Relaxed);
         std::thread::spawn(move || {
             modules::progress::follow(progress);
@@ -114,12 +124,14 @@ impl Core {
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .collect();
-            let message = match modules::archive::backup_zip(&source, &dest, &exclusions) {
-                Ok(path) => lang.arc_backup_ok.replace("{}", &path),
-                Err(e) => lang.arc_backup_error.replace("{}", &e),
+            let result = modules::archive::backup_zip(&source, &dest, &exclusions);
+            let message = match &result {
+                Ok(path) => lang.arc_backup_ok.replace("{}", path),
+                Err(e) => lang.arc_backup_error.replace("{}", e),
             };
-            *status.lock().unwrap_or_else(|e| e.into_inner()) = message;
+            *exec.status.lock().unwrap_or_else(|e| e.into_inner()) = message;
             running.store(false, Ordering::Relaxed);
+            done(result);
             exec.repaint();
         });
     }

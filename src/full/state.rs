@@ -13,6 +13,9 @@ pub(crate) struct State {
     pub(crate) tmdb_api_key: String,
     pub(crate) fanart_api_key: String,
     pub(crate) keys_env_path: Option<PathBuf>,
+    /// The thread changing the tags, and the request to stop it.
+    pub(crate) tag_worker: Option<std::thread::JoinHandle<()>>,
+    pub(crate) tag_stop: Arc<std::sync::atomic::AtomicBool>,
     #[cfg(not(target_os = "android"))]
     pub(crate) check_updates: bool,
     #[cfg(not(target_os = "android"))]
@@ -29,6 +32,8 @@ impl Default for State {
             tmdb_api_key: String::new(),
             fanart_api_key: String::new(),
             keys_env_path: None,
+            tag_worker: None,
+            tag_stop: Default::default(),
             #[cfg(not(target_os = "android"))]
             check_updates: true,
             #[cfg(not(target_os = "android"))]

@@ -222,3 +222,65 @@ fn a_tag_from_the_context_menu_can_be_undone() -> Result<(), Box<dyn std::error:
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }
+
+#[test]
+fn tags_and_workflow_backups_leave_the_window_free() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::choices::TagAction;
+    use crate::modules::mkv;
+    let dir = super::folder("tag_thread")?;
+    let files = (0..6)
+        .map(|n| super::copy("video/mkv.mkv", &dir, &format!("clip{n}.mkv")))
+        .collect::<Result<Vec<_>, _>>()?;
+    let watched = || -> Result<usize, String> {
+        let mut count = 0;
+        for file in &files {
+            count += usize::from(mkv::read_tags(file)?.contains_key("WATCHED"));
+        }
+        Ok(count)
+    };
+    let wait = |core: &mut crate::app_state::Core| {
+        while core.batch_running() || core.workflow.run.is_some() {
+            core.advance_workflow();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    };
+    let mut app = super::app(&dir);
+    app.core.selection.current_files = files.clone();
+    app.core.tag_clicked(TagAction::Watched);
+    assert!(app.core.batch_running() && app.core.tagging());
+    // Ignored: the first one is not over.
+    app.core.tag_clicked(TagAction::Reset);
+    wait(&mut app.core);
+    assert_eq!(watched()?, files.len());
+    assert!(
+        app.core
+            .exec
+            .status
+            .lock()
+            .is_ok_and(|s| s.contains("✅ 6"))
+    );
+
+    app.core.end_tagging();
+    app.core.tag_clicked(TagAction::Undo);
+    while app.core.batch_running() && app.core.exec.batch.lock().completed == 0 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    // Closing the app waits for the file being written, not for the others.
+    app.core.end_tagging();
+    assert!(!app.core.tagging() && !app.core.batch_running());
+    assert!(watched()? < files.len());
+
+    let (source, saves) = (dir.join("source"), dir.join("saves"));
+    std::fs::create_dir_all(&source)?;
+    std::fs::write(source.join("data.txt"), "data")?;
+    app.core.archive.backup_source = source.to_string_lossy().into_owned();
+    app.core.archive.backup_dest = saves.to_string_lossy().into_owned();
+    app.core.add_step("archive", "backup");
+    app.core.start_workflow();
+    assert!(app.core.workflow.run.is_some());
+    wait(&mut app.core);
+    assert_eq!(std::fs::read_dir(&saves)?.count(), 1);
+    assert_eq!(app.core.workflow.message, app.core.lang.wf_done);
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}

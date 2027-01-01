@@ -118,7 +118,8 @@ impl OxytoolsApp {
                         if self.can_run() {
                             let run = egui::Button::new(self.core.lang.run_all)
                                 .fill(ui.visuals().selection.bg_fill);
-                            if ui.add(run).clicked() {
+                            // A second batch would take over the counters of the first.
+                            if ui.add_enabled(!self.core.batch_running(), run).clicked() {
                                 self.core.lancer_batch();
                             }
                             self.ui_queue_add(ui);
