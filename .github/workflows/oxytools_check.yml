@@ -31,7 +31,7 @@ jobs:
         include:
           - variant: full
             flags: ''
-          - variant: Pro
+          - variant: Core
             flags: --no-default-features
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -90,7 +90,7 @@ jobs:
         include:
           - variant: full
             flags: ''
-          - variant: Pro
+          - variant: Core
             flags: --no-default-features
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

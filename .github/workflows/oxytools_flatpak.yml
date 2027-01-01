@@ -72,13 +72,13 @@ jobs:
         cp target/x86_64-unknown-linux-gnu/release/Oxytools stage/Oxytools_Lin_x64
         chmod +x stage/Oxytools_Lin_x64
 
-    - name: Build Pro
+    - name: Build Core
       run: cargo build --release --no-default-features --target x86_64-unknown-linux-gnu
 
-    - name: Prepare Pro binary
+    - name: Prepare Core binary
       run: |
-        cp target/x86_64-unknown-linux-gnu/release/Oxytools stage/Oxytools_Pro_Lin_x64
-        chmod +x stage/Oxytools_Pro_Lin_x64
+        cp target/x86_64-unknown-linux-gnu/release/Oxytools stage/Oxytools_Core_Lin_x64
+        chmod +x stage/Oxytools_Core_Lin_x64
 
     - name: Setup Flatpak runtime
       run: |
@@ -89,7 +89,7 @@ jobs:
       run: |
         version=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
 
-        for variant in full Pro; do
+        for variant in full Core; do
           if [ "$variant" = full ]; then
             name="Oxytools_Lin_x64"
             title="Oxytools"

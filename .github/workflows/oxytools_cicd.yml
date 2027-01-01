@@ -183,10 +183,10 @@ jobs:
           Oxytools_*.msix
         if-no-files-found: error
 
-  build-pro:
+  build-core:
     needs: checks
     runs-on: windows-latest
-    name: Build Pro Win_x64
+    name: Build Core Win_x64
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -203,9 +203,9 @@ jobs:
           ~/.cargo/registry
           ~/.cargo/git
           target
-        key: Win_x64_Pro-cargo-${{ hashFiles('**/Cargo.lock') }}
+        key: Win_x64_Core-cargo-${{ hashFiles('**/Cargo.lock') }}
         restore-keys: |
-          Win_x64_Pro-cargo-
+          Win_x64_Core-cargo-
 
     - name: Download assets
       run: |
@@ -218,20 +218,20 @@ jobs:
       run: tr -d '\r' < .github/checksums/Assets_Windows_x64.sha256 | (cd bin && sha256sum --strict -c -)
       shell: bash
 
-    - name: Build Pro
+    - name: Build Core
       run: cargo build --release --no-default-features --target x86_64-pc-windows-msvc
       env:
         RUSTFLAGS: -C target-feature=+crt-static
 
-    - name: Prepare Pro binary
-      run: Copy-Item target/x86_64-pc-windows-msvc/release/Oxytools.exe Oxytools_Pro_Win_x64.exe
+    - name: Prepare Core binary
+      run: Copy-Item target/x86_64-pc-windows-msvc/release/Oxytools.exe Oxytools_Core_Win_x64.exe
       shell: pwsh
 
     - name: Upload artifacts
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
-        name: binaries-Pro_Win_x64
-        path: Oxytools_Pro_Win_x64.exe
+        name: binaries-Core_Win_x64
+        path: Oxytools_Core_Win_x64.exe
         if-no-files-found: error
 
   build-apk:
@@ -295,17 +295,17 @@ jobs:
     - name: Rename APK
       run: |
         APK=$(find target -name "*.apk" ! -name "*-unaligned.apk" -print -quit)
-        cp "$APK" Oxytools_Pro_Android_ARM64.apk
+        cp "$APK" Oxytools_Core_Android_ARM64.apk
 
     - name: Upload APK
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: apk-Android_ARM64
-        path: Oxytools_Pro_Android_ARM64.apk
+        path: Oxytools_Core_Android_ARM64.apk
         if-no-files-found: error
 
   release:
-    needs: [build, build-pro, build-apk]
+    needs: [build, build-core, build-apk]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -342,7 +342,7 @@ jobs:
         name: Oxytools ${{ steps.version.outputs.version }}
         body: |
           ## Platforms
-          || Oxytools | Oxytools_Pro |
+          || Oxytools | Oxytools_Core |
           |---|:---:|:---:|
           | Windows x64 | ✅ | ✅ |
           | Android ARM64 | ❌ | ✅ |
@@ -355,7 +355,7 @@ jobs:
           `flatpak install --user Oxytools_Lin_x64.flatpak`
 
           ## macOS install
-          Open the `.dmg` and drag Oxytools (or Oxytools Pro) into Applications. The app is not notarized by Apple: after the first blocked launch, go to System Settings > Privacy & Security and click Open Anyway.
+          Open the `.dmg` and drag Oxytools (or Oxytools Core) into Applications. The app is not notarized by Apple: after the first blocked launch, go to System Settings > Privacy & Security and click Open Anyway.
         files: |
           Oxytools_*
       env:

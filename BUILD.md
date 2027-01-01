@@ -13,11 +13,11 @@ matching `.sha256` file when an `Assets_*` release changes.
 | Version | Command |
 |---|---|
 | Oxytools | `cargo build --release` |
-| Oxytools_Pro | `cargo build --release --no-default-features` |
+| Oxytools_Core | `cargo build --release --no-default-features` |
 
 The executable is generated in `target/release/`.
 
-## Android (Oxytools_Pro only)
+## Android (Oxytools_Core only)
 Requires the Android SDK and NDK.
 * rustup target add aarch64-linux-android
 * cargo install cargo-apk2 --locked

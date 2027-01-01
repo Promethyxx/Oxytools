@@ -78,7 +78,7 @@ ndk-context = "0.1"
 winreg = "0.56"
 
 [package.metadata.android]
-package       = "io.github.promethyxx.oxytoolspro"
+package       = "io.github.promethyxx.oxytoolscore"
 build_targets = ["aarch64-linux-android"]
 resources     = "assets/res"
 
@@ -90,7 +90,7 @@ target_sdk_version = 37
 name = "android.permission.MANAGE_EXTERNAL_STORAGE"
 
 [package.metadata.android.application]
-label    = "Oxytools Pro"
+label    = "Oxytools Core"
 icon     = "@mipmap/ic_launcher"
 has_code = false
 

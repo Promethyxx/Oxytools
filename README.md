@@ -75,7 +75,7 @@
 
 Oxytools is a Rust portable GUI toolkit that brings together a collection of tools such as conversion, renaming, tagging, and scraping, with bundled binaries (ffmpeg, ffprobe, mkvmerge, mkvpropedit).
 
-Oxytools_Pro is a restricted version of Oxytools with fewer modules, and does not include an API or network connectivity. It is designed for professional use.
+Oxytools_Core is a restricted version of Oxytools with fewer modules, and does not include an API or network connectivity. It is designed for professional use.
 
 Roadmap: [ROADMAP.MD](ROADMAP.MD)
 
@@ -95,7 +95,7 @@ Usage: [USAGE.md](USAGE.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.
 
 ## Modules and key differences
 
-| Differences | Oxytools | Oxytools_Pro |
+| Differences | Oxytools | Oxytools_Core |
 |--------|:-----:|:----------:|
 | Archives (7Z, ZIP, TAR, gz, bz2, xz, lz4, zstd, RAR) | ✅ | ✅ |
 | Audio (AAC, FLAC, MP3, OGG) | ✅ | ❌ |
@@ -113,7 +113,7 @@ Usage: [USAGE.md](USAGE.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.
 
 1. Download the latest release from [Releases](https://github.com/Promethyxx/Oxytools/releases)
 
-   On Windows, Oxytools is also on the Microsoft Store: `winget install Oxytools --source msstore`. Only the full version is available through winget and the Microsoft Store for now, not Oxytools_Pro.
+   On Windows, Oxytools is also on the Microsoft Store: `winget install Oxytools --source msstore`. Only the full version is available through winget and the Microsoft Store for now, not Oxytools_Core.
 
    On Windows, Oxytools can also be installed with [Scoop](https://scoop.sh):
 
@@ -124,8 +124,8 @@ Usage: [USAGE.md](USAGE.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.
 
 2. Run it:
    - Windows: run the `.exe` - no installation needed
-   - Linux: install the Flatpak with `flatpak install --user Oxytools_Lin_x64.flatpak`, then run `flatpak run io.github.Promethyxx.OxytoolsFull` (`OxytoolsPro` for Oxytools_Pro)
-   - Android: install the Oxytools_Pro `.apk` (Oxytools_Pro only)
+   - Linux: install the Flatpak with `flatpak install --user Oxytools_Lin_x64.flatpak`, then run `flatpak run io.github.Promethyxx.OxytoolsFull` (`OxytoolsCore` for Oxytools_Core)
+   - Android: install the Oxytools_Core `.apk` (Oxytools_Core only)
 3. Drop your files or browse to select them
 4. Choose your output format
 5. Click "Execute"

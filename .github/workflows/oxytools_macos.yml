@@ -64,7 +64,7 @@ jobs:
           (cd bin-mac-arm && shasum -a 256 --strict -c ../.github/checksums/Assets_macOS.sha256)
         fi
         if [ "$BUILD_FULL" = false ]; then
-          echo "::warning::Full variant skipped (sources or Assets_macOS files missing): building Pro only"
+          echo "::warning::Full variant skipped (sources or Assets_macOS files missing): building Core only"
         fi
         echo "BUILD_FULL=$BUILD_FULL" >> "$GITHUB_ENV"
     - name: Build DMG
@@ -126,7 +126,7 @@ jobs:
           hdiutil verify "$dmg"
         }
 
-        package "Oxytools Pro" io.github.Promethyxx.OxytoolsPro Oxytools_Pro_Mac_ARM64.dmg --no-default-features
+        package "Oxytools Core" io.github.Promethyxx.OxytoolsCore Oxytools_Core_Mac_ARM64.dmg --no-default-features
         if [ "$BUILD_FULL" = true ]; then
           package "Oxytools" io.github.Promethyxx.OxytoolsFull Oxytools_Mac_ARM64.dmg
         fi

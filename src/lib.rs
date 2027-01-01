@@ -2,12 +2,12 @@ pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub(crate) const APP_NAME: &str = if cfg!(feature = "full") {
     "Oxytools"
 } else {
-    "Oxytools Pro"
+    "Oxytools Core"
 };
 pub(crate) const APP_ID: &str = if cfg!(feature = "full") {
     "io.github.Promethyxx.OxytoolsFull"
 } else {
-    "io.github.Promethyxx.OxytoolsPro"
+    "io.github.Promethyxx.OxytoolsCore"
 };
 #[cfg(target_os = "android")]
 mod android;
