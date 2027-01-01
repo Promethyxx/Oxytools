@@ -60,14 +60,7 @@ impl OxytoolsApp {
                         true
                     };
                     if do_write {
-                        let content = format!(
-                            "TMDB_API_KEY={}\nFANART_API_KEY={}\n",
-                            self.tmdb_api_key, self.fanart_api_key
-                        );
-                        match std::fs::write(&target, content) {
-                            Ok(_) => self.scrap.status = format!("✅ {}", target.to_string_lossy()),
-                            Err(e) => self.scrap.status = format!("⚠️ {}", e),
-                        }
+                        self.save_keys(&target);
                     }
                 }
                 if ui.button(self.lang.scrap_load_keys).clicked()
@@ -397,9 +390,8 @@ impl OxytoolsApp {
                     .set_file_name("library.csv")
                     .add_filter("CSV", &["csv"])
                     .save_file()
-                && let Err(e) = std::fs::write(&path, modules::library::csv(issues, label))
             {
-                self.scrap.status = format!("⚠️ {e}");
+                self.export_library(&path, issues, label);
             }
         });
         let Some(Some(issues)) = report else {

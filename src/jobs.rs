@@ -12,6 +12,7 @@ use std::sync::atomic::Ordering;
 mod archive;
 mod batch;
 mod doc;
+mod files;
 mod image;
 mod inspect;
 #[cfg(feature = "full")]

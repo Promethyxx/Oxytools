@@ -103,21 +103,6 @@ impl OxytoolsApp {
         }
     }
 
-    fn save_error_report(&mut self, path: &std::path::Path) {
-        let report: String = self
-            .exec
-            .batch
-            .lock()
-            .errors
-            .iter()
-            .map(|(file, reason)| format!("{}\n    {}\n", file.display(), reason))
-            .collect();
-        if let Err(e) = std::fs::write(path, report) {
-            log_error(&format!("Report not saved {:?}: {}", path, e));
-            *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = e.to_string();
-        }
-    }
-
     fn import_ant_renamer(&mut self, path: PathBuf) {
         match modules::rename::ReplaceList::list_ant_renamer_sets(&path) {
             Ok(sets) if sets.len() > 1 => {

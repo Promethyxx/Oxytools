@@ -1,5 +1,5 @@
 use super::*;
-use crate::modules::media_info::{self, Kind};
+use crate::modules::media_info::Kind;
 
 impl OxytoolsApp {
     fn info_kind(&self) -> Option<Kind> {
@@ -62,23 +62,6 @@ impl OxytoolsApp {
         self.view.info_open = open;
         if export {
             self.pick(Target::InfoCsv);
-        }
-    }
-
-    pub(super) fn save_info(&mut self, path: &std::path::Path) {
-        let text = self
-            .view
-            .info_reports
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_deref()
-            .map(media_info::csv);
-        let Some(text) = text else {
-            return;
-        };
-        if let Err(e) = std::fs::write(path, text) {
-            log_error(&format!("Media info not saved {path:?}: {e}"));
-            *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = e.to_string();
         }
     }
 }
