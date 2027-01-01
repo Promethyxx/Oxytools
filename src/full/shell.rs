@@ -233,10 +233,13 @@ impl Core {
     }
 }
 
-pub fn run_tag(action: ShellAction, files: &[PathBuf], lang_id: &str) {
+/// `backups` is where the Tag tab looks for what its undo button restores.
+pub fn run_tag(action: ShellAction, files: &[PathBuf], lang_id: &str, backups: &Path) {
     for path in files {
         let nfo = path.with_extension("nfo");
-        let result: Result<(), String> = match action {
+        // Nothing is written to a file that could not be saved first.
+        let saved = modules::mkv::backup(backups, path);
+        let result = saved.and_then(|()| match action {
             ShellAction::TagVu => modules::tag::marquer_vu(path, &nfo, lang_id),
             ShellAction::TagNfo => modules::tag::appliquer_tags(path, &nfo),
             ShellAction::TagPoster => modules::tag::ajouter_images_mkv(path),
@@ -246,7 +249,7 @@ pub fn run_tag(action: ShellAction, files: &[PathBuf], lang_id: &str) {
                 let r_poster = modules::tag::ajouter_images_mkv(path);
                 r_nfo.and(r_poster)
             }
-        };
+        });
         if let Err(e) = result {
             crate::log_error(&format!("{:?}: {}", path, e));
         }

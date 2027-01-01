@@ -118,7 +118,7 @@ Under **Rename the file**, at most one box can be ticked; with none, names are a
 
 ## Explorer context menu (Windows)
 
-**Settings → Explorer context menu** adds Oxytools to the right-click menu of `.mkv` files and folders. Update the entries after moving the executable. The Microsoft Store version adds the menu automatically when installed, so it has no such setting.
+**Settings → Explorer context menu** adds Oxytools to the right-click menu of `.mkv` files and folders. Update the entries after moving the executable. Its tag actions can be reverted with **Undo last change** in the Tag tab, like those of the application. The Microsoft Store version adds the menu automatically when installed, so it has no such setting.
 
 ## Updates
 

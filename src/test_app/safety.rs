@@ -217,3 +217,24 @@ fn unreadable_settings_and_presets_are_kept() -> Result<(), Box<dyn std::error::
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }
+
+#[test]
+fn a_tag_from_the_context_menu_can_be_undone() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::modules::{mkv, tag};
+    use crate::shell::{ShellAction, run_tag};
+    let dir = super::folder("shell_undo")?;
+    let file = super::copy("video/mkv.mkv", &dir, "clip.mkv")?;
+    tag::modifier_tag(&file, "title", "Mine")?;
+    mkv::set_fields(&file, &[("GENRE".into(), "Drama".into())])?;
+    let before = mkv::read_tags(&file)?;
+    let app = super::app(&dir);
+    let backups = app.core.tag_backups();
+    for action in [ShellAction::TagReset, ShellAction::TagVu] {
+        run_tag(action, std::slice::from_ref(&file), "en", &backups);
+        assert_ne!(mkv::read_tags(&file)?, before, "{action:?}");
+        mkv::restore(&backups, &file)?;
+        assert_eq!(mkv::read_tags(&file)?, before, "{action:?}");
+    }
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}

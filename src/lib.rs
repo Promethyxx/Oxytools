@@ -67,7 +67,7 @@ pub fn run() -> eframe::Result {
     if let shell::Launch::Tag(action, files) = &launch {
         let mut app = OxytoolsApp::default();
         app.core.load_config();
-        shell::run_tag(*action, files, app.core.lang_id);
+        shell::run_tag(*action, files, app.core.lang_id, &app.core.tag_backups());
         log_info("=== OXYTOOLS FERMETURE ===");
         modules::binaries::cleanup();
         return Ok(());

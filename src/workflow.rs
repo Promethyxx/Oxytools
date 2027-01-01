@@ -799,6 +799,12 @@ impl Core {
         self.selection.module_actif = saved_module;
     }
 
+    /// Where the state of the MKV files is kept before each change.
+    #[cfg(feature = "full")]
+    pub(crate) fn tag_backups(&self) -> PathBuf {
+        self.config_dir().join("tag_backups")
+    }
+
     #[cfg(feature = "full")]
     pub(crate) fn tag_clicked(&mut self, action: TagAction) {
         if self.workflow.editing.is_some() {
@@ -811,7 +817,7 @@ impl Core {
     #[cfg(feature = "full")]
     fn run_tag(&mut self, action: TagAction) {
         use modules::tag;
-        let backups = self.config_dir().join("tag_backups");
+        let backups = self.tag_backups();
         let files = if action == TagAction::Reset {
             crate::utils::expand_to_mkv(&self.selection.current_files)
         } else {
