@@ -1,7 +1,23 @@
 use super::*;
 use crate::choices::DocAction;
 
+/// `job.output` was created for this job: it goes away with a failure.
 pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
+    write(batch, job).inspect_err(|_| {
+        let removed = if job.output.is_dir() {
+            std::fs::remove_dir_all(job.output)
+        } else {
+            std::fs::remove_file(job.output)
+        };
+        if let Err(e) = removed
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            log_warn(&format!("Doc: {:?} not removed | {e}", job.output));
+        }
+    })
+}
+
+fn write(batch: &Batch, job: &Job) -> Result<(), String> {
     let fichiers_produits = &batch.exec.produced;
     let doc_action = &batch.doc_action;
     let pdf_angle = batch.pdf_angle;
@@ -35,7 +51,6 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
     let pdf_sign_taille = batch.pdf_sign_taille;
     let input = job.input;
     let output = job.output;
-    let stem = job.stem;
 
     log_info(&format!("Doc: action={} | {:?}", doc_action, input));
     match doc_action {
@@ -48,49 +63,30 @@ pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
             ));
             modules::doc::convertir_avec_formats(input, output, format_entree, format_sortie)
         }
-        DocAction::Split => match input.parent() {
-            None => Err(format!(
-                "pdf_split: file has no parent folder | {:?}",
-                input
-            )),
-            Some(parent) => {
-                let output_dir = parent.join(format!("{stem}_pages"));
-                std::fs::create_dir_all(&output_dir).ok();
-                log_info(&format!("Doc pdf_split: output_dir={:?}", output_dir));
-                modules::doc::pdf_split(input, &output_dir)
-                    .map(|_| ())
-                    .map_err(|e| format!("pdf_split failed: {}", e))
-            }
-        },
-        // The first file of the list merges them all.
-        DocAction::Merge if pdf_merge_list.first().map(PathBuf::as_path) != Some(input) => Ok(()),
+        DocAction::Split => {
+            log_info(&format!("Doc pdf_split: output_dir={:?}", output));
+            modules::doc::pdf_split(input, output)
+                .map(|_| ())
+                .map_err(|e| format!("pdf_split failed: {}", e))
+        }
         DocAction::Merge => {
-            match input.parent() {
-                None => Err(format!(
-                    "pdf_merge: file has no parent folder | {:?}",
-                    input
-                )),
-                Some(parent) => {
-                    let paths: Vec<&Path> = pdf_merge_list.iter().map(|p| p.as_path()).collect();
-                    let output_merge = parent.join("merged_oxytools.pdf");
-                    log_info(&format!(
-                        "Doc pdf_merge: {} files -> {:?}",
-                        paths.len(),
-                        output_merge
-                    ));
-                    let resultat = modules::doc::pdf_merge(&paths, &output_merge)
-                        .map_err(|e| format!("pdf_merge failed: {}", e));
-                    if resultat.is_ok() {
-                        // Merge combines several files into one, so the queue must
-                        // switch to this result, otherwise any following operation
-                        // (delete pages, etc.) would wrongly run on the original
-                        // files instead of the merged one.
-                        *fichiers_produits.lock().unwrap_or_else(|e| e.into_inner()) =
-                            Some(vec![output_merge.clone()]);
-                    }
-                    resultat
-                }
+            let paths: Vec<&Path> = pdf_merge_list.iter().map(|p| p.as_path()).collect();
+            log_info(&format!(
+                "Doc pdf_merge: {} files -> {:?}",
+                paths.len(),
+                output
+            ));
+            let resultat = modules::doc::pdf_merge(&paths, output)
+                .map_err(|e| format!("pdf_merge failed: {}", e));
+            if resultat.is_ok() {
+                // Merge combines several files into one, so the queue must
+                // switch to this result, otherwise any following operation
+                // (delete pages, etc.) would wrongly run on the original
+                // files instead of the merged one.
+                *fichiers_produits.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some(vec![output.to_path_buf()]);
             }
+            resultat
         }
         DocAction::Rotate => utils::parse_pages_spec(pdf_pages).and_then(|pages_opt| {
             log_info(&format!(

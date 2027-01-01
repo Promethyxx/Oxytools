@@ -336,12 +336,10 @@ pub fn job_outputs(
     let parent = input.parent().unwrap_or(Path::new(""));
     let format = format.to_lowercase();
     match (module, action) {
-        (ModuleType::Archive, "extract") => files_in(output),
+        (ModuleType::Archive, "extract") | (ModuleType::Doc, "pdf_split") => files_in(output),
         (ModuleType::Archive, "test") => vec![input.to_path_buf()],
         #[cfg(feature = "full")]
         (ModuleType::Audio | ModuleType::Video, "check") => vec![input.to_path_buf()],
-        (ModuleType::Doc, "pdf_split") => files_in(&parent.join(format!("{stem}_pages"))),
-        (ModuleType::Doc, "pdf_merge") => vec![parent.join("merged_oxytools.pdf")],
         (ModuleType::Image, "Convert") if format == "jxl" => match jxl_mode {
             "folder" => {
                 let dir = parent.file_name().unwrap_or_default().to_string_lossy();

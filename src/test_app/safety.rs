@@ -94,3 +94,83 @@ fn an_invalid_regex_is_reported() {
     cfg.replace_list.rules[0].enabled = false;
     assert_eq!(cfg.regex_error(), None);
 }
+
+#[test]
+fn a_document_never_overwrites_nor_loses_an_existing_file() -> Result<(), Box<dyn std::error::Error>>
+{
+    use crate::app_state::ModuleType;
+    use crate::choices::DocAction;
+    use crate::queue::Journal;
+    let dir = super::folder("doc_overwrite")?;
+    let config = dir.join("config");
+    std::fs::create_dir_all(&config)?;
+    let note = dir.join("note.txt");
+    std::fs::write(&note, "hello ".repeat(200_000))?;
+    let broken = dir.join("broken.docx");
+    std::fs::write(&broken, "not a document")?;
+    let pdf = super::copy("doc/pdf.pdf", &dir, "paper.pdf")?;
+    let mine = [
+        "note_oxytools.html",
+        "broken_oxytools.html",
+        "merged_oxytools.pdf",
+    ]
+    .map(|n| dir.join(n));
+    for file in &mine {
+        std::fs::write(file, "mine")?;
+    }
+    std::fs::create_dir_all(dir.join("paper_pages"))?;
+    std::fs::write(dir.join("paper_pages/paper_page_0001.pdf"), "mine")?;
+
+    let mut app = super::app(&dir);
+    *app.core.queue.journal() = Journal::open(&config);
+    app.core.selection.module_actif = ModuleType::Doc;
+    app.core.doc.action = DocAction::Convert;
+    app.core.selection.format_choisi = "html".into();
+    app.core.selection.current_files = vec![note];
+    app.core.lancer_batch();
+    let queue = config.join("queue.toml");
+    let mut interrupted = String::new();
+    while app.core.batch_running() {
+        let text = std::fs::read_to_string(&queue).unwrap_or_default();
+        if text.contains("output = ") {
+            interrupted = text;
+        }
+    }
+    assert!(dir.join("note_oxytools_2.html").exists());
+    assert!(
+        interrupted.contains("note_oxytools_2.html"),
+        "{interrupted}"
+    );
+
+    app.core.selection.current_files = vec![broken];
+    assert_eq!(super::run(&mut app)?, 1);
+    assert!(!dir.join("broken_oxytools_2.html").exists());
+
+    app.core.doc.action = DocAction::Split;
+    app.core.selection.current_files = vec![pdf.clone()];
+    assert_eq!(super::run(&mut app)?, 0);
+    assert!(dir.join("paper_pages_2/paper_page_0001.pdf").exists());
+
+    app.core.doc.action = DocAction::Merge;
+    app.core.selection.current_files =
+        vec![pdf.clone(), dir.join("paper_pages_2/paper_page_0001.pdf")];
+    assert_eq!(super::run(&mut app)?, 0);
+    assert!(dir.join("merged_oxytools_2.pdf").exists());
+    let outputs = app.core.exec.batch.lock().outputs.clone();
+    assert_eq!(outputs, vec![dir.join("merged_oxytools_2.pdf")]);
+
+    drop(app);
+    let reopened = dir.join("reopened");
+    std::fs::create_dir_all(&reopened)?;
+    std::fs::write(reopened.join("queue.toml"), interrupted)?;
+    drop(Journal::open(&reopened));
+    assert!(!dir.join("note_oxytools_2.html").exists());
+    for file in mine
+        .iter()
+        .chain([&dir.join("paper_pages/paper_page_0001.pdf")])
+    {
+        assert_eq!(std::fs::read_to_string(file)?, "mine", "{file:?}");
+    }
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}

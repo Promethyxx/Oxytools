@@ -164,7 +164,11 @@ fn process(batch: &Batch, input: PathBuf) {
     // ICO and the JXL modes of Convert name their own files
     let image = module == ModuleType::Image
         && !(*img_action == ImageAction::Convert && matches!(fmt.as_str(), "ico" | "jxl"));
-    let (output, reserved) = if testing {
+    // Only the first file of a merge writes something.
+    let merged_by_another = module == ModuleType::Doc
+        && *doc_action == DocAction::Merge
+        && batch.pdf_merge_list.first() != Some(&input);
+    let (output, reserved) = if testing || merged_by_another {
         (input.clone(), Ok(()))
     } else if media || image {
         match modules::archive::reserver(&output, false) {
@@ -184,8 +188,26 @@ fn process(batch: &Batch, input: PathBuf) {
             Ok(path) => (path, Ok(())),
             Err(e) => (wanted, Err(e)),
         }
+    } else if module == ModuleType::Doc {
+        let wanted = match doc_action {
+            DocAction::Split => output.with_file_name(format!("{stem}_pages")),
+            DocAction::Merge => output.with_file_name("merged_oxytools.pdf"),
+            _ => output,
+        };
+        match modules::archive::reserver(&wanted, *doc_action == DocAction::Split) {
+            Ok(path) => (path, Ok(())),
+            Err(e) => (wanted, Err(e)),
+        }
     } else {
         (output, Ok(()))
+    };
+
+    // ICO and JXL name their own files: `output` may be a file of the user.
+    let is_new = match module {
+        ModuleType::Image => image,
+        #[cfg(feature = "full")]
+        ModuleType::Audio | ModuleType::Video => media,
+        _ => !testing && !merged_by_another,
     };
 
     // ── Timing ──────────────────────────────────────────────
@@ -209,7 +231,7 @@ fn process(batch: &Batch, input: PathBuf) {
     let input_bytes = crate::queue::size(&input);
     if let Some(ticket) = batch.ticket {
         // Only an output this job has just created may be removed after a crash.
-        let created = (!testing && reserved.is_ok() && output.is_file()).then_some(&*output);
+        let created = (is_new && reserved.is_ok() && output.is_file()).then_some(&*output);
         batch.saved.journal().started(ticket, &input, created);
     }
 
@@ -235,7 +257,8 @@ fn process(batch: &Batch, input: PathBuf) {
         ModuleType::Video => {
             reserved.and_then(|()| media::video(batch, &job, &mut produit, &mut en_plus))
         }
-        ModuleType::Doc => doc::run(batch, &job),
+        ModuleType::Doc if merged_by_another => Ok(()),
+        ModuleType::Doc => reserved.and_then(|()| doc::run(batch, &job)),
         ModuleType::Image => reserved.and_then(|()| image::run(batch, &job, &mut ico_written)),
         _ => Ok(()),
     };
@@ -286,6 +309,9 @@ fn process(batch: &Batch, input: PathBuf) {
                 _ => "",
             };
             let written = || {
+                if merged_by_another {
+                    return Vec::new();
+                }
                 if !ico_written.is_empty() {
                     return ico_written.clone();
                 }
