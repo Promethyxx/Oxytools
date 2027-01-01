@@ -12,8 +12,6 @@
 ### feat:
 - CLI mode (`oxytools tag ...`)
 ### ci:
-- WinGet release
-- Automate WinGet updates through CI
 - Sign the Windows executables
 ### chore:
 - Add languages: Arabic, Egyptian Arabic, Iranian Persian, Urdu
