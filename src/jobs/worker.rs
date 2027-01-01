@@ -2,18 +2,20 @@ use super::*;
 use crate::choices::{ArchiveAction, Choice, DocAction, ImageAction};
 #[cfg(feature = "full")]
 use crate::choices::{AudioAction, VideoAction};
+#[cfg(feature = "full")]
+use crate::full::jobs::media;
 
 /// The file being processed and the names chosen for it.
-pub(super) struct Job<'a> {
-    pub(super) input: &'a Path,
-    pub(super) output: &'a Path,
-    pub(super) stem: &'a str,
-    pub(super) testing: bool,
-    pub(super) image: bool,
+pub(crate) struct Job<'a> {
+    pub(crate) input: &'a Path,
+    pub(crate) output: &'a Path,
+    pub(crate) stem: &'a str,
+    pub(crate) testing: bool,
+    pub(crate) image: bool,
 }
 
 /// Runs the waiting files of `batch` on up to `workers` threads.
-pub(super) fn start(batch: Batch, workers: usize) {
+pub(crate) fn start(batch: Batch, workers: usize) {
     let count = batch.exec.batch.lock().waiting.len();
     let batch = Arc::new(batch);
     for _ in 0..workers.min(count) {

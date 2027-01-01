@@ -12,9 +12,6 @@ use crate::{log_error, log_info};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-#[cfg(feature = "full")]
-pub(crate) mod scrap_step;
-
 const PRESETS_FILE: &str = "workflows.toml";
 
 /// The tab a step runs in. Every build keeps every name, so that a preset is never altered.
@@ -178,7 +175,7 @@ pub struct Workflow {
     pub run: Option<Run>,
     pub message: String,
     #[cfg(feature = "full")]
-    pub pending: scrap_step::PendingChoice,
+    pub pending: crate::scrap_step::PendingChoice,
 }
 
 // Passwords are left out on purpose: a preset is a plain text file.

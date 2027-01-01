@@ -2,7 +2,7 @@ use super::*;
 use crate::choices::TagAction;
 
 impl OxytoolsApp {
-    pub(super) fn ui_tag(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_tag(&mut self, ui: &mut egui::Ui) {
         let has_files = !self.core.current_files.is_empty();
         ui.vertical(|ui| {
             ui.add_enabled_ui(has_files || self.core.workflow.editing.is_some(), |ui| {
@@ -224,7 +224,7 @@ impl OxytoolsApp {
     }
 
     /// Applies the values typed in the section of `action`.
-    pub(super) fn ui_tag_apply(&mut self, ui: &mut egui::Ui, action: TagAction) {
+    pub(crate) fn ui_tag_apply(&mut self, ui: &mut egui::Ui, action: TagAction) {
         let ready = action != TagAction::Chapters || !self.core.tag.chapters.trim().is_empty();
         if ui
             .add_enabled(ready, egui::Button::new(self.core.lang.tag_apply))
@@ -234,7 +234,7 @@ impl OxytoolsApp {
         }
     }
 
-    pub(super) fn ui_tag_undo(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_tag_undo(&mut self, ui: &mut egui::Ui) {
         if self.core.workflow.editing.is_none() && ui.button(self.core.lang.tag_undo).clicked() {
             self.core.tag_clicked(TagAction::Undo);
         }

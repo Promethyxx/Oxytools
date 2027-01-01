@@ -10,18 +10,14 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 mod archive;
-mod batch;
+pub(crate) mod batch;
 mod doc;
 mod files;
 mod image;
 mod inspect;
-#[cfg(feature = "full")]
-mod media;
 mod queued;
-#[cfg(feature = "full")]
-mod scrape;
 mod state;
-mod worker;
+pub(crate) mod worker;
 
 use batch::Batch;
 pub(crate) use state::Execution;

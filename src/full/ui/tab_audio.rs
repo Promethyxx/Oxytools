@@ -3,7 +3,7 @@ use super::*;
 use crate::choices::AudioAction;
 
 impl OxytoolsApp {
-    pub(super) fn ui_audio(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_audio(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
         match self.core.audio.action {

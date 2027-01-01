@@ -166,7 +166,7 @@ fn test_workflow_scrap_button_sets_the_edited_step() {
 #[test]
 fn test_workflow_scrap_auto_match() {
     use crate::modules::scrap::ScrapeResult;
-    use crate::workflow::scrap_step::{confident_match, split_year};
+    use crate::scrap_step::{confident_match, split_year};
     assert_eq!(
         split_year("Alien.1979.1080p.BluRay"),
         ("Alien".to_string(), Some("1979".to_string()))

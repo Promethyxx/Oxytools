@@ -1,7 +1,7 @@
 use super::*;
 
 impl OxytoolsApp {
-    pub(super) fn ui_tutorial(&mut self, ctx: &egui::Context) {
+    pub(crate) fn ui_tutorial(&mut self, ctx: &egui::Context) {
         let Some(page) = self.view.tutorial_page else {
             return;
         };

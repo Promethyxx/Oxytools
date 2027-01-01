@@ -155,7 +155,7 @@ impl Core {
 
     fn rename_after(&mut self, downloads: Vec<std::thread::JoinHandle<()>>, data: &ScrapeResult) {
         let videos: Vec<PathBuf> = if data.is_series {
-            crate::workflow::scrap_step::video_files(&self.current_files)
+            crate::scrap_step::video_files(&self.current_files)
         } else {
             self.current_files.first().cloned().into_iter().collect()
         };
@@ -211,7 +211,7 @@ impl Core {
     /// Computes the names the episodes would get. `key` identifies the choices asked for.
     pub(crate) fn preview_series(&mut self, data: &ScrapeResult, key: String) {
         *self.scrap.preview.lock().unwrap_or_else(|e| e.into_inner()) = Some((key.clone(), None));
-        let videos = crate::workflow::scrap_step::video_files(&self.current_files);
+        let videos = crate::scrap_step::video_files(&self.current_files);
         let preview = Arc::clone(&self.scrap.preview);
         let tmdb_key = self.tmdb_api_key.clone();
         let lang_id = self.metadata_language();

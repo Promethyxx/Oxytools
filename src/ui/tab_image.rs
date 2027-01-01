@@ -2,7 +2,7 @@ use super::*;
 use crate::choices::{ImageAction, JxlMode};
 
 impl OxytoolsApp {
-    pub(super) fn ui_image(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_image(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
         match self.core.image.action {

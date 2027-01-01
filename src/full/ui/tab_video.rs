@@ -3,7 +3,7 @@ use super::*;
 use crate::choices::{RateMode, VideoAction};
 
 impl OxytoolsApp {
-    pub(super) fn ui_video(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_video(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
         match self.core.video.action {

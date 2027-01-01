@@ -3,7 +3,7 @@ use crate::choices::DocAction;
 use crate::modules::doc::PositionNumero;
 
 impl OxytoolsApp {
-    pub(super) fn ui_doc(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_doc(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
         match self.core.doc.action {

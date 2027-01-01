@@ -13,7 +13,7 @@ impl OxytoolsApp {
     }
 
     /// Button of the tabs that can describe their files, and the window it opens.
-    pub(super) fn ui_info(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_info(&mut self, ui: &mut egui::Ui) {
         if let Some(kind) = self.info_kind()
             && !self.core.current_files.is_empty()
             && self.core.workflow.editing.is_none()

@@ -33,7 +33,7 @@ impl Default for Shots {
 impl Shots {}
 
 impl OxytoolsApp {
-    pub(super) fn drive_screenshots(&mut self, ctx: &egui::Context) {
+    pub(crate) fn drive_screenshots(&mut self, ctx: &egui::Context) {
         ctx.request_repaint();
         self.view.tutorial_page = None;
         let languages = crate::lang::sorted();

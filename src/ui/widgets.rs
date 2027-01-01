@@ -1,15 +1,15 @@
 use eframe::egui;
 
-pub(super) const ITEM_HEIGHT: f32 = 56.0;
-pub(super) const MARK: egui::Color32 = egui::Color32::from_rgb(80, 190, 120);
+pub(crate) const ITEM_HEIGHT: f32 = 56.0;
+pub(crate) const MARK: egui::Color32 = egui::Color32::from_rgb(80, 190, 120);
 
 #[cfg(not(target_os = "android"))]
-pub(super) fn column_item(ui: &mut egui::Ui, selected: bool, label: &str) -> egui::Response {
+pub(crate) fn column_item(ui: &mut egui::Ui, selected: bool, label: &str) -> egui::Response {
     ui.add(egui::Button::selectable(selected, label).wrap())
 }
 
 /// Icon above the tab name; the two come from the same translated label.
-pub(super) fn rail_item(ui: &mut egui::Ui, selected: bool, label: &str) -> egui::Response {
+pub(crate) fn rail_item(ui: &mut egui::Ui, selected: bool, label: &str) -> egui::Response {
     let size = egui::vec2(ui.available_width(), ITEM_HEIGHT);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
     let enabled = ui.is_enabled();

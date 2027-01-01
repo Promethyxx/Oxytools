@@ -15,6 +15,14 @@ pub mod lang;
 pub mod logging;
 pub use logging::{log_error, log_info, log_warn};
 pub mod app_state;
+#[cfg(feature = "full")]
+mod full;
+#[cfg(feature = "full")]
+pub(crate) use full::scrap_step;
+#[cfg(feature = "full")]
+pub use full::shell;
+#[cfg(all(feature = "full", not(target_os = "android")))]
+pub use full::updater;
 mod choices;
 mod fonts;
 pub mod jobs;
@@ -23,13 +31,9 @@ pub mod picker;
 pub mod queue;
 pub mod session;
 pub mod settings;
-#[cfg(feature = "full")]
-pub mod shell;
 #[cfg(target_os = "android")]
 mod storage;
 pub mod ui;
-#[cfg(all(feature = "full", not(target_os = "android")))]
-pub mod updater;
 pub mod utils;
 pub mod window;
 pub mod workflow;

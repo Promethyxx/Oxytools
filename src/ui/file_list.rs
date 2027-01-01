@@ -6,7 +6,7 @@ const REMOVE: f32 = 24.0;
 
 impl OxytoolsApp {
     /// The loaded files with their details, then the room to drop others.
-    pub(super) fn ui_file_list(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_file_list(&mut self, ui: &mut egui::Ui) {
         ui.separator();
         let count = self
             .core

@@ -4,7 +4,7 @@ use crate::choices::{ScrapKind, TagAction};
 use crate::lang::Lang;
 use crate::workflow::{Module, Step};
 
-pub(super) fn action_label(lang: &Lang, module: ModuleType, action: &str) -> &'static str {
+pub(crate) fn action_label(lang: &Lang, module: ModuleType, action: &str) -> &'static str {
     match (module, action) {
         (ModuleType::Archive, "extract") => lang.act_extract,
         (ModuleType::Archive, "test") => lang.act_test,
@@ -154,7 +154,7 @@ fn step_label(lang: &Lang, step: &Step) -> String {
 
 impl OxytoolsApp {
     /// Replaces the tab bar while the settings of a step are open.
-    pub(super) fn ui_edit_header(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_edit_header(&mut self, ui: &mut egui::Ui) {
         let Some(index) = self.core.workflow.editing.as_ref().map(|e| e.index) else {
             return;
         };
@@ -174,7 +174,7 @@ impl OxytoolsApp {
         }
     }
 
-    pub(super) fn ui_edit_buttons(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_edit_buttons(&mut self, ui: &mut egui::Ui) {
         let Some(index) = self.core.workflow.editing.as_ref().map(|e| e.index) else {
             return;
         };
@@ -227,7 +227,7 @@ impl OxytoolsApp {
         picked
     }
 
-    pub(super) fn ui_workflow(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_workflow(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_preset_chips(ui);
         let height = ui.available_height() * 0.65;
@@ -349,7 +349,7 @@ impl OxytoolsApp {
         }
     }
 
-    pub(super) fn load_preset(&mut self, index: usize) {
+    pub(crate) fn load_preset(&mut self, index: usize) {
         if let Some(preset) = self.core.workflow.presets.get(index) {
             self.core.workflow.steps = preset.steps.clone();
             self.core.workflow.name = preset.name.clone();
@@ -358,7 +358,7 @@ impl OxytoolsApp {
     }
 
     /// A new workflow, then the saved ones, each drawn by `item`.
-    pub(super) fn ui_preset_entries(
+    pub(crate) fn ui_preset_entries(
         &mut self,
         ui: &mut egui::Ui,
         item: impl Fn(&mut egui::Ui, bool, &str) -> egui::Response,

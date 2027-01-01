@@ -1,7 +1,7 @@
 use super::*;
 
 impl OxytoolsApp {
-    pub(super) fn ui_rename(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_rename(&mut self, ui: &mut egui::Ui) {
         ui.vertical(|ui| {
             self.core.rename.previews =
                 modules::rename::preview(&self.core.current_files, &self.core.rename.cfg);
@@ -510,7 +510,7 @@ impl OxytoolsApp {
     }
 
     /// Apply, undo and reset.
-    pub(super) fn ui_rename_buttons(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_rename_buttons(&mut self, ui: &mut egui::Ui) {
         let has_files = !self.core.current_files.is_empty();
         if ui
             .add_enabled(

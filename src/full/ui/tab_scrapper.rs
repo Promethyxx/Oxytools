@@ -1,10 +1,10 @@
 use super::*;
 use crate::app_state::ScrapeEntry;
 use crate::choices::ScrapKind;
-use crate::workflow::scrap_step::Reply;
+use crate::scrap_step::Reply;
 
 impl OxytoolsApp {
-    pub(super) fn ui_scrapper(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    pub(crate) fn ui_scrapper(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if self.shows("keys") {
             // ── Key fields ───────────────────────────────────────────
             ui.horizontal(|ui| {
@@ -265,7 +265,7 @@ impl OxytoolsApp {
         }
     }
 
-    pub(super) fn ui_scrap_choice(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_scrap_choice(&mut self, ui: &mut egui::Ui) {
         let lang = self.core.lang;
         let rename = self.core.scrap.rename.then_some(self.core.scrap_naming());
         let mut slot = self
@@ -613,7 +613,7 @@ impl OxytoolsApp {
     }
 
     /// Gives back their name to the files renamed by the last search.
-    pub(super) fn ui_scrap_undo(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_scrap_undo(&mut self, ui: &mut egui::Ui) {
         if self.core.batch_running() || self.core.workflow.editing.is_some() {
             return;
         }

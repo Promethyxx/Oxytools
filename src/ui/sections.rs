@@ -5,7 +5,7 @@ use crate::choices::{ScrapSection, TagSection};
 
 impl OxytoolsApp {
     /// Sections of the current tab in display order, empty for tabs without any.
-    pub(super) fn sections(&self) -> Vec<(&'static str, &'static str)> {
+    pub(crate) fn sections(&self) -> Vec<(&'static str, &'static str)> {
         let lang = self.core.lang;
         match self.core.module_actif {
             ModuleType::Rename => vec![
@@ -58,7 +58,7 @@ impl OxytoolsApp {
     }
 
     /// The open section of the current tab.
-    pub(super) fn section_mut(&mut self) -> Option<&mut dyn Choice> {
+    pub(crate) fn section_mut(&mut self) -> Option<&mut dyn Choice> {
         match self.core.module_actif {
             ModuleType::Rename => Some(&mut self.core.rename.section),
             #[cfg(feature = "full")]
@@ -71,7 +71,7 @@ impl OxytoolsApp {
     }
 
     /// Sections whose settings will change something.
-    pub(super) fn marked_sections(&self) -> Vec<&'static str> {
+    pub(crate) fn marked_sections(&self) -> Vec<&'static str> {
         if self.core.module_actif != ModuleType::Rename {
             return Vec::new();
         }
@@ -100,13 +100,13 @@ impl OxytoolsApp {
     }
 
     /// Whether this part of the tab is on screen. A phone shows them all.
-    pub(super) fn shows(&mut self, id: &str) -> bool {
+    pub(crate) fn shows(&mut self, id: &str) -> bool {
         cfg!(target_os = "android") || self.section_mut().is_none_or(|open| open.id() == id)
     }
 
     /// Draws `body` when its section is the open one. On a phone only the rename
     /// rules have chips to choose from, other sections are folded in place.
-    pub(super) fn section(
+    pub(crate) fn section(
         &mut self,
         ui: &mut egui::Ui,
         id: &str,

@@ -6,7 +6,7 @@ const RAIL_WIDTH: f32 = 88.0;
 const ACTIONS_WIDTH: f32 = 220.0;
 
 impl OxytoolsApp {
-    pub(super) fn ui_rail(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_rail(&mut self, ui: &mut egui::Ui) {
         let frame = egui::Frame::side_top_panel(ui.style()).fill(ui.visuals().extreme_bg_color);
         egui::Panel::left("rail")
             .resizable(false)
@@ -38,7 +38,7 @@ impl OxytoolsApp {
     }
 
     /// Second column: the actions or the sections of the current tab.
-    pub(super) fn ui_action_column(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_action_column(&mut self, ui: &mut egui::Ui) {
         if self.core.module_actif == ModuleType::Workflow {
             self.ui_preset_column(ui);
             return;
@@ -100,7 +100,7 @@ impl OxytoolsApp {
             });
     }
 
-    pub(super) fn ui_action_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    pub(crate) fn ui_action_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         egui::Panel::bottom("action_bar")
             .resizable(false)
             .show(ui, |ui| {

@@ -1,7 +1,7 @@
 use super::*;
 
 impl OxytoolsApp {
-    pub(super) fn ui_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    pub(crate) fn ui_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.vertical(|ui| {
             #[cfg(target_os = "android")]
             ui.small(VERSION);

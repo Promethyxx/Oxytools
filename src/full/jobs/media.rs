@@ -1,8 +1,10 @@
-use super::*;
-#[cfg(feature = "full")]
 use crate::choices::{AudioAction, VideoAction};
+use crate::jobs::batch::Batch;
+use crate::jobs::worker::Job;
+use crate::{log_info, modules, utils};
+use std::path::{Path, PathBuf};
 
-pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> Result<(), String> {
+pub(crate) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> Result<(), String> {
     let conv_progress = &batch.exec.progress;
     let active_pids = &batch.exec.pids;
     let audio_action = &batch.audio_action;
@@ -86,7 +88,7 @@ pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> 
     }
 }
 
-pub(super) fn video(
+pub(crate) fn video(
     batch: &Batch,
     job: &Job,
     produit: &mut Option<PathBuf>,

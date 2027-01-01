@@ -7,7 +7,7 @@ const TOUCH: f32 = 44.0;
 
 impl OxytoolsApp {
     /// Name of the tab, with the way to the settings.
-    pub(super) fn ui_header(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_header(&mut self, ui: &mut egui::Ui) {
         ui.spacing_mut().interact_size.y = TOUCH;
         egui::Panel::top("header").resizable(false).show(ui, |ui| {
             ui.add_space(crate::android::TOP_MARGIN);
@@ -40,7 +40,7 @@ impl OxytoolsApp {
     }
 
     /// The tabs, within reach of the thumb. Settings are in the header.
-    pub(super) fn ui_tab_bar(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_tab_bar(&mut self, ui: &mut egui::Ui) {
         let frame = egui::Frame::side_top_panel(ui.style()).fill(ui.visuals().extreme_bg_color);
         egui::Panel::bottom("tab_bar")
             .resizable(false)
@@ -64,7 +64,7 @@ impl OxytoolsApp {
     }
 
     /// Progress and the buttons, just above the tabs.
-    pub(super) fn ui_mobile_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    pub(crate) fn ui_mobile_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         egui::Panel::bottom("action_bar")
             .resizable(false)
             .show(ui, |ui| {
@@ -108,7 +108,7 @@ impl OxytoolsApp {
     }
 
     /// The action of the tab, chosen in a sheet rising from the bottom.
-    pub(super) fn ui_action_button(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_action_button(&mut self, ui: &mut egui::Ui) {
         let actions = self.actions();
         let title = self
             .core
@@ -165,7 +165,7 @@ impl OxytoolsApp {
     }
 
     /// The sections of the tab, side by side, scrolled with the finger.
-    pub(super) fn ui_section_chips(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_section_chips(&mut self, ui: &mut egui::Ui) {
         let sections = self.sections();
         let marked = self.marked_sections();
         let Some(current) = self.section_mut() else {
@@ -202,7 +202,7 @@ impl OxytoolsApp {
     }
 
     /// One file a line: its size, or its new name in the rename tab.
-    pub(super) fn ui_mobile_files(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_mobile_files(&mut self, ui: &mut egui::Ui) {
         ui.separator();
         ui.horizontal(|ui| {
             ui.spacing_mut().interact_size.y = TOUCH;
@@ -272,7 +272,7 @@ impl OxytoolsApp {
     }
 
     /// The saved workflows, side by side.
-    pub(super) fn ui_preset_chips(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn ui_preset_chips(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::horizontal()
             .id_salt("preset_chips")
             .show(ui, |ui| {

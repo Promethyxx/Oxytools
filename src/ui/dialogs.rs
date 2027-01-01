@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 impl OxytoolsApp {
     #[cfg(not(target_os = "android"))]
-    pub(super) fn pick(&mut self, target: Target) {
+    pub(crate) fn pick(&mut self, target: Target) {
         use crate::picker::Kind;
         let mut dialog = rfd::FileDialog::new();
         if let Some((name, extension)) = target.filter() {
@@ -25,7 +25,7 @@ impl OxytoolsApp {
     }
 
     #[cfg(target_os = "android")]
-    pub(super) fn pick(&mut self, target: Target) {
+    pub(crate) fn pick(&mut self, target: Target) {
         self.view.explorer = Some(crate::picker::Explorer::new(
             target,
             &crate::android::storage_root(),
@@ -33,7 +33,7 @@ impl OxytoolsApp {
     }
 
     #[cfg(target_os = "android")]
-    pub(super) fn ui_explorer(&mut self, ui: &mut egui::Ui) -> bool {
+    pub(crate) fn ui_explorer(&mut self, ui: &mut egui::Ui) -> bool {
         use crate::picker::Outcome;
         let Some(mut explorer) = self.view.explorer.take() else {
             return false;

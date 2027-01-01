@@ -5,7 +5,7 @@ use crate::choices::{AudioAction, VideoAction};
 
 impl OxytoolsApp {
     /// Actions of the current tab in display order, empty for tabs without any.
-    pub(super) fn actions(&self) -> Vec<(&'static str, &'static str)> {
+    pub(crate) fn actions(&self) -> Vec<(&'static str, &'static str)> {
         let lang = self.core.lang;
         let mut actions = match self.core.module_actif {
             ModuleType::Archive => vec![
@@ -71,7 +71,7 @@ impl OxytoolsApp {
     }
 
     /// The chosen action of the current tab.
-    pub(super) fn action_mut(&mut self) -> Option<&mut dyn Choice> {
+    pub(crate) fn action_mut(&mut self) -> Option<&mut dyn Choice> {
         match self.core.module_actif {
             ModuleType::Archive => Some(&mut self.core.archive.action),
             #[cfg(feature = "full")]
