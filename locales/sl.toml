@@ -5,7 +5,6 @@ processing_files = "⚙️ Obdelava datotek: {}/{}..."  # format: {}/{}
 done_files = "✅ Končano: {}/{} datotek"  # format: {}/{}
 files_loaded = "📁 Naloženih datotek: {}"  # format: {}
 done = "✅ Končano"
-missing = "⚠️ Manjka: {}"  # format: {}
 active_pending = "Aktivnih: {} · na čakanju: {}"  # format: {} · {}
 done_processed = "✅ Končano - obdelanih datotek: {}"  # format: {}
 processing_pct = "⚙️ {}/{} datotek ({}%)"  # format: {}/{} ({}%)

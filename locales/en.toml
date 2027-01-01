@@ -8,7 +8,6 @@ processing_files = "⚙️ Processing {}/{} files..."  # format: {}/{}
 done_files = "✅ Done: {}/{} files"  # format: {}/{}
 files_loaded = "📁 {} files loaded"  # format: {}
 done = "✅ Done"
-missing = "⚠️ Missing: {}"  # format: {}
 active_pending = "{} active · {} pending"  # format: {} · {}
 done_processed = "✅ Done - {} files processed"  # format: {}
 processing_pct = "⚙️ {}/{} files ({}%)"  # format: {}/{} ({}%)

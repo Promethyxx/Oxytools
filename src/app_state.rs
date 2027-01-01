@@ -431,9 +431,7 @@ pub struct OxytoolsApp {
     pub(crate) current_stem: String,
     pub(crate) format_choisi: String,
     pub(crate) module_actif: ModuleType,
-    pub(crate) process: Option<std::process::Child>,
     pub(crate) status: Arc<Mutex<String>>,
-    pub(crate) deps_manquantes: Vec<String>,
     pub(crate) current_theme: String,
     #[cfg(feature = "screenshots")]
     pub(crate) shots: crate::ui::shots::Shots,
@@ -484,9 +482,7 @@ impl Default for OxytoolsApp {
             current_stem: String::new(),
             format_choisi: "mp4".into(),
             module_actif: ModuleType::Image,
-            process: None,
             status: Arc::new(Mutex::new(crate::lang::english().drop_files.into())),
-            deps_manquantes: Vec::new(),
             current_theme: "Dark".into(),
             #[cfg(feature = "screenshots")]
             shots: crate::ui::shots::Shots::new(),

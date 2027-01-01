@@ -224,7 +224,6 @@ impl eframe::App for OxytoolsApp {
                 self.tutorial_page = Some(0);
             }
             self.apply_theme(ctx);
-            self.verifier_deps();
         }
         #[cfg(feature = "screenshots")]
         self.drive_screenshots(ctx);
@@ -266,13 +265,6 @@ impl eframe::App for OxytoolsApp {
                 }
             }
         });
-        if let Some(ref mut c) = self.process {
-            if let Ok(Some(_)) = c.try_wait() {
-                *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self.lang.done.into();
-                self.process = None;
-            }
-            ctx.request_repaint();
-        }
         #[cfg(target_os = "android")]
         if self.ui_explorer(ui) {
             return;
@@ -307,14 +299,6 @@ impl eframe::App for OxytoolsApp {
 impl OxytoolsApp {
     /// What the current tab shows between the bars.
     fn ui_tab(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        if !self.deps_manquantes.is_empty() {
-            ui.colored_label(
-                egui::Color32::RED,
-                self.lang
-                    .missing
-                    .replace("{}", &self.deps_manquantes.join(", ")),
-            );
-        }
         if self.workflow.editing.is_some() {
             self.ui_edit_header(ui);
             ui.separator();

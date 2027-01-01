@@ -8,7 +8,6 @@ processing_files = "⚙️ Traitement {}/{} fichiers..."  # format: {}/{}
 done_files = "✅ Terminé : {}/{} fichiers"  # format: {}/{}
 files_loaded = "📁 {} fichiers chargés"  # format: {}
 done = "✅ Terminé"
-missing = "⚠️ Manquant : {}"  # format: {}
 active_pending = "{} actifs · {} en attente"  # format: {} · {}
 done_processed = "✅ Terminé — {} fichiers traités"  # format: {}
 processing_pct = "⚙️ {}/{} fichiers ({}%)"  # format: {}/{} ({}%)

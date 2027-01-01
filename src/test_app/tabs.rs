@@ -402,7 +402,6 @@ fn the_main_window_shows_progress_and_clears_the_queue() -> Outcome {
         screen.click(&mut app, tab)?;
     }
     *app.fichiers_produits.lock().map_err(|e| e.to_string())? = Some(vec![notes.clone()]);
-    app.deps_manquantes = vec!["ffmpeg".into()];
     screen.step(&mut app, Vec::new());
     assert_eq!(app.current_files, [notes]);
     app.format_choisi = "zip".into();
@@ -423,13 +422,7 @@ fn the_main_window_shows_progress_and_clears_the_queue() -> Outcome {
         .map_err(|e| e.to_string())?
         .insert(1, 0.5);
     screen.step(&mut app, Vec::new());
-    app.process = Some(std::process::Command::new("cargo").arg("-V").spawn()?);
-    let start = Instant::now();
-    while app.process.is_some() && start.elapsed() < Duration::from_secs(30) {
-        screen.step(&mut app, Vec::new());
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    assert!(app.process.is_none());
+    screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.clear_all)?;
     assert!(app.current_files.is_empty());
     Ok(())

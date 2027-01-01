@@ -6,7 +6,6 @@ processing_files = "⚙️ กำลังประมวลผล {}/{} ไฟ�
 done_files = "✅ เสร็จแล้ว: {}/{} ไฟล์"
 files_loaded = "📁 โหลดแล้ว {} ไฟล์"
 done = "✅ เสร็จแล้ว"
-missing = "⚠️ ไม่พบ: {}"
 active_pending = "กำลังทำ {} · รอ {}"
 done_processed = "✅ เสร็จแล้ว - ประมวลผล {} ไฟล์"
 processing_pct = "⚙️ {}/{} ไฟล์ ({}%)"

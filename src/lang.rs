@@ -26,7 +26,6 @@ lang_keys! {
         done_files,
         files_loaded,
         done,
-        missing,
         active_pending,
         done_processed,
         processing_pct,

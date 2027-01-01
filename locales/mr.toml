@@ -6,7 +6,6 @@ processing_files = "⚙️ {}/{} फाइल्सवर प्रक्रि�
 done_files = "✅ पूर्ण: {}/{} फाइल्स"
 files_loaded = "📁 {} फाइल्स लोड झाल्या"
 done = "✅ पूर्ण"
-missing = "⚠️ आढळले नाही: {}"
 active_pending = "{} सुरू · {} प्रलंबित"
 done_processed = "✅ पूर्ण - {} फाइल्सवर प्रक्रिया झाली"
 processing_pct = "⚙️ {}/{} फाइल्स ({}%)"

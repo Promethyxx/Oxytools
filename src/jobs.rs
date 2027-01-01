@@ -25,9 +25,6 @@ pub(crate) use state::SharedBatch;
 use worker::Job;
 
 impl OxytoolsApp {
-    pub(crate) fn verifier_deps(&mut self) {
-        self.deps_manquantes = Vec::new();
-    }
     pub(crate) fn lancer_batch(&mut self, ctx: egui::Context) {
         self.launch(ctx, None);
     }
