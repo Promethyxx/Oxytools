@@ -134,7 +134,7 @@ fn test_workflow_tag_button_sets_the_edited_step() {
     app.edit_step(0);
     assert!(app.module_actif == ModuleType::Tag);
     app.tag.edit_val = "for the step".into();
-    app.tag_clicked("nfo_poster");
+    app.tag_clicked(crate::choices::TagAction::NfoPoster);
     assert!(app.module_actif == ModuleType::Workflow);
     assert_eq!(app.workflow.steps[0].action(), "nfo_poster");
     assert_eq!(app.workflow.steps[0].text("tag_edit_val"), "for the step");
@@ -154,11 +154,11 @@ fn test_workflow_scrap_button_sets_the_edited_step() {
         custom_config_dir: Some(dir.clone()),
         ..Default::default()
     };
-    assert!(!app.record_scrap("movie"));
+    assert!(!app.record_scrap(crate::choices::ScrapKind::Movie));
     app.add_step("scrap", "movie");
     app.edit_step(0);
-    assert!(app.record_scrap("series"));
-    assert_eq!(app.workflow.steps[0].module, "scrap");
+    assert!(app.record_scrap(crate::choices::ScrapKind::Series));
+    assert_eq!(app.workflow.steps[0].module, crate::workflow::Module::Scrap);
     assert_eq!(app.workflow.steps[0].action(), "series");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -259,4 +259,17 @@ fn test_workflow_records_and_runs_rename() {
     assert!(dir.join("new.txt").exists());
     assert!(!app.rename.cfg.replace_enabled);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_workflow_preset_keeps_module_names() -> Result<(), String> {
+    use crate::workflow::{Module, Preset};
+    let text = "name = \"p\"\n\n[[steps]]\nmodule = \"video\"\n\n[steps.params]\n\n[[steps]]\nmodule = \"future\"\n\n[steps.params]\n";
+    let preset: Preset = toml::from_str(text).map_err(|e| e.to_string())?;
+    assert_eq!(preset.steps[0].module, Module::Video);
+    assert_eq!(preset.steps[1].module, Module::Other("future".into()));
+    let written = toml::to_string_pretty(&preset).map_err(|e| e.to_string())?;
+    assert!(written.contains("module = \"video\""));
+    assert!(written.contains("module = \"future\""));
+    Ok(())
 }

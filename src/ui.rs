@@ -5,7 +5,7 @@
 use crate::app_state::ScrapeEntry;
 use crate::app_state::{ModuleType, OxytoolsApp};
 #[cfg(feature = "full")]
-use crate::choices::TagSection;
+use crate::choices::{TagAction, TagSection};
 use crate::picker::Target;
 use crate::{VERSION, log_error, modules};
 use eframe::egui;
@@ -406,9 +406,9 @@ impl OxytoolsApp {
                 ui.add_enabled_ui(ready, |ui| {
                     ui.horizontal(|ui| {
                         match self.tag.section {
-                            TagSection::Fields => self.ui_tag_apply(ui, "fields"),
-                            TagSection::Tracks => self.ui_tag_apply(ui, "track"),
-                            TagSection::Chapters => self.ui_tag_apply(ui, "chapters"),
+                            TagSection::Fields => self.ui_tag_apply(ui, TagAction::Fields),
+                            TagSection::Tracks => self.ui_tag_apply(ui, TagAction::Track),
+                            TagSection::Chapters => self.ui_tag_apply(ui, TagAction::Chapters),
                             _ => {}
                         }
                         self.ui_tag_undo(ui);

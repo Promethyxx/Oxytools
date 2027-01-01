@@ -1,4 +1,5 @@
 use super::*;
+use crate::choices::TagAction;
 
 impl OxytoolsApp {
     pub(super) fn ui_tag(&mut self, ui: &mut egui::Ui) {
@@ -7,18 +8,18 @@ impl OxytoolsApp {
             ui.add_enabled_ui(has_files || self.workflow.editing.is_some(), |ui| {
                 if self.shows("nfo") {
                     if ui.button(self.lang.tag_mark_watched).clicked() {
-                        self.tag_clicked("watched");
+                        self.tag_clicked(TagAction::Watched);
                     }
                     if ui.button(self.lang.tag_inject_nfo).clicked() {
-                        self.tag_clicked("nfo");
+                        self.tag_clicked(TagAction::Nfo);
                     }
                     if ui.button(self.lang.tag_add_poster).clicked() {
-                        self.tag_clicked("poster");
+                        self.tag_clicked(TagAction::Poster);
                     }
                     // ── Inject NFO + Poster with custom checkboxes ───
                     ui.horizontal(|ui| {
                         if ui.button(self.lang.tag_inject_nfo_and_poster).clicked() {
-                            self.tag_clicked("nfo_poster");
+                            self.tag_clicked(TagAction::NfoPoster);
                         }
                         // Custom NFO checkbox
                         ui.checkbox(&mut self.tag.use_custom_nfo, self.lang.tag_custom_nfo);
@@ -66,14 +67,14 @@ impl OxytoolsApp {
                         }
                     });
                     if ui.button(self.lang.tag_reset_tags).clicked() {
-                        self.tag_clicked("reset");
+                        self.tag_clicked(TagAction::Reset);
                     }
                 }
                 if self.shows("title") {
                     ui.horizontal(|ui| {
                         ui.text_edit_singleline(&mut self.tag.edit_val);
                         if ui.button(self.lang.tag_edit_title).clicked() {
-                            self.tag_clicked("title");
+                            self.tag_clicked(TagAction::Title);
                         }
                     });
                 }
@@ -118,7 +119,7 @@ impl OxytoolsApp {
                 app.tag.fields.remove(i);
             }
             #[cfg(target_os = "android")]
-            app.ui_tag_apply(ui, "fields");
+            app.ui_tag_apply(ui, TagAction::Fields);
         });
     }
 
@@ -158,7 +159,7 @@ impl OxytoolsApp {
                 ui.text_edit_singleline(&mut app.tag.track_name);
             });
             #[cfg(target_os = "android")]
-            app.ui_tag_apply(ui, "track");
+            app.ui_tag_apply(ui, TagAction::Track);
         });
     }
 
@@ -168,7 +169,7 @@ impl OxytoolsApp {
                 ui.label(app.lang.tag_chapter_minutes);
                 ui.add(egui::DragValue::new(&mut app.tag.chapter_minutes).range(1..=120));
                 if ui.button(app.lang.tag_generate).clicked() {
-                    app.tag_clicked("chapters_auto");
+                    app.tag_clicked(TagAction::ChaptersAuto);
                 }
             });
             ui.horizontal(|ui| {
@@ -191,10 +192,10 @@ impl OxytoolsApp {
                     }
                 }
                 if app.workflow.editing.is_none() && ui.button(app.lang.tag_export).clicked() {
-                    app.tag_clicked("chapters_export");
+                    app.tag_clicked(TagAction::ChaptersExport);
                 }
                 if ui.button(app.lang.tag_remove_chapters).clicked() {
-                    app.tag_clicked("chapters_remove");
+                    app.tag_clicked(TagAction::ChaptersRemove);
                 }
             });
             ui.add(
@@ -203,13 +204,13 @@ impl OxytoolsApp {
                     .code_editor(),
             );
             #[cfg(target_os = "android")]
-            app.ui_tag_apply(ui, "chapters");
+            app.ui_tag_apply(ui, TagAction::Chapters);
         });
     }
 
     /// Applies the values typed in the section of `action`.
-    pub(super) fn ui_tag_apply(&mut self, ui: &mut egui::Ui, action: &str) {
-        let ready = action != "chapters" || !self.tag.chapters.trim().is_empty();
+    pub(super) fn ui_tag_apply(&mut self, ui: &mut egui::Ui, action: TagAction) {
+        let ready = action != TagAction::Chapters || !self.tag.chapters.trim().is_empty();
         if ui
             .add_enabled(ready, egui::Button::new(self.lang.tag_apply))
             .clicked()
@@ -220,7 +221,7 @@ impl OxytoolsApp {
 
     pub(super) fn ui_tag_undo(&mut self, ui: &mut egui::Ui) {
         if self.workflow.editing.is_none() && ui.button(self.lang.tag_undo).clicked() {
-            self.tag_clicked("undo");
+            self.tag_clicked(TagAction::Undo);
         }
     }
 

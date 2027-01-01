@@ -1,6 +1,8 @@
 use super::*;
+#[cfg(feature = "full")]
+use crate::choices::{ScrapKind, TagAction};
 use crate::lang::Lang;
-use crate::workflow::Step;
+use crate::workflow::{Module, Step};
 
 pub(super) fn action_label(lang: &Lang, module: ModuleType, action: &str) -> &'static str {
     match (module, action) {
@@ -57,19 +59,19 @@ pub(super) fn action_label(lang: &Lang, module: ModuleType, action: &str) -> &'s
 }
 
 /// The tabs a step can open.
-const TABS: &[&str] = &[
-    "archive",
+const TABS: &[Module] = &[
+    Module::Archive,
     #[cfg(feature = "full")]
-    "audio",
-    "doc",
-    "image",
-    "rename",
+    Module::Audio,
+    Module::Doc,
+    Module::Image,
+    Module::Rename,
     #[cfg(feature = "full")]
-    "scrap",
+    Module::Scrap,
     #[cfg(feature = "full")]
-    "tag",
+    Module::Tag,
     #[cfg(feature = "full")]
-    "video",
+    Module::Video,
 ];
 
 fn tab_name(lang: &Lang, module: ModuleType) -> &'static str {
@@ -93,19 +95,23 @@ fn operation_name(lang: &Lang, module: ModuleType, action: &str) -> &'static str
     match module {
         ModuleType::Rename => lang.tab_rename,
         #[cfg(feature = "full")]
-        ModuleType::Scrapper if action == "series" => lang.scrap_series,
+        ModuleType::Scrapper if ScrapKind::from_id(action) == Some(ScrapKind::Series) => {
+            lang.scrap_series
+        }
         #[cfg(feature = "full")]
         ModuleType::Scrapper => lang.scrap_movie,
         #[cfg(feature = "full")]
-        ModuleType::Tag => match action {
-            "watched" => lang.tag_mark_watched,
-            "nfo" => lang.tag_inject_nfo,
-            "poster" => lang.tag_add_poster,
-            "nfo_poster" => lang.tag_inject_nfo_and_poster,
-            "reset" => lang.tag_reset_tags,
-            "fields" => lang.tag_fields,
-            "track" => lang.tag_tracks,
-            "chapters" | "chapters_auto" | "chapters_remove" => lang.tag_chapters,
+        ModuleType::Tag => match TagAction::from_id(action) {
+            Some(TagAction::Watched) => lang.tag_mark_watched,
+            Some(TagAction::Nfo) => lang.tag_inject_nfo,
+            Some(TagAction::Poster) => lang.tag_add_poster,
+            Some(TagAction::NfoPoster) => lang.tag_inject_nfo_and_poster,
+            Some(TagAction::Reset) => lang.tag_reset_tags,
+            Some(TagAction::Fields) => lang.tag_fields,
+            Some(TagAction::Track) => lang.tag_tracks,
+            Some(TagAction::Chapters | TagAction::ChaptersAuto | TagAction::ChaptersRemove) => {
+                lang.tag_chapters
+            }
             _ => lang.tag_edit_title,
         },
         _ => action_label(lang, module, action),
@@ -117,7 +123,7 @@ fn step_label(lang: &Lang, step: &Step) -> String {
         return lang.wf_choose.to_string();
     }
     let Some(module) = step.module_type() else {
-        return step.module.clone();
+        return step.module.id().to_string();
     };
     if module == ModuleType::Rename {
         return lang.tab_rename.to_string();
@@ -172,7 +178,7 @@ impl OxytoolsApp {
                 .replace("{}", &(index + 1).to_string());
             // Tags and scraping get their action from a button of the tab.
             let chosen = self.workflow.steps.get(index).is_some_and(|s| {
-                !matches!(s.module.as_str(), "tag" | "scrap") || !s.action().is_empty()
+                !matches!(s.module, Module::Tag | Module::Scrap) || !s.action().is_empty()
             });
             if chosen && ui.button(validate).clicked() {
                 self.finish_edit(None);
@@ -183,7 +189,7 @@ impl OxytoolsApp {
         });
     }
 
-    fn ui_tab_list(&self, ui: &mut egui::Ui, index: usize, step: &Step) -> Option<&'static str> {
+    fn ui_tab_list(&self, ui: &mut egui::Ui, index: usize, step: &Step) -> Option<Module> {
         let mut picked = None;
         let width = if cfg!(target_os = "android") {
             (ui.available_width() - 80.0).max(160.0)
@@ -195,16 +201,9 @@ impl OxytoolsApp {
             .height(400.0)
             .selected_text(step_label(self.lang, step))
             .show_ui(ui, |ui| {
-                let mut tabs: Vec<(&'static str, &str)> = TABS
+                let mut tabs: Vec<(Module, &str)> = TABS
                     .iter()
-                    .filter_map(|&key| {
-                        let entry = Step {
-                            module: key.into(),
-                            params: Default::default(),
-                        };
-                        let module = entry.module_type()?;
-                        Some((key, tab_name(self.lang, module)))
-                    })
+                    .filter_map(|key| Some((key.clone(), tab_name(self.lang, key.module_type()?))))
                     .collect();
                 crate::lang::sort_options(self.lang_id, &mut tabs);
                 for (key, name) in tabs {

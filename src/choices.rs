@@ -171,6 +171,29 @@ choice!(TagSection {
     Chapters => "chapters",
 });
 
+#[cfg(feature = "full")]
+choice!(TagAction {
+    Nfo => "nfo",
+    Watched => "watched",
+    Poster => "poster",
+    NfoPoster => "nfo_poster",
+    Reset => "reset",
+    Title => "title",
+    Fields => "fields",
+    Track => "track",
+    Chapters => "chapters",
+    ChaptersAuto => "chapters_auto",
+    ChaptersExport => "chapters_export",
+    ChaptersRemove => "chapters_remove",
+    Undo => "undo",
+});
+
+#[cfg(feature = "full")]
+choice!(ScrapKind {
+    Movie => "movie",
+    Series => "series",
+});
+
 choice!(SettingsSection {
     General => "general",
     Performance => "performance",

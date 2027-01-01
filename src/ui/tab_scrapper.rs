@@ -1,4 +1,5 @@
 use super::*;
+use crate::choices::ScrapKind;
 
 impl OxytoolsApp {
     pub(super) fn ui_scrapper(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -183,7 +184,9 @@ impl OxytoolsApp {
                     });
                 };
                 let no_result_flag = Arc::clone(&self.scrap.no_result_flag);
-                if ui.button(self.lang.scrap_movie).clicked() && !self.record_scrap("movie") {
+                if ui.button(self.lang.scrap_movie).clicked()
+                    && !self.record_scrap(ScrapKind::Movie)
+                {
                     if tmdb_key.is_empty() && !anime {
                         *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
                             self.lang.scrap_error_no_key.into();
@@ -200,7 +203,9 @@ impl OxytoolsApp {
                         );
                     }
                 }
-                if ui.button(self.lang.scrap_series).clicked() && !self.record_scrap("series") {
+                if ui.button(self.lang.scrap_series).clicked()
+                    && !self.record_scrap(ScrapKind::Series)
+                {
                     if tmdb_key.is_empty() && !anime {
                         *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
                             self.lang.scrap_error_no_key.into();
@@ -828,7 +833,7 @@ impl OxytoolsApp {
                         *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
                             self.lang.scrap_error_no_key.into();
                     } else {
-                        self.start_scrap_step("movie", ctx.clone());
+                        self.start_scrap_step(ScrapKind::Movie, ctx.clone());
                     }
                 }
             });

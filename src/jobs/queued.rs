@@ -5,17 +5,18 @@ use crate::app_state::{ModuleType, OxytoolsApp};
 use crate::choices::VideoAction;
 use crate::choices::{ArchiveAction, DocAction};
 use crate::queue::Entry;
+use crate::workflow::Module;
 use eframe::egui;
 
-fn module_name(module: ModuleType) -> Option<&'static str> {
+fn module_name(module: ModuleType) -> Option<Module> {
     match module {
-        ModuleType::Archive => Some("archive"),
+        ModuleType::Archive => Some(Module::Archive),
         #[cfg(feature = "full")]
-        ModuleType::Audio => Some("audio"),
+        ModuleType::Audio => Some(Module::Audio),
         #[cfg(feature = "full")]
-        ModuleType::Video => Some("video"),
-        ModuleType::Doc => Some("doc"),
-        ModuleType::Image => Some("image"),
+        ModuleType::Video => Some(Module::Video),
+        ModuleType::Doc => Some(Module::Doc),
+        ModuleType::Image => Some(Module::Image),
         _ => None,
     }
 }
@@ -47,7 +48,7 @@ impl OxytoolsApp {
         let whole = whole
             || (self.module_actif == ModuleType::Video && self.video.action == VideoAction::Merge);
         Some(Entry::new(
-            module,
+            module.id(),
             self.capture_params(),
             self.current_files.clone(),
             whole,
@@ -60,18 +61,12 @@ impl OxytoolsApp {
             self.queue.playing = false;
             return;
         };
-        let module = match entry.module.as_str() {
-            "archive" => ModuleType::Archive,
-            #[cfg(feature = "full")]
-            "audio" => ModuleType::Audio,
-            #[cfg(feature = "full")]
-            "video" => ModuleType::Video,
-            "doc" => ModuleType::Doc,
-            "image" => ModuleType::Image,
-            _ => {
-                self.queue.journal().remove(entry.id);
-                return;
-            }
+        let Some(module) = Module::from(entry.module.as_str())
+            .module_type()
+            .filter(|&module| module_name(module).is_some())
+        else {
+            self.queue.journal().remove(entry.id);
+            return;
         };
         let params = self.capture_params();
         let saved_module = self.module_actif;

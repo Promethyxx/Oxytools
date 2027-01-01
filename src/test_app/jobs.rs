@@ -191,7 +191,9 @@ fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
     assert_eq!(reloaded.workflow.presets.len(), 1);
 
     app.workflow.steps.retain(|s| {
-        matches!(s.action(), "title" | "reset") || s.module == "rename" || s.module == "archive"
+        matches!(s.action(), "title" | "reset")
+            || s.module == crate::workflow::Module::Rename
+            || s.module == crate::workflow::Module::Archive
     });
     finish_workflow(&mut app)?;
     assert_eq!(app.workflow.message, lang.wf_done);

@@ -3,8 +3,9 @@
 // ═══════════════════════════════════════════════════════════════
 
 use crate::app_state::{ModuleType, OxytoolsApp};
+use crate::choices::ArchiveAction;
 #[cfg(feature = "full")]
-use crate::choices::{ScrapSection, TagSection};
+use crate::choices::{Choice, ScrapKind, ScrapSection, TagAction, TagSection};
 #[cfg(feature = "full")]
 use crate::modules;
 use crate::{log_error, log_info};
@@ -17,9 +18,105 @@ pub(crate) mod scrap_step;
 
 const PRESETS_FILE: &str = "workflows.toml";
 
+/// The tab a step runs in. Every build keeps every name, so that a preset is never altered.
+#[derive(Clone, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum Module {
+    #[default]
+    Empty,
+    Archive,
+    Audio,
+    Doc,
+    Image,
+    Rename,
+    Video,
+    Tag,
+    Scrap,
+    Other(String),
+}
+
+impl Module {
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Empty => "",
+            Self::Archive => "archive",
+            Self::Audio => "audio",
+            Self::Doc => "doc",
+            Self::Image => "image",
+            Self::Rename => "rename",
+            Self::Video => "video",
+            Self::Tag => "tag",
+            Self::Scrap => "scrap",
+            Self::Other(id) => id,
+        }
+    }
+
+    pub fn module_type(&self) -> Option<ModuleType> {
+        match self {
+            Self::Archive => Some(ModuleType::Archive),
+            #[cfg(feature = "full")]
+            Self::Audio => Some(ModuleType::Audio),
+            Self::Doc => Some(ModuleType::Doc),
+            Self::Rename => Some(ModuleType::Rename),
+            Self::Image => Some(ModuleType::Image),
+            #[cfg(feature = "full")]
+            Self::Video => Some(ModuleType::Video),
+            #[cfg(feature = "full")]
+            Self::Tag => Some(ModuleType::Tag),
+            #[cfg(feature = "full")]
+            Self::Scrap => Some(ModuleType::Scrapper),
+            #[cfg(not(feature = "full"))]
+            Self::Audio | Self::Video | Self::Tag | Self::Scrap => None,
+            Self::Empty | Self::Other(_) => None,
+        }
+    }
+
+    fn action_key(&self) -> &'static str {
+        match self {
+            Self::Archive => "archive_action",
+            Self::Audio => "audio_action",
+            Self::Video => "video_action",
+            Self::Doc => "doc_action",
+            Self::Image => "image_action",
+            Self::Tag => "tag_action",
+            Self::Scrap => "scrap_kind",
+            Self::Rename | Self::Empty | Self::Other(_) => "rename_action",
+        }
+    }
+}
+
+impl From<&str> for Module {
+    fn from(id: &str) -> Self {
+        match id {
+            "" => Self::Empty,
+            "archive" => Self::Archive,
+            "audio" => Self::Audio,
+            "doc" => Self::Doc,
+            "image" => Self::Image,
+            "rename" => Self::Rename,
+            "video" => Self::Video,
+            "tag" => Self::Tag,
+            "scrap" => Self::Scrap,
+            other => Self::Other(other.into()),
+        }
+    }
+}
+
+impl From<String> for Module {
+    fn from(id: String) -> Self {
+        id.as_str().into()
+    }
+}
+
+impl From<Module> for String {
+    fn from(module: Module) -> Self {
+        module.id().into()
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Step {
-    pub module: String,
+    pub module: Module,
     pub params: toml::Table,
 }
 
@@ -27,43 +124,23 @@ impl Step {
     /// A numbered row whose operation has not been chosen yet.
     pub fn empty() -> Self {
         Self {
-            module: String::new(),
+            module: Module::Empty,
             params: toml::Table::new(),
         }
     }
     pub fn is_empty(&self) -> bool {
-        self.module.is_empty()
+        self.module == Module::Empty
     }
     pub fn text(&self, key: &str) -> &str {
         self.params.get(key).and_then(|v| v.as_str()).unwrap_or("")
     }
     pub fn module_type(&self) -> Option<ModuleType> {
-        match self.module.as_str() {
-            "archive" => Some(ModuleType::Archive),
-            #[cfg(feature = "full")]
-            "audio" => Some(ModuleType::Audio),
-            "doc" => Some(ModuleType::Doc),
-            "rename" => Some(ModuleType::Rename),
-            "image" => Some(ModuleType::Image),
-            #[cfg(feature = "full")]
-            "video" => Some(ModuleType::Video),
-            #[cfg(feature = "full")]
-            "tag" => Some(ModuleType::Tag),
-            #[cfg(feature = "full")]
-            "scrap" => Some(ModuleType::Scrapper),
-            _ => None,
-        }
+        self.module.module_type()
     }
     pub fn action(&self) -> &str {
-        match self.module.as_str() {
-            "archive" => self.text("archive_action"),
-            "audio" => self.text("audio_action"),
-            "video" => self.text("video_action"),
-            "doc" => self.text("doc_action"),
-            "image" => self.text("image_action"),
-            "tag" => self.text("tag_action"),
-            "scrap" => self.text("scrap_kind"),
-            _ => "",
+        match self.module {
+            Module::Rename | Module::Empty | Module::Other(_) => "",
+            _ => self.text(self.module.action_key()),
         }
     }
 }
@@ -295,42 +372,29 @@ step_params!(
     pdf_sign_taille => doc.pdf_sign_taille,
 );
 
-fn action_key(module: &str) -> &'static str {
-    match module {
-        "archive" => "archive_action",
-        "audio" => "audio_action",
-        "video" => "video_action",
-        "doc" => "doc_action",
-        "image" => "image_action",
-        "tag" => "tag_action",
-        "scrap" => "scrap_kind",
-        _ => "rename_action",
-    }
-}
-
 /// The output formats an operation offers, the default one first.
-fn formats(module: &str, action: &str) -> &'static [&'static str] {
+fn formats(module: &Module, action: &str) -> &'static [&'static str] {
     match (module, action) {
-        ("archive", "compress") => &[
+        (Module::Archive, "compress") => &[
             "zip", "7z", "tar", "tar.gz", "tar.bz2", "tar.xz", "tar.lz4", "tar.zst", "gz", "bz2",
             "xz", "lz4", "zst",
         ],
-        ("archive", "convert" | "multi") => &crate::modules::archive::CONTAINER_FORMATS,
-        ("audio", "Convert") => &["mp3", "aac", "flac", "m4a", "ogg", "opus", "wav"],
-        ("video", "Convert") => &["mp4", "mkv", "webm", "mov", "ts", "avi", "gif"],
-        ("video", "trim" | "merge") => &["mkv", "mp4", "webm", "mov", "ts"],
-        ("video", "sub_burn") => &["mkv", "mp4", "webm"],
-        ("image", "Convert" | "resize") => &[
+        (Module::Archive, "convert" | "multi") => &crate::modules::archive::CONTAINER_FORMATS,
+        (Module::Audio, "Convert") => &["mp3", "aac", "flac", "m4a", "ogg", "opus", "wav"],
+        (Module::Video, "Convert") => &["mp4", "mkv", "webm", "mov", "ts", "avi", "gif"],
+        (Module::Video, "trim" | "merge") => &["mkv", "mp4", "webm", "mov", "ts"],
+        (Module::Video, "sub_burn") => &["mkv", "mp4", "webm"],
+        (Module::Image, "Convert" | "resize") => &[
             "png", "jpg", "webp", "jxl", "gif", "tiff", "exr", "ico", "pdf",
         ],
-        ("doc", "Convert") => &[
+        (Module::Doc, "Convert") => &[
             "pdf", "csv", "docx", "epub", "html", "md", "odt", "rtf", "txt", "xlsx",
         ],
         _ => &[],
     }
 }
 
-fn default_format(params: &mut toml::Table, module: &str, action: &str) {
+fn default_format(params: &mut toml::Table, module: &Module, action: &str) {
     let formats = formats(module, action);
     let current = params.get("format_choisi").and_then(|v| v.as_str());
     if let Some(default) = formats.first()
@@ -466,23 +530,21 @@ impl OxytoolsApp {
     #[cfg(test)]
     pub(crate) fn add_step(&mut self, module: &str, action: &str) {
         let mut params = self.capture_params();
-        params.insert(action_key(module).into(), action.into());
-        default_format(&mut params, module, action);
-        self.workflow.steps.push(Step {
-            module: module.into(),
-            params,
-        });
+        let module = Module::from(module);
+        params.insert(module.action_key().into(), action.into());
+        default_format(&mut params, &module, action);
+        self.workflow.steps.push(Step { module, params });
     }
 
     /// Puts the tab `module` on a row and opens it.
-    pub(crate) fn choose_tab(&mut self, index: usize, module: &str) {
+    pub(crate) fn choose_tab(&mut self, index: usize, module: Module) {
         let Some(step) = self.workflow.steps.get_mut(index) else {
             return;
         };
         let previous = step.clone();
         if step.module != module {
             *step = Step {
-                module: module.into(),
+                module,
                 params: toml::Table::new(),
             };
         }
@@ -523,11 +585,13 @@ impl OxytoolsApp {
         match module {
             ModuleType::Scrapper => self.scrap.section = ScrapSection::Search,
             ModuleType::Tag => {
-                let section = match action {
-                    "title" => TagSection::Title,
-                    "fields" => TagSection::Fields,
-                    "track" => TagSection::Tracks,
-                    "chapters" | "chapters_auto" | "chapters_remove" => TagSection::Chapters,
+                let section = match TagAction::from_id(action) {
+                    Some(TagAction::Title) => TagSection::Title,
+                    Some(TagAction::Fields) => TagSection::Fields,
+                    Some(TagAction::Track) => TagSection::Tracks,
+                    Some(
+                        TagAction::Chapters | TagAction::ChaptersAuto | TagAction::ChaptersRemove,
+                    ) => TagSection::Chapters,
                     _ => TagSection::Nfo,
                 };
                 self.tag.section = section;
@@ -544,11 +608,11 @@ impl OxytoolsApp {
         };
         let mut params = self.capture_params();
         if let Some(step) = self.workflow.steps.get_mut(editing.index) {
-            let key = action_key(&step.module);
+            let key = step.module.action_key();
             // These tabs have no action field: the step is the only place that holds it.
-            if matches!(step.module.as_str(), "rename" | "tag" | "scrap") {
-                let value = match step.module.as_str() {
-                    "rename" => "apply",
+            if matches!(step.module, Module::Rename | Module::Tag | Module::Scrap) {
+                let value = match step.module {
+                    Module::Rename => "apply",
                     _ => action.unwrap_or_else(|| step.text(key)),
                 };
                 params.insert(key.into(), value.into());
@@ -653,11 +717,12 @@ impl OxytoolsApp {
     /// True when the first step reads the file list and nothing has been dropped.
     pub(crate) fn needs_files(&self) -> bool {
         self.current_files.is_empty()
-            && !self
-                .workflow
-                .steps
-                .first()
-                .is_some_and(|s| matches!(s.action(), "backup" | "multi"))
+            && !self.workflow.steps.first().is_some_and(|s| {
+                matches!(
+                    ArchiveAction::from_id(s.action()),
+                    Some(ArchiveAction::Backup | ArchiveAction::Multi)
+                )
+            })
     }
 
     fn run_backup(&mut self) {
@@ -714,7 +779,11 @@ impl OxytoolsApp {
             return;
         }
         #[cfg(feature = "full")]
-        if self.workflow.steps.iter().any(|s| s.module == "scrap")
+        if self
+            .workflow
+            .steps
+            .iter()
+            .any(|s| s.module == Module::Scrap)
             && self.tmdb_api_key.is_empty()
             && std::env::var("TMDB_API_KEY").is_err()
         {
@@ -745,7 +814,7 @@ impl OxytoolsApp {
             "Workflow: step {}/{} | module={} action={}",
             index + 1,
             self.workflow.steps.len(),
-            step.module,
+            step.module.id(),
             step.action()
         ));
         self.workflow.message = crate::lang::fmt2(
@@ -766,20 +835,33 @@ impl OxytoolsApp {
         match module {
             #[cfg(feature = "full")]
             ModuleType::Tag => {
-                self.run_tag(step.action());
+                match TagAction::from_id(step.action()) {
+                    Some(action) => self.run_tag(action),
+                    None => {
+                        log_error(&format!("Workflow: unknown tag action: {}", step.action()));
+                        self.run_state.lock().failures = 1;
+                    }
+                }
                 ctx.request_repaint();
             }
             #[cfg(feature = "full")]
-            ModuleType::Scrapper => self.start_scrap_step(step.action(), ctx.clone()),
+            ModuleType::Scrapper => {
+                let kind = ScrapKind::from_id(step.action()).unwrap_or_default();
+                self.start_scrap_step(kind, ctx.clone());
+            }
             ModuleType::Rename => {
                 self.run_rename();
                 ctx.request_repaint();
             }
-            ModuleType::Archive if step.action() == "backup" => {
+            ModuleType::Archive
+                if ArchiveAction::from_id(step.action()) == Some(ArchiveAction::Backup) =>
+            {
                 self.run_backup();
                 ctx.request_repaint();
             }
-            ModuleType::Archive if step.action() == "multi" => {
+            ModuleType::Archive
+                if ArchiveAction::from_id(step.action()) == Some(ArchiveAction::Multi) =>
+            {
                 self.current_files = self.subfolders();
                 self.lancer_batch(ctx.clone());
             }
@@ -790,19 +872,19 @@ impl OxytoolsApp {
     }
 
     #[cfg(feature = "full")]
-    pub(crate) fn tag_clicked(&mut self, action: &str) {
+    pub(crate) fn tag_clicked(&mut self, action: TagAction) {
         if self.workflow.editing.is_some() {
-            self.finish_edit(Some(action));
+            self.finish_edit(Some(action.id()));
         } else {
             self.run_tag(action);
         }
     }
 
     #[cfg(feature = "full")]
-    fn run_tag(&mut self, action: &str) {
+    fn run_tag(&mut self, action: TagAction) {
         use modules::tag;
         let backups = self.config_dir().join("tag_backups");
-        let files = if action == "reset" {
+        let files = if action == TagAction::Reset {
             crate::utils::expand_to_mkv(&self.current_files)
         } else {
             self.current_files.clone()
@@ -828,34 +910,35 @@ impl OxytoolsApp {
             };
             // Nothing is written to a file that could not be saved first.
             let saved = match action {
-                "undo" | "chapters_export" => Ok(()),
+                TagAction::Undo | TagAction::ChaptersExport => Ok(()),
                 _ => modules::mkv::backup(&backups, path),
             };
             let result = saved.and_then(|()| match action {
-                "undo" => modules::mkv::restore(&backups, path),
-                "fields" => modules::mkv::set_fields(path, &self.tag.fields),
-                "track" => modules::mkv::edit_track(path, &self.track_edit()),
-                "chapters" => modules::mkv::set_chapters(path, &self.tag.chapters),
-                "chapters_remove" => modules::mkv::set_chapters(path, ""),
-                "chapters_auto" => match crate::utils::get_duration_secs(path) {
+                TagAction::Undo => modules::mkv::restore(&backups, path),
+                TagAction::Fields => modules::mkv::set_fields(path, &self.tag.fields),
+                TagAction::Track => modules::mkv::edit_track(path, &self.track_edit()),
+                TagAction::Chapters => modules::mkv::set_chapters(path, &self.tag.chapters),
+                TagAction::ChaptersRemove => modules::mkv::set_chapters(path, ""),
+                TagAction::ChaptersAuto => match crate::utils::get_duration_secs(path) {
                     Some(duration) => modules::mkv::set_chapters(
                         path,
                         &modules::mkv::interval_chapters(duration, self.tag.chapter_minutes),
                     ),
                     None => Err("unknown duration".into()),
                 },
-                "chapters_export" => modules::mkv::export_chapters(path).map(|_| ()),
-                "watched" => tag::marquer_vu(path, &path.with_extension("nfo"), self.lang_id),
-                "nfo" => tag::appliquer_tags(path, &nfo),
-                "poster" => add_poster(),
-                "nfo_poster" => {
+                TagAction::ChaptersExport => modules::mkv::export_chapters(path).map(|_| ()),
+                TagAction::Watched => {
+                    tag::marquer_vu(path, &path.with_extension("nfo"), self.lang_id)
+                }
+                TagAction::Nfo => tag::appliquer_tags(path, &nfo),
+                TagAction::Poster => add_poster(),
+                TagAction::NfoPoster => {
                     let tags = tag::appliquer_tags(path, &nfo);
                     let poster = add_poster();
                     tags.and(poster)
                 }
-                "reset" => tag::supprimer_tous_tags(path),
-                "title" => tag::modifier_tag(path, "title", &self.tag.edit_val),
-                other => Err(format!("unknown tag action: {other}")),
+                TagAction::Reset => tag::supprimer_tous_tags(path),
+                TagAction::Title => tag::modifier_tag(path, "title", &self.tag.edit_val),
             });
             match result {
                 Ok(()) => ok += 1,

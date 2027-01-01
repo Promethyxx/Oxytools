@@ -193,7 +193,7 @@ fn a_missing_key_is_reported_without_any_request() -> Outcome {
         tmdb_api_key: String::new(),
         ..Default::default()
     };
-    app.start_scrap_step("movie", egui::Context::default());
+    app.start_scrap_step(crate::choices::ScrapKind::Movie, egui::Context::default());
     for _ in 0..500 {
         if app.run_state.lock().completed == 1 {
             break;

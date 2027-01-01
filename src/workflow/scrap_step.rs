@@ -1,4 +1,5 @@
 use crate::app_state::OxytoolsApp;
+use crate::choices::{Choice, ScrapKind};
 use crate::lang::Lang;
 use crate::modules::rename::RenameResult;
 use crate::modules::scrap::{self, ScrapeResult, VIDEO_EXTENSIONS};
@@ -220,11 +221,11 @@ fn save(
 }
 
 impl OxytoolsApp {
-    pub(crate) fn record_scrap(&mut self, kind: &str) -> bool {
+    pub(crate) fn record_scrap(&mut self, kind: ScrapKind) -> bool {
         if self.workflow.editing.is_none() {
             return false;
         }
-        self.finish_edit(Some(kind));
+        self.finish_edit(Some(kind.id()));
         true
     }
 
@@ -279,8 +280,8 @@ impl OxytoolsApp {
         }
     }
 
-    pub(crate) fn start_scrap_step(&mut self, kind: &str, ctx: egui::Context) {
-        let is_series = kind == "series";
+    pub(crate) fn start_scrap_step(&mut self, kind: ScrapKind, ctx: egui::Context) {
+        let is_series = kind == ScrapKind::Series;
         let targets = targets(video_files(&self.current_files), is_series);
         let rename = self.scrap.rename.then_some(self.scrap_naming());
         let episode_titles = self.scrap.episode_title;
