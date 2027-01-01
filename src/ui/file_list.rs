@@ -9,18 +9,19 @@ impl OxytoolsApp {
     pub(super) fn ui_file_list(&mut self, ui: &mut egui::Ui) {
         ui.separator();
         let count = self
+            .core
             .lang
             .files_loaded
-            .replace("{}", &self.current_files.len().to_string());
+            .replace("{}", &self.core.current_files.len().to_string());
         let mut removed = None;
         row(
             ui,
             None,
             egui::RichText::new(count).strong(),
             [
-                self.lang.col_duration,
-                trimmed(self.lang.video_codec_label),
-                trimmed(self.lang.doc_size),
+                self.core.lang.col_duration,
+                trimmed(self.core.lang.video_codec_label),
+                trimmed(self.core.lang.doc_size),
             ]
             .map(|title| egui::RichText::new(title).strong()),
         );
@@ -31,9 +32,9 @@ impl OxytoolsApp {
         egui::ScrollArea::vertical()
             .id_salt("files")
             .max_height(room)
-            .show_rows(ui, height, self.current_files.len(), |ui, rows| {
+            .show_rows(ui, height, self.core.current_files.len(), |ui, rows| {
                 for index in rows {
-                    let Some(file) = self.current_files.get(index) else {
+                    let Some(file) = self.core.current_files.get(index) else {
                         break;
                     };
                     let ctx = ui.ctx().clone();
@@ -58,7 +59,7 @@ impl OxytoolsApp {
             self.remove_file(index);
         }
         ui.add_space(8.0);
-        ui.vertical_centered(|ui| ui.weak(self.lang.drop_more));
+        ui.vertical_centered(|ui| ui.weak(self.core.lang.drop_more));
     }
 }
 

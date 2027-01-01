@@ -1,4 +1,4 @@
-use crate::app_state::{ModuleType, OxytoolsApp};
+use crate::app_state::{Core, ModuleType};
 use crate::modules;
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -216,7 +216,7 @@ fn expand(paths: Vec<PathBuf>) -> Vec<PathBuf> {
     out
 }
 
-impl OxytoolsApp {
+impl Core {
     pub(crate) fn open_scrap(&mut self, files: Vec<PathBuf>) {
         self.module_actif = ModuleType::Scrapper;
         self.current_stem = files
@@ -526,7 +526,7 @@ mod tests {
 
     #[test]
     fn the_service_menu_lists_every_action() {
-        let lang = OxytoolsApp::default().lang;
+        let lang = Core::default().lang;
         let menu = service_menu("oxytools", lang);
         assert!(menu.contains("Actions=scrap;tag_vu;tag_nfo;tag_poster;tag_full;tag_reset;"));
         assert!(menu.contains("Exec=oxytools --tag-reset %F"));

@@ -1,4 +1,4 @@
-use crate::app_state::OxytoolsApp;
+use crate::app_state::Core;
 use crate::choices::{Choice, ScrapKind};
 use crate::jobs::Execution;
 use crate::modules::rename::RenameResult;
@@ -219,7 +219,7 @@ fn save(
     }
 }
 
-impl OxytoolsApp {
+impl Core {
     pub(crate) fn record_scrap(&mut self, kind: ScrapKind) -> bool {
         if self.workflow.editing.is_none() {
             return false;
@@ -256,7 +256,6 @@ impl OxytoolsApp {
             .unwrap_or_else(|e| e.into_inner())
             .clear();
         self.scrap.popup_query = None;
-        self.view.fullscreen = None;
         self.scrap
             .renamed
             .lock()

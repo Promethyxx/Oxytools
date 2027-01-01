@@ -21,6 +21,7 @@ pub mod jobs;
 pub mod modules;
 pub mod picker;
 pub mod queue;
+pub mod session;
 pub mod settings;
 #[cfg(feature = "full")]
 pub mod shell;
@@ -41,7 +42,7 @@ use eframe::egui;
 
 impl OxytoolsApp {
     fn apply_theme(&self, ctx: &egui::Context) {
-        match self.current_theme.as_str() {
+        match self.core.current_theme.as_str() {
             "Light" => ctx.set_visuals(egui::Visuals::light()),
             "Dark" => ctx.set_visuals(egui::Visuals::dark()),
             _ => ctx.set_visuals(egui::Visuals::default()),
@@ -61,8 +62,8 @@ pub fn run() -> eframe::Result {
     #[cfg(feature = "full")]
     if let shell::Launch::Tag(action, files) = &launch {
         let mut app = OxytoolsApp::default();
-        app.load_config();
-        shell::run_tag(*action, files, app.lang_id);
+        app.core.load_config();
+        shell::run_tag(*action, files, app.core.lang_id);
         log_info("=== OXYTOOLS FERMETURE ===");
         modules::binaries::cleanup();
         return Ok(());
@@ -96,19 +97,19 @@ pub fn run() -> eframe::Result {
         options,
         Box::new(move |cc| {
             let mut app = OxytoolsApp::default();
-            app.load_config();
+            app.core.load_config();
             app.view.window_geometry = geometry;
-            *app.queue.journal() = queue::Journal::open(&app.config_dir());
+            *app.core.queue.journal() = queue::Journal::open(&app.core.config_dir());
             #[cfg(feature = "full")]
             if let shell::Launch::Scrap(files) = launch {
-                app.open_scrap(files);
+                app.core.open_scrap(files);
             }
             #[cfg(all(feature = "full", not(feature = "screenshots")))]
-            if app.check_updates {
-                updater::check(&app.update, cc.egui_ctx.clone());
+            if app.core.check_updates {
+                updater::check(&app.core.update, cc.egui_ctx.clone());
             }
             app.apply_theme(&cc.egui_ctx);
-            fonts::apply(&cc.egui_ctx, app.lang_id);
+            fonts::apply(&cc.egui_ctx, app.core.lang_id);
             Ok(Box::new(app))
         }),
     );

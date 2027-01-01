@@ -1,6 +1,6 @@
 //! The queue of conversions, seen from the interface.
 
-use crate::app_state::{ModuleType, OxytoolsApp};
+use crate::app_state::{Core, ModuleType};
 #[cfg(feature = "full")]
 use crate::choices::VideoAction;
 use crate::choices::{ArchiveAction, DocAction};
@@ -20,7 +20,7 @@ fn module_name(module: ModuleType) -> Option<Module> {
     }
 }
 
-impl OxytoolsApp {
+impl Core {
     /// What is needed to run the current batch again, when it can be saved.
     /// Passwords and archive contents picked by hand are never written to disk.
     pub(crate) fn queue_entry(&self) -> Option<Entry> {

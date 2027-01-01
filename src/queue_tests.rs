@@ -1,5 +1,5 @@
 use super::*;
-use crate::app_state::{ModuleType, OxytoolsApp};
+use crate::app_state::{Core, ModuleType};
 
 #[test]
 fn an_interrupted_queue_comes_back_without_its_partial_output() -> Result<(), String> {
@@ -46,7 +46,7 @@ fn a_queued_batch_runs_with_its_own_settings() -> Result<(), String> {
     let input = dir.join("note.txt");
     std::fs::write(&input, "hello").map_err(|e| e.to_string())?;
 
-    let mut app = OxytoolsApp {
+    let mut app = Core {
         module_actif: ModuleType::Doc,
         format_choisi: "html".into(),
         current_files: vec![input.clone()],

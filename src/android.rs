@@ -30,9 +30,9 @@ fn android_main(app: AndroidApp) {
         options,
         Box::new(|cc| {
             let mut app = crate::app_state::OxytoolsApp::default();
-            app.load_config();
+            app.core.load_config();
             app.apply_theme(&cc.egui_ctx);
-            crate::fonts::apply(&cc.egui_ctx, app.lang_id);
+            crate::fonts::apply(&cc.egui_ctx, app.core.lang_id);
             Ok(Box::new(app))
         }),
     );

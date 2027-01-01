@@ -2,7 +2,7 @@
 //  OXYTOOLS — Conversion job orchestration (business logic)
 // ═══════════════════════════════════════════════════════════════
 
-use crate::app_state::{ModuleType, OxytoolsApp};
+use crate::app_state::{Core, ModuleType};
 use crate::choices::{ArchiveAction, Choice};
 use crate::{log_error, log_info, log_warn, modules, utils};
 use std::path::{Path, PathBuf};
@@ -27,7 +27,7 @@ use batch::Batch;
 pub(crate) use state::Execution;
 use worker::Job;
 
-impl OxytoolsApp {
+impl Core {
     pub(crate) fn lancer_batch(&mut self) {
         self.launch(None);
     }

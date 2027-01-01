@@ -3,7 +3,7 @@ use crate::modules::media_info::Kind;
 
 impl OxytoolsApp {
     fn info_kind(&self) -> Option<Kind> {
-        match self.module_actif {
+        match self.core.module_actif {
             #[cfg(feature = "full")]
             ModuleType::Audio | ModuleType::Video => Some(Kind::Media),
             ModuleType::Image => Some(Kind::Image),
@@ -15,24 +15,24 @@ impl OxytoolsApp {
     /// Button of the tabs that can describe their files, and the window it opens.
     pub(super) fn ui_info(&mut self, ui: &mut egui::Ui) {
         if let Some(kind) = self.info_kind()
-            && !self.current_files.is_empty()
-            && self.workflow.editing.is_none()
-            && ui.button(self.lang.media_info).clicked()
+            && !self.core.current_files.is_empty()
+            && self.core.workflow.editing.is_none()
+            && ui.button(self.core.lang.media_info).clicked()
         {
-            self.read_info(kind);
+            self.core.read_info(kind);
         }
         if !self.view.info_open {
             return;
         }
         let mut open = true;
         let mut export = false;
-        egui::Window::new(self.lang.media_info)
+        egui::Window::new(self.core.lang.media_info)
             .open(&mut open)
             .collapsible(false)
             .default_width(480.0)
             .show(ui.ctx(), |ui| {
                 let reports = self
-                    .view
+                    .core
                     .info_reports
                     .lock()
                     .unwrap_or_else(|e| e.into_inner());
@@ -40,7 +40,7 @@ impl OxytoolsApp {
                     ui.spinner();
                     return;
                 };
-                export = ui.button(self.lang.media_info_export).clicked();
+                export = ui.button(self.core.lang.media_info_export).clicked();
                 egui::ScrollArea::both().max_height(400.0).show(ui, |ui| {
                     for (i, report) in reports.iter().enumerate() {
                         let name = report.file.file_name().unwrap_or_default();

@@ -124,16 +124,19 @@ fn a_chosen_result_is_saved_for_movies_and_series() -> Outcome {
 #[test]
 fn the_choice_panel_sends_the_answer() -> Outcome {
     let dir = folder("panel")?;
-    let mut app = OxytoolsApp {
-        custom_config_dir: Some(dir),
-        module_actif: crate::app_state::ModuleType::Scrapper,
-        scrap: crate::app_state::ScrapState {
-            rename: true,
+    let mut app = crate::app_state::OxytoolsApp {
+        core: Core {
+            custom_config_dir: Some(dir),
+            module_actif: crate::app_state::ModuleType::Scrapper,
+            scrap: crate::app_state::ScrapState {
+                rename: true,
+                ..Default::default()
+            },
             ..Default::default()
         },
         ..Default::default()
     };
-    let lang = app.lang;
+    let lang = app.core.lang;
     let mut screen = Screen::new(&mut app);
     for (button, results) in [
         (lang.scrap_choose, vec![film("Alien")]),
@@ -142,8 +145,12 @@ fn the_choice_panel_sends_the_answer() -> Outcome {
         (lang.scrap_stop, Vec::new()),
     ] {
         let (reply, replies) = channel();
-        app.scrap.stop.store(false, Ordering::Relaxed);
-        *app.workflow.pending.lock().map_err(|e| e.to_string())? = Some(Pending {
+        app.core.scrap.stop.store(false, Ordering::Relaxed);
+        *app.core
+            .workflow
+            .pending
+            .lock()
+            .map_err(|e| e.to_string())? = Some(Pending {
             label: "label".into(),
             query: "query".into(),
             results,
@@ -157,11 +164,12 @@ fn the_choice_panel_sends_the_answer() -> Outcome {
             Reply::Skip => {}
         }
         assert_eq!(
-            app.scrap.stop.load(Ordering::Relaxed),
+            app.core.scrap.stop.load(Ordering::Relaxed),
             button == lang.scrap_stop
         );
         assert!(
-            app.workflow
+            app.core
+                .workflow
                 .pending
                 .lock()
                 .map_err(|e| e.to_string())?
@@ -187,7 +195,7 @@ fn a_missing_key_is_reported_without_any_request() -> Outcome {
     }
 
     let dir = folder("no_key")?;
-    let mut app = OxytoolsApp {
+    let mut app = Core {
         custom_config_dir: Some(dir.clone()),
         current_files: vec![dir.join("Film.mkv")],
         tmdb_api_key: String::new(),

@@ -474,7 +474,7 @@ fn test_video_langues_du_mux_et_toutes_les_pistes_srt() {
 #[cfg(feature = "full")]
 #[test]
 fn test_jobs_video_sans_ecrasement() {
-    use crate::app_state::{ModuleType, OxytoolsApp};
+    use crate::app_state::{Core, ModuleType};
     let dir = setup("test_jobs_sans_ecrasement");
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("dir");
@@ -484,7 +484,7 @@ fn test_jobs_video_sans_ecrasement() {
     fs::write(&previous, "old result").expect("write");
 
     let run = |action: &str| {
-        let mut app = OxytoolsApp {
+        let mut app = Core {
             module_actif: ModuleType::Video,
             format_choisi: "mp4".into(),
             current_files: vec![source.clone().into()],

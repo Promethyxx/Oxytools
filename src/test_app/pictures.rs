@@ -156,27 +156,27 @@ fn the_image_tab_keeps_its_options() -> Outcome {
     let dir = folder("image_tab")?;
     let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
     let mut app = app(&dir);
-    app.module_actif = ModuleType::Image;
-    app.image.action = crate::choices::ImageAction::Convert;
-    app.format_choisi = "jpg".into();
-    app.current_files = vec![photo];
-    let lang = app.lang;
+    app.core.module_actif = ModuleType::Image;
+    app.core.image.action = crate::choices::ImageAction::Convert;
+    app.core.format_choisi = "jpg".into();
+    app.core.current_files = vec![photo];
+    let lang = app.core.lang;
     let mut screen = Screen::new(&mut app);
     for label in [lang.save_format, lang.keep_quality] {
         screen.click(&mut app, label)?;
     }
-    assert!(app.image.save_format);
-    assert!(app.image.keep_quality);
+    assert!(app.core.image.save_format);
+    assert!(app.core.image.keep_quality);
     for (format, mode) in [("jxl", "lossless"), ("jxl", "folder"), ("jxl", "pivot")] {
-        app.format_choisi = format.into();
-        crate::choices::Choice::set_id(&mut app.image.jxl_mode, mode);
+        app.core.format_choisi = format.into();
+        crate::choices::Choice::set_id(&mut app.core.image.jxl_mode, mode);
         screen.step(&mut app, Vec::new());
     }
-    app.format_choisi = "ico".into();
+    app.core.format_choisi = "ico".into();
     screen.step(&mut app, Vec::new());
-    let before = app.image.ico_size_16;
+    let before = app.core.image.ico_size_16;
     screen.click(&mut app, "16×16")?;
-    assert_ne!(app.image.ico_size_16, before);
+    assert_ne!(app.core.image.ico_size_16, before);
     for label in [
         "32×32",
         "64×64",
@@ -187,12 +187,12 @@ fn the_image_tab_keeps_its_options() -> Outcome {
     ] {
         screen.click(&mut app, label)?;
     }
-    assert!(app.image.ico_size_custom);
-    app.image.action = crate::choices::ImageAction::Resize;
+    assert!(app.core.image.ico_size_custom);
+    app.core.image.action = crate::choices::ImageAction::Resize;
     screen.step(&mut app, Vec::new());
-    let before = app.image.save_format;
+    let before = app.core.image.save_format;
     screen.click(&mut app, lang.save_format)?;
-    assert_ne!(app.image.save_format, before);
+    assert_ne!(app.core.image.save_format, before);
     Ok(())
 }
 
@@ -283,29 +283,29 @@ fn image_jobs_never_overwrite_and_keep_their_format() -> Outcome {
     let dir = folder("image_names")?;
     let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
     let mut app = app(&dir);
-    app.module_actif = ModuleType::Image;
-    app.format_choisi = String::new();
-    app.image.action = crate::choices::ImageAction::Rotate;
+    app.core.module_actif = ModuleType::Image;
+    app.core.format_choisi = String::new();
+    app.core.image.action = crate::choices::ImageAction::Rotate;
     for _ in 0..2 {
-        app.current_files = vec![photo.clone()];
+        app.core.current_files = vec![photo.clone()];
         assert_eq!(run(&mut app)?, 0);
     }
     assert!(dir.join("photo_oxytools.jpg").exists());
     assert!(dir.join("photo_oxytools_2.jpg").exists());
 
-    app.image.action = crate::choices::ImageAction::Convert;
-    app.format_choisi = "ico".into();
-    app.image.ico_size_256 = false;
-    app.image.ico_size_custom = true;
-    app.image.ico_custom_w = "40".into();
-    app.image.ico_custom_h = "20".into();
-    app.current_files = vec![photo.clone()];
+    app.core.image.action = crate::choices::ImageAction::Convert;
+    app.core.format_choisi = "ico".into();
+    app.core.image.ico_size_256 = false;
+    app.core.image.ico_size_custom = true;
+    app.core.image.ico_custom_w = "40".into();
+    app.core.image.ico_custom_h = "20".into();
+    app.core.current_files = vec![photo.clone()];
     assert_eq!(run(&mut app)?, 0);
     assert!(dir.join("photo_40x20.ico").exists());
 
-    app.image.action = crate::choices::ImageAction::Resize;
-    app.format_choisi = "png".into();
-    app.current_files = vec![photo.clone()];
+    app.core.image.action = crate::choices::ImageAction::Resize;
+    app.core.format_choisi = "png".into();
+    app.core.current_files = vec![photo.clone()];
     assert_eq!(run(&mut app)?, 0, "no size given");
     let size = image::image_dimensions(dir.join("photo.jpg"))?;
     assert_eq!(

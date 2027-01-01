@@ -110,7 +110,7 @@ pub(super) struct Batch {
     pub(super) listing: Arc<Mutex<Option<ArchiveListing>>>,
 }
 
-impl OxytoolsApp {
+impl Core {
     pub(super) fn batch(&self) -> Batch {
         let exec = self.exec.clone();
         let saved = self.queue.clone();

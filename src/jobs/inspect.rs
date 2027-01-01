@@ -1,19 +1,18 @@
 //! Background reading of file details and archive contents.
 
-use crate::app_state::{ArchiveListing, OxytoolsApp};
+use crate::app_state::{ArchiveListing, Core};
 use crate::modules;
 use crate::modules::media_info::{self, Kind};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-impl OxytoolsApp {
+impl Core {
     /// Reads in the background: a whole season takes a moment.
     pub(crate) fn read_info(&mut self, kind: Kind) {
         let files = self.current_files.clone();
         // A new list, so that a slower previous reading cannot overwrite it.
-        self.view.info_reports = Default::default();
-        self.view.info_open = true;
-        let reports = Arc::clone(&self.view.info_reports);
+        self.info_reports = Default::default();
+        let reports = Arc::clone(&self.info_reports);
         let exec = self.exec.clone();
         std::thread::spawn(move || {
             let read: Vec<_> = files.iter().map(|f| media_info::read(f, kind)).collect();

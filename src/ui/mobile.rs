@@ -12,23 +12,26 @@ impl OxytoolsApp {
         egui::Panel::top("header").resizable(false).show(ui, |ui| {
             ui.add_space(crate::android::TOP_MARGIN);
             ui.horizontal(|ui| {
-                let title = if self.module_actif == ModuleType::Settings {
-                    self.lang.settings_heading
+                let title = if self.core.module_actif == ModuleType::Settings {
+                    self.core.lang.settings_heading
                 } else {
                     self.modules()
                         .into_iter()
-                        .find(|(module, _)| *module == self.module_actif)
+                        .find(|(module, _)| *module == self.core.module_actif)
                         .map_or("", |(_, label)| label)
                 };
                 ui.heading(title);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let settings = self.module_actif == ModuleType::Settings;
+                    let settings = self.core.module_actif == ModuleType::Settings;
                     let button =
                         egui::Button::selectable(settings, "⚙").min_size(egui::vec2(TOUCH, TOUCH));
-                    let response = ui.add_enabled(self.workflow.editing.is_none(), button);
-                    if response.on_hover_text(self.lang.tab_settings).clicked() {
-                        self.module_actif = ModuleType::Settings;
-                        self.load_config();
+                    let response = ui.add_enabled(self.core.workflow.editing.is_none(), button);
+                    if response
+                        .on_hover_text(self.core.lang.tab_settings)
+                        .clicked()
+                    {
+                        self.core.module_actif = ModuleType::Settings;
+                        self.core.load_config();
                     }
                 });
             });
@@ -51,9 +54,9 @@ impl OxytoolsApp {
                 ui.columns(tabs.len(), |columns| {
                     for (column, (module, label)) in columns.iter_mut().zip(tabs) {
                         column.set_height(ITEM_HEIGHT);
-                        if rail_item(column, self.module_actif == module, label).clicked() {
-                            self.module_actif = module;
-                            self.load_config();
+                        if rail_item(column, self.core.module_actif == module, label).clicked() {
+                            self.core.module_actif = module;
+                            self.core.load_config();
                         }
                     }
                 });
@@ -68,27 +71,32 @@ impl OxytoolsApp {
                 ui.spacing_mut().interact_size.y = TOUCH;
                 ui.add_space(4.0);
                 // The empty tab already asks for files.
-                let idle = *self.exec.status.lock().unwrap_or_else(|e| e.into_inner())
-                    == self.lang.drop_files;
-                if !idle || self.batch_running() {
+                let idle = *self
+                    .core
+                    .exec
+                    .status
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    == self.core.lang.drop_files;
+                if !idle || self.core.batch_running() {
                     self.ui_status(ui, ctx);
                 }
-                if self.batch_running() {
+                if self.core.batch_running() {
                     ui.horizontal_wrapped(|ui| self.ui_batch_control(ui));
                 }
                 ui.horizontal_wrapped(|ui| {
                     self.ui_tab_buttons(ui);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if self.module_actif != ModuleType::Settings
-                            && ui.button(self.lang.browse).clicked()
+                        if self.core.module_actif != ModuleType::Settings
+                            && ui.button(self.core.lang.browse).clicked()
                         {
                             self.pick(Target::Files);
                         }
                         if self.can_run() {
-                            let run = egui::Button::new(self.lang.run_all)
+                            let run = egui::Button::new(self.core.lang.run_all)
                                 .fill(ui.visuals().selection.bg_fill);
                             if ui.add(run).clicked() {
-                                self.lancer_batch();
+                                self.core.lancer_batch();
                             }
                             self.ui_queue_add(ui);
                         }
@@ -102,9 +110,13 @@ impl OxytoolsApp {
     /// The action of the tab, chosen in a sheet rising from the bottom.
     pub(super) fn ui_action_button(&mut self, ui: &mut egui::Ui) {
         let actions = self.actions();
-        let title = self.lang.action_label.trim_end_matches([' ', ':', '：']);
-        let module = self.module_actif;
-        let lang = self.lang;
+        let title = self
+            .core
+            .lang
+            .action_label
+            .trim_end_matches([' ', ':', '：']);
+        let module = self.core.module_actif;
+        let lang = self.core.lang;
         let Some(current) = self.action_mut() else {
             return;
         };
@@ -195,16 +207,17 @@ impl OxytoolsApp {
         ui.horizontal(|ui| {
             ui.spacing_mut().interact_size.y = TOUCH;
             let count = self
+                .core
                 .lang
                 .files_loaded
-                .replace("{}", &self.current_files.len().to_string());
+                .replace("{}", &self.core.current_files.len().to_string());
             ui.strong(count);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 self.ui_clear_all(ui);
             });
         });
         let mut removed = None;
-        for (index, file) in self.current_files.iter().enumerate() {
+        for (index, file) in self.core.current_files.iter().enumerate() {
             let size = egui::vec2(ui.available_width(), TOUCH);
             let layout = egui::Layout::left_to_right(egui::Align::Center);
             ui.allocate_ui_with_layout(size, layout, |ui| {
@@ -222,10 +235,11 @@ impl OxytoolsApp {
                 }
                 let name = file.file_name().unwrap_or_default().to_string_lossy();
                 let renamed = self
+                    .core
                     .rename
                     .previews
                     .get(index)
-                    .filter(|_| self.module_actif == ModuleType::Rename);
+                    .filter(|_| self.core.module_actif == ModuleType::Rename);
                 ui.vertical(|ui| {
                     ui.add(egui::Label::new(name.as_ref()).truncate());
                     let detail = match renamed {

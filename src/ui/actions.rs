@@ -6,8 +6,8 @@ use crate::choices::{AudioAction, VideoAction};
 impl OxytoolsApp {
     /// Actions of the current tab in display order, empty for tabs without any.
     pub(super) fn actions(&self) -> Vec<(&'static str, &'static str)> {
-        let lang = self.lang;
-        let mut actions = match self.module_actif {
+        let lang = self.core.lang;
+        let mut actions = match self.core.module_actif {
             ModuleType::Archive => vec![
                 (ArchiveAction::Compress.id(), lang.act_compress),
                 (ArchiveAction::Extract.id(), lang.act_extract),
@@ -66,20 +66,20 @@ impl OxytoolsApp {
             ],
             _ => Vec::new(),
         };
-        crate::lang::sort_options(self.lang_id, &mut actions);
+        crate::lang::sort_options(self.core.lang_id, &mut actions);
         actions
     }
 
     /// The chosen action of the current tab.
     pub(super) fn action_mut(&mut self) -> Option<&mut dyn Choice> {
-        match self.module_actif {
-            ModuleType::Archive => Some(&mut self.archive.action),
+        match self.core.module_actif {
+            ModuleType::Archive => Some(&mut self.core.archive.action),
             #[cfg(feature = "full")]
-            ModuleType::Audio => Some(&mut self.audio.action),
-            ModuleType::Doc => Some(&mut self.doc.action),
-            ModuleType::Image => Some(&mut self.image.action),
+            ModuleType::Audio => Some(&mut self.core.audio.action),
+            ModuleType::Doc => Some(&mut self.core.doc.action),
+            ModuleType::Image => Some(&mut self.core.image.action),
             #[cfg(feature = "full")]
-            ModuleType::Video => Some(&mut self.video.action),
+            ModuleType::Video => Some(&mut self.core.video.action),
             _ => None,
         }
     }

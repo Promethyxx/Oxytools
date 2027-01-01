@@ -30,16 +30,16 @@ impl OxytoolsApp {
 
     fn ui_rail_group(&mut self, ui: &mut egui::Ui, items: &[(ModuleType, &str)]) {
         for &(module, label) in items {
-            if rail_item(ui, self.module_actif == module, label).clicked() {
-                self.module_actif = module;
-                self.load_config();
+            if rail_item(ui, self.core.module_actif == module, label).clicked() {
+                self.core.module_actif = module;
+                self.core.load_config();
             }
         }
     }
 
     /// Second column: the actions or the sections of the current tab.
     pub(super) fn ui_action_column(&mut self, ui: &mut egui::Ui) {
-        if self.module_actif == ModuleType::Workflow {
+        if self.core.module_actif == ModuleType::Workflow {
             self.ui_preset_column(ui);
             return;
         }
@@ -81,7 +81,7 @@ impl OxytoolsApp {
         let title = self
             .modules()
             .into_iter()
-            .find(|(module, _)| *module == self.module_actif)
+            .find(|(module, _)| *module == self.core.module_actif)
             .map_or("", |(_, label)| label);
         egui::Panel::left("actions")
             .resizable(false)
@@ -110,16 +110,16 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     self.ui_tab_buttons(ui);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if self.module_actif != ModuleType::Settings
-                            && ui.button(self.lang.browse).clicked()
+                        if self.core.module_actif != ModuleType::Settings
+                            && ui.button(self.core.lang.browse).clicked()
                         {
                             self.pick(Target::Files);
                         }
                         if self.can_run() {
-                            let run = egui::Button::new(self.lang.run_all)
+                            let run = egui::Button::new(self.core.lang.run_all)
                                 .fill(ui.visuals().selection.bg_fill);
                             if ui.add(run).clicked() {
-                                self.lancer_batch();
+                                self.core.lancer_batch();
                             }
                             self.ui_queue_add(ui);
                         }

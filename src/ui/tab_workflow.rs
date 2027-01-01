@@ -155,36 +155,46 @@ fn step_label(lang: &Lang, step: &Step) -> String {
 impl OxytoolsApp {
     /// Replaces the tab bar while the settings of a step are open.
     pub(super) fn ui_edit_header(&mut self, ui: &mut egui::Ui) {
-        let Some(index) = self.workflow.editing.as_ref().map(|e| e.index) else {
+        let Some(index) = self.core.workflow.editing.as_ref().map(|e| e.index) else {
             return;
         };
-        let title = self.lang.wf_editing.replace("{}", &(index + 1).to_string());
-        let module = self.workflow.steps.get(index).and_then(Step::module_type);
+        let title = self
+            .core
+            .lang
+            .wf_editing
+            .replace("{}", &(index + 1).to_string());
+        let module = self
+            .core
+            .workflow
+            .steps
+            .get(index)
+            .and_then(Step::module_type);
         if let Some(module) = module {
-            ui.strong(format!("{title} · {}", tab_name(self.lang, module)));
+            ui.strong(format!("{title} · {}", tab_name(self.core.lang, module)));
         }
     }
 
     pub(super) fn ui_edit_buttons(&mut self, ui: &mut egui::Ui) {
-        let Some(index) = self.workflow.editing.as_ref().map(|e| e.index) else {
+        let Some(index) = self.core.workflow.editing.as_ref().map(|e| e.index) else {
             return;
         };
         #[cfg(target_os = "android")]
         ui.separator();
         ui.horizontal(|ui| {
             let validate = self
+                .core
                 .lang
                 .wf_validate
                 .replace("{}", &(index + 1).to_string());
             // Tags and scraping get their action from a button of the tab.
-            let chosen = self.workflow.steps.get(index).is_some_and(|s| {
+            let chosen = self.core.workflow.steps.get(index).is_some_and(|s| {
                 !matches!(s.module, Module::Tag | Module::Scrap) || !s.action().is_empty()
             });
             if chosen && ui.button(validate).clicked() {
-                self.finish_edit(None);
+                self.core.finish_edit(None);
             }
-            if ui.button(self.lang.wf_cancel).clicked() {
-                self.close_edit();
+            if ui.button(self.core.lang.wf_cancel).clicked() {
+                self.core.close_edit();
             }
         });
     }
@@ -199,13 +209,15 @@ impl OxytoolsApp {
         egui::ComboBox::from_id_salt(("wf_step", index))
             .width(width)
             .height(400.0)
-            .selected_text(step_label(self.lang, step))
+            .selected_text(step_label(self.core.lang, step))
             .show_ui(ui, |ui| {
                 let mut tabs: Vec<(Module, &str)> = TABS
                     .iter()
-                    .filter_map(|key| Some((key.clone(), tab_name(self.lang, key.module_type()?))))
+                    .filter_map(|key| {
+                        Some((key.clone(), tab_name(self.core.lang, key.module_type()?)))
+                    })
                     .collect();
-                crate::lang::sort_options(self.lang_id, &mut tabs);
+                crate::lang::sort_options(self.core.lang_id, &mut tabs);
                 for (key, name) in tabs {
                     if ui.selectable_label(step.module == key, name).clicked() {
                         picked = Some(key);
@@ -222,29 +234,29 @@ impl OxytoolsApp {
         egui::ScrollArea::vertical()
             .max_height(height)
             .show(ui, |ui| {
-                let idle = self.workflow.run.is_none();
+                let idle = self.core.workflow.run.is_none();
                 ui.add_enabled_ui(idle, |ui| self.ui_workflow_editor(ui));
                 #[cfg(feature = "full")]
                 self.ui_scrap_choice(ui);
-                if !self.workflow.message.is_empty() {
+                if !self.core.workflow.message.is_empty() {
                     ui.separator();
-                    ui.label(&self.workflow.message);
+                    ui.label(&self.core.workflow.message);
                 }
             });
     }
 
     fn ui_workflow_editor(&mut self, ui: &mut egui::Ui) {
-        if self.workflow.steps.is_empty() {
-            self.workflow.steps.push(Step::empty());
+        if self.core.workflow.steps.is_empty() {
+            self.core.workflow.steps.push(Step::empty());
         }
-        ui.small(self.lang.wf_hint);
+        ui.small(self.core.lang.wf_hint);
 
-        let count = self.workflow.steps.len();
+        let count = self.core.workflow.steps.len();
         let mut pick = None;
         let mut edit = None;
         let mut swap = None;
         let mut remove = None;
-        for (i, step) in self.workflow.steps.iter().enumerate() {
+        for (i, step) in self.core.workflow.steps.iter().enumerate() {
             ui.horizontal_wrapped(|ui| {
                 ui.strong(format!("{}.", i + 1));
                 if let Some(picked) = self.ui_tab_list(ui, i, step) {
@@ -276,61 +288,72 @@ impl OxytoolsApp {
                 }
             });
         }
-        let filled = self.workflow.steps.last().is_some_and(|s| !s.is_empty());
+        let filled = self
+            .core
+            .workflow
+            .steps
+            .last()
+            .is_some_and(|s| !s.is_empty());
         if ui.add_enabled(filled, egui::Button::new("➕")).clicked() {
-            self.workflow.steps.push(Step::empty());
+            self.core.workflow.steps.push(Step::empty());
         }
         if let Some((i, module)) = pick {
-            self.choose_tab(i, module);
+            self.core.choose_tab(i, module);
         }
         if let Some((a, b)) = swap {
-            self.workflow.steps.swap(a, b);
+            self.core.workflow.steps.swap(a, b);
         }
         if let Some(i) = remove {
-            self.workflow.steps.remove(i);
+            self.core.workflow.steps.remove(i);
         }
         if let Some(i) = edit {
-            self.edit_step(i);
+            self.core.edit_step(i);
         }
 
-        let complete = self.steps_complete();
+        let complete = self.core.steps_complete();
         if complete {
             ui.horizontal_wrapped(|ui| {
-                ui.label(self.lang.wf_name);
-                ui.add(egui::TextEdit::singleline(&mut self.workflow.name).desired_width(180.0));
-                let named = !self.workflow.name.trim().is_empty();
+                ui.label(self.core.lang.wf_name);
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.core.workflow.name).desired_width(180.0),
+                );
+                let named = !self.core.workflow.name.trim().is_empty();
                 if ui
-                    .add_enabled(named, egui::Button::new(self.lang.rename_save))
+                    .add_enabled(named, egui::Button::new(self.core.lang.rename_save))
                     .clicked()
                 {
-                    self.save_preset();
+                    self.core.save_preset();
                 }
                 if let Some(i) = self
+                    .core
                     .workflow
                     .presets
                     .iter()
-                    .position(|p| p.name == self.workflow.name)
+                    .position(|p| p.name == self.core.workflow.name)
                     && ui.button("🗑").clicked()
                 {
-                    self.delete_preset(i);
+                    self.core.delete_preset(i);
                 }
             });
-            if self.needs_files() {
-                ui.small(self.lang.wf_need_files);
+            if self.core.needs_files() {
+                ui.small(self.core.lang.wf_need_files);
             } else if ui
-                .add_enabled(!self.batch_running(), egui::Button::new(self.lang.wf_run))
+                .add_enabled(
+                    !self.core.batch_running(),
+                    egui::Button::new(self.core.lang.wf_run),
+                )
                 .clicked()
             {
-                self.start_workflow();
+                self.core.start_workflow();
             }
         }
     }
 
     pub(super) fn load_preset(&mut self, index: usize) {
-        if let Some(preset) = self.workflow.presets.get(index) {
-            self.workflow.steps = preset.steps.clone();
-            self.workflow.name = preset.name.clone();
-            self.workflow.message.clear();
+        if let Some(preset) = self.core.workflow.presets.get(index) {
+            self.core.workflow.steps = preset.steps.clone();
+            self.core.workflow.name = preset.name.clone();
+            self.core.workflow.message.clear();
         }
     }
 
@@ -340,21 +363,22 @@ impl OxytoolsApp {
         ui: &mut egui::Ui,
         item: impl Fn(&mut egui::Ui, bool, &str) -> egui::Response,
     ) {
-        if self.workflow.run.is_some() {
+        if self.core.workflow.run.is_some() {
             ui.disable();
         }
         let open = self
+            .core
             .workflow
             .presets
             .iter()
-            .position(|p| p.name == self.workflow.name);
-        if item(ui, open.is_none(), self.lang.section_new).clicked() {
-            self.workflow.steps.clear();
-            self.workflow.name.clear();
-            self.workflow.message.clear();
+            .position(|p| p.name == self.core.workflow.name);
+        if item(ui, open.is_none(), self.core.lang.section_new).clicked() {
+            self.core.workflow.steps.clear();
+            self.core.workflow.name.clear();
+            self.core.workflow.message.clear();
         }
         let mut load = None;
-        for (i, preset) in self.workflow.presets.iter().enumerate() {
+        for (i, preset) in self.core.workflow.presets.iter().enumerate() {
             let label = format!("{} ({})", preset.name, preset.steps.len());
             if item(ui, open == Some(i), &label).clicked() {
                 load = Some(i);

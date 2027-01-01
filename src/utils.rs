@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════
-//  OXYTOOLS — Pure utility functions (no dependency on OxytoolsApp)
+//  OXYTOOLS — Pure utility functions (no dependency on Core)
 // ═══════════════════════════════════════════════════════════════
 
 use std::collections::{HashMap, HashSet, VecDeque};

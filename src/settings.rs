@@ -2,13 +2,13 @@
 //  OXYTOOLS — Configuration loading and saving (settings.toml)
 // ═══════════════════════════════════════════════════════════════
 
-use crate::app_state::{ModuleType, OxytoolsApp};
+use crate::app_state::{Core, ModuleType};
 #[cfg(feature = "full")]
 use crate::choices::Choice;
 use crate::modules;
 use std::path::PathBuf;
 
-impl OxytoolsApp {
+impl Core {
     /// Path of the config folder: next to the exe when writable, otherwise the OS user config folder.
     pub(crate) fn exe_config_dir() -> std::path::PathBuf {
         crate::utils::default_config_dir()
@@ -73,7 +73,7 @@ impl OxytoolsApp {
                 .and_then(|a| a.get("tutorial_hidden"))
                 .and_then(|v| v.as_bool())
             {
-                self.view.tutorial_hidden = hidden;
+                self.tutorial_hidden = hidden;
             }
             #[cfg(all(feature = "full", not(target_os = "android")))]
             if let Some(check) = parsed
@@ -377,7 +377,7 @@ impl OxytoolsApp {
             );
             app_table.insert(
                 "tutorial_hidden".to_string(),
-                toml::Value::Boolean(self.view.tutorial_hidden),
+                toml::Value::Boolean(self.tutorial_hidden),
             );
             #[cfg(all(feature = "full", not(target_os = "android")))]
             app_table.insert(

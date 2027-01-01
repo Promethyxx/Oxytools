@@ -439,14 +439,22 @@ pub(crate) struct ViewState {
     pub(crate) info_open: bool,
     #[cfg(not(target_os = "android"))]
     pub(crate) file_details: modules::file_details::Cache,
-    pub(crate) info_reports: Arc<Mutex<Option<Vec<modules::media_info::Report>>>>,
     #[cfg(target_os = "android")]
     pub(crate) explorer: Option<crate::picker::Explorer>,
     pub(crate) tutorial_page: Option<usize>,
-    pub(crate) tutorial_hidden: bool,
 }
 
+/// The window: what the application knows and does, and how it is shown.
+#[derive(Default)]
 pub struct OxytoolsApp {
+    pub(crate) core: Core,
+    pub(crate) view: ViewState,
+}
+
+/// State and behaviour of the application, independent of the window.
+pub struct Core {
+    pub(crate) info_reports: Arc<Mutex<Option<Vec<modules::media_info::Report>>>>,
+    pub(crate) tutorial_hidden: bool,
     pub(crate) current_files: Vec<PathBuf>,
     pub(crate) current_stem: String,
     pub(crate) format_choisi: String,
@@ -460,7 +468,6 @@ pub struct OxytoolsApp {
     pub(crate) keys_env_path: Option<PathBuf>,
     pub(crate) max_parallel_jobs: usize,
     pub(crate) exec: crate::jobs::Execution,
-    pub(crate) view: ViewState,
     pub(crate) queue: crate::queue::Queue,
     pub(crate) workflow: crate::workflow::Workflow,
     #[cfg(all(feature = "full", not(target_os = "android")))]
@@ -480,7 +487,7 @@ pub struct OxytoolsApp {
     pub(crate) image: ImageState,
     pub(crate) rename: RenameState,
 }
-impl Default for OxytoolsApp {
+impl Default for Core {
     fn default() -> Self {
         Self {
             current_files: Vec::new(),
@@ -495,7 +502,8 @@ impl Default for OxytoolsApp {
             fanart_api_key: String::new(),
             keys_env_path: None,
             max_parallel_jobs: 4,
-            view: Default::default(),
+            info_reports: Default::default(),
+            tutorial_hidden: false,
             exec: crate::jobs::Execution::new(crate::lang::english().drop_files),
             queue: Default::default(),
             workflow: crate::workflow::Workflow::default(),

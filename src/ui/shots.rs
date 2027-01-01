@@ -49,11 +49,11 @@ impl OxytoolsApp {
 
         if self.view.shots.frames == 0 {
             let (lang, lang_id) = crate::lang::get(language.id);
-            self.translate_idle_status(self.lang, lang);
-            self.lang = lang;
-            self.lang_id = lang_id;
-            self.current_theme = if light { "Light" } else { "Dark" }.into();
-            self.module_actif = module;
+            self.core.translate_idle_status(self.core.lang, lang);
+            self.core.lang = lang;
+            self.core.lang_id = lang_id;
+            self.core.current_theme = if light { "Light" } else { "Dark" }.into();
+            self.core.module_actif = module;
             self.apply_theme(ctx);
             crate::fonts::apply(ctx, lang_id);
         }

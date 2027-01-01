@@ -2,7 +2,7 @@
 //  OXYTOOLS — Workflows: chained actions saved as presets
 // ═══════════════════════════════════════════════════════════════
 
-use crate::app_state::{ModuleType, OxytoolsApp};
+use crate::app_state::{Core, ModuleType};
 use crate::choices::ArchiveAction;
 #[cfg(feature = "full")]
 use crate::choices::{Choice, ScrapKind, ScrapSection, TagAction, TagSection};
@@ -184,7 +184,7 @@ pub struct Workflow {
 // Passwords are left out on purpose: a preset is a plain text file.
 macro_rules! step_params {
     ($($(#[$cfg:meta])? $key:ident => $($field:ident).+),* $(,)?) => {
-        impl OxytoolsApp {
+        impl Core {
             pub(crate) fn capture_params(&self) -> toml::Table {
                 let mut table = toml::Table::new();
                 $(
@@ -453,7 +453,7 @@ fn files_in(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-impl OxytoolsApp {
+impl Core {
     pub(crate) fn load_presets(&mut self) {
         let path = self.config_dir().join(PRESETS_FILE);
         if !path.exists() {

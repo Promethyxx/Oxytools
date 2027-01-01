@@ -1,10 +1,10 @@
 //! Files written on request from the window.
 
-use crate::app_state::OxytoolsApp;
+use crate::app_state::Core;
 use crate::{log_error, modules};
 use std::path::Path;
 
-impl OxytoolsApp {
+impl Core {
     #[cfg(feature = "full")]
     pub(crate) fn save_keys(&mut self, target: &Path) {
         let content = format!(
@@ -60,7 +60,6 @@ impl OxytoolsApp {
 
     pub(crate) fn save_info(&mut self, path: &Path) {
         let text = self
-            .view
             .info_reports
             .lock()
             .unwrap_or_else(|e| e.into_inner())

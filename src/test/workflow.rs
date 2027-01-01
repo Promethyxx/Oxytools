@@ -58,7 +58,7 @@ fn test_workflow_chains_ico_png_pdf() {
         .save(&ico)
         .expect("test icon");
 
-    let mut app = crate::app_state::OxytoolsApp {
+    let mut app = crate::app_state::Core {
         custom_config_dir: Some(dir.clone()),
         current_files: vec![ico.clone()],
         format_choisi: "png".into(),
@@ -120,7 +120,7 @@ fn test_archive_convert_writes_next_to_source() {
 fn test_workflow_tag_button_sets_the_edited_step() {
     use crate::app_state::ModuleType;
     let dir = std::env::temp_dir().join("oxytools_test_workflow_edit");
-    let mut app = crate::app_state::OxytoolsApp {
+    let mut app = crate::app_state::Core {
         custom_config_dir: Some(dir.clone()),
         module_actif: ModuleType::Workflow,
         tag: crate::app_state::TagState {
@@ -149,7 +149,7 @@ fn test_workflow_tag_button_sets_the_edited_step() {
 #[test]
 fn test_workflow_scrap_button_sets_the_edited_step() {
     let dir = std::env::temp_dir().join("oxytools_test_workflow_scrap");
-    let mut app = crate::app_state::OxytoolsApp {
+    let mut app = crate::app_state::Core {
         custom_config_dir: Some(dir.clone()),
         ..Default::default()
     };
@@ -195,7 +195,7 @@ fn test_workflow_runs_backup_and_multi_without_files() {
     std::fs::write(source.join("a.txt"), "a").expect("source file");
     std::fs::write(parent.join("album").join("b.txt"), "b").expect("sub file");
 
-    let mut app = crate::app_state::OxytoolsApp {
+    let mut app = crate::app_state::Core {
         module_actif: crate::app_state::ModuleType::Archive,
         format_choisi: "zip".into(),
         archive: crate::app_state::ArchiveState {
@@ -230,7 +230,7 @@ fn test_workflow_records_and_runs_rename() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp dir");
 
-    let mut app = crate::app_state::OxytoolsApp {
+    let mut app = crate::app_state::Core {
         custom_config_dir: Some(dir.clone()),
         ..Default::default()
     };

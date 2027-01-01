@@ -1,6 +1,6 @@
 //! Title searches, metadata downloads and library checks started from the window.
 
-use crate::app_state::{OxytoolsApp, ScrapeEntry};
+use crate::app_state::{Core, ScrapeEntry};
 use crate::modules;
 use crate::modules::scrap::{Naming, ScrapeResult};
 use std::path::{Path, PathBuf};
@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 type Found = Result<Vec<ScrapeResult>, String>;
 
-impl OxytoolsApp {
+impl Core {
     pub(crate) fn scrap_naming(&self) -> Naming {
         Naming {
             year: self.scrap.year,
