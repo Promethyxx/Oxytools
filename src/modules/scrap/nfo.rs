@@ -603,11 +603,7 @@ pub fn save_series_metadata(
         let out = extras_dir.join(format!("{}_poster.jpg", base_name));
         let c = client.clone();
         downloads.push(std::thread::spawn(move || {
-            if let Ok(res) = c.get(url).send()
-                && let Ok(bytes) = res.bytes()
-            {
-                let _ = fs::write(out, bytes);
-            }
+            save_image(&c, &url, &out);
         }));
     }
     if fetch_fanart && let Some(ref path) = data.backdrop_path {
@@ -615,11 +611,7 @@ pub fn save_series_metadata(
         let out = extras_dir.join(format!("{}_fanart.jpg", base_name));
         let c = client.clone();
         downloads.push(std::thread::spawn(move || {
-            if let Ok(res) = c.get(url).send()
-                && let Ok(bytes) = res.bytes()
-            {
-                let _ = fs::write(out, bytes);
-            }
+            save_image(&c, &url, &out);
         }));
     }
     for season in data
@@ -635,11 +627,7 @@ pub fn save_series_metadata(
             ));
             let c = client.clone();
             downloads.push(std::thread::spawn(move || {
-                if let Ok(res) = c.get(url).send()
-                    && let Ok(bytes) = res.bytes()
-                {
-                    let _ = fs::write(out, bytes);
-                }
+                save_image(&c, &url, &out);
             }));
         }
     }
