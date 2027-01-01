@@ -42,7 +42,7 @@ fn app(dir: &Path) -> OxytoolsApp {
 /// Runs the queued files to the end and returns the number of failures.
 fn run(app: &mut OxytoolsApp) -> Result<usize, String> {
     let total = app.current_files.len();
-    app.lancer_batch(egui::Context::default());
+    app.lancer_batch();
     let start = Instant::now();
     loop {
         let done = app.exec.batch.lock().completed;

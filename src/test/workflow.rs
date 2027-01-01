@@ -58,7 +58,6 @@ fn test_workflow_chains_ico_png_pdf() {
         .save(&ico)
         .expect("test icon");
 
-    let ctx = eframe::egui::Context::default();
     let mut app = crate::app_state::OxytoolsApp {
         custom_config_dir: Some(dir.clone()),
         current_files: vec![ico.clone()],
@@ -79,12 +78,12 @@ fn test_workflow_chains_ico_png_pdf() {
     app.load_presets();
     app.workflow.steps = app.workflow.presets[0].steps.clone();
 
-    app.start_workflow(&ctx);
+    app.start_workflow();
     let start = std::time::Instant::now();
     while app.workflow.run.is_some() {
         assert!(start.elapsed().as_secs() < 30, "workflow did not finish");
         std::thread::sleep(std::time::Duration::from_millis(20));
-        app.advance_workflow(&ctx);
+        app.advance_workflow();
     }
 
     assert_eq!(app.workflow.message, app.lang.wf_done);
@@ -196,7 +195,6 @@ fn test_workflow_runs_backup_and_multi_without_files() {
     std::fs::write(source.join("a.txt"), "a").expect("source file");
     std::fs::write(parent.join("album").join("b.txt"), "b").expect("sub file");
 
-    let ctx = eframe::egui::Context::default();
     let mut app = crate::app_state::OxytoolsApp {
         module_actif: crate::app_state::ModuleType::Archive,
         format_choisi: "zip".into(),
@@ -212,12 +210,12 @@ fn test_workflow_runs_backup_and_multi_without_files() {
     app.archive.multi_source = parent.to_string_lossy().into_owned();
     app.add_step("archive", "multi");
 
-    app.start_workflow(&ctx);
+    app.start_workflow();
     let start = std::time::Instant::now();
     while app.workflow.run.is_some() {
         assert!(start.elapsed().as_secs() < 30, "workflow did not finish");
         std::thread::sleep(std::time::Duration::from_millis(20));
-        app.advance_workflow(&ctx);
+        app.advance_workflow();
     }
 
     assert_eq!(app.workflow.message, app.lang.wf_done);
@@ -232,7 +230,6 @@ fn test_workflow_records_and_runs_rename() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp dir");
 
-    let ctx = eframe::egui::Context::default();
     let mut app = crate::app_state::OxytoolsApp {
         custom_config_dir: Some(dir.clone()),
         ..Default::default()
@@ -251,8 +248,8 @@ fn test_workflow_records_and_runs_rename() {
     let file = dir.join("old.txt");
     std::fs::write(&file, "x").expect("test file");
     app.current_files = vec![file];
-    app.start_workflow(&ctx);
-    app.advance_workflow(&ctx);
+    app.start_workflow();
+    app.advance_workflow();
 
     assert_eq!(app.workflow.message, app.lang.wf_done);
     assert_eq!(app.current_files, vec![dir.join("new.txt")]);

@@ -206,6 +206,8 @@ impl OxytoolsApp {
 impl eframe::App for OxytoolsApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         crate::window::track(ctx, &mut self.view.window_geometry);
+        let window = ctx.clone();
+        self.exec.connect(move || window.request_repaint());
     }
     fn on_exit(&mut self) {
         #[cfg(not(feature = "screenshots"))]
@@ -240,8 +242,8 @@ impl eframe::App for OxytoolsApp {
         {
             self.current_files = nouveaux;
         }
-        self.advance_workflow(ctx);
-        self.advance_queue(ctx);
+        self.advance_workflow();
+        self.advance_queue();
         self.ui_tutorial(ctx);
         #[cfg(all(feature = "full", not(target_os = "android")))]
         self.ui_update(ctx);
@@ -318,7 +320,7 @@ impl OxytoolsApp {
             #[cfg(feature = "full")]
             ModuleType::Tag => self.ui_tag(ui),
             ModuleType::Rename => self.ui_rename(ui),
-            ModuleType::Workflow => self.ui_workflow(ui, ctx),
+            ModuleType::Workflow => self.ui_workflow(ui),
             ModuleType::Settings => self.ui_settings(ui, ctx),
         }
         if shown.0 == self.module_actif && shown.1 != self.format_choisi {
@@ -334,7 +336,7 @@ impl OxytoolsApp {
             });
         }
         self.ui_batch_errors(ui);
-        self.ui_queue(ui, ctx);
+        self.ui_queue(ui);
         #[cfg(not(target_os = "android"))]
         if !self.current_files.is_empty()
             && !matches!(self.module_actif, ModuleType::Settings | ModuleType::Rename)
@@ -597,7 +599,7 @@ impl OxytoolsApp {
     }
 
     /// The batches waiting, including those left by the previous session.
-    fn ui_queue(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn ui_queue(&mut self, ui: &mut egui::Ui) {
         let entries: Vec<(u64, String, usize)> = {
             let journal = self.queue.journal();
             journal
@@ -635,7 +637,7 @@ impl OxytoolsApp {
             // A batch interrupted in this session waits like the others.
             self.queue.journal().current = None;
             self.queue.playing = true;
-            self.start_queued(ctx);
+            self.start_queued();
         }
     }
 

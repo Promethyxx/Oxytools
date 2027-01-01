@@ -25,7 +25,7 @@ fn searcher() -> Searcher {
         lang_id: "en",
         pending: PendingChoice::default(),
         replies: channel(),
-        ctx: egui::Context::default(),
+        exec: Default::default(),
     }
 }
 
@@ -193,7 +193,7 @@ fn a_missing_key_is_reported_without_any_request() -> Outcome {
         tmdb_api_key: String::new(),
         ..Default::default()
     };
-    app.start_scrap_step(crate::choices::ScrapKind::Movie, egui::Context::default());
+    app.start_scrap_step(crate::choices::ScrapKind::Movie);
     for _ in 0..500 {
         if app.exec.batch.lock().completed == 1 {
             break;

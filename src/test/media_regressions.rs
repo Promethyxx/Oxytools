@@ -495,7 +495,7 @@ fn test_jobs_video_sans_ecrasement() {
             },
             ..Default::default()
         };
-        app.lancer_batch(Default::default());
+        app.lancer_batch();
         while app.exec.batch.lock().completed < 1 {
             std::thread::sleep(std::time::Duration::from_millis(50));
         }

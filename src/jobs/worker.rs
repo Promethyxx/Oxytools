@@ -13,19 +13,16 @@ pub(super) struct Job<'a> {
 }
 
 /// Runs the waiting files of `batch` on up to `workers` threads.
-/// `repaint` is called each time there is something new to show.
-pub(super) fn start(batch: Batch, workers: usize, repaint: impl Fn() + Send + Sync + 'static) {
+pub(super) fn start(batch: Batch, workers: usize) {
     let count = batch.exec.batch.lock().waiting.len();
     let batch = Arc::new(batch);
-    let repaint = Arc::new(repaint);
     for _ in 0..workers.min(count) {
         let batch = Arc::clone(&batch);
-        let repaint = Arc::clone(&repaint);
-        std::thread::spawn(move || work(&batch, repaint.as_ref()));
+        std::thread::spawn(move || work(&batch));
     }
 }
 
-fn work(batch: &Batch, repaint: &dyn Fn()) {
+fn work(batch: &Batch) {
     modules::progress::follow(Arc::clone(&batch.progress));
     loop {
         while batch.saved.paused() && !batch.exec.batch.lock().waiting.is_empty() {
@@ -36,11 +33,11 @@ fn work(batch: &Batch, repaint: &dyn Fn()) {
             Some(path) => path,
             None => break,
         };
-        process(batch, input, repaint);
+        process(batch, input);
     }
 }
 
-fn process(batch: &Batch, input: PathBuf, repaint: &dyn Fn()) {
+fn process(batch: &Batch, input: PathBuf) {
     let status_arc = &batch.exec.status;
 
     let lang = batch.lang;
@@ -137,7 +134,7 @@ fn process(batch: &Batch, input: PathBuf, repaint: &dyn Fn()) {
                 &done.to_string(),
                 &total_count.to_string(),
             );
-            repaint();
+            batch.exec.repaint();
             return;
         }
     };
@@ -205,7 +202,7 @@ fn process(batch: &Batch, input: PathBuf, repaint: &dyn Fn()) {
         &current.to_string(),
         &total_count.to_string(),
     );
-    repaint();
+    batch.exec.repaint();
 
     let input_bytes = crate::queue::size(&input);
     if let Some(ticket) = batch.ticket {
@@ -359,5 +356,5 @@ fn process(batch: &Batch, input: PathBuf, repaint: &dyn Fn()) {
             &total_count.to_string(),
         );
     }
-    repaint();
+    batch.exec.repaint();
 }

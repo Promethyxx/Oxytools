@@ -88,7 +88,7 @@ impl OxytoolsApp {
                             let run = egui::Button::new(self.lang.run_all)
                                 .fill(ui.visuals().selection.bg_fill);
                             if ui.add(run).clicked() {
-                                self.lancer_batch(ctx.clone());
+                                self.lancer_batch();
                             }
                             self.ui_queue_add(ui);
                         }

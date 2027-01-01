@@ -148,7 +148,7 @@ impl OxytoolsApp {
                     .add_enabled(can_backup, egui::Button::new(self.lang.arc_run_backup))
                     .clicked()
                 {
-                    self.lancer_backup(ctx.clone());
+                    self.lancer_backup();
                 }
             }
             ArchiveAction::Multi => {
@@ -215,7 +215,7 @@ impl OxytoolsApp {
                                     self.current_files.len(),
                                     parent
                                 ));
-                                self.lancer_batch(ctx.clone());
+                                self.lancer_batch();
                             }
                         }
                         Err(e) => {

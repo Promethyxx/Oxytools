@@ -113,7 +113,7 @@ impl OxytoolsApp {
         #[cfg(target_os = "android")]
         ui.separator();
         if self.shows("search") {
-            self.ui_scrap_batch(ui, ctx);
+            self.ui_scrap_batch(ui);
         }
         // A file of the queue waits for a choice, whatever the open section.
         self.ui_scrap_choice(ui);
@@ -801,7 +801,7 @@ impl OxytoolsApp {
         }
     }
 
-    fn ui_scrap_batch(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn ui_scrap_batch(&mut self, ui: &mut egui::Ui) {
         if self.workflow.editing.is_some() {
             return;
         }
@@ -833,7 +833,7 @@ impl OxytoolsApp {
                         *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) =
                             self.lang.scrap_error_no_key.into();
                     } else {
-                        self.start_scrap_step(ScrapKind::Movie, ctx.clone());
+                        self.start_scrap_step(ScrapKind::Movie);
                     }
                 }
             });

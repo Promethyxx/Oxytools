@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 /// What a running batch shares with the window. A clone points to the same data.
 #[derive(Clone, Default)]
@@ -13,6 +13,7 @@ pub(crate) struct Execution {
     pub(crate) pids: Arc<Mutex<Vec<u32>>>,
     /// Files written by a job that names its own outputs.
     pub(crate) produced: Arc<Mutex<Option<Vec<PathBuf>>>>,
+    window: Arc<OnceLock<Box<dyn Fn() + Send + Sync>>>,
 }
 
 impl Execution {
@@ -20,6 +21,18 @@ impl Execution {
         Self {
             status: Arc::new(Mutex::new(status.into())),
             ..Self::default()
+        }
+    }
+
+    /// Sets how the window is woken up. Only the first call counts.
+    pub(crate) fn connect(&self, repaint: impl Fn() + Send + Sync + 'static) {
+        self.window.get_or_init(|| Box::new(repaint));
+    }
+
+    /// Tells the window, if there is one, that there is something new to show.
+    pub(crate) fn repaint(&self) {
+        if let Some(repaint) = self.window.get() {
+            repaint();
         }
     }
 }

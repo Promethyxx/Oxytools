@@ -215,7 +215,7 @@ impl OxytoolsApp {
         picked
     }
 
-    pub(super) fn ui_workflow(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    pub(super) fn ui_workflow(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_preset_chips(ui);
         let height = ui.available_height() * 0.65;
@@ -223,7 +223,7 @@ impl OxytoolsApp {
             .max_height(height)
             .show(ui, |ui| {
                 let idle = self.workflow.run.is_none();
-                ui.add_enabled_ui(idle, |ui| self.ui_workflow_editor(ui, ctx));
+                ui.add_enabled_ui(idle, |ui| self.ui_workflow_editor(ui));
                 #[cfg(feature = "full")]
                 self.ui_scrap_choice(ui);
                 if !self.workflow.message.is_empty() {
@@ -233,7 +233,7 @@ impl OxytoolsApp {
             });
     }
 
-    fn ui_workflow_editor(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn ui_workflow_editor(&mut self, ui: &mut egui::Ui) {
         if self.workflow.steps.is_empty() {
             self.workflow.steps.push(Step::empty());
         }
@@ -321,7 +321,7 @@ impl OxytoolsApp {
                 .add_enabled(!self.batch_running(), egui::Button::new(self.lang.wf_run))
                 .clicked()
             {
-                self.start_workflow(ctx);
+                self.start_workflow();
             }
         }
     }

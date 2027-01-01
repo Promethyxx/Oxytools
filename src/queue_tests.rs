@@ -62,7 +62,7 @@ fn a_queued_batch_runs_with_its_own_settings() -> Result<(), String> {
     app.current_files.clear();
 
     app.queue.playing = true;
-    app.start_queued(&eframe::egui::Context::default());
+    app.start_queued();
     let started = Instant::now();
     while app.batch_running() && started.elapsed() < Duration::from_secs(60) {
         std::thread::sleep(Duration::from_millis(20));

@@ -6,7 +6,6 @@ use crate::choices::VideoAction;
 use crate::choices::{ArchiveAction, DocAction};
 use crate::queue::Entry;
 use crate::workflow::Module;
-use eframe::egui;
 
 fn module_name(module: ModuleType) -> Option<Module> {
     match module {
@@ -56,7 +55,7 @@ impl OxytoolsApp {
     }
 
     /// Starts the first waiting entry. The tabs keep their own settings.
-    pub(crate) fn start_queued(&mut self, ctx: &egui::Context) {
+    pub(crate) fn start_queued(&mut self) {
         let Some(entry) = self.queue.journal().waiting().cloned() else {
             self.queue.playing = false;
             return;
@@ -75,7 +74,7 @@ impl OxytoolsApp {
         self.module_actif = module;
         self.apply_params(&entry.params);
         self.current_files = entry.files;
-        self.launch(ctx.clone(), Some(entry.id));
+        self.launch(Some(entry.id));
         self.current_files = files;
         self.archive.password = password;
         self.module_actif = saved_module;
@@ -83,9 +82,9 @@ impl OxytoolsApp {
     }
 
     /// Called on every frame: moves on to the next entry once a batch is over.
-    pub(crate) fn advance_queue(&mut self, ctx: &egui::Context) {
+    pub(crate) fn advance_queue(&mut self) {
         if self.queue.playing && !self.batch_running() && self.workflow.run.is_none() {
-            self.start_queued(ctx);
+            self.start_queued();
         }
     }
 }

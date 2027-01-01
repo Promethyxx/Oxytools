@@ -5,7 +5,6 @@
 use crate::app_state::{ModuleType, OxytoolsApp};
 use crate::choices::{ArchiveAction, Choice};
 use crate::{log_error, log_info, log_warn, modules, utils};
-use eframe::egui;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -25,12 +24,12 @@ pub(crate) use state::Execution;
 use worker::Job;
 
 impl OxytoolsApp {
-    pub(crate) fn lancer_batch(&mut self, ctx: egui::Context) {
-        self.launch(ctx, None);
+    pub(crate) fn lancer_batch(&mut self) {
+        self.launch(None);
     }
 
     /// Runs the files of the tab. `queued` is their entry when they come from the queue.
-    fn launch(&mut self, ctx: egui::Context, queued: Option<u64>) {
+    fn launch(&mut self, queued: Option<u64>) {
         log_info(&format!(
             "=== BATCH START | {} file(s) | {} workers max | module={:?} | action={} ===",
             self.current_files.len(),
@@ -68,9 +67,7 @@ impl OxytoolsApp {
         self.exec.batch.lock().start(jobs);
         *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) =
             self.lang.starting_tasks.replace("{}", &count.to_string());
-        worker::start(self.batch(), self.max_parallel_jobs, move || {
-            ctx.request_repaint()
-        });
+        worker::start(self.batch(), self.max_parallel_jobs);
     }
     /// The listed archive and the files unticked in it.
     fn archive_removals(&self) -> Option<(PathBuf, std::collections::HashSet<String>)> {
@@ -92,10 +89,11 @@ impl OxytoolsApp {
     }
 
     /// Runs the backup on its own thread, so that the window shows its progress.
-    pub(crate) fn lancer_backup(&mut self, ctx: egui::Context) {
+    pub(crate) fn lancer_backup(&mut self) {
         let exclusions = self.archive.backup_exclusions.clone();
         let source = PathBuf::from(&self.archive.backup_source);
         let dest = PathBuf::from(&self.archive.backup_dest);
+        let exec = self.exec.clone();
         let status = Arc::clone(&self.exec.status);
         let progress = Arc::clone(&self.archive.progress);
         let running = Arc::clone(&self.archive.backup_running);
@@ -122,7 +120,7 @@ impl OxytoolsApp {
             };
             *status.lock().unwrap_or_else(|e| e.into_inner()) = message;
             running.store(false, Ordering::Relaxed);
-            ctx.request_repaint();
+            exec.repaint();
         });
     }
 

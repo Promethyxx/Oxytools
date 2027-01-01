@@ -141,11 +141,10 @@ fn every_job_action_succeeds_on_a_good_file_and_fails_on_a_broken_one() -> Outco
 }
 
 fn finish_workflow(app: &mut OxytoolsApp) -> Outcome {
-    let ctx = egui::Context::default();
-    app.start_workflow(&ctx);
+    app.start_workflow();
     let start = Instant::now();
     while app.workflow.run.is_some() {
-        app.advance_workflow(&ctx);
+        app.advance_workflow();
         if start.elapsed() > Duration::from_secs(120) {
             return Err("workflow did not finish".into());
         }

@@ -9,7 +9,6 @@ use crate::choices::{Choice, ScrapKind, ScrapSection, TagAction, TagSection};
 #[cfg(feature = "full")]
 use crate::modules;
 use crate::{log_error, log_info};
-use eframe::egui;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -774,7 +773,7 @@ impl OxytoolsApp {
         }
     }
 
-    pub(crate) fn start_workflow(&mut self, ctx: &egui::Context) {
+    pub(crate) fn start_workflow(&mut self) {
         if !self.steps_complete() || self.needs_files() || self.batch_running() {
             return;
         }
@@ -794,10 +793,10 @@ impl OxytoolsApp {
             next: 0,
             originals: self.current_files.clone(),
         });
-        self.start_next_step(ctx);
+        self.start_next_step();
     }
 
-    fn start_next_step(&mut self, ctx: &egui::Context) {
+    fn start_next_step(&mut self) {
         let Some(index) = self.workflow.run.as_ref().map(|r| r.next) else {
             return;
         };
@@ -842,30 +841,30 @@ impl OxytoolsApp {
                         self.exec.batch.lock().failures = 1;
                     }
                 }
-                ctx.request_repaint();
+                self.exec.repaint();
             }
             #[cfg(feature = "full")]
             ModuleType::Scrapper => {
                 let kind = ScrapKind::from_id(step.action()).unwrap_or_default();
-                self.start_scrap_step(kind, ctx.clone());
+                self.start_scrap_step(kind);
             }
             ModuleType::Rename => {
                 self.run_rename();
-                ctx.request_repaint();
+                self.exec.repaint();
             }
             ModuleType::Archive
                 if ArchiveAction::from_id(step.action()) == Some(ArchiveAction::Backup) =>
             {
                 self.run_backup();
-                ctx.request_repaint();
+                self.exec.repaint();
             }
             ModuleType::Archive
                 if ArchiveAction::from_id(step.action()) == Some(ArchiveAction::Multi) =>
             {
                 self.current_files = self.subfolders();
-                self.lancer_batch(ctx.clone());
+                self.lancer_batch();
             }
-            _ => self.lancer_batch(ctx.clone()),
+            _ => self.lancer_batch(),
         }
         self.apply_params(&saved_params);
         self.module_actif = saved_module;
@@ -973,7 +972,7 @@ impl OxytoolsApp {
     }
 
     /// Called on every frame: starts the next step once the running batch is over.
-    pub(crate) fn advance_workflow(&mut self, ctx: &egui::Context) {
+    pub(crate) fn advance_workflow(&mut self) {
         if self.workflow.run.is_none() || self.batch_running() {
             return;
         }
@@ -989,7 +988,7 @@ impl OxytoolsApp {
             self.stop_workflow(done.saturating_sub(1));
         } else if done < self.workflow.steps.len() {
             self.current_files = outputs;
-            self.start_next_step(ctx);
+            self.start_next_step();
         } else {
             if let Some(run) = self.workflow.run.take() {
                 self.current_files = run.originals;

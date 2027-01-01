@@ -1,5 +1,6 @@
 use crate::app_state::OxytoolsApp;
 use crate::choices::{Choice, ScrapKind};
+use crate::jobs::Execution;
 use crate::lang::Lang;
 use crate::modules::rename::RenameResult;
 use crate::modules::scrap::{self, ScrapeResult, VIDEO_EXTENSIONS};
@@ -38,7 +39,7 @@ struct Searcher {
     lang_id: &'static str,
     pending: PendingChoice,
     replies: (Sender<Reply>, Receiver<Reply>),
-    ctx: egui::Context,
+    exec: Execution,
 }
 
 impl Searcher {
@@ -64,7 +65,7 @@ impl Searcher {
                 results,
                 reply: self.replies.0.clone(),
             });
-            self.ctx.request_repaint();
+            self.exec.repaint();
             match self.replies.1.recv().map_err(|e| e.to_string())? {
                 Reply::Pick(result) => return Ok(Some(*result)),
                 Reply::Skip => return Ok(None),
@@ -280,7 +281,7 @@ impl OxytoolsApp {
         }
     }
 
-    pub(crate) fn start_scrap_step(&mut self, kind: ScrapKind, ctx: egui::Context) {
+    pub(crate) fn start_scrap_step(&mut self, kind: ScrapKind) {
         let is_series = kind == ScrapKind::Series;
         let targets = targets(video_files(&self.current_files), is_series);
         let rename = self.scrap.rename.then_some(self.scrap_naming());
@@ -310,7 +311,7 @@ impl OxytoolsApp {
             tmdb_key: self.tmdb_api_key.clone(),
             pending: Arc::clone(&self.workflow.pending),
             replies: channel(),
-            ctx,
+            exec: self.exec.clone(),
         };
         let fanart_key = self.fanart_api_key.clone();
         let fetch_fanart = self.scrap.fetch_fanart;
@@ -402,10 +403,10 @@ impl OxytoolsApp {
                     }
                 }
                 batch.lock().completed += 1;
-                searcher.ctx.request_repaint();
+                searcher.exec.repaint();
             }
             batch.lock().completed = total;
-            searcher.ctx.request_repaint();
+            searcher.exec.repaint();
         });
     }
 
