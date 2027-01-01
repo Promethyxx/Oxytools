@@ -1,9 +1,8 @@
 use super::*;
 use crate::choices::ArchiveAction;
-use std::sync::Arc;
 
 impl OxytoolsApp {
-    pub(super) fn ui_archive(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    pub(super) fn ui_archive(&mut self, ui: &mut egui::Ui) {
         #[cfg(target_os = "android")]
         self.ui_action_button(ui);
         if matches!(
@@ -81,11 +80,11 @@ impl OxytoolsApp {
             }
             ArchiveAction::Extract => {
                 ui.label(self.lang.arc_extract_hint);
-                self.ui_archive_contents(ui, ctx);
+                self.ui_archive_contents(ui);
             }
             ArchiveAction::Modify => {
                 ui.label(self.lang.arc_modify_hint);
-                self.ui_archive_contents(ui, ctx);
+                self.ui_archive_contents(ui);
                 self.ui_archive_additions(ui);
             }
             ArchiveAction::Convert => {
@@ -252,22 +251,12 @@ impl OxytoolsApp {
         }
     }
 
-    fn ui_archive_contents(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn ui_archive_contents(&mut self, ui: &mut egui::Ui) {
         let Some(path) = self.current_files.first().cloned() else {
             return;
         };
         if ui.button(self.lang.arc_show).clicked() {
-            let slot = Arc::clone(&self.archive.listing);
-            let password = self.archive.password.clone();
-            let ctx = ctx.clone();
-            let path = path.clone();
-            std::thread::spawn(move || {
-                let entries = modules::archive::lister(&path, Some(&password))
-                    .map(|entries| entries.into_iter().map(|e| (e, true)).collect());
-                *slot.lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some(crate::app_state::ArchiveListing { path, entries });
-                ctx.request_repaint();
-            });
+            self.list_archive(path.clone());
         }
         let mut slot = self
             .archive

@@ -304,7 +304,7 @@ impl OxytoolsApp {
         }
         let shown = (self.module_actif, self.format_choisi.clone());
         match self.module_actif {
-            ModuleType::Archive => self.ui_archive(ui, ctx),
+            ModuleType::Archive => self.ui_archive(ui),
             ModuleType::Doc => self.ui_doc(ui),
             ModuleType::Image => self.ui_image(ui),
             #[cfg(feature = "full")]

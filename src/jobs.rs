@@ -13,6 +13,7 @@ mod archive;
 mod batch;
 mod doc;
 mod image;
+mod inspect;
 #[cfg(feature = "full")]
 mod media;
 mod queued;

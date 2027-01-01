@@ -1,6 +1,5 @@
 use super::*;
 use crate::modules::media_info::{self, Kind};
-use std::sync::Arc;
 
 impl OxytoolsApp {
     fn info_kind(&self) -> Option<Kind> {
@@ -20,7 +19,7 @@ impl OxytoolsApp {
             && self.workflow.editing.is_none()
             && ui.button(self.lang.media_info).clicked()
         {
-            self.read_info(kind, ui.ctx().clone());
+            self.read_info(kind);
         }
         if !self.view.info_open {
             return;
@@ -64,20 +63,6 @@ impl OxytoolsApp {
         if export {
             self.pick(Target::InfoCsv);
         }
-    }
-
-    /// Reads in the background: a whole season takes a moment.
-    fn read_info(&mut self, kind: Kind, ctx: egui::Context) {
-        let files = self.current_files.clone();
-        // A new list, so that a slower previous reading cannot overwrite it.
-        self.view.info_reports = Default::default();
-        self.view.info_open = true;
-        let reports = Arc::clone(&self.view.info_reports);
-        std::thread::spawn(move || {
-            let read: Vec<_> = files.iter().map(|f| media_info::read(f, kind)).collect();
-            *reports.lock().unwrap_or_else(|e| e.into_inner()) = Some(read);
-            ctx.request_repaint();
-        });
     }
 
     pub(super) fn save_info(&mut self, path: &std::path::Path) {
