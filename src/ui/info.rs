@@ -22,7 +22,7 @@ impl OxytoolsApp {
         {
             self.read_info(kind, ui.ctx().clone());
         }
-        if !self.info_open {
+        if !self.view.info_open {
             return;
         }
         let mut open = true;
@@ -32,7 +32,11 @@ impl OxytoolsApp {
             .collapsible(false)
             .default_width(480.0)
             .show(ui.ctx(), |ui| {
-                let reports = self.info_reports.lock().unwrap_or_else(|e| e.into_inner());
+                let reports = self
+                    .view
+                    .info_reports
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
                 let Some(reports) = reports.as_ref() else {
                     ui.spinner();
                     return;
@@ -56,7 +60,7 @@ impl OxytoolsApp {
                     }
                 });
             });
-        self.info_open = open;
+        self.view.info_open = open;
         if export {
             self.pick(Target::InfoCsv);
         }
@@ -66,9 +70,9 @@ impl OxytoolsApp {
     fn read_info(&mut self, kind: Kind, ctx: egui::Context) {
         let files = self.current_files.clone();
         // A new list, so that a slower previous reading cannot overwrite it.
-        self.info_reports = Default::default();
-        self.info_open = true;
-        let reports = Arc::clone(&self.info_reports);
+        self.view.info_reports = Default::default();
+        self.view.info_open = true;
+        let reports = Arc::clone(&self.view.info_reports);
         std::thread::spawn(move || {
             let read: Vec<_> = files.iter().map(|f| media_info::read(f, kind)).collect();
             *reports.lock().unwrap_or_else(|e| e.into_inner()) = Some(read);
@@ -78,6 +82,7 @@ impl OxytoolsApp {
 
     pub(super) fn save_info(&mut self, path: &std::path::Path) {
         let text = self
+            .view
             .info_reports
             .lock()
             .unwrap_or_else(|e| e.into_inner())

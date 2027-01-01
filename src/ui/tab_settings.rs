@@ -7,7 +7,7 @@ impl OxytoolsApp {
             ui.small(VERSION);
             if self.shows("general") {
                 if ui.button(self.lang.tut_open).clicked() {
-                    self.tutorial_page = Some(0);
+                    self.view.tutorial_page = Some(0);
                 }
                 let old_theme = self.current_theme.clone();
                 ui.horizontal(|ui| {

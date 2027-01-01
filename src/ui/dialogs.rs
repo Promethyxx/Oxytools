@@ -26,7 +26,7 @@ impl OxytoolsApp {
 
     #[cfg(target_os = "android")]
     pub(super) fn pick(&mut self, target: Target) {
-        self.explorer = Some(crate::picker::Explorer::new(
+        self.view.explorer = Some(crate::picker::Explorer::new(
             target,
             &crate::android::storage_root(),
         ));
@@ -35,7 +35,7 @@ impl OxytoolsApp {
     #[cfg(target_os = "android")]
     pub(super) fn ui_explorer(&mut self, ui: &mut egui::Ui) -> bool {
         use crate::picker::Outcome;
-        let Some(mut explorer) = self.explorer.take() else {
+        let Some(mut explorer) = self.view.explorer.take() else {
             return false;
         };
         let lang = self.lang;
@@ -50,7 +50,7 @@ impl OxytoolsApp {
         match outcome {
             Some(Outcome::Picked(paths)) => self.picked(explorer.target, paths),
             Some(Outcome::Cancelled) => {}
-            None => self.explorer = Some(explorer),
+            None => self.view.explorer = Some(explorer),
         }
         true
     }

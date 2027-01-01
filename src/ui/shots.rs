@@ -15,8 +15,8 @@ pub(crate) struct Shots {
     dir: PathBuf,
 }
 
-impl Shots {
-    pub(crate) fn new() -> Self {
+impl Default for Shots {
+    fn default() -> Self {
         let dir = std::env::var_os("OXYTOOLS_SHOTS_DIR")
             .map_or_else(|| PathBuf::from("screenshots"), PathBuf::from);
         let _ = std::fs::create_dir_all(&dir);
@@ -30,12 +30,14 @@ impl Shots {
     }
 }
 
+impl Shots {}
+
 impl OxytoolsApp {
     pub(super) fn drive_screenshots(&mut self, ctx: &egui::Context) {
         ctx.request_repaint();
-        self.tutorial_page = None;
+        self.view.tutorial_page = None;
         let languages = crate::lang::sorted();
-        let step = self.shots.step;
+        let step = self.view.shots.step;
         if step >= languages.len() * MODULES.len() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
@@ -45,7 +47,7 @@ impl OxytoolsApp {
         let module = MODULES[index];
         let light = index % 2 == 1;
 
-        if self.shots.frames == 0 {
+        if self.view.shots.frames == 0 {
             let (lang, lang_id) = crate::lang::get(language.id);
             self.translate_idle_status(self.lang, lang);
             self.lang = lang;
@@ -55,11 +57,11 @@ impl OxytoolsApp {
             self.apply_theme(ctx);
             crate::fonts::apply(ctx, lang_id);
         }
-        self.shots.frames += 1;
+        self.view.shots.frames += 1;
 
-        if self.shots.frames == SETTLE_FRAMES && !self.shots.requested {
-            self.shots.requested = true;
-            let pending = self.shots.pending.clone();
+        if self.view.shots.frames == SETTLE_FRAMES && !self.view.shots.requested {
+            self.view.shots.requested = true;
+            let pending = self.view.shots.pending.clone();
             ctx.request_screenshot(move |image| {
                 if let Ok(mut slot) = pending.lock() {
                     *slot = Some(image);
@@ -67,13 +69,19 @@ impl OxytoolsApp {
             });
         }
 
-        let taken = self.shots.pending.lock().ok().and_then(|mut s| s.take());
+        let taken = self
+            .view
+            .shots
+            .pending
+            .lock()
+            .ok()
+            .and_then(|mut s| s.take());
         if let Some(image) = taken {
             let name = format!("Oxytools_{}_{}.png", language.id, index + 1);
             let raw: Vec<u8> = image.pixels().iter().flat_map(|p| p.to_array()).collect();
             let [w, h] = image.resolution();
             let saved = image::save_buffer(
-                self.shots.dir.join(&name),
+                self.view.shots.dir.join(&name),
                 &raw,
                 w as u32,
                 h as u32,
@@ -83,9 +91,9 @@ impl OxytoolsApp {
                 Ok(()) => println!("{name}"),
                 Err(e) => eprintln!("{name}: {e}"),
             }
-            self.shots.step += 1;
-            self.shots.frames = 0;
-            self.shots.requested = false;
+            self.view.shots.step += 1;
+            self.view.shots.frames = 0;
+            self.view.shots.requested = false;
         }
     }
 }

@@ -65,7 +65,7 @@ impl OxytoolsApp {
             ModuleType::Scrapper => Some(&mut self.scrap.section),
             #[cfg(feature = "full")]
             ModuleType::Tag => Some(&mut self.tag.section),
-            ModuleType::Settings => Some(&mut self.settings_section),
+            ModuleType::Settings => Some(&mut self.view.settings_section),
             _ => None,
         }
     }

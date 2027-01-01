@@ -205,11 +205,11 @@ impl OxytoolsApp {
 
 impl eframe::App for OxytoolsApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        crate::window::track(ctx, &mut self.window_geometry);
+        crate::window::track(ctx, &mut self.view.window_geometry);
     }
     fn on_exit(&mut self) {
         #[cfg(not(feature = "screenshots"))]
-        crate::window::save(self.window_geometry);
+        crate::window::save(self.view.window_geometry);
         // Kill all running ffmpeg processes on exit
         self.kill_processes();
     }
@@ -220,8 +220,8 @@ impl eframe::App for OxytoolsApp {
             self.load_config();
             self.translate_idle_status(crate::lang::english(), self.lang);
             self.load_presets();
-            if !self.tutorial_hidden {
-                self.tutorial_page = Some(0);
+            if !self.view.tutorial_hidden {
+                self.view.tutorial_page = Some(0);
             }
             self.apply_theme(ctx);
         }

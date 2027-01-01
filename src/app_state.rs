@@ -426,34 +426,40 @@ pub(crate) struct RenameState {
     pub(crate) last_list_path: Option<PathBuf>,
 }
 
+/// State that only matters to the window.
+#[derive(Default)]
+pub(crate) struct ViewState {
+    #[cfg(feature = "screenshots")]
+    pub(crate) shots: crate::ui::shots::Shots,
+    pub(crate) window_geometry: Option<crate::window::Geometry>,
+    pub(crate) settings_section: SettingsSection,
+    pub(crate) info_open: bool,
+    #[cfg(not(target_os = "android"))]
+    pub(crate) file_details: modules::file_details::Cache,
+    pub(crate) info_reports: Arc<Mutex<Option<Vec<modules::media_info::Report>>>>,
+    #[cfg(target_os = "android")]
+    pub(crate) explorer: Option<crate::picker::Explorer>,
+    pub(crate) tutorial_page: Option<usize>,
+    pub(crate) tutorial_hidden: bool,
+}
+
 pub struct OxytoolsApp {
     pub(crate) current_files: Vec<PathBuf>,
     pub(crate) current_stem: String,
     pub(crate) format_choisi: String,
     pub(crate) module_actif: ModuleType,
     pub(crate) current_theme: String,
-    #[cfg(feature = "screenshots")]
-    pub(crate) shots: crate::ui::shots::Shots,
-    pub(crate) window_geometry: Option<crate::window::Geometry>,
     pub(crate) custom_config_dir: Option<std::path::PathBuf>,
     pub(crate) lang: &'static crate::lang::Lang,
     pub(crate) lang_id: &'static str,
-    pub(crate) settings_section: SettingsSection,
     pub(crate) tmdb_api_key: String,
     pub(crate) fanart_api_key: String,
     pub(crate) keys_env_path: Option<PathBuf>,
-    pub(crate) info_open: bool,
-    #[cfg(not(target_os = "android"))]
-    pub(crate) file_details: modules::file_details::Cache,
-    pub(crate) info_reports: Arc<Mutex<Option<Vec<modules::media_info::Report>>>>,
     pub(crate) max_parallel_jobs: usize,
     pub(crate) exec: crate::jobs::Execution,
+    pub(crate) view: ViewState,
     pub(crate) queue: crate::queue::Queue,
     pub(crate) workflow: crate::workflow::Workflow,
-    #[cfg(target_os = "android")]
-    pub(crate) explorer: Option<crate::picker::Explorer>,
-    pub(crate) tutorial_page: Option<usize>,
-    pub(crate) tutorial_hidden: bool,
     #[cfg(all(feature = "full", not(target_os = "android")))]
     pub(crate) check_updates: bool,
     #[cfg(all(feature = "full", not(target_os = "android")))]
@@ -479,28 +485,17 @@ impl Default for OxytoolsApp {
             format_choisi: "mp4".into(),
             module_actif: ModuleType::Image,
             current_theme: "Dark".into(),
-            #[cfg(feature = "screenshots")]
-            shots: crate::ui::shots::Shots::new(),
-            window_geometry: None,
             custom_config_dir: None,
             lang: crate::lang::english(),
             lang_id: "en",
-            settings_section: Default::default(),
             tmdb_api_key: String::new(),
             fanart_api_key: String::new(),
             keys_env_path: None,
-            info_open: false,
-            #[cfg(not(target_os = "android"))]
-            file_details: Default::default(),
-            info_reports: Default::default(),
             max_parallel_jobs: 4,
+            view: Default::default(),
             exec: crate::jobs::Execution::new(crate::lang::english().drop_files),
             queue: Default::default(),
             workflow: crate::workflow::Workflow::default(),
-            #[cfg(target_os = "android")]
-            explorer: None,
-            tutorial_page: None,
-            tutorial_hidden: false,
             #[cfg(all(feature = "full", not(target_os = "android")))]
             check_updates: true,
             #[cfg(all(feature = "full", not(target_os = "android")))]

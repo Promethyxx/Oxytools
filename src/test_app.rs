@@ -65,7 +65,7 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
         copy("video/mkv.mkv", &dir, "clip.mkv")?,
     ];
     let mut app = app(&dir);
-    app.tutorial_hidden = true;
+    app.view.tutorial_hidden = true;
     let ctx = egui::Context::default();
     let mut frame = eframe::Frame::_new_kittest();
     let mut draw = |app: &mut OxytoolsApp| {
@@ -81,7 +81,7 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
         output.shapes.len()
     };
     draw(&mut app);
-    app.tutorial_page = None;
+    app.view.tutorial_page = None;
 
     let tabs: &[(ModuleType, &[&str])] = &[
         (
@@ -190,7 +190,7 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
                     }
                     ModuleType::Tag => crate::choices::Choice::set_id(&mut app.tag.section, action),
                     ModuleType::Settings => {
-                        crate::choices::Choice::set_id(&mut app.settings_section, action)
+                        crate::choices::Choice::set_id(&mut app.view.settings_section, action)
                     }
                     _ => {}
                 }
@@ -200,7 +200,7 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
         }
     }
     for page in 0..6 {
-        app.tutorial_page = Some(page);
+        app.view.tutorial_page = Some(page);
         draw(&mut app);
     }
     Ok(())
@@ -449,7 +449,7 @@ fn settings_are_read_back() -> Outcome {
     let mut saved = app(&dir);
     saved.current_theme = "Light".into();
     saved.max_parallel_jobs = 2;
-    saved.tutorial_hidden = true;
+    saved.view.tutorial_hidden = true;
     saved.doc.save_format = true;
     saved.image.save_format = true;
     saved.archive.save_format = true;
@@ -485,7 +485,7 @@ fn settings_are_read_back() -> Outcome {
     assert_eq!((read.max_parallel_jobs, read.image.ratio), (2, 7));
     assert_eq!((read.archive.niveau, read.audio.qualite), (9, 3));
     assert_eq!((read.video.crf, read.video.codec.as_str()), (23, "hevc"));
-    assert!(read.tutorial_hidden);
+    assert!(read.view.tutorial_hidden);
 
     saved.image.save_format = false;
     saved.module_actif = ModuleType::Image;
@@ -574,9 +574,9 @@ impl Screen {
             frame: eframe::Frame::_new_kittest(),
             nodes: Vec::new(),
         };
-        app.tutorial_hidden = true;
+        app.view.tutorial_hidden = true;
         screen.step(app, Vec::new());
-        app.tutorial_page = None;
+        app.view.tutorial_page = None;
         screen.step(app, Vec::new());
         screen
     }

@@ -2,7 +2,7 @@ use super::*;
 
 impl OxytoolsApp {
     pub(super) fn ui_tutorial(&mut self, ctx: &egui::Context) {
-        let Some(page) = self.tutorial_page else {
+        let Some(page) = self.view.tutorial_page else {
             return;
         };
         let pages = [
@@ -15,7 +15,7 @@ impl OxytoolsApp {
         let page = page.min(pages.len() - 1);
         let mut open = true;
         let mut target = Some(page);
-        let mut hidden = self.tutorial_hidden;
+        let mut hidden = self.view.tutorial_hidden;
         egui::Window::new(self.lang.tut_title)
             .id(egui::Id::unique("tutorial"))
             .open(&mut open)
@@ -44,9 +44,9 @@ impl OxytoolsApp {
                     }
                 });
             });
-        self.tutorial_page = target.filter(|_| open);
-        if hidden != self.tutorial_hidden {
-            self.tutorial_hidden = hidden;
+        self.view.tutorial_page = target.filter(|_| open);
+        if hidden != self.view.tutorial_hidden {
+            self.view.tutorial_hidden = hidden;
             self.save_config();
         }
     }

@@ -37,7 +37,10 @@ impl OxytoolsApp {
                         break;
                     };
                     let ctx = ui.ctx().clone();
-                    let details = self.file_details.get(file, move || ctx.request_repaint());
+                    let details = self
+                        .view
+                        .file_details
+                        .get(file, move || ctx.request_repaint());
                     let name = file.file_name().unwrap_or_default().to_string_lossy();
                     let mut remove = false;
                     row(

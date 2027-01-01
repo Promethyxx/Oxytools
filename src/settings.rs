@@ -73,7 +73,7 @@ impl OxytoolsApp {
                 .and_then(|a| a.get("tutorial_hidden"))
                 .and_then(|v| v.as_bool())
             {
-                self.tutorial_hidden = hidden;
+                self.view.tutorial_hidden = hidden;
             }
             #[cfg(all(feature = "full", not(target_os = "android")))]
             if let Some(check) = parsed
@@ -377,7 +377,7 @@ impl OxytoolsApp {
             );
             app_table.insert(
                 "tutorial_hidden".to_string(),
-                toml::Value::Boolean(self.tutorial_hidden),
+                toml::Value::Boolean(self.view.tutorial_hidden),
             );
             #[cfg(all(feature = "full", not(target_os = "android")))]
             app_table.insert(

@@ -97,7 +97,7 @@ pub fn run() -> eframe::Result {
         Box::new(move |cc| {
             let mut app = OxytoolsApp::default();
             app.load_config();
-            app.window_geometry = geometry;
+            app.view.window_geometry = geometry;
             *app.queue.journal() = queue::Journal::open(&app.config_dir());
             #[cfg(feature = "full")]
             if let shell::Launch::Scrap(files) = launch {

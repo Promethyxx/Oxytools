@@ -90,8 +90,8 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     screen.pick(&mut app, 0, lang.settings_theme_light)?;
     assert_eq!(app.current_theme, "Light");
     screen.click(&mut app, lang.tut_open)?;
-    assert_eq!(app.tutorial_page, Some(0));
-    app.tutorial_page = None;
+    assert_eq!(app.view.tutorial_page, Some(0));
+    app.view.tutorial_page = None;
     screen.step(&mut app, Vec::new());
     Ok(())
 }
