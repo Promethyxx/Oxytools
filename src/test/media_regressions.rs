@@ -485,12 +485,18 @@ fn test_jobs_video_sans_ecrasement() {
 
     let run = |action: &str| {
         let mut app = Core {
-            module_actif: ModuleType::Video,
-            format_choisi: "mp4".into(),
-            current_files: vec![source.clone().into()],
-            video: crate::app_state::VideoState {
-                action: crate::choices::VideoAction::from_id(action).unwrap_or_default(),
-                accel: "software".into(),
+            selection: crate::app_state::Selection {
+                module_actif: ModuleType::Video,
+                format_choisi: "mp4".into(),
+                current_files: vec![source.clone().into()],
+                ..Default::default()
+            },
+            full: crate::full::state::State {
+                video: crate::full::state::VideoState {
+                    action: crate::choices::VideoAction::from_id(action).unwrap_or_default(),
+                    accel: "software".into(),
+                    ..Default::default()
+                },
                 ..Default::default()
             },
             ..Default::default()

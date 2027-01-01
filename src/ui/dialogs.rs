@@ -83,7 +83,7 @@ impl OxytoolsApp {
                 self.core.save_config();
             }
             Target::ConfigDir => {
-                self.core.custom_config_dir = Some(path);
+                self.core.prefs.custom_config_dir = Some(path);
                 self.core.save_config();
             }
             Target::SaveRules => {

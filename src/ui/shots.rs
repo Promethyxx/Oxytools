@@ -52,8 +52,8 @@ impl OxytoolsApp {
             self.core.translate_idle_status(self.core.lang, lang);
             self.core.lang = lang;
             self.core.lang_id = lang_id;
-            self.core.current_theme = if light { "Light" } else { "Dark" }.into();
-            self.core.module_actif = module;
+            self.core.prefs.current_theme = if light { "Light" } else { "Dark" }.into();
+            self.core.selection.module_actif = module;
             self.apply_theme(ctx);
             crate::fonts::apply(ctx, lang_id);
         }

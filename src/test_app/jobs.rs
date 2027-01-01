@@ -35,21 +35,25 @@ fn every_job_action_succeeds_on_a_good_file_and_fails_on_a_broken_one() -> Outco
     };
 
     let mut app = app(&dir);
-    app.core.format_choisi = "png".into();
+    app.core.selection.format_choisi = "png".into();
     let mut job = |module: ModuleType, action: &str, format: &str, input: &Path| {
-        app.core.module_actif = module;
-        app.core.format_choisi = format.into();
+        app.core.selection.module_actif = module;
+        app.core.selection.format_choisi = format.into();
         match module {
             ModuleType::Archive => {
                 crate::choices::Choice::set_id(&mut app.core.archive.action, action)
             }
-            ModuleType::Audio => crate::choices::Choice::set_id(&mut app.core.audio.action, action),
+            ModuleType::Audio => {
+                crate::choices::Choice::set_id(&mut app.core.full.audio.action, action)
+            }
             ModuleType::Doc => crate::choices::Choice::set_id(&mut app.core.doc.action, action),
             ModuleType::Image => crate::choices::Choice::set_id(&mut app.core.image.action, action),
-            ModuleType::Video => crate::choices::Choice::set_id(&mut app.core.video.action, action),
+            ModuleType::Video => {
+                crate::choices::Choice::set_id(&mut app.core.full.video.action, action)
+            }
             _ => {}
         }
-        app.core.current_files = vec![input.to_path_buf()];
+        app.core.selection.current_files = vec![input.to_path_buf()];
         run(&mut app).map(|failures| failures == 0)
     };
 
@@ -161,8 +165,8 @@ fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
     let clip = copy("video/mkv.mkv", &dir, "clip.mkv")?;
     let mut app = app(&dir);
     let lang = app.core.lang;
-    app.core.current_files = vec![clip.clone()];
-    app.core.tag.edit_val = "A title".into();
+    app.core.selection.current_files = vec![clip.clone()];
+    app.core.full.tag.edit_val = "A title".into();
     for action in ["title", "reset", "watched", "nfo", "poster", "nfo_poster"] {
         app.core.add_step("tag", action);
     }
@@ -172,7 +176,7 @@ fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
     app.core.add_step("archive", "compress");
     assert_eq!(app.core.workflow.steps.len(), 8);
 
-    app.core.module_actif = ModuleType::Workflow;
+    app.core.selection.module_actif = ModuleType::Workflow;
     let mut screen = Screen::new(&mut app);
     screen.click_nth(&mut app, "⬇", 0)?;
     screen.click_nth(&mut app, "⬆", 1)?;
@@ -186,7 +190,10 @@ fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
 
     let mut reloaded = OxytoolsApp {
         core: Core {
-            custom_config_dir: Some(dir.clone()),
+            prefs: crate::app_state::Preferences {
+                custom_config_dir: Some(dir.clone()),
+                ..Default::default()
+            },
             ..Core::default()
         },
         ..OxytoolsApp::default()
@@ -212,19 +219,25 @@ fn a_recorded_workflow_chains_tags_rename_images_and_archives() -> Outcome {
     screen.click(&mut app, lang.wf_choose)?;
     screen.click_nth(&mut app, lang.tab_archive, 1)?;
     assert!(app.core.workflow.editing.is_some());
-    assert!(app.core.module_actif == ModuleType::Archive);
+    assert!(app.core.selection.module_actif == ModuleType::Archive);
     app.core.archive.action = crate::choices::ArchiveAction::Compress;
     screen.click(&mut app, &lang.wf_validate.replace("{}", "1"))?;
     assert_eq!(app.core.workflow.steps[0].action(), "compress");
     screen.click(&mut app, "➕")?;
     assert_eq!(app.core.workflow.steps.len(), 2);
     screen.click_nth(&mut app, "⚙", 0)?;
-    assert!(app.core.module_actif == ModuleType::Archive);
+    assert!(app.core.selection.module_actif == ModuleType::Archive);
     screen.click(&mut app, &lang.wf_validate.replace("{}", "1"))?;
-    assert!(app.core.module_actif == ModuleType::Workflow && app.core.workflow.editing.is_none());
+    assert!(
+        app.core.selection.module_actif == ModuleType::Workflow
+            && app.core.workflow.editing.is_none()
+    );
     screen.click_nth(&mut app, "⚙", 0)?;
     screen.click(&mut app, lang.wf_cancel)?;
-    assert!(app.core.module_actif == ModuleType::Workflow && app.core.workflow.editing.is_none());
+    assert!(
+        app.core.selection.module_actif == ModuleType::Workflow
+            && app.core.workflow.editing.is_none()
+    );
     Ok(())
 }
 
@@ -248,7 +261,7 @@ fn a_workflow_stops_at_the_step_that_fails_and_runs_folder_steps() -> Outcome {
 
     app.core.workflow.steps.clear();
     app.core.archive.multi_source = source.to_string_lossy().into();
-    app.core.format_choisi = "zip".into();
+    app.core.selection.format_choisi = "zip".into();
     app.core.add_step("archive", "multi");
     finish_workflow(&mut app)?;
     assert!(source.join("one.zip").exists());
@@ -259,18 +272,18 @@ fn a_workflow_stops_at_the_step_that_fails_and_runs_folder_steps() -> Outcome {
     assert_eq!(app.core.workflow.message, lang.wf_failed.replace("{}", "1"));
 
     app.core.workflow.steps.clear();
-    app.core.current_files = vec![photo.clone()];
+    app.core.selection.current_files = vec![photo.clone()];
     app.core.image.rotation_angle = 90;
     app.core.add_step("image", "rotate");
-    app.core.format_choisi = "png".into();
+    app.core.selection.format_choisi = "png".into();
     app.core.add_step("image", "Convert");
     app.core.add_step("doc", "pdf_repair");
     app.core.add_step("audio", "extract");
     app.core.add_step("video", "thumbnail");
-    app.core.module_actif = ModuleType::Workflow;
+    app.core.selection.module_actif = ModuleType::Workflow;
     Screen::new(&mut app);
     finish_workflow(&mut app)?;
     assert_eq!(app.core.workflow.message, lang.wf_failed.replace("{}", "3"));
-    assert_eq!(app.core.current_files, [photo]);
+    assert_eq!(app.core.selection.current_files, [photo]);
     Ok(())
 }

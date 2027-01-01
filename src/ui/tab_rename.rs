@@ -4,7 +4,7 @@ impl OxytoolsApp {
     pub(crate) fn ui_rename(&mut self, ui: &mut egui::Ui) {
         ui.vertical(|ui| {
             self.core.rename.previews =
-                modules::rename::preview(&self.core.current_files, &self.core.rename.cfg);
+                modules::rename::preview(&self.core.selection.current_files, &self.core.rename.cfg);
             #[cfg(target_os = "android")]
             self.ui_section_chips(ui);
             // ── Find & Replace ──────────────────────────────────
@@ -417,7 +417,7 @@ impl OxytoolsApp {
                 ui.colored_label(egui::Color32::LIGHT_RED, format!("⚠️ {error}"));
             }
             // ── Preview ─────────────────────────────────────────
-            if !self.core.current_files.is_empty() {
+            if !self.core.selection.current_files.is_empty() {
                 // The preview is the file list of this tab.
                 #[cfg(target_os = "android")]
                 self.ui_mobile_files(ui);
@@ -511,7 +511,7 @@ impl OxytoolsApp {
 
     /// Apply, undo and reset.
     pub(crate) fn ui_rename_buttons(&mut self, ui: &mut egui::Ui) {
-        let has_files = !self.core.current_files.is_empty();
+        let has_files = !self.core.selection.current_files.is_empty();
         if ui
             .add_enabled(
                 has_files || self.core.workflow.editing.is_some(),
@@ -534,11 +534,12 @@ impl OxytoolsApp {
                     let restored = parent.join(&r.new_name);
                     if let Some(pos) = self
                         .core
+                        .selection
                         .current_files
                         .iter()
                         .position(|f| *f == r.original)
                     {
-                        self.core.current_files[pos] = restored;
+                        self.core.selection.current_files[pos] = restored;
                     }
                 }
             }

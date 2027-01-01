@@ -12,7 +12,7 @@ impl OxytoolsApp {
             .core
             .lang
             .files_loaded
-            .replace("{}", &self.core.current_files.len().to_string());
+            .replace("{}", &self.core.selection.current_files.len().to_string());
         let mut removed = None;
         row(
             ui,
@@ -32,29 +32,35 @@ impl OxytoolsApp {
         egui::ScrollArea::vertical()
             .id_salt("files")
             .max_height(room)
-            .show_rows(ui, height, self.core.current_files.len(), |ui, rows| {
-                for index in rows {
-                    let Some(file) = self.core.current_files.get(index) else {
-                        break;
-                    };
-                    let ctx = ui.ctx().clone();
-                    let details = self
-                        .view
-                        .file_details
-                        .get(file, move || ctx.request_repaint());
-                    let name = file.file_name().unwrap_or_default().to_string_lossy();
-                    let mut remove = false;
-                    row(
-                        ui,
-                        Some(&mut remove),
-                        egui::RichText::new(name),
-                        [details.duration, details.codec, details.size].map(egui::RichText::new),
-                    );
-                    if remove {
-                        removed = Some(index);
+            .show_rows(
+                ui,
+                height,
+                self.core.selection.current_files.len(),
+                |ui, rows| {
+                    for index in rows {
+                        let Some(file) = self.core.selection.current_files.get(index) else {
+                            break;
+                        };
+                        let ctx = ui.ctx().clone();
+                        let details = self
+                            .view
+                            .file_details
+                            .get(file, move || ctx.request_repaint());
+                        let name = file.file_name().unwrap_or_default().to_string_lossy();
+                        let mut remove = false;
+                        row(
+                            ui,
+                            Some(&mut remove),
+                            egui::RichText::new(name),
+                            [details.duration, details.codec, details.size]
+                                .map(egui::RichText::new),
+                        );
+                        if remove {
+                            removed = Some(index);
+                        }
                     }
-                }
-            });
+                },
+            );
         if let Some(index) = removed {
             self.remove_file(index);
         }

@@ -9,11 +9,11 @@ impl OxytoolsApp {
                 if ui.button(self.core.lang.tut_open).clicked() {
                     self.view.tutorial_page = Some(0);
                 }
-                let old_theme = self.core.current_theme.clone();
+                let old_theme = self.core.prefs.current_theme.clone();
                 ui.horizontal(|ui| {
                     ui.label(self.core.lang.settings_theme);
                     egui::ComboBox::from_id_salt("theme_sel")
-                        .selected_text(match self.core.current_theme.as_str() {
+                        .selected_text(match self.core.prefs.current_theme.as_str() {
                             "Light" => self.core.lang.settings_theme_light,
                             "Dark" => self.core.lang.settings_theme_dark,
                             _ => self.core.lang.settings_theme_auto,
@@ -26,11 +26,15 @@ impl OxytoolsApp {
                             ];
                             crate::lang::sort_options(self.core.lang_id, &mut themes);
                             for (id, label) in themes {
-                                ui.selectable_value(&mut self.core.current_theme, id.into(), label);
+                                ui.selectable_value(
+                                    &mut self.core.prefs.current_theme,
+                                    id.into(),
+                                    label,
+                                );
                             }
                         });
                 });
-                if self.core.current_theme != old_theme {
+                if self.core.prefs.current_theme != old_theme {
                     self.apply_theme(ctx);
                     self.core.save_config();
                 }
@@ -61,7 +65,7 @@ impl OxytoolsApp {
                 #[cfg(all(feature = "full", not(target_os = "android")))]
                 if ui
                     .checkbox(
-                        &mut self.core.check_updates,
+                        &mut self.core.full.check_updates,
                         self.core.lang.settings_updates,
                     )
                     .changed()
@@ -77,7 +81,7 @@ impl OxytoolsApp {
                     ui.label(self.core.lang.settings_max_jobs);
                     if ui
                         .add(
-                            egui::Slider::new(&mut self.core.max_parallel_jobs, 1..=16)
+                            egui::Slider::new(&mut self.core.prefs.max_parallel_jobs, 1..=16)
                                 .text(self.core.lang.settings_threads),
                         )
                         .changed()
@@ -106,7 +110,7 @@ impl OxytoolsApp {
                     {
                         self.pick(Target::ConfigDir);
                     }
-                    if self.core.custom_config_dir.is_some()
+                    if self.core.prefs.custom_config_dir.is_some()
                         && ui
                             .button(self.core.lang.settings_config_dir_reset)
                             .clicked()

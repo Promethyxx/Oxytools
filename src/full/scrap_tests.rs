@@ -126,10 +126,19 @@ fn the_choice_panel_sends_the_answer() -> Outcome {
     let dir = folder("panel")?;
     let mut app = crate::app_state::OxytoolsApp {
         core: Core {
-            custom_config_dir: Some(dir),
-            module_actif: crate::app_state::ModuleType::Scrapper,
-            scrap: crate::app_state::ScrapState {
-                rename: true,
+            prefs: crate::app_state::Preferences {
+                custom_config_dir: Some(dir),
+                ..Default::default()
+            },
+            selection: crate::app_state::Selection {
+                module_actif: crate::app_state::ModuleType::Scrapper,
+                ..Default::default()
+            },
+            full: crate::full::state::State {
+                scrap: crate::full::state::ScrapState {
+                    rename: true,
+                    ..Default::default()
+                },
                 ..Default::default()
             },
             ..Default::default()
@@ -145,7 +154,7 @@ fn the_choice_panel_sends_the_answer() -> Outcome {
         (lang.scrap_stop, Vec::new()),
     ] {
         let (reply, replies) = channel();
-        app.core.scrap.stop.store(false, Ordering::Relaxed);
+        app.core.full.scrap.stop.store(false, Ordering::Relaxed);
         *app.core
             .workflow
             .pending
@@ -164,7 +173,7 @@ fn the_choice_panel_sends_the_answer() -> Outcome {
             Reply::Skip => {}
         }
         assert_eq!(
-            app.core.scrap.stop.load(Ordering::Relaxed),
+            app.core.full.scrap.stop.load(Ordering::Relaxed),
             button == lang.scrap_stop
         );
         assert!(
@@ -196,9 +205,18 @@ fn a_missing_key_is_reported_without_any_request() -> Outcome {
 
     let dir = folder("no_key")?;
     let mut app = Core {
-        custom_config_dir: Some(dir.clone()),
-        current_files: vec![dir.join("Film.mkv")],
-        tmdb_api_key: String::new(),
+        prefs: crate::app_state::Preferences {
+            custom_config_dir: Some(dir.clone()),
+            ..Default::default()
+        },
+        selection: crate::app_state::Selection {
+            current_files: vec![dir.join("Film.mkv")],
+            ..Default::default()
+        },
+        full: crate::full::state::State {
+            tmdb_api_key: String::new(),
+            ..Default::default()
+        },
         ..Default::default()
     };
     app.start_scrap_step(crate::choices::ScrapKind::Movie);

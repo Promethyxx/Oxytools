@@ -46,7 +46,7 @@ use eframe::egui;
 
 impl OxytoolsApp {
     fn apply_theme(&self, ctx: &egui::Context) {
-        match self.core.current_theme.as_str() {
+        match self.core.prefs.current_theme.as_str() {
             "Light" => ctx.set_visuals(egui::Visuals::light()),
             "Dark" => ctx.set_visuals(egui::Visuals::dark()),
             _ => ctx.set_visuals(egui::Visuals::default()),
@@ -109,8 +109,8 @@ pub fn run() -> eframe::Result {
                 app.core.open_scrap(files);
             }
             #[cfg(all(feature = "full", not(feature = "screenshots")))]
-            if app.core.check_updates {
-                updater::check(&app.core.update, cc.egui_ctx.clone());
+            if app.core.full.check_updates {
+                updater::check(&app.core.full.update, cc.egui_ctx.clone());
             }
             app.apply_theme(&cc.egui_ctx);
             fonts::apply(&cc.egui_ctx, app.core.lang_id);

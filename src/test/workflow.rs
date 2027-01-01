@@ -59,16 +59,22 @@ fn test_workflow_chains_ico_png_pdf() {
         .expect("test icon");
 
     let mut app = crate::app_state::Core {
-        custom_config_dir: Some(dir.clone()),
-        current_files: vec![ico.clone()],
-        format_choisi: "png".into(),
+        prefs: crate::app_state::Preferences {
+            custom_config_dir: Some(dir.clone()),
+            ..Default::default()
+        },
+        selection: crate::app_state::Selection {
+            current_files: vec![ico.clone()],
+            format_choisi: "png".into(),
+            ..Default::default()
+        },
         ..Default::default()
     };
     app.add_step("image", "Convert");
-    app.format_choisi = "pdf".into();
+    app.selection.format_choisi = "pdf".into();
     app.doc.pdf_owner_pass = "not-to-be-saved".into();
     app.add_step("image", "Convert");
-    app.format_choisi = "webp".into();
+    app.selection.format_choisi = "webp".into();
 
     app.workflow.name = "ico to pdf".into();
     app.save_preset();
@@ -87,8 +93,8 @@ fn test_workflow_chains_ico_png_pdf() {
     }
 
     assert_eq!(app.workflow.message, app.lang.wf_done);
-    assert_eq!(app.current_files, vec![ico]);
-    assert_eq!(app.format_choisi, "webp");
+    assert_eq!(app.selection.current_files, vec![ico]);
+    assert_eq!(app.selection.format_choisi, "webp");
     let pdf = dir.join("icon_oxytools_oxytools.pdf");
     assert_eq!(pdf_page_count(pdf.to_str().expect("utf-8 path")), 1);
     let _ = std::fs::remove_dir_all(&dir);
@@ -121,23 +127,32 @@ fn test_workflow_tag_button_sets_the_edited_step() {
     use crate::app_state::ModuleType;
     let dir = std::env::temp_dir().join("oxytools_test_workflow_edit");
     let mut app = crate::app_state::Core {
-        custom_config_dir: Some(dir.clone()),
-        module_actif: ModuleType::Workflow,
-        tag: crate::app_state::TagState {
-            edit_val: "kept".into(),
+        prefs: crate::app_state::Preferences {
+            custom_config_dir: Some(dir.clone()),
+            ..Default::default()
+        },
+        selection: crate::app_state::Selection {
+            module_actif: ModuleType::Workflow,
+            ..Default::default()
+        },
+        full: crate::full::state::State {
+            tag: crate::full::state::TagState {
+                edit_val: "kept".into(),
+                ..Default::default()
+            },
             ..Default::default()
         },
         ..Default::default()
     };
     app.add_step("tag", "watched");
     app.edit_step(0);
-    assert!(app.module_actif == ModuleType::Tag);
-    app.tag.edit_val = "for the step".into();
+    assert!(app.selection.module_actif == ModuleType::Tag);
+    app.full.tag.edit_val = "for the step".into();
     app.tag_clicked(crate::choices::TagAction::NfoPoster);
-    assert!(app.module_actif == ModuleType::Workflow);
+    assert!(app.selection.module_actif == ModuleType::Workflow);
     assert_eq!(app.workflow.steps[0].action(), "nfo_poster");
     assert_eq!(app.workflow.steps[0].text("tag_edit_val"), "for the step");
-    assert_eq!(app.tag.edit_val, "kept");
+    assert_eq!(app.full.tag.edit_val, "kept");
 
     app.edit_step(0);
     app.close_edit();
@@ -150,7 +165,10 @@ fn test_workflow_tag_button_sets_the_edited_step() {
 fn test_workflow_scrap_button_sets_the_edited_step() {
     let dir = std::env::temp_dir().join("oxytools_test_workflow_scrap");
     let mut app = crate::app_state::Core {
-        custom_config_dir: Some(dir.clone()),
+        prefs: crate::app_state::Preferences {
+            custom_config_dir: Some(dir.clone()),
+            ..Default::default()
+        },
         ..Default::default()
     };
     assert!(!app.record_scrap(crate::choices::ScrapKind::Movie));
@@ -196,12 +214,15 @@ fn test_workflow_runs_backup_and_multi_without_files() {
     std::fs::write(parent.join("album").join("b.txt"), "b").expect("sub file");
 
     let mut app = crate::app_state::Core {
-        module_actif: crate::app_state::ModuleType::Archive,
-        format_choisi: "zip".into(),
         archive: crate::app_state::ArchiveState {
             action: crate::choices::ArchiveAction::Backup,
             backup_source: source.to_string_lossy().into_owned(),
             backup_dest: dir.join("dest").to_string_lossy().into_owned(),
+            ..Default::default()
+        },
+        selection: crate::app_state::Selection {
+            module_actif: crate::app_state::ModuleType::Archive,
+            format_choisi: "zip".into(),
             ..Default::default()
         },
         ..Default::default()
@@ -220,7 +241,7 @@ fn test_workflow_runs_backup_and_multi_without_files() {
 
     assert_eq!(app.workflow.message, app.lang.wf_done);
     assert!(parent.join("album.zip").exists());
-    assert!(app.current_files.is_empty());
+    assert!(app.selection.current_files.is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -231,7 +252,10 @@ fn test_workflow_records_and_runs_rename() {
     std::fs::create_dir_all(&dir).expect("temp dir");
 
     let mut app = crate::app_state::Core {
-        custom_config_dir: Some(dir.clone()),
+        prefs: crate::app_state::Preferences {
+            custom_config_dir: Some(dir.clone()),
+            ..Default::default()
+        },
         ..Default::default()
     };
     app.rename.cfg.replace_enabled = true;
@@ -247,12 +271,12 @@ fn test_workflow_records_and_runs_rename() {
 
     let file = dir.join("old.txt");
     std::fs::write(&file, "x").expect("test file");
-    app.current_files = vec![file];
+    app.selection.current_files = vec![file];
     app.start_workflow();
     app.advance_workflow();
 
     assert_eq!(app.workflow.message, app.lang.wf_done);
-    assert_eq!(app.current_files, vec![dir.join("new.txt")]);
+    assert_eq!(app.selection.current_files, vec![dir.join("new.txt")]);
     assert!(dir.join("new.txt").exists());
     assert!(!app.rename.cfg.replace_enabled);
     let _ = std::fs::remove_dir_all(&dir);

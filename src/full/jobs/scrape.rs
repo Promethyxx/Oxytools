@@ -1,6 +1,7 @@
 //! Title searches, metadata downloads and library checks started from the window.
 
-use crate::app_state::{Core, ScrapeEntry};
+use crate::app_state::Core;
+use crate::full::state::ScrapeEntry;
 use crate::modules;
 use crate::modules::scrap::{Naming, ScrapeResult};
 use std::path::{Path, PathBuf};
@@ -11,8 +12,8 @@ type Found = Result<Vec<ScrapeResult>, String>;
 impl Core {
     pub(crate) fn scrap_naming(&self) -> Naming {
         Naming {
-            year: self.scrap.year,
-            style: self.scrap.style,
+            year: self.full.scrap.year,
+            style: self.full.scrap.style,
         }
     }
 
@@ -20,25 +21,25 @@ impl Core {
     pub(crate) fn metadata_language(&self) -> &'static str {
         crate::lang::LANGUAGES
             .iter()
-            .find(|l| l.id == self.scrap.language)
+            .find(|l| l.id == self.full.scrap.language)
             .map_or(self.lang_id, |l| l.id)
     }
 
     /// Searches the title of the loaded files.
     pub(crate) fn search_loaded(&mut self, is_series: bool) {
-        if self.tmdb_api_key.is_empty() && !self.scrap.anime {
+        if self.full.tmdb_api_key.is_empty() && !self.full.scrap.anime {
             self.set_status(self.lang.scrap_error_no_key.into());
             return;
         }
-        self.scrap.last_is_series = is_series;
+        self.full.scrap.last_is_series = is_series;
         let query = is_series
-            .then(|| modules::scrap::detect_series(&self.current_files))
+            .then(|| modules::scrap::detect_series(&self.selection.current_files))
             .flatten()
-            .map_or_else(|| self.current_stem.clone(), |(title, _)| title);
-        let anime = self.scrap.anime;
-        let tmdb_key = self.tmdb_api_key.clone();
+            .map_or_else(|| self.selection.current_stem.clone(), |(title, _)| title);
+        let anime = self.full.scrap.anime;
+        let tmdb_key = self.full.tmdb_api_key.clone();
         let lang_id = self.metadata_language();
-        let no_result = Arc::clone(&self.scrap.no_result_flag);
+        let no_result = Arc::clone(&self.full.scrap.no_result_flag);
         self.spawn_search(
             move || {
                 if anime {
@@ -60,10 +61,10 @@ impl Core {
         } else if query.contains("themoviedb.org/movie/") {
             false
         } else {
-            self.scrap.last_is_series
+            self.full.scrap.last_is_series
         };
-        let anime = self.scrap.anime;
-        let tmdb_key = self.tmdb_api_key.clone();
+        let anime = self.full.scrap.anime;
+        let tmdb_key = self.full.tmdb_api_key.clone();
         let lang_id = self.metadata_language();
         self.spawn_search(
             move || match id {
@@ -80,7 +81,7 @@ impl Core {
         search: impl FnOnce() -> Found + Send + 'static,
         nothing_found: impl FnOnce() + Send + 'static,
     ) {
-        let results = Arc::clone(&self.scrap.results);
+        let results = Arc::clone(&self.full.scrap.results);
         results.lock().unwrap_or_else(|e| e.into_inner()).clear();
         let exec = self.exec.clone();
         let lang = self.lang;
@@ -117,19 +118,19 @@ impl Core {
 
     /// Writes the metadata of the chosen result next to the loaded files.
     pub(crate) fn apply_scrape(&mut self, data: &ScrapeResult) {
-        let Some(first) = self.current_files.first().cloned() else {
+        let Some(first) = self.selection.current_files.first().cloned() else {
             return;
         };
-        let fanart = self.fanart_api_key.clone();
-        let fetch_fanart = self.scrap.fetch_fanart;
-        let fetch_clearlogo = self.scrap.fetch_clearlogo;
+        let fanart = self.full.fanart_api_key.clone();
+        let fetch_fanart = self.full.scrap.fetch_fanart;
+        let fetch_clearlogo = self.full.scrap.fetch_clearlogo;
         let downloads = if data.is_series {
             let folder = if first.is_dir() {
                 first.clone()
             } else {
                 first.parent().unwrap_or(&first).to_path_buf()
             };
-            let detected = modules::scrap::collect_season_numbers(&self.current_files);
+            let detected = modules::scrap::collect_season_numbers(&self.selection.current_files);
             modules::scrap::save_series_metadata(
                 folder,
                 &series_name(&first),
@@ -148,26 +149,31 @@ impl Core {
                 fetch_clearlogo,
             )
         };
-        if self.scrap.rename {
+        if self.full.scrap.rename {
             self.rename_after(downloads, data);
         }
     }
 
     fn rename_after(&mut self, downloads: Vec<std::thread::JoinHandle<()>>, data: &ScrapeResult) {
         let videos: Vec<PathBuf> = if data.is_series {
-            crate::scrap_step::video_files(&self.current_files)
+            crate::scrap_step::video_files(&self.selection.current_files)
         } else {
-            self.current_files.first().cloned().into_iter().collect()
+            self.selection
+                .current_files
+                .first()
+                .cloned()
+                .into_iter()
+                .collect()
         };
         if videos.is_empty() {
             return;
         }
-        let episode_titles = self.scrap.episode_title;
+        let episode_titles = self.full.scrap.episode_title;
         let lang_id = self.metadata_language();
-        let tmdb_key = self.tmdb_api_key.clone();
+        let tmdb_key = self.full.tmdb_api_key.clone();
         let data = data.clone();
         let naming = self.scrap_naming();
-        let renamed = Arc::clone(&self.scrap.renamed);
+        let renamed = Arc::clone(&self.full.scrap.renamed);
         let exec = self.exec.clone();
         {
             let mut batch = self.exec.batch.lock();
@@ -210,13 +216,18 @@ impl Core {
 
     /// Computes the names the episodes would get. `key` identifies the choices asked for.
     pub(crate) fn preview_series(&mut self, data: &ScrapeResult, key: String) {
-        *self.scrap.preview.lock().unwrap_or_else(|e| e.into_inner()) = Some((key.clone(), None));
-        let videos = crate::scrap_step::video_files(&self.current_files);
-        let preview = Arc::clone(&self.scrap.preview);
-        let tmdb_key = self.tmdb_api_key.clone();
+        *self
+            .full
+            .scrap
+            .preview
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some((key.clone(), None));
+        let videos = crate::scrap_step::video_files(&self.selection.current_files);
+        let preview = Arc::clone(&self.full.scrap.preview);
+        let tmdb_key = self.full.tmdb_api_key.clone();
         let lang_id = self.metadata_language();
         let naming = self.scrap_naming();
-        let titles = self.scrap.episode_title;
+        let titles = self.full.scrap.episode_title;
         let data = data.clone();
         let exec = self.exec.clone();
         std::thread::spawn(move || {
@@ -249,10 +260,10 @@ impl Core {
     /// Looks for what is missing or odd in the loaded folders.
     pub(crate) fn check_library(&mut self) {
         // A new report replaces the pending one, so a stale scan is dropped.
-        self.scrap.library_report = Default::default();
-        let slot = Arc::clone(&self.scrap.library_report);
+        self.full.scrap.library_report = Default::default();
+        let slot = Arc::clone(&self.full.scrap.library_report);
         *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(None);
-        let roots = self.current_files.clone();
+        let roots = self.selection.current_files.clone();
         let exec = self.exec.clone();
         std::thread::spawn(move || {
             let issues = modules::library::check(&roots);

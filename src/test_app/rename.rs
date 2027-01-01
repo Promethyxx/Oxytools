@@ -6,8 +6,8 @@ fn the_rename_tab_edits_the_rules_and_renames_the_files() -> Outcome {
     let original = dir.join("holiday.JPG");
     std::fs::write(&original, b"x")?;
     let mut app = app(&dir);
-    app.core.module_actif = ModuleType::Rename;
-    app.core.current_files = vec![original.clone()];
+    app.core.selection.module_actif = ModuleType::Rename;
+    app.core.selection.current_files = vec![original.clone()];
     let lang = app.core.lang;
     let mut screen = Screen::new(&mut app);
     for section in [
@@ -82,7 +82,7 @@ fn the_rename_tab_edits_the_rules_and_renames_the_files() -> Outcome {
     screen.click(&mut app, lang.rename_reset)?;
     assert!(!app.core.rename.cfg.case_enabled);
     screen.click(&mut app, lang.clear_all)?;
-    assert!(app.core.current_files.is_empty());
+    assert!(app.core.selection.current_files.is_empty());
     Ok(())
 }
 

@@ -36,7 +36,12 @@ impl OxytoolsApp {
         let mut chosen = None;
         let mut dismissed = false;
         {
-            let state = self.core.update.lock().unwrap_or_else(|e| e.into_inner());
+            let state = self
+                .core
+                .full
+                .update
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             if matches!(*state, State::Idle) {
                 return;
             }
@@ -81,9 +86,14 @@ impl OxytoolsApp {
                 });
         }
         if let Some(release) = chosen {
-            updater::apply(&self.core.update, release, ctx.clone());
+            updater::apply(&self.core.full.update, release, ctx.clone());
         } else if dismissed {
-            *self.core.update.lock().unwrap_or_else(|e| e.into_inner()) = State::Idle;
+            *self
+                .core
+                .full
+                .update
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = State::Idle;
         }
     }
 
@@ -134,7 +144,7 @@ impl eframe::App for OxytoolsApp {
             self.core
                 .translate_idle_status(crate::lang::english(), self.core.lang);
             self.core.load_presets();
-            if !self.core.tutorial_hidden {
+            if !self.core.prefs.tutorial_hidden {
                 self.view.tutorial_page = Some(0);
             }
             self.apply_theme(ctx);
@@ -153,7 +163,7 @@ impl eframe::App for OxytoolsApp {
             .unwrap_or_else(|e| e.into_inner())
             .take()
         {
-            self.core.current_files = nouveaux;
+            self.core.selection.current_files = nouveaux;
         }
         self.core.advance_workflow();
         self.core.advance_queue();
@@ -173,7 +183,7 @@ impl eframe::App for OxytoolsApp {
                     .collect();
                 dropped.sort();
                 self.core.add_files(dropped);
-                if !self.core.current_files.is_empty() {
+                if !self.core.selection.current_files.is_empty() {
                     *self
                         .core
                         .exec
@@ -183,7 +193,7 @@ impl eframe::App for OxytoolsApp {
                         .core
                         .lang
                         .files_loaded
-                        .replace("{}", &self.core.current_files.len().to_string());
+                        .replace("{}", &self.core.selection.current_files.len().to_string());
                 }
             }
         });
@@ -225,8 +235,11 @@ impl OxytoolsApp {
             self.ui_edit_header(ui);
             ui.separator();
         }
-        let shown = (self.core.module_actif, self.core.format_choisi.clone());
-        match self.core.module_actif {
+        let shown = (
+            self.core.selection.module_actif,
+            self.core.selection.format_choisi.clone(),
+        );
+        match self.core.selection.module_actif {
             ModuleType::Archive => self.ui_archive(ui),
             ModuleType::Doc => self.ui_doc(ui),
             ModuleType::Image => self.ui_image(ui),
@@ -242,13 +255,15 @@ impl OxytoolsApp {
             ModuleType::Workflow => self.ui_workflow(ui),
             ModuleType::Settings => self.ui_settings(ui, ctx),
         }
-        if shown.0 == self.core.module_actif && shown.1 != self.core.format_choisi {
+        if shown.0 == self.core.selection.module_actif
+            && shown.1 != self.core.selection.format_choisi
+        {
             self.core.save_config();
         }
         self.ui_info(ui);
-        let needs_files =
-            !cfg!(target_os = "android") || self.core.module_actif != ModuleType::Settings;
-        if needs_files && self.core.current_files.is_empty() {
+        let needs_files = !cfg!(target_os = "android")
+            || self.core.selection.module_actif != ModuleType::Settings;
+        if needs_files && self.core.selection.current_files.is_empty() {
             ui.centered_and_justified(|ui| {
                 ui.vertical_centered(|ui| {
                     ui.label(self.core.lang.drop_here);
@@ -258,18 +273,18 @@ impl OxytoolsApp {
         self.ui_batch_errors(ui);
         self.ui_queue(ui);
         #[cfg(not(target_os = "android"))]
-        if !self.core.current_files.is_empty()
+        if !self.core.selection.current_files.is_empty()
             && !matches!(
-                self.core.module_actif,
+                self.core.selection.module_actif,
                 ModuleType::Settings | ModuleType::Rename
             )
         {
             self.ui_file_list(ui);
         }
         #[cfg(target_os = "android")]
-        if !self.core.current_files.is_empty()
+        if !self.core.selection.current_files.is_empty()
             && !matches!(
-                self.core.module_actif,
+                self.core.selection.module_actif,
                 ModuleType::Settings | ModuleType::Rename
             )
         {
@@ -305,19 +320,19 @@ impl OxytoolsApp {
     fn can_run(&self) -> bool {
         #[cfg(not(feature = "full"))]
         let hide_exec = matches!(
-            self.core.module_actif,
+            self.core.selection.module_actif,
             ModuleType::Settings | ModuleType::Workflow | ModuleType::Rename
         );
         #[cfg(feature = "full")]
         let hide_exec = matches!(
-            self.core.module_actif,
+            self.core.selection.module_actif,
             ModuleType::Settings
                 | ModuleType::Workflow
                 | ModuleType::Rename
                 | ModuleType::Scrapper
                 | ModuleType::Tag
         );
-        !self.core.current_files.is_empty()
+        !self.core.selection.current_files.is_empty()
             && !hide_exec
             && self.core.workflow.editing.is_none()
             && self.core.workflow.run.is_none()
@@ -325,17 +340,17 @@ impl OxytoolsApp {
 
     /// Left of the bottom bar: apply, undo and reset, where the tab has them.
     fn ui_tab_buttons(&mut self, ui: &mut egui::Ui) {
-        match self.core.module_actif {
+        match self.core.selection.module_actif {
             ModuleType::Rename => self.ui_rename_buttons(ui),
             #[cfg(feature = "full")]
             ModuleType::Scrapper => self.ui_scrap_undo(ui),
             #[cfg(feature = "full")]
             ModuleType::Tag => {
-                let ready =
-                    !self.core.current_files.is_empty() || self.core.workflow.editing.is_some();
+                let ready = !self.core.selection.current_files.is_empty()
+                    || self.core.workflow.editing.is_some();
                 ui.add_enabled_ui(ready, |ui| {
                     ui.horizontal(|ui| {
-                        match self.core.tag.section {
+                        match self.core.full.tag.section {
                             TagSection::Fields => self.ui_tag_apply(ui, TagAction::Fields),
                             TagSection::Tracks => self.ui_tag_apply(ui, TagAction::Track),
                             TagSection::Chapters => self.ui_tag_apply(ui, TagAction::Chapters),
@@ -359,7 +374,9 @@ impl OxytoolsApp {
     }
 
     fn ui_clear_all(&mut self, ui: &mut egui::Ui) {
-        if !self.core.current_files.is_empty() && ui.button(self.core.lang.clear_all).clicked() {
+        if !self.core.selection.current_files.is_empty()
+            && ui.button(self.core.lang.clear_all).clicked()
+        {
             self.clear_queue();
         }
     }

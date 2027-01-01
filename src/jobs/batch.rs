@@ -86,8 +86,8 @@ impl Core {
         let saved = self.queue.clone();
         let ticket = saved.journal().current;
         let lang = self.lang;
-        let module = self.module_actif;
-        let fmt = self.format_choisi.clone();
+        let module = self.selection.module_actif;
+        let fmt = self.selection.format_choisi.clone();
         let ratio = if self.image.keep_quality {
             10
         } else {
@@ -123,7 +123,7 @@ impl Core {
         let doc_action = self.doc.action;
         let pdf_angle = self.doc.pdf_rotation_angle;
         let pdf_pages = self.doc.pdf_pages_spec.clone();
-        let pdf_merge_list = self.current_files.clone();
+        let pdf_merge_list = self.selection.current_files.clone();
         let pdf_crop_x = self.doc.pdf_crop_x;
         let pdf_crop_y = self.doc.pdf_crop_y;
         let pdf_crop_w = self.doc.pdf_crop_w;
@@ -199,10 +199,10 @@ impl Core {
         let removals = self.archive_removals();
         let additions = self.archive.additions.clone();
         let volume_size = u64::from(self.archive.volume) * 1024 * 1024;
-        let stems = utils::output_stems(&self.current_files);
+        let stems = utils::output_stems(&self.selection.current_files);
         let grouped = self
             .groups_into_one_archive()
-            .then(|| self.current_files.clone());
+            .then(|| self.selection.current_files.clone());
         let progress = Arc::clone(&self.archive.progress);
         let listing = Arc::clone(&self.archive.listing);
         Batch {

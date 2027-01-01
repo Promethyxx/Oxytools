@@ -156,10 +156,10 @@ fn the_image_tab_keeps_its_options() -> Outcome {
     let dir = folder("image_tab")?;
     let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
     let mut app = app(&dir);
-    app.core.module_actif = ModuleType::Image;
+    app.core.selection.module_actif = ModuleType::Image;
     app.core.image.action = crate::choices::ImageAction::Convert;
-    app.core.format_choisi = "jpg".into();
-    app.core.current_files = vec![photo];
+    app.core.selection.format_choisi = "jpg".into();
+    app.core.selection.current_files = vec![photo];
     let lang = app.core.lang;
     let mut screen = Screen::new(&mut app);
     for label in [lang.save_format, lang.keep_quality] {
@@ -168,11 +168,11 @@ fn the_image_tab_keeps_its_options() -> Outcome {
     assert!(app.core.image.save_format);
     assert!(app.core.image.keep_quality);
     for (format, mode) in [("jxl", "lossless"), ("jxl", "folder"), ("jxl", "pivot")] {
-        app.core.format_choisi = format.into();
+        app.core.selection.format_choisi = format.into();
         crate::choices::Choice::set_id(&mut app.core.image.jxl_mode, mode);
         screen.step(&mut app, Vec::new());
     }
-    app.core.format_choisi = "ico".into();
+    app.core.selection.format_choisi = "ico".into();
     screen.step(&mut app, Vec::new());
     let before = app.core.image.ico_size_16;
     screen.click(&mut app, "16×16")?;
@@ -283,29 +283,29 @@ fn image_jobs_never_overwrite_and_keep_their_format() -> Outcome {
     let dir = folder("image_names")?;
     let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
     let mut app = app(&dir);
-    app.core.module_actif = ModuleType::Image;
-    app.core.format_choisi = String::new();
+    app.core.selection.module_actif = ModuleType::Image;
+    app.core.selection.format_choisi = String::new();
     app.core.image.action = crate::choices::ImageAction::Rotate;
     for _ in 0..2 {
-        app.core.current_files = vec![photo.clone()];
+        app.core.selection.current_files = vec![photo.clone()];
         assert_eq!(run(&mut app)?, 0);
     }
     assert!(dir.join("photo_oxytools.jpg").exists());
     assert!(dir.join("photo_oxytools_2.jpg").exists());
 
     app.core.image.action = crate::choices::ImageAction::Convert;
-    app.core.format_choisi = "ico".into();
+    app.core.selection.format_choisi = "ico".into();
     app.core.image.ico_size_256 = false;
     app.core.image.ico_size_custom = true;
     app.core.image.ico_custom_w = "40".into();
     app.core.image.ico_custom_h = "20".into();
-    app.core.current_files = vec![photo.clone()];
+    app.core.selection.current_files = vec![photo.clone()];
     assert_eq!(run(&mut app)?, 0);
     assert!(dir.join("photo_40x20.ico").exists());
 
     app.core.image.action = crate::choices::ImageAction::Resize;
-    app.core.format_choisi = "png".into();
-    app.core.current_files = vec![photo.clone()];
+    app.core.selection.format_choisi = "png".into();
+    app.core.selection.current_files = vec![photo.clone()];
     assert_eq!(run(&mut app)?, 0, "no size given");
     let size = image::image_dimensions(dir.join("photo.jpg"))?;
     assert_eq!(

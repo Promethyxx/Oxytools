@@ -32,16 +32,16 @@ impl Core {
     fn launch(&mut self, queued: Option<u64>) {
         log_info(&format!(
             "=== BATCH START | {} file(s) | {} workers max | module={:?} | action={} ===",
-            self.current_files.len(),
-            self.max_parallel_jobs,
-            self.module_actif,
-            match self.module_actif {
+            self.selection.current_files.len(),
+            self.prefs.max_parallel_jobs,
+            self.selection.module_actif,
+            match self.selection.module_actif {
                 ModuleType::Doc => self.doc.action.id(),
                 ModuleType::Image => self.image.action.id(),
                 _ => "-",
             }
         ));
-        for f in &self.current_files {
+        for f in &self.selection.current_files {
             log_info(&format!("  Queued file: {:?}", f));
         }
 
@@ -58,8 +58,8 @@ impl Core {
             journal.end_current();
             journal.current = queued.or_else(|| entry.map(|entry| journal.add(entry)));
         }
-        *self.queue.stats() = crate::queue::Stats::start(&self.current_files);
-        let mut jobs = self.current_files.clone();
+        *self.queue.stats() = crate::queue::Stats::start(&self.selection.current_files);
+        let mut jobs = self.selection.current_files.clone();
         if self.groups_into_one_archive() {
             jobs.truncate(1);
         }
@@ -67,7 +67,7 @@ impl Core {
         self.exec.batch.lock().start(jobs);
         *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) =
             self.lang.starting_tasks.replace("{}", &count.to_string());
-        worker::start(self.batch(), self.max_parallel_jobs);
+        worker::start(self.batch(), self.prefs.max_parallel_jobs);
     }
     /// The listed archive and the files unticked in it.
     fn archive_removals(&self) -> Option<(PathBuf, std::collections::HashSet<String>)> {
@@ -161,10 +161,10 @@ impl Core {
     }
 
     fn groups_into_one_archive(&self) -> bool {
-        self.module_actif == ModuleType::Archive
+        self.selection.module_actif == ModuleType::Archive
             && self.archive.action == ArchiveAction::Compress
             && self.archive.single
-            && self.current_files.len() > 1
-            && !modules::archive::is_single_file_format(&self.format_choisi)
+            && self.selection.current_files.len() > 1
+            && !modules::archive::is_single_file_format(&self.selection.format_choisi)
     }
 }

@@ -24,11 +24,11 @@ impl Core {
     /// What is needed to run the current batch again, when it can be saved.
     /// Passwords and archive contents picked by hand are never written to disk.
     pub(crate) fn queue_entry(&self) -> Option<Entry> {
-        let module = module_name(self.module_actif)?;
-        if self.workflow.run.is_some() || self.current_files.is_empty() {
+        let module = module_name(self.selection.module_actif)?;
+        if self.workflow.run.is_some() || self.selection.current_files.is_empty() {
             return None;
         }
-        let secret = match self.module_actif {
+        let secret = match self.selection.module_actif {
             ModuleType::Archive => {
                 !self.archive.password.is_empty()
                     || self.archive.action == ArchiveAction::Modify
@@ -42,14 +42,16 @@ impl Core {
             return None;
         }
         let whole = self.groups_into_one_archive()
-            || (self.module_actif == ModuleType::Doc && self.doc.action == DocAction::Merge);
+            || (self.selection.module_actif == ModuleType::Doc
+                && self.doc.action == DocAction::Merge);
         #[cfg(feature = "full")]
         let whole = whole
-            || (self.module_actif == ModuleType::Video && self.video.action == VideoAction::Merge);
+            || (self.selection.module_actif == ModuleType::Video
+                && self.full.video.action == VideoAction::Merge);
         Some(Entry::new(
             module.id(),
             self.capture_params(),
-            self.current_files.clone(),
+            self.selection.current_files.clone(),
             whole,
         ))
     }
@@ -68,16 +70,16 @@ impl Core {
             return;
         };
         let params = self.capture_params();
-        let saved_module = self.module_actif;
-        let files = std::mem::take(&mut self.current_files);
+        let saved_module = self.selection.module_actif;
+        let files = std::mem::take(&mut self.selection.current_files);
         let password = std::mem::take(&mut self.archive.password);
-        self.module_actif = module;
+        self.selection.module_actif = module;
         self.apply_params(&entry.params);
-        self.current_files = entry.files;
+        self.selection.current_files = entry.files;
         self.launch(Some(entry.id));
-        self.current_files = files;
+        self.selection.current_files = files;
         self.archive.password = password;
-        self.module_actif = saved_module;
+        self.selection.module_actif = saved_module;
         self.apply_params(&params);
     }
 

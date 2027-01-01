@@ -10,12 +10,16 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     ui.label(self.core.lang.format_label);
                     egui::ComboBox::from_id_salt("ifmt")
-                        .selected_text(&self.core.format_choisi)
+                        .selected_text(&self.core.selection.format_choisi)
                         .show_ui(ui, |ui| {
                             for f in [
                                 "exr", "gif", "ico", "jpg", "jxl", "pdf", "png", "tiff", "webp",
                             ] {
-                                ui.selectable_value(&mut self.core.format_choisi, f.into(), f);
+                                ui.selectable_value(
+                                    &mut self.core.selection.format_choisi,
+                                    f.into(),
+                                    f,
+                                );
                             }
                         });
                 });
@@ -30,7 +34,10 @@ impl OxytoolsApp {
                         .add_enabled(
                             // Only JPEG and WebP can be lossy
                             !self.core.image.keep_quality
-                                && matches!(self.core.format_choisi.as_str(), "" | "jpg" | "webp"),
+                                && matches!(
+                                    self.core.selection.format_choisi.as_str(),
+                                    "" | "jpg" | "webp"
+                                ),
                             egui::Slider::new(&mut self.core.image.ratio, 1..=10)
                                 .text(self.core.lang.img_quality_slider),
                         )
@@ -49,7 +56,7 @@ impl OxytoolsApp {
                     }
                 });
                 // Output size (optional, for all formats)
-                if self.core.format_choisi.to_uppercase() != "ICO" {
+                if self.core.selection.format_choisi.to_uppercase() != "ICO" {
                     ui.separator();
                     ui.label(self.core.lang.img_output_size);
                     ui.horizontal(|ui| {
@@ -68,7 +75,7 @@ impl OxytoolsApp {
                     });
                 }
                 // JXL sub-options
-                if self.core.format_choisi.to_uppercase() == "JXL" {
+                if self.core.selection.format_choisi.to_uppercase() == "JXL" {
                     ui.separator();
                     ui.horizontal(|ui| {
                         ui.label(self.core.lang.img_jxl_mode);
@@ -103,7 +110,7 @@ impl OxytoolsApp {
                     }
                 }
                 // ICO sub-options
-                if self.core.format_choisi.to_uppercase() == "ICO" {
+                if self.core.selection.format_choisi.to_uppercase() == "ICO" {
                     ui.separator();
                     ui.label(self.core.lang.img_ico_sizes);
                     ui.horizontal(|ui| {
@@ -142,10 +149,14 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     ui.label(self.core.lang.format_label);
                     egui::ComboBox::from_id_salt("ifmt_resize")
-                        .selected_text(&self.core.format_choisi)
+                        .selected_text(&self.core.selection.format_choisi)
                         .show_ui(ui, |ui| {
                             for f in ["exr", "gif", "ico", "jpg", "jxl", "png", "tiff", "webp"] {
-                                ui.selectable_value(&mut self.core.format_choisi, f.into(), f);
+                                ui.selectable_value(
+                                    &mut self.core.selection.format_choisi,
+                                    f.into(),
+                                    f,
+                                );
                             }
                         });
                 });
@@ -252,7 +263,7 @@ impl OxytoolsApp {
 
     fn ui_exif(&mut self, ui: &mut egui::Ui) {
         ui.label(self.core.lang.img_exif_hint);
-        let Some(file) = self.core.current_files.first() else {
+        let Some(file) = self.core.selection.current_files.first() else {
             return;
         };
         if self

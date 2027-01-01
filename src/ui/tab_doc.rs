@@ -10,6 +10,7 @@ impl OxytoolsApp {
             DocAction::Convert => {
                 let input_exts: std::collections::HashSet<String> = self
                     .core
+                    .selection
                     .current_files
                     .iter()
                     .filter_map(|p| {
@@ -23,18 +24,22 @@ impl OxytoolsApp {
                         .into_iter()
                         .filter(|f| !input_exts.contains(*f))
                         .collect();
-                if input_exts.contains(self.core.format_choisi.as_str())
+                if input_exts.contains(self.core.selection.format_choisi.as_str())
                     && let Some(&premier) = formats_dispo.first()
                 {
-                    self.core.format_choisi = premier.to_string();
+                    self.core.selection.format_choisi = premier.to_string();
                 }
                 ui.horizontal(|ui| {
                     ui.label(self.core.lang.format_label);
                     egui::ComboBox::from_id_salt("dfmt")
-                        .selected_text(&self.core.format_choisi)
+                        .selected_text(&self.core.selection.format_choisi)
                         .show_ui(ui, |ui| {
                             for f in crate::lang::by_name(formats_dispo.iter().copied()) {
-                                ui.selectable_value(&mut self.core.format_choisi, f.into(), f);
+                                ui.selectable_value(
+                                    &mut self.core.selection.format_choisi,
+                                    f.into(),
+                                    f,
+                                );
                             }
                         });
                 });

@@ -9,9 +9,9 @@ impl Core {
     pub(crate) fn save_keys(&mut self, target: &Path) {
         let content = format!(
             "TMDB_API_KEY={}\nFANART_API_KEY={}\n",
-            self.tmdb_api_key, self.fanart_api_key
+            self.full.tmdb_api_key, self.full.fanart_api_key
         );
-        self.scrap.status = match std::fs::write(target, content) {
+        self.full.scrap.status = match std::fs::write(target, content) {
             Ok(()) => format!("✅ {}", target.to_string_lossy()),
             Err(e) => format!("⚠️ {e}"),
         };
@@ -25,13 +25,13 @@ impl Core {
         label: impl Fn(modules::library::Kind) -> &'static str,
     ) {
         if let Err(e) = std::fs::write(path, modules::library::csv(issues, label)) {
-            self.scrap.status = format!("⚠️ {e}");
+            self.full.scrap.status = format!("⚠️ {e}");
         }
     }
 
     /// Goes back to the default config folder, and forgets the custom one next to the exe.
     pub(crate) fn reset_config_dir(&mut self) {
-        self.custom_config_dir = None;
+        self.prefs.custom_config_dir = None;
         let bootstrap = Self::exe_config_dir().join("settings.toml");
         if let Ok(c) = std::fs::read_to_string(&bootstrap)
             && let Ok(mut parsed) = c.parse::<toml::Table>()

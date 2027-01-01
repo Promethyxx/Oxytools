@@ -47,19 +47,22 @@ fn a_queued_batch_runs_with_its_own_settings() -> Result<(), String> {
     std::fs::write(&input, "hello").map_err(|e| e.to_string())?;
 
     let mut app = Core {
-        module_actif: ModuleType::Doc,
-        format_choisi: "html".into(),
-        current_files: vec![input.clone()],
         doc: crate::app_state::DocState {
             action: crate::choices::DocAction::Convert,
+            ..Default::default()
+        },
+        selection: crate::app_state::Selection {
+            module_actif: ModuleType::Doc,
+            format_choisi: "html".into(),
+            current_files: vec![input.clone()],
             ..Default::default()
         },
         ..Default::default()
     };
     let entry = app.queue_entry().ok_or("not queueable")?;
     app.queue.journal().add(entry);
-    app.format_choisi = "docx".into();
-    app.current_files.clear();
+    app.selection.format_choisi = "docx".into();
+    app.selection.current_files.clear();
 
     app.queue.playing = true;
     app.start_queued();
@@ -69,7 +72,7 @@ fn a_queued_batch_runs_with_its_own_settings() -> Result<(), String> {
     }
     assert!(dir.join("note_oxytools.html").is_file());
     assert!(app.queue.journal().entries.is_empty());
-    assert_eq!(app.format_choisi, "docx");
-    assert!(app.current_files.is_empty());
+    assert_eq!(app.selection.format_choisi, "docx");
+    assert!(app.selection.current_files.is_empty());
     std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())
 }

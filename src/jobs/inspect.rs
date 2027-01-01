@@ -9,7 +9,7 @@ use std::sync::Arc;
 impl Core {
     /// Reads in the background: a whole season takes a moment.
     pub(crate) fn read_info(&mut self, kind: Kind) {
-        let files = self.current_files.clone();
+        let files = self.selection.current_files.clone();
         // A new list, so that a slower previous reading cannot overwrite it.
         self.info_reports = Default::default();
         let reports = Arc::clone(&self.info_reports);

@@ -20,52 +20,53 @@ impl Core {
     /// scrapper which works on one title, and on Android.
     pub(crate) fn add_files(&mut self, files: Vec<std::path::PathBuf>) {
         #[cfg(feature = "full")]
-        let single = self.module_actif == ModuleType::Scrapper;
+        let single = self.selection.module_actif == ModuleType::Scrapper;
         #[cfg(not(feature = "full"))]
         let single = false;
         if single || cfg!(target_os = "android") {
-            self.current_files.clear();
+            self.selection.current_files.clear();
             self.archive.additions.clear();
         }
         for file in files {
-            if !self.current_files.contains(&file) {
-                self.current_files.push(file);
+            if !self.selection.current_files.contains(&file) {
+                self.selection.current_files.push(file);
             }
         }
-        if let Some(first) = self.current_files.first() {
-            self.current_stem = first
+        if let Some(first) = self.selection.current_files.first() {
+            self.selection.current_stem = first
                 .file_stem()
                 .unwrap_or_default()
                 .to_string_lossy()
                 .into_owned();
         }
         #[cfg(feature = "full")]
-        self.scrap
+        self.full
+            .scrap
             .results
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clear();
-        if !self.current_files.is_empty() {
+        if !self.selection.current_files.is_empty() {
             *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = self
                 .lang
                 .files_loaded
-                .replace("{}", &self.current_files.len().to_string());
+                .replace("{}", &self.selection.current_files.len().to_string());
         }
     }
 
     /// Takes one file out of the list.
     pub(crate) fn remove_file(&mut self, index: usize) {
-        if index >= self.current_files.len() {
+        if index >= self.selection.current_files.len() {
             return;
         }
-        self.current_files.remove(index);
-        if self.current_files.is_empty() {
+        self.selection.current_files.remove(index);
+        if self.selection.current_files.is_empty() {
             self.clear_queue();
             return;
         }
         // The search results belong to the first file.
         if index == 0 {
-            self.current_stem = self.current_files[0]
+            self.selection.current_stem = self.selection.current_files[0]
                 .file_stem()
                 .unwrap_or_default()
                 .to_string_lossy()
@@ -76,7 +77,7 @@ impl Core {
         *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = self
             .lang
             .files_loaded
-            .replace("{}", &self.current_files.len().to_string());
+            .replace("{}", &self.selection.current_files.len().to_string());
     }
 
     /// The status is stored as text, so the idle message is translated by hand.
@@ -89,8 +90,8 @@ impl Core {
 
     /// Empties the file list and forgets what was shown about those files.
     pub(crate) fn clear_queue(&mut self) {
-        self.current_files.clear();
-        self.current_stem.clear();
+        self.selection.current_files.clear();
+        self.selection.current_stem.clear();
         self.archive.additions.clear();
         #[cfg(feature = "full")]
         self.clear_scrap();

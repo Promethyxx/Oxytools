@@ -7,7 +7,7 @@ impl OxytoolsApp {
     /// Sections of the current tab in display order, empty for tabs without any.
     pub(crate) fn sections(&self) -> Vec<(&'static str, &'static str)> {
         let lang = self.core.lang;
-        match self.core.module_actif {
+        match self.core.selection.module_actif {
             ModuleType::Rename => vec![
                 (RenameSection::Replace.id(), lang.rename_find_replace),
                 (RenameSection::Insert.id(), lang.rename_insert),
@@ -59,12 +59,12 @@ impl OxytoolsApp {
 
     /// The open section of the current tab.
     pub(crate) fn section_mut(&mut self) -> Option<&mut dyn Choice> {
-        match self.core.module_actif {
+        match self.core.selection.module_actif {
             ModuleType::Rename => Some(&mut self.core.rename.section),
             #[cfg(feature = "full")]
-            ModuleType::Scrapper => Some(&mut self.core.scrap.section),
+            ModuleType::Scrapper => Some(&mut self.core.full.scrap.section),
             #[cfg(feature = "full")]
-            ModuleType::Tag => Some(&mut self.core.tag.section),
+            ModuleType::Tag => Some(&mut self.core.full.tag.section),
             ModuleType::Settings => Some(&mut self.view.settings_section),
             _ => None,
         }
@@ -72,7 +72,7 @@ impl OxytoolsApp {
 
     /// Sections whose settings will change something.
     pub(crate) fn marked_sections(&self) -> Vec<&'static str> {
-        if self.core.module_actif != ModuleType::Rename {
+        if self.core.selection.module_actif != ModuleType::Rename {
             return Vec::new();
         }
         let cfg = &self.core.rename.cfg;
@@ -113,7 +113,7 @@ impl OxytoolsApp {
         title: &str,
         body: impl FnOnce(&mut Self, &mut egui::Ui),
     ) {
-        if cfg!(target_os = "android") && self.core.module_actif != ModuleType::Rename {
+        if cfg!(target_os = "android") && self.core.selection.module_actif != ModuleType::Rename {
             ui.collapsing(title, |ui| body(self, ui));
         } else if self.section_mut().is_none_or(|open| open.id() == id) {
             body(self, ui);

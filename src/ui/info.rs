@@ -3,7 +3,7 @@ use crate::modules::media_info::Kind;
 
 impl OxytoolsApp {
     fn info_kind(&self) -> Option<Kind> {
-        match self.core.module_actif {
+        match self.core.selection.module_actif {
             #[cfg(feature = "full")]
             ModuleType::Audio | ModuleType::Video => Some(Kind::Media),
             ModuleType::Image => Some(Kind::Image),
@@ -15,7 +15,7 @@ impl OxytoolsApp {
     /// Button of the tabs that can describe their files, and the window it opens.
     pub(crate) fn ui_info(&mut self, ui: &mut egui::Ui) {
         if let Some(kind) = self.info_kind()
-            && !self.core.current_files.is_empty()
+            && !self.core.selection.current_files.is_empty()
             && self.core.workflow.editing.is_none()
             && ui.button(self.core.lang.media_info).clicked()
         {

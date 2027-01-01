@@ -8,11 +8,14 @@ impl OxytoolsApp {
         if matches!(
             self.core.archive.action,
             ArchiveAction::Convert | ArchiveAction::Multi
-        ) && modules::archive::is_single_file_format(&self.core.format_choisi)
+        ) && modules::archive::is_single_file_format(&self.core.selection.format_choisi)
         {
-            self.core.format_choisi = "zip".into();
+            self.core.selection.format_choisi = "zip".into();
         }
-        let protectable = matches!(self.core.format_choisi.as_str(), "zip" | "7z" | "rar");
+        let protectable = matches!(
+            self.core.selection.format_choisi.as_str(),
+            "zip" | "7z" | "rar"
+        );
         if matches!(
             self.core.archive.action,
             ArchiveAction::Extract
@@ -34,15 +37,20 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     ui.label(self.core.lang.format_label);
                     egui::ComboBox::from_id_salt("arfmt")
-                        .selected_text(&self.core.format_choisi)
+                        .selected_text(&self.core.selection.format_choisi)
                         .show_ui(ui, |ui| {
-                            let has_folder = self.core.current_files.iter().any(|p| p.is_dir());
+                            let has_folder =
+                                self.core.selection.current_files.iter().any(|p| p.is_dir());
                             let single = modules::archive::SINGLE_FILE_FORMATS
                                 .iter()
                                 .filter(|_| !has_folder);
                             let names = modules::archive::CONTAINER_FORMATS.iter().chain(single);
                             for f in crate::lang::by_name(names.copied()) {
-                                ui.selectable_value(&mut self.core.format_choisi, f.into(), f);
+                                ui.selectable_value(
+                                    &mut self.core.selection.format_choisi,
+                                    f.into(),
+                                    f,
+                                );
                             }
                         });
                 });
@@ -67,7 +75,7 @@ impl OxytoolsApp {
                         self.core.save_config();
                     }
                 });
-                if !modules::archive::is_single_file_format(&self.core.format_choisi) {
+                if !modules::archive::is_single_file_format(&self.core.selection.format_choisi) {
                     ui.checkbox(&mut self.core.archive.single, self.core.lang.arc_single);
                 }
                 ui.horizontal(|ui| {
@@ -98,10 +106,14 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     ui.label(self.core.lang.format_label);
                     egui::ComboBox::from_id_salt("arfmt_conv")
-                        .selected_text(&self.core.format_choisi)
+                        .selected_text(&self.core.selection.format_choisi)
                         .show_ui(ui, |ui| {
                             for f in crate::lang::by_name(modules::archive::CONTAINER_FORMATS) {
-                                ui.selectable_value(&mut self.core.format_choisi, f.into(), f);
+                                ui.selectable_value(
+                                    &mut self.core.selection.format_choisi,
+                                    f.into(),
+                                    f,
+                                );
                             }
                         });
                 });
@@ -171,10 +183,14 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     ui.label(self.core.lang.format_label);
                     egui::ComboBox::from_id_salt("arfmt_multi")
-                        .selected_text(&self.core.format_choisi)
+                        .selected_text(&self.core.selection.format_choisi)
                         .show_ui(ui, |ui| {
                             for f in crate::lang::by_name(modules::archive::CONTAINER_FORMATS) {
-                                ui.selectable_value(&mut self.core.format_choisi, f.into(), f);
+                                ui.selectable_value(
+                                    &mut self.core.selection.format_choisi,
+                                    f.into(),
+                                    f,
+                                );
                             }
                         });
                 });
@@ -210,12 +226,12 @@ impl OxytoolsApp {
                     let parent = std::path::Path::new(&self.core.archive.multi_source);
                     match std::fs::read_dir(parent) {
                         Ok(entries) => {
-                            self.core.current_files = entries
+                            self.core.selection.current_files = entries
                                 .filter_map(|e| e.ok())
                                 .map(|e| e.path())
                                 .filter(|p| p.is_dir())
                                 .collect();
-                            if self.core.current_files.is_empty() {
+                            if self.core.selection.current_files.is_empty() {
                                 *self
                                     .core
                                     .exec
@@ -226,7 +242,7 @@ impl OxytoolsApp {
                             } else {
                                 crate::log_info(&format!(
                                     "Archive multi: {} subfolders found in {:?}",
-                                    self.core.current_files.len(),
+                                    self.core.selection.current_files.len(),
                                     parent
                                 ));
                                 self.core.lancer_batch();
@@ -271,7 +287,7 @@ impl OxytoolsApp {
     }
 
     fn ui_archive_contents(&mut self, ui: &mut egui::Ui) {
-        let Some(path) = self.core.current_files.first().cloned() else {
+        let Some(path) = self.core.selection.current_files.first().cloned() else {
             return;
         };
         if ui.button(self.core.lang.arc_show).clicked() {

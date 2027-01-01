@@ -1,6 +1,6 @@
 use super::*;
-use crate::app_state::ScrapeEntry;
 use crate::choices::ScrapKind;
+use crate::full::state::ScrapeEntry;
 use crate::scrap_step::Reply;
 
 impl OxytoolsApp {
@@ -9,16 +9,19 @@ impl OxytoolsApp {
             // ── Key fields ───────────────────────────────────────────
             ui.horizontal(|ui| {
                 ui.label(self.core.lang.scrap_tmdb_key);
-                ui.add(egui::TextEdit::singleline(&mut self.core.tmdb_api_key).password(true));
+                ui.add(egui::TextEdit::singleline(&mut self.core.full.tmdb_api_key).password(true));
             });
             ui.horizontal(|ui| {
                 ui.label(self.core.lang.scrap_fanart_key);
-                ui.add(egui::TextEdit::singleline(&mut self.core.fanart_api_key).password(true));
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.core.full.fanart_api_key).password(true),
+                );
             });
             // ── .env target path ─────────────────────────────────────
             let default_env = self.core.config_dir().join(".env");
             let save_target = self
                 .core
+                .full
                 .keys_env_path
                 .clone()
                 .unwrap_or_else(|| default_env.clone());
@@ -35,7 +38,7 @@ impl OxytoolsApp {
                         .set_file_name(".env")
                         .save_file()
                 {
-                    self.core.keys_env_path = Some(p);
+                    self.core.full.keys_env_path = Some(p);
                     self.core.save_config();
                 }
             });
@@ -44,6 +47,7 @@ impl OxytoolsApp {
                 if ui.button(self.core.lang.scrap_save_keys).clicked() {
                     let target = self
                         .core
+                        .full
                         .keys_env_path
                         .clone()
                         .unwrap_or_else(|| default_env.clone());
@@ -74,8 +78,12 @@ impl OxytoolsApp {
                 }
             });
             // ── Save/load status ─────────────────────────────────────
-            if !self.core.scrap.status.is_empty() {
-                ui.label(egui::RichText::new(&self.core.scrap.status).weak().small());
+            if !self.core.full.scrap.status.is_empty() {
+                ui.label(
+                    egui::RichText::new(&self.core.full.scrap.status)
+                        .weak()
+                        .small(),
+                );
             }
             ui.separator();
         }
@@ -83,26 +91,29 @@ impl OxytoolsApp {
             // ── Fanart/clearlogo options (point 2) ───────────────────
             ui.horizontal(|ui| {
                 ui.checkbox(
-                    &mut self.core.scrap.fetch_fanart,
+                    &mut self.core.full.scrap.fetch_fanart,
                     self.core.lang.scrap_fetch_fanart,
                 );
                 ui.checkbox(
-                    &mut self.core.scrap.fetch_clearlogo,
+                    &mut self.core.full.scrap.fetch_clearlogo,
                     self.core.lang.scrap_fetch_clearlogo,
                 );
                 ui.separator();
-                let was_enabled = self.core.scrap.manual_search_enabled;
+                let was_enabled = self.core.full.scrap.manual_search_enabled;
                 ui.checkbox(
-                    &mut self.core.scrap.manual_search_enabled,
+                    &mut self.core.full.scrap.manual_search_enabled,
                     self.core.lang.scrap_manual_search,
                 );
                 // Open the popup immediately when the box is checked
-                if self.core.scrap.manual_search_enabled && !was_enabled {
-                    self.core.scrap.popup_query = Some(self.core.current_stem.clone());
+                if self.core.full.scrap.manual_search_enabled && !was_enabled {
+                    self.core.full.scrap.popup_query =
+                        Some(self.core.selection.current_stem.clone());
                 }
                 // Close it when unchecked
-                if !self.core.scrap.manual_search_enabled && self.core.scrap.popup_query.is_some() {
-                    self.core.scrap.popup_query = None;
+                if !self.core.full.scrap.manual_search_enabled
+                    && self.core.full.scrap.popup_query.is_some()
+                {
+                    self.core.full.scrap.popup_query = None;
                 }
             });
             self.ui_scrap_source(ui);
@@ -137,6 +148,7 @@ impl OxytoolsApp {
         // Check the no_result flag between frames and open the popup
         if *self
             .core
+            .full
             .scrap
             .no_result_flag
             .lock()
@@ -144,41 +156,46 @@ impl OxytoolsApp {
         {
             *self
                 .core
+                .full
                 .scrap
                 .no_result_flag
                 .lock()
                 .unwrap_or_else(|e| e.into_inner()) = false;
-            self.core.scrap.popup_query = Some(self.core.current_stem.clone());
+            self.core.full.scrap.popup_query = Some(self.core.selection.current_stem.clone());
         }
         // ── No result popup ──────────────────────────────────────
-        if self.core.scrap.popup_query.is_some() {
+        if self.core.full.scrap.popup_query.is_some() {
             let mut open = true;
             egui::Window::new(self.core.lang.scrap_retry_hint)
                 .collapsible(false)
                 .resizable(false)
                 .open(&mut open)
                 .show(ctx, |ui| {
-                    let Some(q) = self.core.scrap.popup_query.as_mut() else {
+                    let Some(q) = self.core.full.scrap.popup_query.as_mut() else {
                         return;
                     };
                     ui.text_edit_singleline(q);
                     let query = q.clone();
                     ui.horizontal(|ui| {
                         if ui.button(self.core.lang.scrap_retry_search).clicked() {
-                            self.core.scrap.popup_query = None;
+                            self.core.full.scrap.popup_query = None;
                             self.core.search_typed(&query);
                         }
                     });
                 });
             if !open {
-                self.core.scrap.popup_query = None;
-                self.core.scrap.manual_search_enabled = false;
+                self.core.full.scrap.popup_query = None;
+                self.core.full.scrap.manual_search_enabled = false;
             }
         }
         if self.shows("library") {
             self.ui_library(ui);
-            if cfg!(not(target_os = "android")) && !self.core.scrap.status.is_empty() {
-                ui.label(egui::RichText::new(&self.core.scrap.status).weak().small());
+            if cfg!(not(target_os = "android")) && !self.core.full.scrap.status.is_empty() {
+                ui.label(
+                    egui::RichText::new(&self.core.full.scrap.status)
+                        .weak()
+                        .small(),
+                );
             }
         }
         if self.shows("search") {
@@ -186,6 +203,7 @@ impl OxytoolsApp {
             // ── Results with year + larger images + fullscreen (point 3) ────────────
             let entries = self
                 .core
+                .full
                 .scrap
                 .results
                 .lock()
@@ -214,9 +232,9 @@ impl OxytoolsApp {
                                 let year = entry.data.release_date.split('-').next().unwrap_or("");
                                 ui.strong(format!("{} ({})", entry.data.title, year));
                                 ui.label(egui::RichText::new(&entry.data.overview).small().weak());
-                                if self.core.scrap.rename
+                                if self.core.full.scrap.rename
                                     && !entry.data.is_series
-                                    && let Some(file) = self.core.current_files.first()
+                                    && let Some(file) = self.core.selection.current_files.first()
                                     && file.is_file()
                                     && let Some(name) = modules::scrap::video_stem(
                                         &entry.data,
@@ -227,13 +245,13 @@ impl OxytoolsApp {
                                         file.file_stem().unwrap_or_default().to_string_lossy();
                                     ui.label(format!("{old} → {name}"));
                                 }
-                                if self.core.scrap.rename
+                                if self.core.full.scrap.rename
                                     && entry.data.is_series
-                                    && !self.core.current_files.is_empty()
+                                    && !self.core.selection.current_files.is_empty()
                                 {
                                     self.ui_series_preview(ui, &entry.data);
                                 }
-                                if !self.core.current_files.is_empty()
+                                if !self.core.selection.current_files.is_empty()
                                     && !self.core.batch_running()
                                     && self.core.workflow.editing.is_none()
                                     && ui.button(self.core.lang.scrap_choose).clicked()
@@ -267,7 +285,12 @@ impl OxytoolsApp {
 
     pub(crate) fn ui_scrap_choice(&mut self, ui: &mut egui::Ui) {
         let lang = self.core.lang;
-        let rename = self.core.scrap.rename.then_some(self.core.scrap_naming());
+        let rename = self
+            .core
+            .full
+            .scrap
+            .rename
+            .then_some(self.core.scrap_naming());
         let mut slot = self
             .core
             .workflow
@@ -286,6 +309,7 @@ impl OxytoolsApp {
             }
             if ui.button(lang.scrap_stop).clicked() {
                 self.core
+                    .full
                     .scrap
                     .stop
                     .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -331,28 +355,28 @@ impl OxytoolsApp {
 
     fn ui_scrap_source(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            let anime = ui.checkbox(&mut self.core.scrap.anime, self.core.lang.scrap_anime);
+            let anime = ui.checkbox(&mut self.core.full.scrap.anime, self.core.lang.scrap_anime);
             ui.separator();
             ui.label(self.core.lang.scrap_language);
-            let before = self.core.scrap.language.clone();
+            let before = self.core.full.scrap.language.clone();
             let same = self.core.lang.scrap_language_app;
             let selected = crate::lang::LANGUAGES
                 .iter()
-                .find(|l| l.id == self.core.scrap.language)
+                .find(|l| l.id == self.core.full.scrap.language)
                 .map_or(same, |l| l.name);
             egui::ComboBox::from_id_salt("scrap_language")
                 .selected_text(selected)
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.core.scrap.language, String::new(), same);
+                    ui.selectable_value(&mut self.core.full.scrap.language, String::new(), same);
                     for language in crate::lang::LANGUAGES {
                         ui.selectable_value(
-                            &mut self.core.scrap.language,
+                            &mut self.core.full.scrap.language,
                             language.id.into(),
                             language.name,
                         );
                     }
                 });
-            if anime.changed() || self.core.scrap.language != before {
+            if anime.changed() || self.core.full.scrap.language != before {
                 self.core.save_config();
             }
         });
@@ -371,6 +395,7 @@ impl OxytoolsApp {
         };
         let running = self
             .core
+            .full
             .scrap
             .library_report
             .lock()
@@ -379,6 +404,7 @@ impl OxytoolsApp {
             .is_some_and(Option::is_none);
         let report = self
             .core
+            .full
             .scrap
             .library_report
             .lock()
@@ -387,7 +413,7 @@ impl OxytoolsApp {
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(
-                    !running && !self.core.current_files.is_empty(),
+                    !running && !self.core.selection.current_files.is_empty(),
                     egui::Button::new(lang.lib_check),
                 )
                 .clicked()
@@ -451,19 +477,20 @@ impl OxytoolsApp {
 
     fn ui_series_preview(&mut self, ui: &mut egui::Ui, data: &modules::scrap::ScrapeResult) {
         let naming = self.core.scrap_naming();
-        let titles = self.core.scrap.episode_title;
+        let titles = self.core.full.scrap.episode_title;
         // A preview made with other choices is no longer shown.
         let key = format!(
             "{}|{naming:?}|{titles}|{}|{:?}",
             data.id,
             self.core.metadata_language(),
-            self.core.current_files
+            self.core.selection.current_files
         );
         if ui.button(self.core.lang.scrap_preview).clicked() {
             self.core.preview_series(data, key.clone());
         }
         let preview = self
             .core
+            .full
             .scrap
             .preview
             .lock()
@@ -491,13 +518,14 @@ impl OxytoolsApp {
     /// At most one box is ticked; none keeps the default naming.
     fn ui_scrap_style(&mut self, ui: &mut egui::Ui) {
         use modules::scrap::NameStyle;
-        let before = self.core.scrap.style;
+        let before = self.core.full.scrap.style;
         ui.horizontal(|ui| {
             let mut boxes = |ui: &mut egui::Ui, styles: &[(NameStyle, &str)]| {
                 for &(style, label) in styles {
-                    let mut ticked = self.core.scrap.style == style;
+                    let mut ticked = self.core.full.scrap.style == style;
                     if ui.checkbox(&mut ticked, label).changed() {
-                        self.core.scrap.style = if ticked { style } else { NameStyle::Current };
+                        self.core.full.scrap.style =
+                            if ticked { style } else { NameStyle::Current };
                     }
                 }
             };
@@ -505,27 +533,30 @@ impl OxytoolsApp {
             ui.separator();
             boxes(ui, &NameStyle::PRESETS);
         });
-        if self.core.scrap.style != before {
+        if self.core.full.scrap.style != before {
             self.core.save_config();
         }
     }
 
     fn ui_scrap_naming(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            let rename = ui.checkbox(&mut self.core.scrap.rename, self.core.lang.scrap_rename);
-            let preset = self.core.scrap.style.is_preset();
-            let mut with_year = self.core.scrap.year || preset;
+            let rename = ui.checkbox(
+                &mut self.core.full.scrap.rename,
+                self.core.lang.scrap_rename,
+            );
+            let preset = self.core.full.scrap.style.is_preset();
+            let mut with_year = self.core.full.scrap.year || preset;
             let year = ui.add_enabled(
-                self.core.scrap.rename && !preset,
+                self.core.full.scrap.rename && !preset,
                 egui::Checkbox::new(&mut with_year, self.core.lang.scrap_year),
             );
             if year.changed() {
-                self.core.scrap.year = with_year;
+                self.core.full.scrap.year = with_year;
             }
             let titles = ui.add_enabled(
-                self.core.scrap.rename,
+                self.core.full.scrap.rename,
                 egui::Checkbox::new(
-                    &mut self.core.scrap.episode_title,
+                    &mut self.core.full.scrap.episode_title,
                     self.core.lang.scrap_episode_title,
                 ),
             );
@@ -533,7 +564,7 @@ impl OxytoolsApp {
                 self.core.save_config();
             }
         });
-        if self.core.scrap.rename {
+        if self.core.full.scrap.rename {
             self.ui_scrap_style(ui);
         }
     }
@@ -547,13 +578,14 @@ impl OxytoolsApp {
                 if ui.button(self.core.lang.scrap_folder).clicked()
                     && let Some(folder) = rfd::FileDialog::new().pick_folder()
                 {
-                    self.core.current_stem = folder
+                    self.core.selection.current_stem = folder
                         .file_name()
                         .unwrap_or_default()
                         .to_string_lossy()
                         .into_owned();
-                    self.core.current_files = vec![folder];
+                    self.core.selection.current_files = vec![folder];
                     self.core
+                        .full
                         .scrap
                         .results
                         .lock()
@@ -562,12 +594,12 @@ impl OxytoolsApp {
                 }
                 if ui
                     .add_enabled(
-                        !self.core.current_files.is_empty(),
+                        !self.core.selection.current_files.is_empty(),
                         egui::Button::new(self.core.lang.scrap_queue),
                     )
                     .clicked()
                 {
-                    if self.core.tmdb_api_key.is_empty() {
+                    if self.core.full.tmdb_api_key.is_empty() {
                         *self
                             .core
                             .exec
@@ -587,6 +619,7 @@ impl OxytoolsApp {
         self.core.follow_scrap_renames();
         let results = self
             .core
+            .full
             .scrap
             .renamed
             .lock()
@@ -619,6 +652,7 @@ impl OxytoolsApp {
         }
         let results = self
             .core
+            .full
             .scrap
             .renamed
             .lock()
@@ -635,6 +669,7 @@ impl OxytoolsApp {
             let failed: Vec<_> = undone.into_iter().filter(|r| !r.success).collect();
             *self
                 .core
+                .full
                 .scrap
                 .renamed
                 .lock()

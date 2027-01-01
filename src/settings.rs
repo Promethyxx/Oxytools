@@ -4,7 +4,6 @@
 
 use crate::app_state::{Core, ModuleType};
 use crate::modules;
-use std::path::PathBuf;
 
 impl Core {
     /// Path of the config folder: next to the exe when writable, otherwise the OS user config folder.
@@ -14,7 +13,7 @@ impl Core {
 
     /// Effective config folder: custom if set, otherwise exe_config_dir.
     pub(crate) fn config_dir(&self) -> std::path::PathBuf {
-        if let Some(ref p) = self.custom_config_dir {
+        if let Some(ref p) = self.prefs.custom_config_dir {
             let _ = std::fs::create_dir_all(p);
             p.clone()
         } else {
@@ -23,7 +22,7 @@ impl Core {
     }
     pub(crate) fn load_config(&mut self) {
         // Bootstrap: read custom_config_dir from the settings.toml next to the exe
-        if self.custom_config_dir.is_none() {
+        if self.prefs.custom_config_dir.is_none() {
             let bootstrap = Self::exe_config_dir().join("settings.toml");
             if let Ok(c) = std::fs::read_to_string(&bootstrap)
                 && let Ok(parsed) = c.parse::<toml::Table>()
@@ -34,19 +33,19 @@ impl Core {
             {
                 let pb = std::path::PathBuf::from(p);
                 if pb.exists() || std::fs::create_dir_all(&pb).is_ok() {
-                    self.custom_config_dir = Some(pb);
+                    self.prefs.custom_config_dir = Some(pb);
                 }
             }
         }
-        match self.module_actif {
-            ModuleType::Image => self.format_choisi = String::new(),
-            ModuleType::Doc => self.format_choisi = String::new(),
+        match self.selection.module_actif {
+            ModuleType::Image => self.selection.format_choisi = String::new(),
+            ModuleType::Doc => self.selection.format_choisi = String::new(),
             ModuleType::Rename => {}
             #[cfg(feature = "full")]
-            ModuleType::Video => self.format_choisi = String::new(),
+            ModuleType::Video => self.selection.format_choisi = String::new(),
             #[cfg(feature = "full")]
-            ModuleType::Audio => self.format_choisi = String::new(),
-            ModuleType::Archive => self.format_choisi = String::new(),
+            ModuleType::Audio => self.selection.format_choisi = String::new(),
+            ModuleType::Archive => self.selection.format_choisi = String::new(),
             _ => (),
         }
         if let Ok(c) = std::fs::read_to_string(self.config_dir().join("settings.toml"))
@@ -57,21 +56,21 @@ impl Core {
                 .and_then(|d| d.get("theme"))
                 .and_then(|t| t.as_str())
             {
-                self.current_theme = theme.to_string();
+                self.prefs.current_theme = theme.to_string();
             }
             if let Some(max_jobs) = parsed
                 .get("performance")
                 .and_then(|p| p.get("max_parallel_jobs"))
                 .and_then(|j| j.as_integer())
             {
-                self.max_parallel_jobs = max_jobs as usize;
+                self.prefs.max_parallel_jobs = max_jobs as usize;
             }
             if let Some(hidden) = parsed
                 .get("app")
                 .and_then(|a| a.get("tutorial_hidden"))
                 .and_then(|v| v.as_bool())
             {
-                self.tutorial_hidden = hidden;
+                self.prefs.tutorial_hidden = hidden;
             }
             #[cfg(all(feature = "full", not(target_os = "android")))]
             if let Some(check) = parsed
@@ -79,7 +78,7 @@ impl Core {
                 .and_then(|a| a.get("check_updates"))
                 .and_then(|v| v.as_bool())
             {
-                self.check_updates = check;
+                self.full.check_updates = check;
             }
             if let Some(lang_str) = parsed
                 .get("app")
@@ -102,15 +101,15 @@ impl Core {
 
             if let Some(doc) = parsed.get("doc")
                 && let Some(fmt) = doc.get("format").and_then(|f| f.as_str())
-                && self.module_actif == ModuleType::Doc
+                && self.selection.module_actif == ModuleType::Doc
             {
-                self.format_choisi = fmt.to_string();
+                self.selection.format_choisi = fmt.to_string();
             }
             if let Some(img) = parsed.get("image") {
                 if let Some(fmt) = img.get("format").and_then(|f| f.as_str())
-                    && self.module_actif == ModuleType::Image
+                    && self.selection.module_actif == ModuleType::Image
                 {
-                    self.format_choisi = fmt.to_string();
+                    self.selection.format_choisi = fmt.to_string();
                 }
                 if let Some(ratio) = img.get("ratio_img").and_then(|r| r.as_integer()) {
                     self.image.ratio = ratio as u32;
@@ -118,9 +117,9 @@ impl Core {
             }
             if let Some(arc) = parsed.get("archive") {
                 if let Some(fmt) = arc.get("format").and_then(|f| f.as_str())
-                    && self.module_actif == ModuleType::Archive
+                    && self.selection.module_actif == ModuleType::Archive
                 {
-                    self.format_choisi = fmt.to_string();
+                    self.selection.format_choisi = fmt.to_string();
                 }
                 if let Some(n) = arc.get("niveau").and_then(|v| v.as_integer()) {
                     self.archive.niveau = n as u32;
@@ -159,66 +158,9 @@ impl Core {
                 self.rename.last_list_path = Some(path);
             }
         }
-        // Load the custom .env path if saved in settings.toml
-        let custom_env_path: Option<PathBuf> = {
-            std::fs::read_to_string(self.config_dir().join("settings.toml"))
-                .ok()
-                .and_then(|c| c.parse::<toml::Table>().ok())
-                .and_then(|t| {
-                    t.get("scrapper")?
-                        .as_table()?
-                        .get("keys_path")?
-                        .as_str()
-                        .map(PathBuf::from)
-                })
-        };
         #[cfg(feature = "full")]
-        self.load_scrap_settings();
-        let env_path = custom_env_path
-            .clone()
-            .unwrap_or_else(|| self.config_dir().join(".env"));
-        if let Some(ref p) = custom_env_path {
-            self.keys_env_path = Some(p.clone());
-        }
-        dotenvy::from_path(&env_path).ok();
-        if let Ok(k) = std::env::var("TMDB_API_KEY") {
-            self.tmdb_api_key = k;
-        }
-        if let Ok(k) = std::env::var("FANART_API_KEY") {
-            self.fanart_api_key = k;
-        }
-        if let Some(ref p) = custom_env_path {
-            self.read_keys_file(p);
-        }
+        self.load_scraper();
     }
-    pub(crate) fn read_keys_file(&mut self, path: &std::path::Path) -> bool {
-        let Ok(content) = std::fs::read_to_string(path) else {
-            return false;
-        };
-        for line in content.trim_start_matches('\u{feff}').lines() {
-            let line = line.trim();
-            if line.starts_with('#') {
-                continue;
-            }
-            let Some((raw_key, raw_val)) = line.split_once('=') else {
-                continue;
-            };
-            let key = raw_key.trim().replace([' ', '_'], "").to_lowercase();
-            let val = raw_val
-                .trim()
-                .trim_matches('"')
-                .trim_matches('\'')
-                .trim()
-                .to_string();
-            if key.contains("tmdb") {
-                self.tmdb_api_key = val;
-            } else if key.contains("fanart") {
-                self.fanart_api_key = val;
-            }
-        }
-        true
-    }
-
     pub(crate) fn save_config(&self) {
         let mut parsed =
             if let Ok(c) = std::fs::read_to_string(self.config_dir().join("settings.toml")) {
@@ -233,7 +175,7 @@ impl Core {
         if let Some(display_table) = display.as_table_mut() {
             display_table.insert(
                 "theme".to_string(),
-                toml::Value::String(self.current_theme.clone()),
+                toml::Value::String(self.prefs.current_theme.clone()),
             );
         }
         let perf = parsed
@@ -242,7 +184,7 @@ impl Core {
         if let Some(perf_table) = perf.as_table_mut() {
             perf_table.insert(
                 "max_parallel_jobs".to_string(),
-                toml::Value::Integer(self.max_parallel_jobs as i64),
+                toml::Value::Integer(self.prefs.max_parallel_jobs as i64),
             );
         }
         let app = parsed
@@ -255,33 +197,19 @@ impl Core {
             );
             app_table.insert(
                 "tutorial_hidden".to_string(),
-                toml::Value::Boolean(self.tutorial_hidden),
+                toml::Value::Boolean(self.prefs.tutorial_hidden),
             );
             #[cfg(all(feature = "full", not(target_os = "android")))]
             app_table.insert(
                 "check_updates".to_string(),
-                toml::Value::Boolean(self.check_updates),
+                toml::Value::Boolean(self.full.check_updates),
             );
         }
-        // Persist the custom path of the keys .env file
-        let scrapper = parsed
-            .entry("scrapper")
-            .or_insert(toml::Value::Table(toml::Table::new()));
-        if let Some(scrap_table) = scrapper.as_table_mut() {
-            if let Some(ref p) = self.keys_env_path {
-                scrap_table.insert(
-                    "keys_path".to_string(),
-                    toml::Value::String(p.to_string_lossy().into_owned()),
-                );
-            } else {
-                scrap_table.remove("keys_path");
-            }
-            #[cfg(feature = "full")]
-            self.save_scrap_settings(scrap_table);
-        }
+        #[cfg(feature = "full")]
+        self.save_scraper(&mut parsed);
         if self.doc.save_format
-            && !self.format_choisi.is_empty()
-            && self.module_actif == ModuleType::Doc
+            && !self.selection.format_choisi.is_empty()
+            && self.selection.module_actif == ModuleType::Doc
         {
             let doc = parsed
                 .entry("doc")
@@ -289,18 +217,18 @@ impl Core {
             if let Some(doc_table) = doc.as_table_mut() {
                 doc_table.insert(
                     "format".to_string(),
-                    toml::Value::String(self.format_choisi.clone()),
+                    toml::Value::String(self.selection.format_choisi.clone()),
                 );
             }
         } else if !self.doc.save_format
-            && self.module_actif == ModuleType::Doc
+            && self.selection.module_actif == ModuleType::Doc
             && let Some(doc_table) = parsed.get_mut("doc").and_then(|v| v.as_table_mut())
         {
             doc_table.remove("format");
         }
         if self.image.save_format
-            && !self.format_choisi.is_empty()
-            && self.module_actif == ModuleType::Image
+            && !self.selection.format_choisi.is_empty()
+            && self.selection.module_actif == ModuleType::Image
         {
             let image = parsed
                 .entry("image")
@@ -308,7 +236,7 @@ impl Core {
             if let Some(img_table) = image.as_table_mut() {
                 img_table.insert(
                     "format".to_string(),
-                    toml::Value::String(self.format_choisi.clone()),
+                    toml::Value::String(self.selection.format_choisi.clone()),
                 );
                 img_table.insert(
                     "ratio_img".to_string(),
@@ -316,12 +244,12 @@ impl Core {
                 );
             }
         } else if !self.image.save_format
-            && self.module_actif == ModuleType::Image
+            && self.selection.module_actif == ModuleType::Image
             && let Some(img_table) = parsed.get_mut("image").and_then(|v| v.as_table_mut())
         {
             img_table.remove("format");
         }
-        if self.module_actif == ModuleType::Image {
+        if self.selection.module_actif == ModuleType::Image {
             let image = parsed
                 .entry("image")
                 .or_insert(toml::Value::Table(toml::Table::new()));
@@ -333,8 +261,8 @@ impl Core {
             }
         }
         if self.archive.save_format
-            && !self.format_choisi.is_empty()
-            && self.module_actif == ModuleType::Archive
+            && !self.selection.format_choisi.is_empty()
+            && self.selection.module_actif == ModuleType::Archive
         {
             let archive = parsed
                 .entry("archive")
@@ -342,16 +270,16 @@ impl Core {
             if let Some(arc_table) = archive.as_table_mut() {
                 arc_table.insert(
                     "format".to_string(),
-                    toml::Value::String(self.format_choisi.clone()),
+                    toml::Value::String(self.selection.format_choisi.clone()),
                 );
             }
         } else if !self.archive.save_format
-            && self.module_actif == ModuleType::Archive
+            && self.selection.module_actif == ModuleType::Archive
             && let Some(arc_table) = parsed.get_mut("archive").and_then(|v| v.as_table_mut())
         {
             arc_table.remove("format");
         }
-        if self.module_actif == ModuleType::Archive {
+        if self.selection.module_actif == ModuleType::Archive {
             let archive = parsed
                 .entry("archive")
                 .or_insert(toml::Value::Table(toml::Table::new()));
@@ -404,7 +332,7 @@ impl Core {
         // Save in the effective config_dir
         let _ = std::fs::write(self.config_dir().join("settings.toml"), &toml_str);
         // Also save in the exe bootstrap so custom_config_dir survives a restart
-        if self.custom_config_dir.is_some() {
+        if self.prefs.custom_config_dir.is_some() {
             let bootstrap_dir = Self::exe_config_dir();
             let mut bootstrap_parsed = std::fs::read_to_string(bootstrap_dir.join("settings.toml"))
                 .ok()
@@ -414,7 +342,7 @@ impl Core {
                 .entry("app")
                 .or_insert(toml::Value::Table(toml::Table::new()));
             if let Some(t) = app.as_table_mut() {
-                if let Some(ref p) = self.custom_config_dir {
+                if let Some(ref p) = self.prefs.custom_config_dir {
                     t.insert(
                         "config_dir".to_string(),
                         toml::Value::String(p.to_string_lossy().into_owned()),

@@ -15,7 +15,7 @@ impl OxytoolsApp {
         let page = page.min(pages.len() - 1);
         let mut open = true;
         let mut target = Some(page);
-        let mut hidden = self.core.tutorial_hidden;
+        let mut hidden = self.core.prefs.tutorial_hidden;
         egui::Window::new(self.core.lang.tut_title)
             .id(egui::Id::unique("tutorial"))
             .open(&mut open)
@@ -45,8 +45,8 @@ impl OxytoolsApp {
                 });
             });
         self.view.tutorial_page = target.filter(|_| open);
-        if hidden != self.core.tutorial_hidden {
-            self.core.tutorial_hidden = hidden;
+        if hidden != self.core.prefs.tutorial_hidden {
+            self.core.prefs.tutorial_hidden = hidden;
             self.core.save_config();
         }
     }

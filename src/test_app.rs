@@ -35,7 +35,10 @@ fn copy(fixture: &str, dir: &Path, name: &str) -> std::io::Result<PathBuf> {
 fn app(dir: &Path) -> OxytoolsApp {
     OxytoolsApp {
         core: Core {
-            custom_config_dir: Some(dir.to_path_buf()),
+            prefs: crate::app_state::Preferences {
+                custom_config_dir: Some(dir.to_path_buf()),
+                ..Default::default()
+            },
             ..Core::default()
         },
         ..OxytoolsApp::default()
@@ -44,7 +47,7 @@ fn app(dir: &Path) -> OxytoolsApp {
 
 /// Runs the queued files to the end and returns the number of failures.
 fn run(app: &mut OxytoolsApp) -> Result<usize, String> {
-    let total = app.core.current_files.len();
+    let total = app.core.selection.current_files.len();
     app.core.lancer_batch();
     let start = Instant::now();
     loop {
@@ -68,7 +71,7 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
         copy("video/mkv.mkv", &dir, "clip.mkv")?,
     ];
     let mut app = app(&dir);
-    app.core.tutorial_hidden = true;
+    app.core.prefs.tutorial_hidden = true;
     let ctx = egui::Context::default();
     let mut frame = eframe::Frame::_new_kittest();
     let mut draw = |app: &mut OxytoolsApp| {
@@ -167,16 +170,16 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
         ),
     ];
     for loaded in [false, true] {
-        app.core.current_files = if loaded { files.clone() } else { Vec::new() };
+        app.core.selection.current_files = if loaded { files.clone() } else { Vec::new() };
         for (module, actions) in tabs {
-            app.core.module_actif = *module;
+            app.core.selection.module_actif = *module;
             for action in *actions {
                 match module {
                     ModuleType::Archive => {
                         crate::choices::Choice::set_id(&mut app.core.archive.action, action)
                     }
                     ModuleType::Audio => {
-                        crate::choices::Choice::set_id(&mut app.core.audio.action, action)
+                        crate::choices::Choice::set_id(&mut app.core.full.audio.action, action)
                     }
                     ModuleType::Doc => {
                         crate::choices::Choice::set_id(&mut app.core.doc.action, action)
@@ -185,16 +188,16 @@ fn every_tab_is_drawn_for_every_action() -> Outcome {
                         crate::choices::Choice::set_id(&mut app.core.image.action, action)
                     }
                     ModuleType::Video => {
-                        crate::choices::Choice::set_id(&mut app.core.video.action, action)
+                        crate::choices::Choice::set_id(&mut app.core.full.video.action, action)
                     }
                     ModuleType::Rename => {
                         crate::choices::Choice::set_id(&mut app.core.rename.section, action)
                     }
                     ModuleType::Scrapper => {
-                        crate::choices::Choice::set_id(&mut app.core.scrap.section, action)
+                        crate::choices::Choice::set_id(&mut app.core.full.scrap.section, action)
                     }
                     ModuleType::Tag => {
-                        crate::choices::Choice::set_id(&mut app.core.tag.section, action)
+                        crate::choices::Choice::set_id(&mut app.core.full.tag.section, action)
                     }
                     ModuleType::Settings => {
                         crate::choices::Choice::set_id(&mut app.view.settings_section, action)
@@ -218,8 +221,8 @@ fn image_jobs_run_from_the_queue() -> Outcome {
     let dir = folder("image_jobs")?;
     let photo = copy("pic/jpg.jpg", &dir, "photo.jpg")?;
     let mut app = app(&dir);
-    app.core.module_actif = ModuleType::Image;
-    app.core.format_choisi = "png".into();
+    app.core.selection.module_actif = ModuleType::Image;
+    app.core.selection.format_choisi = "png".into();
     app.core.image.resize_width = "64".into();
     app.core.image.meme_top = "top".into();
     app.core.image.crop_width = 16;
@@ -234,10 +237,10 @@ fn image_jobs_run_from_the_queue() -> Outcome {
         "upscale",
     ] {
         crate::choices::Choice::set_id(&mut app.core.image.action, action);
-        app.core.current_files = vec![photo.clone()];
+        app.core.selection.current_files = vec![photo.clone()];
         assert_eq!(run(&mut app)?, 0, "{action}");
     }
-    app.core.current_files = vec![dir.join("missing.jpg")];
+    app.core.selection.current_files = vec![dir.join("missing.jpg")];
     app.core.image.action = crate::choices::ImageAction::Convert;
     assert_eq!(run(&mut app)?, 1);
     Ok(())
@@ -249,8 +252,8 @@ fn pdf_jobs_run_from_the_queue() -> Outcome {
     let paper = copy("doc/pdf.pdf", &dir, "paper.pdf")?;
     let second = copy("doc/pdf.pdf", &dir, "second.pdf")?;
     let mut app = app(&dir);
-    app.core.module_actif = ModuleType::Doc;
-    app.core.format_choisi = "pdf".into();
+    app.core.selection.module_actif = ModuleType::Doc;
+    app.core.selection.format_choisi = "pdf".into();
     app.core.doc.pdf_annot_texte = "note".into();
     app.core.doc.pdf_sign_nom = "me".into();
     app.core.doc.pdf_nouvel_ordre = "1".into();
@@ -271,11 +274,11 @@ fn pdf_jobs_run_from_the_queue() -> Outcome {
         "pdf_protect",
     ] {
         crate::choices::Choice::set_id(&mut app.core.doc.action, action);
-        app.core.current_files = vec![paper.clone()];
+        app.core.selection.current_files = vec![paper.clone()];
         assert_eq!(run(&mut app)?, 0, "{action}");
     }
     app.core.doc.action = crate::choices::DocAction::Unlock;
-    app.core.current_files = vec![dir.join("paper_oxytools.pdf")];
+    app.core.selection.current_files = vec![dir.join("paper_oxytools.pdf")];
     assert_eq!(run(&mut app)?, 0, "unlock");
     for position in [
         "BasGauche",
@@ -288,12 +291,12 @@ fn pdf_jobs_run_from_the_queue() -> Outcome {
         crate::choices::Choice::set_id(&mut app.core.doc.pdf_sign_position, position);
         for action in ["pdf_numbers", "pdf_sign"] {
             crate::choices::Choice::set_id(&mut app.core.doc.action, action);
-            app.core.current_files = vec![paper.clone()];
+            app.core.selection.current_files = vec![paper.clone()];
             assert_eq!(run(&mut app)?, 0, "{action} {position}");
         }
     }
     app.core.doc.action = crate::choices::DocAction::Merge;
-    app.core.current_files = vec![paper.clone(), second];
+    app.core.selection.current_files = vec![paper.clone(), second];
     assert_eq!(run(&mut app)?, 0, "merge");
     Ok(())
 }
@@ -305,29 +308,29 @@ fn archive_and_media_jobs_run_from_the_queue() -> Outcome {
     let sound = copy("audio/wav.wav", &dir, "sound.wav")?;
     let clip = copy("video/mp4.mp4", &dir, "clip.mp4")?;
     let mut app = app(&dir);
-    app.core.module_actif = ModuleType::Archive;
-    app.core.format_choisi = "zip".into();
-    app.core.current_files = vec![text];
+    app.core.selection.module_actif = ModuleType::Archive;
+    app.core.selection.format_choisi = "zip".into();
+    app.core.selection.current_files = vec![text];
     assert_eq!(run(&mut app)?, 0, "compress");
     app.core.archive.action = crate::choices::ArchiveAction::Extract;
-    app.core.current_files = vec![dir.join("notes_oxytools.zip")];
+    app.core.selection.current_files = vec![dir.join("notes_oxytools.zip")];
     assert_eq!(run(&mut app)?, 0, "extract");
 
-    app.core.module_actif = ModuleType::Audio;
-    app.core.format_choisi = "mp3".into();
-    app.core.current_files = vec![sound];
+    app.core.selection.module_actif = ModuleType::Audio;
+    app.core.selection.format_choisi = "mp3".into();
+    app.core.selection.current_files = vec![sound];
     assert_eq!(run(&mut app)?, 0, "audio");
-    app.core.audio.action = crate::choices::AudioAction::Extract;
-    app.core.current_files = vec![clip.clone()];
+    app.core.full.audio.action = crate::choices::AudioAction::Extract;
+    app.core.selection.current_files = vec![clip.clone()];
     assert_eq!(run(&mut app)?, 0, "audio extract");
 
-    app.core.module_actif = ModuleType::Video;
-    app.core.format_choisi = "mp4".into();
-    app.core.video.trim_end = "1".into();
-    app.core.video.thumb_time = "0".into();
+    app.core.selection.module_actif = ModuleType::Video;
+    app.core.selection.format_choisi = "mp4".into();
+    app.core.full.video.trim_end = "1".into();
+    app.core.full.video.thumb_time = "0".into();
     for action in ["trim", "thumbnail"] {
-        crate::choices::Choice::set_id(&mut app.core.video.action, action);
-        app.core.current_files = vec![clip.clone()];
+        crate::choices::Choice::set_id(&mut app.core.full.video.action, action);
+        app.core.selection.current_files = vec![clip.clone()];
         assert_eq!(run(&mut app)?, 0, "{action}");
     }
     Ok(())
@@ -376,12 +379,12 @@ fn the_volume_changes_without_converting() -> Outcome {
         copy("video/mp4.mp4", &dir, "h.mp4")?,
     ];
     let mut app = app(&dir);
-    app.core.module_actif = ModuleType::Audio;
-    app.core.audio.action = crate::choices::AudioAction::Volume;
+    app.core.selection.module_actif = ModuleType::Audio;
+    app.core.full.audio.action = crate::choices::AudioAction::Volume;
     for (percent, gain) in [(10, -20.0), (300, 0.0)] {
-        app.core.audio.volume = percent;
-        app.core.audio.limiter = percent > 100;
-        app.core.current_files = sources.to_vec();
+        app.core.full.audio.volume = percent;
+        app.core.full.audio.limiter = percent > 100;
+        app.core.selection.current_files = sources.to_vec();
         assert_eq!(run(&mut app)?, 0, "{percent} %");
         for source in &sources {
             let name = source.file_stem().and_then(|s| s.to_str()).ok_or("name")?;
@@ -407,11 +410,11 @@ fn the_volume_changes_without_converting() -> Outcome {
 fn clearing_the_queue_forgets_the_loaded_files() -> Outcome {
     let dir = folder("clear")?;
     let mut app = app(&dir);
-    app.core.current_files = vec![dir.join("Show S01E01.mkv")];
-    app.core.current_stem = "Show S01E01".into();
+    app.core.selection.current_files = vec![dir.join("Show S01E01.mkv")];
+    app.core.selection.current_stem = "Show S01E01".into();
     app.clear_queue();
-    assert!(app.core.current_files.is_empty());
-    assert!(app.core.current_stem.is_empty());
+    assert!(app.core.selection.current_files.is_empty());
+    assert!(app.core.selection.current_stem.is_empty());
     Ok(())
 }
 
@@ -454,21 +457,21 @@ fn episodes_are_renamed_with_or_without_their_title() -> Outcome {
 fn settings_are_read_back() -> Outcome {
     let dir = folder("settings")?;
     let mut saved = app(&dir);
-    saved.core.current_theme = "Light".into();
-    saved.core.max_parallel_jobs = 2;
-    saved.core.tutorial_hidden = true;
+    saved.core.prefs.current_theme = "Light".into();
+    saved.core.prefs.max_parallel_jobs = 2;
+    saved.core.prefs.tutorial_hidden = true;
     saved.core.doc.save_format = true;
     saved.core.image.save_format = true;
     saved.core.archive.save_format = true;
-    saved.core.audio.save_format = true;
-    saved.core.video.save_format = true;
+    saved.core.full.audio.save_format = true;
+    saved.core.full.video.save_format = true;
     saved.core.image.ratio = 7;
     saved.core.archive.niveau = 9;
     saved.core.archive.backup_dest = "backups".into();
-    saved.core.audio.qualite = 3;
-    saved.core.video.crf = 23;
-    saved.core.video.codec = "hevc".into();
-    saved.core.video.audio_langs = "fre".into();
+    saved.core.full.audio.qualite = 3;
+    saved.core.full.video.crf = 23;
+    saved.core.full.video.codec = "hevc".into();
+    saved.core.full.video.audio_langs = "fre".into();
     let formats = [
         (ModuleType::Doc, "pdf"),
         (ModuleType::Image, "webp"),
@@ -477,32 +480,41 @@ fn settings_are_read_back() -> Outcome {
         (ModuleType::Video, "mkv"),
     ];
     for (module, format) in formats {
-        saved.core.module_actif = module;
-        saved.core.format_choisi = format.into();
+        saved.core.selection.module_actif = module;
+        saved.core.selection.format_choisi = format.into();
         saved.core.save_config();
     }
 
     let mut read = app(&dir);
     for (module, format) in formats {
-        read.core.module_actif = module;
+        read.core.selection.module_actif = module;
         read.core.load_config();
-        assert_eq!(read.core.format_choisi, format, "{module:?}");
+        assert_eq!(read.core.selection.format_choisi, format, "{module:?}");
     }
-    assert_eq!(read.core.current_theme, "Light");
-    assert_eq!((read.core.max_parallel_jobs, read.core.image.ratio), (2, 7));
-    assert_eq!((read.core.archive.niveau, read.core.audio.qualite), (9, 3));
+    assert_eq!(read.core.prefs.current_theme, "Light");
     assert_eq!(
-        (read.core.video.crf, read.core.video.codec.as_str()),
+        (read.core.prefs.max_parallel_jobs, read.core.image.ratio),
+        (2, 7)
+    );
+    assert_eq!(
+        (read.core.archive.niveau, read.core.full.audio.qualite),
+        (9, 3)
+    );
+    assert_eq!(
+        (
+            read.core.full.video.crf,
+            read.core.full.video.codec.as_str()
+        ),
         (23, "hevc")
     );
-    assert!(read.core.tutorial_hidden);
+    assert!(read.core.prefs.tutorial_hidden);
 
     saved.core.image.save_format = false;
-    saved.core.module_actif = ModuleType::Image;
+    saved.core.selection.module_actif = ModuleType::Image;
     saved.core.save_config();
-    read.core.module_actif = ModuleType::Image;
+    read.core.selection.module_actif = ModuleType::Image;
     read.core.load_config();
-    assert!(read.core.format_choisi.is_empty());
+    assert!(read.core.selection.format_choisi.is_empty());
     Ok(())
 }
 
@@ -584,7 +596,7 @@ impl Screen {
             frame: eframe::Frame::_new_kittest(),
             nodes: Vec::new(),
         };
-        app.core.tutorial_hidden = true;
+        app.core.prefs.tutorial_hidden = true;
         screen.step(app, Vec::new());
         app.view.tutorial_page = None;
         screen.step(app, Vec::new());

@@ -232,11 +232,11 @@ impl Core {
     pub(crate) fn follow_renames(&mut self, renames: &[RenameResult]) {
         for renamed in renames.iter().filter(|r| r.success) {
             let target = renamed.original.with_file_name(&renamed.new_name);
-            for file in &mut self.current_files {
+            for file in &mut self.selection.current_files {
                 if *file == renamed.original {
                     file.clone_from(&target);
                     if let Some(stem) = target.file_stem() {
-                        self.current_stem = stem.to_string_lossy().into_owned();
+                        self.selection.current_stem = stem.to_string_lossy().into_owned();
                     }
                 }
             }
@@ -244,19 +244,21 @@ impl Core {
     }
 
     pub(crate) fn follow_scrap_renames(&mut self) {
-        let renames = Arc::clone(&self.scrap.renamed);
+        let renames = Arc::clone(&self.full.scrap.renamed);
         self.follow_renames(&renames.lock().unwrap_or_else(|e| e.into_inner()));
     }
 
     /// Drops the search results, the pending choice and the rename list.
     pub(crate) fn clear_scrap(&mut self) {
-        self.scrap
+        self.full
+            .scrap
             .results
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clear();
-        self.scrap.popup_query = None;
-        self.scrap
+        self.full.scrap.popup_query = None;
+        self.full
+            .scrap
             .renamed
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -271,7 +273,7 @@ impl Core {
             .unwrap_or_else(|e| e.into_inner())
             .take();
         if let Some(pending) = pending {
-            self.scrap.stop.store(true, Ordering::Relaxed);
+            self.full.scrap.stop.store(true, Ordering::Relaxed);
             if let Err(e) = pending.reply.send(Reply::Skip) {
                 log_error(&format!("Workflow: scrap choice lost: {e}"));
             }
@@ -280,19 +282,20 @@ impl Core {
 
     pub(crate) fn start_scrap_step(&mut self, kind: ScrapKind) {
         let is_series = kind == ScrapKind::Series;
-        let targets = targets(video_files(&self.current_files), is_series);
-        let rename = self.scrap.rename.then_some(self.scrap_naming());
-        let episode_titles = self.scrap.episode_title;
+        let targets = targets(video_files(&self.selection.current_files), is_series);
+        let rename = self.full.scrap.rename.then_some(self.scrap_naming());
+        let episode_titles = self.full.scrap.episode_title;
         let lang_id = self.metadata_language();
-        let tmdb_key = self.tmdb_api_key.clone();
-        self.scrap.stop.store(false, Ordering::Relaxed);
-        self.scrap
+        let tmdb_key = self.full.tmdb_api_key.clone();
+        self.full.scrap.stop.store(false, Ordering::Relaxed);
+        self.full
+            .scrap
             .renamed
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clear();
-        let stop = Arc::clone(&self.scrap.stop);
-        let renamed = Arc::clone(&self.scrap.renamed);
+        let stop = Arc::clone(&self.full.scrap.stop);
+        let renamed = Arc::clone(&self.full.scrap.renamed);
         {
             let mut batch = self.exec.batch.lock();
             batch.completed = 0;
@@ -305,14 +308,14 @@ impl Core {
         let searcher = Searcher {
             lang_id: self.metadata_language(),
             is_series,
-            tmdb_key: self.tmdb_api_key.clone(),
+            tmdb_key: self.full.tmdb_api_key.clone(),
             pending: Arc::clone(&self.workflow.pending),
             replies: channel(),
             exec: self.exec.clone(),
         };
-        let fanart_key = self.fanart_api_key.clone();
-        let fetch_fanart = self.scrap.fetch_fanart;
-        let fetch_clearlogo = self.scrap.fetch_clearlogo;
+        let fanart_key = self.full.fanart_api_key.clone();
+        let fetch_fanart = self.full.scrap.fetch_fanart;
+        let fetch_clearlogo = self.full.scrap.fetch_clearlogo;
         let total = targets.len();
         std::thread::spawn(move || {
             let mut chosen: HashMap<String, Option<ScrapeResult>> = HashMap::new();

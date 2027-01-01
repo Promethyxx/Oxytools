@@ -3,7 +3,7 @@ use crate::choices::TagAction;
 
 impl OxytoolsApp {
     pub(crate) fn ui_tag(&mut self, ui: &mut egui::Ui) {
-        let has_files = !self.core.current_files.is_empty();
+        let has_files = !self.core.selection.current_files.is_empty();
         ui.vertical(|ui| {
             ui.add_enabled_ui(has_files || self.core.workflow.editing.is_some(), |ui| {
                 if self.shows("nfo") {
@@ -26,12 +26,13 @@ impl OxytoolsApp {
                         }
                         // Custom NFO checkbox
                         ui.checkbox(
-                            &mut self.core.tag.use_custom_nfo,
+                            &mut self.core.full.tag.use_custom_nfo,
                             self.core.lang.tag_custom_nfo,
                         );
-                        if self.core.tag.use_custom_nfo {
+                        if self.core.full.tag.use_custom_nfo {
                             let label = self
                                 .core
+                                .full
                                 .tag
                                 .custom_nfo_path
                                 .as_ref()
@@ -47,17 +48,18 @@ impl OxytoolsApp {
                                     .add_filter("NFO", &["nfo"])
                                     .pick_file()
                             {
-                                self.core.tag.custom_nfo_path = Some(p);
+                                self.core.full.tag.custom_nfo_path = Some(p);
                             }
                         }
                         // Custom poster checkbox
                         ui.checkbox(
-                            &mut self.core.tag.use_custom_poster,
+                            &mut self.core.full.tag.use_custom_poster,
                             self.core.lang.tag_custom_poster,
                         );
-                        if self.core.tag.use_custom_poster {
+                        if self.core.full.tag.use_custom_poster {
                             let label = self
                                 .core
+                                .full
                                 .tag
                                 .custom_poster_path
                                 .as_ref()
@@ -73,7 +75,7 @@ impl OxytoolsApp {
                                     .add_filter("Image", &["jpg", "jpeg", "png"])
                                     .pick_file()
                             {
-                                self.core.tag.custom_poster_path = Some(p);
+                                self.core.full.tag.custom_poster_path = Some(p);
                             }
                         }
                     });
@@ -83,7 +85,7 @@ impl OxytoolsApp {
                 }
                 if self.shows("title") {
                     ui.horizontal(|ui| {
-                        ui.text_edit_singleline(&mut self.core.tag.edit_val);
+                        ui.text_edit_singleline(&mut self.core.full.tag.edit_val);
                         if ui.button(self.core.lang.tag_edit_title).clicked() {
                             self.core.tag_clicked(TagAction::Title);
                         }
@@ -105,19 +107,23 @@ impl OxytoolsApp {
             ui.label(app.core.lang.tag_fields_hint);
             ui.horizontal(|ui| {
                 if ui.button(app.core.lang.tag_load).clicked()
-                    && let Some(path) = app.core.current_files.first()
+                    && let Some(path) = app.core.selection.current_files.first()
                 {
                     match modules::mkv::read_tags(path) {
-                        Ok(tags) => app.core.tag.fields = tags.into_iter().collect(),
+                        Ok(tags) => app.core.full.tag.fields = tags.into_iter().collect(),
                         Err(e) => app.tag_error(&e),
                     }
                 }
                 if ui.button(app.core.lang.tag_add_field).clicked() {
-                    app.core.tag.fields.push((String::new(), String::new()));
+                    app.core
+                        .full
+                        .tag
+                        .fields
+                        .push((String::new(), String::new()));
                 }
             });
             let mut removed = None;
-            for (i, (name, value)) in app.core.tag.fields.iter_mut().enumerate() {
+            for (i, (name, value)) in app.core.full.tag.fields.iter_mut().enumerate() {
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::singleline(name).desired_width(140.0));
                     ui.add(egui::TextEdit::singleline(value).desired_width(260.0));
@@ -127,7 +133,7 @@ impl OxytoolsApp {
                 });
             }
             if let Some(i) = removed {
-                app.core.tag.fields.remove(i);
+                app.core.full.tag.fields.remove(i);
             }
             #[cfg(target_os = "android")]
             app.ui_tag_apply(ui, TagAction::Fields);
@@ -142,10 +148,10 @@ impl OxytoolsApp {
                     ("a", app.core.lang.tab_audio),
                     ("s", app.core.lang.tag_subtitle),
                 ] {
-                    ui.selectable_value(&mut app.core.tag.track_kind, kind.into(), label);
+                    ui.selectable_value(&mut app.core.full.tag.track_kind, kind.into(), label);
                 }
                 ui.label(app.core.lang.tag_track_number);
-                ui.add(egui::DragValue::new(&mut app.core.tag.track_number).range(1..=99));
+                ui.add(egui::DragValue::new(&mut app.core.full.tag.track_number).range(1..=99));
             });
             let choices = [
                 (None, app.core.lang.tag_keep),
@@ -153,8 +159,14 @@ impl OxytoolsApp {
                 (Some(false), app.core.lang.tag_no),
             ];
             for (label, value) in [
-                (app.core.lang.tag_default, &mut app.core.tag.track_default),
-                (app.core.lang.tag_forced, &mut app.core.tag.track_forced),
+                (
+                    app.core.lang.tag_default,
+                    &mut app.core.full.tag.track_default,
+                ),
+                (
+                    app.core.lang.tag_forced,
+                    &mut app.core.full.tag.track_forced,
+                ),
             ] {
                 ui.horizontal(|ui| {
                     ui.label(label);
@@ -166,10 +178,11 @@ impl OxytoolsApp {
             ui.horizontal(|ui| {
                 ui.label(app.core.lang.tag_language);
                 ui.add(
-                    egui::TextEdit::singleline(&mut app.core.tag.track_lang).desired_width(60.0),
+                    egui::TextEdit::singleline(&mut app.core.full.tag.track_lang)
+                        .desired_width(60.0),
                 );
                 ui.label(app.core.lang.tag_track_name);
-                ui.text_edit_singleline(&mut app.core.tag.track_name);
+                ui.text_edit_singleline(&mut app.core.full.tag.track_name);
             });
             #[cfg(target_os = "android")]
             app.ui_tag_apply(ui, TagAction::Track);
@@ -180,17 +193,17 @@ impl OxytoolsApp {
         self.section(ui, "chapters", self.core.lang.tag_chapters, |app, ui| {
             ui.horizontal(|ui| {
                 ui.label(app.core.lang.tag_chapter_minutes);
-                ui.add(egui::DragValue::new(&mut app.core.tag.chapter_minutes).range(1..=120));
+                ui.add(egui::DragValue::new(&mut app.core.full.tag.chapter_minutes).range(1..=120));
                 if ui.button(app.core.lang.tag_generate).clicked() {
                     app.core.tag_clicked(TagAction::ChaptersAuto);
                 }
             });
             ui.horizontal(|ui| {
                 if ui.button(app.core.lang.tag_load).clicked()
-                    && let Some(path) = app.core.current_files.first()
+                    && let Some(path) = app.core.selection.current_files.first()
                 {
                     match modules::mkv::read_chapters(path) {
-                        Ok(text) => app.core.tag.chapters = text,
+                        Ok(text) => app.core.full.tag.chapters = text,
                         Err(e) => app.tag_error(&e),
                     }
                 }
@@ -200,7 +213,7 @@ impl OxytoolsApp {
                         .pick_file()
                 {
                     match std::fs::read_to_string(path) {
-                        Ok(text) => app.core.tag.chapters = text,
+                        Ok(text) => app.core.full.tag.chapters = text,
                         Err(e) => app.tag_error(&e.to_string()),
                     }
                 }
@@ -214,7 +227,7 @@ impl OxytoolsApp {
                 }
             });
             ui.add(
-                egui::TextEdit::multiline(&mut app.core.tag.chapters)
+                egui::TextEdit::multiline(&mut app.core.full.tag.chapters)
                     .desired_rows(6)
                     .code_editor(),
             );
@@ -225,7 +238,7 @@ impl OxytoolsApp {
 
     /// Applies the values typed in the section of `action`.
     pub(crate) fn ui_tag_apply(&mut self, ui: &mut egui::Ui, action: TagAction) {
-        let ready = action != TagAction::Chapters || !self.core.tag.chapters.trim().is_empty();
+        let ready = action != TagAction::Chapters || !self.core.full.tag.chapters.trim().is_empty();
         if ui
             .add_enabled(ready, egui::Button::new(self.core.lang.tag_apply))
             .clicked()

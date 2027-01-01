@@ -208,7 +208,7 @@ pub(crate) use step_params;
 
 step_params!(
     capture_common, apply_common;
-    format_choisi => format_choisi,
+    format_choisi => selection.format_choisi,
     ratio_img => image.ratio,
     keep_quality_image => image.keep_quality,
     archive_action => archive.action,
@@ -483,7 +483,7 @@ impl Core {
             return;
         };
         let saved = self.capture_params();
-        self.module_actif = module;
+        self.selection.module_actif = module;
         self.load_config();
         self.apply_params(&step.params);
         #[cfg(feature = "full")]
@@ -500,7 +500,7 @@ impl Core {
     #[cfg(feature = "full")]
     fn open_section_of(&mut self, module: ModuleType, action: &str) {
         match module {
-            ModuleType::Scrapper => self.scrap.section = ScrapSection::Search,
+            ModuleType::Scrapper => self.full.scrap.section = ScrapSection::Search,
             ModuleType::Tag => {
                 let section = match TagAction::from_id(action) {
                     Some(TagAction::Title) => TagSection::Title,
@@ -511,7 +511,7 @@ impl Core {
                     ) => TagSection::Chapters,
                     _ => TagSection::Nfo,
                 };
-                self.tag.section = section;
+                self.full.tag.section = section;
             }
             _ => {}
         }
@@ -557,7 +557,7 @@ impl Core {
     fn leave_tab(&mut self, saved: &toml::Table) {
         self.apply_params(saved);
         self.save_config();
-        self.module_actif = ModuleType::Workflow;
+        self.selection.module_actif = ModuleType::Workflow;
     }
 
     pub(crate) fn rename_clicked(&mut self) {
@@ -572,6 +572,7 @@ impl Core {
         // Nothing is renamed with only part of the rules.
         if let Some(error) = self.rename.cfg.regex_error() {
             self.rename.results = self
+                .selection
                 .current_files
                 .iter()
                 .map(|file| crate::modules::rename::RenameResult {
@@ -587,7 +588,8 @@ impl Core {
                 .collect();
             return;
         }
-        let previews = crate::modules::rename::preview(&self.current_files, &self.rename.cfg);
+        let previews =
+            crate::modules::rename::preview(&self.selection.current_files, &self.rename.cfg);
         self.rename.results = crate::modules::rename::apply_renames(&previews);
         let mut applied = Vec::new();
         for r in self.rename.results.iter().filter(|r| r.success) {
@@ -598,7 +600,7 @@ impl Core {
                 .run
                 .iter_mut()
                 .flat_map(|run| run.originals.iter_mut());
-            for file in self.current_files.iter_mut().chain(originals) {
+            for file in self.selection.current_files.iter_mut().chain(originals) {
                 if *file == r.original {
                     file.clone_from(&renamed);
                 }
@@ -628,12 +630,12 @@ impl Core {
         }
         let mut batch = self.exec.batch.lock();
         batch.failures = failed.len();
-        batch.outputs = self.current_files.clone();
+        batch.outputs = self.selection.current_files.clone();
     }
 
     /// True when the first step reads the file list and nothing has been dropped.
     pub(crate) fn needs_files(&self) -> bool {
-        self.current_files.is_empty()
+        self.selection.current_files.is_empty()
             && !self.workflow.steps.first().is_some_and(|s| {
                 matches!(
                     ArchiveAction::from_id(s.action()),
@@ -701,7 +703,7 @@ impl Core {
             .steps
             .iter()
             .any(|s| s.module == Module::Scrap)
-            && self.tmdb_api_key.is_empty()
+            && self.full.tmdb_api_key.is_empty()
             && std::env::var("TMDB_API_KEY").is_err()
         {
             self.workflow.message = self.lang.scrap_error_no_key.into();
@@ -709,7 +711,7 @@ impl Core {
         }
         self.workflow.run = Some(Run {
             next: 0,
-            originals: self.current_files.clone(),
+            originals: self.selection.current_files.clone(),
         });
         self.start_next_step();
     }
@@ -746,8 +748,8 @@ impl Core {
         // The workers copy every setting when they are spawned, so the tabs can be restored
         // right after the batch is started.
         let saved_params = self.capture_params();
-        let saved_module = self.module_actif;
-        self.module_actif = module;
+        let saved_module = self.selection.module_actif;
+        self.selection.module_actif = module;
         self.apply_params(&step.params);
         match module {
             #[cfg(feature = "full")]
@@ -779,13 +781,13 @@ impl Core {
             ModuleType::Archive
                 if ArchiveAction::from_id(step.action()) == Some(ArchiveAction::Multi) =>
             {
-                self.current_files = self.subfolders();
+                self.selection.current_files = self.subfolders();
                 self.lancer_batch();
             }
             _ => self.lancer_batch(),
         }
         self.apply_params(&saved_params);
-        self.module_actif = saved_module;
+        self.selection.module_actif = saved_module;
     }
 
     #[cfg(feature = "full")]
@@ -802,20 +804,22 @@ impl Core {
         use modules::tag;
         let backups = self.config_dir().join("tag_backups");
         let files = if action == TagAction::Reset {
-            crate::utils::expand_to_mkv(&self.current_files)
+            crate::utils::expand_to_mkv(&self.selection.current_files)
         } else {
-            self.current_files.clone()
+            self.selection.current_files.clone()
         };
         let custom_nfo = self
+            .full
             .tag
             .custom_nfo_path
             .clone()
-            .filter(|_| self.tag.use_custom_nfo);
+            .filter(|_| self.full.tag.use_custom_nfo);
         let custom_poster = self
+            .full
             .tag
             .custom_poster_path
             .clone()
-            .filter(|_| self.tag.use_custom_poster);
+            .filter(|_| self.full.tag.use_custom_poster);
         let (mut ok, mut err) = (0usize, 0usize);
         for path in &files {
             let nfo = custom_nfo
@@ -832,14 +836,14 @@ impl Core {
             };
             let result = saved.and_then(|()| match action {
                 TagAction::Undo => modules::mkv::restore(&backups, path),
-                TagAction::Fields => modules::mkv::set_fields(path, &self.tag.fields),
+                TagAction::Fields => modules::mkv::set_fields(path, &self.full.tag.fields),
                 TagAction::Track => modules::mkv::edit_track(path, &self.track_edit()),
-                TagAction::Chapters => modules::mkv::set_chapters(path, &self.tag.chapters),
+                TagAction::Chapters => modules::mkv::set_chapters(path, &self.full.tag.chapters),
                 TagAction::ChaptersRemove => modules::mkv::set_chapters(path, ""),
                 TagAction::ChaptersAuto => match crate::utils::get_duration_secs(path) {
                     Some(duration) => modules::mkv::set_chapters(
                         path,
-                        &modules::mkv::interval_chapters(duration, self.tag.chapter_minutes),
+                        &modules::mkv::interval_chapters(duration, self.full.tag.chapter_minutes),
                     ),
                     None => Err("unknown duration".into()),
                 },
@@ -855,7 +859,7 @@ impl Core {
                     tags.and(poster)
                 }
                 TagAction::Reset => tag::supprimer_tous_tags(path),
-                TagAction::Title => tag::modifier_tag(path, "title", &self.tag.edit_val),
+                TagAction::Title => tag::modifier_tag(path, "title", &self.full.tag.edit_val),
             });
             match result {
                 Ok(()) => ok += 1,
@@ -869,7 +873,7 @@ impl Core {
         let mut batch = self.exec.batch.lock();
         batch.failures = err;
         batch.outputs = if ok > 0 {
-            self.current_files.clone()
+            self.selection.current_files.clone()
         } else {
             Vec::new()
         };
@@ -879,13 +883,14 @@ impl Core {
     fn track_edit(&self) -> modules::mkv::TrackEdit {
         let filled = |text: &str| Some(text.trim().to_string()).filter(|t| !t.is_empty());
         modules::mkv::TrackEdit {
-            kind: self.tag.track_kind.clone(),
-            number: self.tag.track_number,
-            default: self.tag.track_default,
-            forced: self.tag.track_forced,
-            language: filled(&self.tag.track_lang),
+            kind: self.full.tag.track_kind.clone(),
+            number: self.full.tag.track_number,
+            default: self.full.tag.track_default,
+            forced: self.full.tag.track_forced,
+            language: filled(&self.full.tag.track_lang),
             // A lone dash removes the name.
-            name: filled(&self.tag.track_name).map(|n| if n == "-" { String::new() } else { n }),
+            name: filled(&self.full.tag.track_name)
+                .map(|n| if n == "-" { String::new() } else { n }),
         }
     }
 
@@ -905,11 +910,11 @@ impl Core {
         if failures > 0 || outputs.is_empty() {
             self.stop_workflow(done.saturating_sub(1));
         } else if done < self.workflow.steps.len() {
-            self.current_files = outputs;
+            self.selection.current_files = outputs;
             self.start_next_step();
         } else {
             if let Some(run) = self.workflow.run.take() {
-                self.current_files = run.originals;
+                self.selection.current_files = run.originals;
             }
             #[cfg(feature = "full")]
             self.follow_scrap_renames();
@@ -920,7 +925,7 @@ impl Core {
     fn stop_workflow(&mut self, index: usize) {
         log_error(&format!("Workflow: stopped at step {}", index + 1));
         if let Some(run) = self.workflow.run.take() {
-            self.current_files = run.originals;
+            self.selection.current_files = run.originals;
         }
         self.workflow.message = self.lang.wf_failed.replace("{}", &(index + 1).to_string());
     }

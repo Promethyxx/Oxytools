@@ -30,8 +30,8 @@ impl OxytoolsApp {
 
     fn ui_rail_group(&mut self, ui: &mut egui::Ui, items: &[(ModuleType, &str)]) {
         for &(module, label) in items {
-            if rail_item(ui, self.core.module_actif == module, label).clicked() {
-                self.core.module_actif = module;
+            if rail_item(ui, self.core.selection.module_actif == module, label).clicked() {
+                self.core.selection.module_actif = module;
                 self.core.load_config();
             }
         }
@@ -39,7 +39,7 @@ impl OxytoolsApp {
 
     /// Second column: the actions or the sections of the current tab.
     pub(crate) fn ui_action_column(&mut self, ui: &mut egui::Ui) {
-        if self.core.module_actif == ModuleType::Workflow {
+        if self.core.selection.module_actif == ModuleType::Workflow {
             self.ui_preset_column(ui);
             return;
         }
@@ -81,7 +81,7 @@ impl OxytoolsApp {
         let title = self
             .modules()
             .into_iter()
-            .find(|(module, _)| *module == self.core.module_actif)
+            .find(|(module, _)| *module == self.core.selection.module_actif)
             .map_or("", |(_, label)| label);
         egui::Panel::left("actions")
             .resizable(false)
@@ -110,7 +110,7 @@ impl OxytoolsApp {
                 ui.horizontal(|ui| {
                     self.ui_tab_buttons(ui);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if self.core.module_actif != ModuleType::Settings
+                        if self.core.selection.module_actif != ModuleType::Settings
                             && ui.button(self.core.lang.browse).clicked()
                         {
                             self.pick(Target::Files);

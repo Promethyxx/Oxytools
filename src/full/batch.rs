@@ -24,44 +24,46 @@ pub(crate) struct Media {
 
 impl Core {
     pub(crate) fn media_batch(&self) -> Media {
-        let copie = self.video.copie_flux;
-        let keep_video = self.video.keep_quality;
-        let video_speed = self.video.speed;
-        let video_codec = self.video.codec.clone();
-        let video_accel = self.video.accel.clone();
-        let video_action = self.video.action;
+        let copie = self.full.video.copie_flux;
+        let keep_video = self.full.video.keep_quality;
+        let video_speed = self.full.video.speed;
+        let video_codec = self.full.video.codec.clone();
+        let video_accel = self.full.video.accel.clone();
+        let video_action = self.full.video.action;
         let video_opts = modules::video::ConvertOpts {
-            rate_mode: self.video.rate_mode,
-            crf: self.video.crf,
-            bitrate_kbps: self.video.bitrate,
-            height: self.video.height,
-            tonemap: self.video.tonemap,
-            audio_langs: self.video.audio_langs.clone(),
-            no_subs: self.video.no_subs,
+            rate_mode: self.full.video.rate_mode,
+            crf: self.full.video.crf,
+            bitrate_kbps: self.full.video.bitrate,
+            height: self.full.video.height,
+            tonemap: self.full.video.tonemap,
+            audio_langs: self.full.video.audio_langs.clone(),
+            no_subs: self.full.video.no_subs,
             normalize: self
+                .full
                 .video
                 .normalize
-                .then(|| modules::loudness::target(self.video.broadcast)),
+                .then(|| modules::loudness::target(self.full.video.broadcast)),
             loudness: Vec::new(),
         };
-        let video_trim_start = self.video.trim_start.clone();
-        let video_trim_end = self.video.trim_end.clone();
-        let video_thumb_time = self.video.thumb_time.clone();
-        let video_sub_format = self.video.sub_format.clone();
-        let video_sub_offset = self.video.sub_offset;
-        let audio_action = self.audio.action;
-        let audio_qualite = if self.audio.keep_quality {
+        let video_trim_start = self.full.video.trim_start.clone();
+        let video_trim_end = self.full.video.trim_end.clone();
+        let video_thumb_time = self.full.video.thumb_time.clone();
+        let video_sub_format = self.full.video.sub_format.clone();
+        let video_sub_offset = self.full.video.sub_offset;
+        let audio_action = self.full.audio.action;
+        let audio_qualite = if self.full.audio.keep_quality {
             0
         } else {
-            self.audio.qualite
+            self.full.audio.qualite
         };
         let volume = modules::audio::Volume {
-            percent: self.audio.volume,
-            limiter: self.audio.limiter,
+            percent: self.full.audio.volume,
+            limiter: self.full.audio.limiter,
             normalize: self
+                .full
                 .audio
                 .normalize
-                .then(|| modules::loudness::target(self.audio.broadcast)),
+                .then(|| modules::loudness::target(self.full.audio.broadcast)),
         };
         Media {
             copie,

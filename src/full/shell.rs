@@ -218,8 +218,8 @@ fn expand(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 
 impl Core {
     pub(crate) fn open_scrap(&mut self, files: Vec<PathBuf>) {
-        self.module_actif = ModuleType::Scrapper;
-        self.current_stem = files
+        self.selection.module_actif = ModuleType::Scrapper;
+        self.selection.current_stem = files
             .first()
             .and_then(|p| p.file_stem())
             .unwrap_or_default()
@@ -229,7 +229,7 @@ impl Core {
             .lang
             .files_loaded
             .replace("{}", &files.len().to_string());
-        self.current_files = files;
+        self.selection.current_files = files;
     }
 }
 

@@ -7,7 +7,7 @@ impl OxytoolsApp {
     /// Actions of the current tab in display order, empty for tabs without any.
     pub(crate) fn actions(&self) -> Vec<(&'static str, &'static str)> {
         let lang = self.core.lang;
-        let mut actions = match self.core.module_actif {
+        let mut actions = match self.core.selection.module_actif {
             ModuleType::Archive => vec![
                 (ArchiveAction::Compress.id(), lang.act_compress),
                 (ArchiveAction::Extract.id(), lang.act_extract),
@@ -72,14 +72,14 @@ impl OxytoolsApp {
 
     /// The chosen action of the current tab.
     pub(crate) fn action_mut(&mut self) -> Option<&mut dyn Choice> {
-        match self.core.module_actif {
+        match self.core.selection.module_actif {
             ModuleType::Archive => Some(&mut self.core.archive.action),
             #[cfg(feature = "full")]
-            ModuleType::Audio => Some(&mut self.core.audio.action),
+            ModuleType::Audio => Some(&mut self.core.full.audio.action),
             ModuleType::Doc => Some(&mut self.core.doc.action),
             ModuleType::Image => Some(&mut self.core.image.action),
             #[cfg(feature = "full")]
-            ModuleType::Video => Some(&mut self.core.video.action),
+            ModuleType::Video => Some(&mut self.core.full.video.action),
             _ => None,
         }
     }
