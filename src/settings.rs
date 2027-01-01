@@ -4,8 +4,51 @@
 
 use crate::app_state::{Core, ModuleType};
 use crate::modules;
+use std::path::{Path, PathBuf};
+
+/// Reads a settings file, empty when there is none. One that is not valid is set
+/// aside; one that cannot be read is an error, so that it is never replaced.
+fn read_settings(path: &Path) -> Result<(toml::Table, Option<PathBuf>), String> {
+    let text = match std::fs::read(path) {
+        Ok(bytes) => String::from_utf8(bytes).map_err(|e| e.to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok((toml::Table::new(), None));
+        }
+        Err(e) => return Err(e.to_string()),
+    };
+    match text.and_then(|t| t.parse::<toml::Table>().map_err(|e| e.to_string())) {
+        Ok(table) => Ok((table, None)),
+        Err(e) => {
+            let kept = crate::utils::set_aside(path)?;
+            crate::log_error(&format!("Settings: {path:?} kept as {kept:?}: {e}"));
+            Ok((toml::Table::new(), Some(kept)))
+        }
+    }
+}
 
 impl Core {
+    /// Sets aside a settings file that is not valid, and says so.
+    fn check_settings(&self, path: &Path) {
+        match read_settings(path) {
+            Ok((_, None)) => {}
+            Ok((_, Some(kept))) => self.show_settings_error(&format!(
+                "{} → {}",
+                path.display(),
+                kept.file_name().unwrap_or_default().to_string_lossy()
+            )),
+            Err(e) => self.settings_failed(path, &e),
+        }
+    }
+
+    fn settings_failed(&self, path: &Path, error: &str) {
+        crate::log_error(&format!("Settings: {path:?}: {error}"));
+        self.show_settings_error(&format!("{}: {error}", path.display()));
+    }
+
+    fn show_settings_error(&self, message: &str) {
+        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = format!("⚠️ {message}");
+    }
+
     /// Path of the config folder: next to the exe when writable, otherwise the OS user config folder.
     pub(crate) fn exe_config_dir() -> std::path::PathBuf {
         crate::utils::default_config_dir()
@@ -21,6 +64,7 @@ impl Core {
         }
     }
     pub(crate) fn load_config(&mut self) {
+        self.check_settings(&Self::exe_config_dir().join("settings.toml"));
         // Bootstrap: read custom_config_dir from the settings.toml next to the exe
         if self.prefs.custom_config_dir.is_none() {
             let bootstrap = Self::exe_config_dir().join("settings.toml");
@@ -36,6 +80,9 @@ impl Core {
                     self.prefs.custom_config_dir = Some(pb);
                 }
             }
+        }
+        if self.prefs.custom_config_dir.is_some() {
+            self.check_settings(&self.config_dir().join("settings.toml"));
         }
         match self.selection.module_actif {
             ModuleType::Image => self.selection.format_choisi = String::new(),
@@ -162,13 +209,11 @@ impl Core {
         self.load_scraper();
     }
     pub(crate) fn save_config(&self) {
-        let mut parsed =
-            if let Ok(c) = std::fs::read_to_string(self.config_dir().join("settings.toml")) {
-                c.parse::<toml::Table>()
-                    .unwrap_or_else(|_| toml::Table::new())
-            } else {
-                toml::Table::new()
-            };
+        let path = self.config_dir().join("settings.toml");
+        let mut parsed = match read_settings(&path) {
+            Ok((table, _)) => table,
+            Err(e) => return self.settings_failed(&path, &e),
+        };
         let display = parsed
             .entry("display")
             .or_insert(toml::Value::Table(toml::Table::new()));
@@ -328,16 +373,16 @@ impl Core {
                 }
             }
         }
-        let toml_str = toml::to_string(&parsed).unwrap_or_default();
         // Save in the effective config_dir
-        let _ = std::fs::write(self.config_dir().join("settings.toml"), &toml_str);
+        self.write_settings(&path, &parsed);
         // Also save in the exe bootstrap so custom_config_dir survives a restart
         if self.prefs.custom_config_dir.is_some() {
             let bootstrap_dir = Self::exe_config_dir();
-            let mut bootstrap_parsed = std::fs::read_to_string(bootstrap_dir.join("settings.toml"))
-                .ok()
-                .and_then(|c| c.parse::<toml::Table>().ok())
-                .unwrap_or_default();
+            let bootstrap = bootstrap_dir.join("settings.toml");
+            let mut bootstrap_parsed = match read_settings(&bootstrap) {
+                Ok((table, _)) => table,
+                Err(e) => return self.settings_failed(&bootstrap, &e),
+            };
             let app = bootstrap_parsed
                 .entry("app")
                 .or_insert(toml::Value::Table(toml::Table::new()));
@@ -351,10 +396,16 @@ impl Core {
                     t.remove("config_dir");
                 }
             }
-            let _ = std::fs::write(
-                bootstrap_dir.join("settings.toml"),
-                toml::to_string(&bootstrap_parsed).unwrap_or_default(),
-            );
+            self.write_settings(&bootstrap, &bootstrap_parsed);
+        }
+    }
+
+    pub(crate) fn write_settings(&self, path: &Path, table: &toml::Table) {
+        let written = toml::to_string(table)
+            .map_err(|e| e.to_string())
+            .and_then(|text| crate::utils::write_atomic(path, &text).map_err(|e| e.to_string()));
+        if let Err(e) = written {
+            self.settings_failed(path, &e);
         }
     }
 }

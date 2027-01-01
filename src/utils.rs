@@ -49,6 +49,40 @@ pub fn default_config_dir() -> PathBuf {
         .clone()
 }
 
+/// Writes `path` in one go: an interruption leaves the earlier content whole.
+pub fn write_atomic(path: &Path, content: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    // The target of a link is what gets replaced.
+    let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut partial = path.clone().into_os_string();
+    partial.push(format!(".{}.part", std::process::id()));
+    let partial = PathBuf::from(partial);
+    let written = std::fs::File::create(&partial)
+        .and_then(|mut file| {
+            file.write_all(content.as_bytes())?;
+            file.sync_all()
+        })
+        .and_then(|()| std::fs::rename(&partial, &path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&partial);
+    }
+    written
+}
+
+/// Renames an unreadable file to `name.bad`, `name.bad_2`... so that it can be recovered.
+pub fn set_aside(path: &Path) -> Result<PathBuf, String> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let kept = (1..1000)
+        .map(|n| match n {
+            1 => path.with_file_name(format!("{name}.bad")),
+            _ => path.with_file_name(format!("{name}.bad_{n}")),
+        })
+        .find(|p| !p.exists())
+        .ok_or_else(|| format!("No free name to keep {}", path.display()))?;
+    std::fs::rename(path, &kept).map_err(|e| e.to_string())?;
+    Ok(kept)
+}
+
 /// Output stem of each file: two files of a folder sharing a stem must not share their results.
 pub fn output_stems(files: &[PathBuf]) -> HashMap<PathBuf, String> {
     let lossy = |s: Option<&std::ffi::OsStr>| s.unwrap_or_default().to_string_lossy().into_owned();

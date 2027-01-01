@@ -380,7 +380,18 @@ impl Core {
             .and_then(|c| toml::from_str::<PresetFile>(&c).map_err(|e| e.to_string()));
         match file {
             Ok(file) => self.workflow.presets = file.preset,
-            Err(e) => log_error(&format!("Workflow: cannot load {path:?}: {e}")),
+            Err(e) => {
+                log_error(&format!("Workflow: cannot load {path:?}: {e}"));
+                // The next save would replace the presets that could not be read.
+                self.workflow.message = match crate::utils::set_aside(&path) {
+                    Ok(kept) => format!(
+                        "⚠️ {} → {}",
+                        path.display(),
+                        kept.file_name().unwrap_or_default().to_string_lossy()
+                    ),
+                    Err(e) => format!("⚠️ {}: {e}", path.display()),
+                };
+            }
         }
     }
 
@@ -391,7 +402,7 @@ impl Core {
         let content = toml::to_string_pretty(&file).map_err(|e| e.to_string())?;
         let dir = self.config_dir();
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        std::fs::write(dir.join(PRESETS_FILE), content).map_err(|e| e.to_string())
+        crate::utils::write_atomic(&dir.join(PRESETS_FILE), &content).map_err(|e| e.to_string())
     }
 
     fn persist_presets(&mut self) {

@@ -140,6 +140,8 @@ The queue is saved in `queue.toml` in the config folder, batches started with **
 
 Theme, language, number of parallel jobs and config folder are in the Settings tab. Changing the config folder requires a restart.
 
+A settings or workflow file that can no longer be read is kept next to the new one with `.bad` added to its name, so that its content can be recovered.
+
 By default, settings and the log file are kept in an `oxytools_config` folder next to the application. If that location is read-only, they go to your user folder. The log can be opened from the settings and is useful when reporting a bug. Above 5 MB it is renamed `oxytools.log.old` and a new one is started.
 
 See also: [PRIVACY.md](PRIVACY.md) · [Report a problem](https://github.com/Promethyxx/Oxytools/issues)

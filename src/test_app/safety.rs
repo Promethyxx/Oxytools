@@ -174,3 +174,46 @@ fn a_document_never_overwrites_nor_loses_an_existing_file() -> Result<(), Box<dy
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }
+
+#[test]
+fn unreadable_settings_and_presets_are_kept() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = super::folder("bad_settings")?;
+    let bad = "[archive]\nbackup_source = \"/data\"\n[app\n";
+    for name in ["settings.toml", "workflows.toml"] {
+        std::fs::write(dir.join(name), bad)?;
+    }
+    let mut app = super::app(&dir);
+    app.core.load_config();
+    app.core.load_presets();
+    assert!(
+        app.core
+            .exec
+            .status
+            .lock()
+            .is_ok_and(|s| s.contains(".bad"))
+    );
+    assert!(app.core.workflow.message.contains(".bad"));
+    app.core.save_config();
+    for name in ["settings.toml", "workflows.toml"] {
+        assert_eq!(
+            std::fs::read_to_string(dir.join(format!("{name}.bad")))?,
+            bad
+        );
+    }
+    std::fs::read_to_string(dir.join("settings.toml"))?.parse::<toml::Table>()?;
+
+    // Not text at all, and a first copy already kept.
+    std::fs::write(dir.join("settings.toml"), [0xff, 0xfe, 0x00])?;
+    app.core.save_config();
+    assert_eq!(
+        std::fs::read(dir.join("settings.toml.bad_2"))?,
+        [0xff, 0xfe, 0x00]
+    );
+    assert!(
+        !std::fs::read_dir(&dir)?
+            .flatten()
+            .any(|f| { f.file_name().to_string_lossy().ends_with(".part") })
+    );
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}

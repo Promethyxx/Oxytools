@@ -39,7 +39,7 @@ impl Core {
             if let Some(app) = parsed.get_mut("app").and_then(|a| a.as_table_mut()) {
                 app.remove("config_dir");
             }
-            let _ = std::fs::write(&bootstrap, toml::to_string(&parsed).unwrap_or_default());
+            self.write_settings(&bootstrap, &parsed);
         }
     }
 
