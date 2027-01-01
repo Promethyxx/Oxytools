@@ -199,9 +199,9 @@ fn save(
     fanart_key: &str,
     fetch_fanart: bool,
     fetch_clearlogo: bool,
-) -> Vec<JoinHandle<()>> {
+) -> Result<Vec<JoinHandle<()>>, String> {
     let Some(first) = target.files.first().cloned() else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     if is_series {
         let seasons = scrap::collect_season_numbers(&target.files);
@@ -332,7 +332,7 @@ impl Core {
                     Ok(choice) => {
                         chosen.insert(key, choice.clone());
                         if let Some(data) = choice {
-                            for download in save(
+                            let downloads = match save(
                                 &mut target,
                                 data.clone(),
                                 is_series,
@@ -340,6 +340,18 @@ impl Core {
                                 fetch_fanart,
                                 fetch_clearlogo,
                             ) {
+                                Ok(downloads) => downloads,
+                                Err(e) => {
+                                    log_error(&format!("Workflow: scrap not saved: {e}"));
+                                    *status.lock().unwrap_or_else(|e| e.into_inner()) =
+                                        format!("⚠️ {e}");
+                                    let mut state = batch.lock();
+                                    state.failures += 1;
+                                    state.completed += 1;
+                                    continue;
+                                }
+                            };
+                            for download in downloads {
                                 if download.join().is_err() {
                                     log_error(&format!(
                                         "Workflow: download failed {}",

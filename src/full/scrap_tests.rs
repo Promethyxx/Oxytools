@@ -106,7 +106,7 @@ fn a_chosen_result_is_saved_for_movies_and_series() -> Outcome {
             is_series,
             ..film("Title")
         };
-        for download in save(&mut target, data, is_series, "", false, false) {
+        for download in save(&mut target, data, is_series, "", false, false)? {
             download.join().map_err(|_| "download thread")?;
         }
     }
@@ -117,7 +117,7 @@ fn a_chosen_result_is_saved_for_movies_and_series() -> Outcome {
         label: "Title".into(),
         files: Vec::new(),
     };
-    assert!(save(&mut empty, film("Title"), false, "", false, false).is_empty());
+    assert!(save(&mut empty, film("Title"), false, "", false, false)?.is_empty());
     Ok(())
 }
 

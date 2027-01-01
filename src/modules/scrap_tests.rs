@@ -54,7 +54,7 @@ fn a_movie_is_read_and_written_as_nfo() -> Outcome {
     assert_eq!((movie.writers.len(), movie.producers.len()), (1, 1));
 
     let dir = folder("movie")?;
-    for handle in save_metadata(dir.join("Film (2001).mkv"), movie, "", false, false) {
+    for handle in save_metadata(dir.join("Film (2001).mkv"), movie, "", false, false)? {
         let _ = handle.join();
     }
     let nfo = std::fs::read_to_string(dir.join("Extras/Film (2001).nfo"))?;
@@ -80,7 +80,7 @@ fn a_series_is_read_and_written_as_nfo() -> Outcome {
 
     let dir = folder("series")?;
     let seasons = BTreeSet::from([1]);
-    for handle in save_series_metadata(dir.clone(), "Series", series, &seasons, "", false, false) {
+    for handle in save_series_metadata(dir.clone(), "Series", series, &seasons, "", false, false)? {
         let _ = handle.join();
     }
     let written: Vec<_> = walk_dir(&dir);
@@ -128,6 +128,16 @@ fn an_http_error_is_neither_a_result_nor_an_image() -> Outcome {
     );
     let url = answer_once("200 OK", "bytes")?;
     assert_eq!(get_bytes(&client, &url)?, b"bytes");
+    Ok(())
+}
+
+#[test]
+fn an_nfo_that_cannot_be_written_is_reported() -> Outcome {
+    let movie = parse_detail(&details(json!({})), 9, false).ok_or("no result")?;
+    let dir = folder("unwritable")?;
+    std::fs::write(dir.join("Extras"), "a file where the folder goes")?;
+    let saved = save_metadata(dir.join("Film (2001).mkv"), movie, "", false, false);
+    assert!(saved.is_err());
     Ok(())
 }
 

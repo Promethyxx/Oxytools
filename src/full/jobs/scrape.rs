@@ -124,7 +124,7 @@ impl Core {
         let fanart = self.full.fanart_api_key.clone();
         let fetch_fanart = self.full.scrap.fetch_fanart;
         let fetch_clearlogo = self.full.scrap.fetch_clearlogo;
-        let downloads = if data.is_series {
+        let saved = if data.is_series {
             let folder = if first.is_dir() {
                 first.clone()
             } else {
@@ -148,6 +148,14 @@ impl Core {
                 fetch_fanart,
                 fetch_clearlogo,
             )
+        };
+        let downloads = match saved {
+            Ok(downloads) => downloads,
+            Err(e) => {
+                crate::log_error(&format!("Scrap: not saved: {e}"));
+                self.full.scrap.status = format!("⚠️ {e}");
+                return;
+            }
         };
         if self.full.scrap.rename {
             self.rename_after(downloads, data);

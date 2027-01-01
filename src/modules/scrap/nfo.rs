@@ -1,13 +1,23 @@
 use super::*;
 
 #[cfg(feature = "full")]
+fn not_written(path: &Path, error: std::io::Error) -> String {
+    format!("{}: {error}", path.display())
+}
+
+#[cfg(feature = "full")]
+fn write_nfo(path: &Path, xml: &str) -> Result<(), String> {
+    fs::write(path, xml).map_err(|e| not_written(path, e))
+}
+
+#[cfg(feature = "full")]
 pub fn save_metadata(
     input_path: PathBuf,
     data: ScrapeResult,
     fanart_key: &str,
     fetch_fanart: bool,
     fetch_clearlogo: bool,
-) -> Vec<JoinHandle<()>> {
+) -> Result<Vec<JoinHandle<()>>, String> {
     let mut downloads = Vec::new();
     let _ = dotenvy::dotenv();
     let now = ZonedDateTime::now()
@@ -233,9 +243,9 @@ pub fn save_metadata(
     // Everything in Extras/
     let client = Client::new();
     let posters_dir = parent_dir.join("Extras");
-    let _ = fs::create_dir_all(&posters_dir);
+    fs::create_dir_all(&posters_dir).map_err(|e| not_written(&posters_dir, e))?;
 
-    let _ = fs::write(posters_dir.join(format!("{}.nfo", base_name)), xml);
+    write_nfo(&posters_dir.join(format!("{}.nfo", base_name)), &xml)?;
     if let Some((_, name)) = &data.collection {
         let set = format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<set>\n  <title>{}</title>\n</set>\n",
@@ -265,12 +275,12 @@ pub fn save_metadata(
     }
 
     if !fetch_clearlogo || data.source == ANILIST {
-        return downloads;
+        return Ok(downloads);
     }
     let fanart_api_key = if fanart_key.is_empty() {
         match std::env::var("FANART_API_KEY") {
             Ok(k) => k,
-            Err(_) => return downloads,
+            Err(_) => return Ok(downloads),
         }
     } else {
         fanart_key.to_string()
@@ -323,7 +333,7 @@ pub fn save_metadata(
             }
         }
     }));
-    downloads
+    Ok(downloads)
 }
 
 #[cfg(feature = "full")]
@@ -338,7 +348,7 @@ pub fn save_series_metadata(
     fanart_key: &str,
     fetch_fanart: bool,
     fetch_clearlogo: bool,
-) -> Vec<JoinHandle<()>> {
+) -> Result<Vec<JoinHandle<()>>, String> {
     let mut downloads = Vec::new();
     let now = ZonedDateTime::now()
         .strftime("%Y-%m-%d %H:%M:%S")
@@ -519,7 +529,7 @@ pub fn save_series_metadata(
 
     // ── Extras/ folder, created first for NFO and images ────────────────────
     let extras_dir = series_dir.join("Extras");
-    let _ = fs::create_dir_all(&extras_dir);
+    fs::create_dir_all(&extras_dir).map_err(|e| not_written(&extras_dir, e))?;
 
     // ── tvshow.nfo ───────────────────────────────────────────────────────────
     let mut xml = String::new();
@@ -554,7 +564,7 @@ pub fn save_series_metadata(
     }
     push_ids!(xml);
     push_body!(xml);
-    let _ = fs::write(extras_dir.join(format!("{}.nfo", base_name)), &xml);
+    write_nfo(&extras_dir.join(format!("{}.nfo", base_name)), &xml)?;
 
     // ── seasonXX.nfo, one per detected season ────────────────────────────────
     for &season_num in detected_seasons {
@@ -588,10 +598,10 @@ pub fn save_series_metadata(
         }
         push_ids!(sxml);
         push_body!(sxml);
-        let _ = fs::write(
-            extras_dir.join(format!("{}_season{:02}.nfo", base_name, season_num)),
+        write_nfo(
+            &extras_dir.join(format!("{}_season{:02}.nfo", base_name, season_num)),
             &sxml,
-        );
+        )?;
     }
 
     // ── Images in parallel → Extras/ folder ────────────────────────────────
@@ -633,12 +643,12 @@ pub fn save_series_metadata(
     }
 
     if !fetch_clearlogo || data.source == ANILIST {
-        return downloads;
+        return Ok(downloads);
     }
     let fanart_api_key = if fanart_key.is_empty() {
         match std::env::var("FANART_API_KEY") {
             Ok(k) => k,
-            Err(_) => return downloads,
+            Err(_) => return Ok(downloads),
         }
     } else {
         fanart_key.to_string()
@@ -671,5 +681,5 @@ pub fn save_series_metadata(
             }
         }
     }));
-    downloads
+    Ok(downloads)
 }
