@@ -21,7 +21,7 @@ mod state;
 mod worker;
 
 use batch::Batch;
-pub(crate) use state::SharedBatch;
+pub(crate) use state::Execution;
 use worker::Job;
 
 impl OxytoolsApp {
@@ -65,8 +65,8 @@ impl OxytoolsApp {
             jobs.truncate(1);
         }
         let count = jobs.len();
-        self.run_state.lock().start(jobs);
-        *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+        self.exec.batch.lock().start(jobs);
+        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) =
             self.lang.starting_tasks.replace("{}", &count.to_string());
         worker::start(self.batch(), self.max_parallel_jobs, move || {
             ctx.request_repaint()
@@ -96,14 +96,14 @@ impl OxytoolsApp {
         let exclusions = self.archive.backup_exclusions.clone();
         let source = PathBuf::from(&self.archive.backup_source);
         let dest = PathBuf::from(&self.archive.backup_dest);
-        let status = Arc::clone(&self.status);
+        let status = Arc::clone(&self.exec.status);
         let progress = Arc::clone(&self.archive.progress);
         let running = Arc::clone(&self.archive.backup_running);
         let lang = self.lang;
         progress.reset();
         // The bar of the previous batch would hide the result.
         {
-            let mut batch = self.run_state.lock();
+            let mut batch = self.exec.batch.lock();
             batch.total = 0;
             batch.completed = 0;
         }
@@ -130,7 +130,7 @@ impl OxytoolsApp {
     pub(crate) fn cancel_archive_jobs(&mut self) {
         self.archive.progress.cancel();
         self.stop_queue();
-        self.run_state.lock().drop_waiting();
+        self.exec.batch.lock().drop_waiting();
     }
 
     /// A cancelled batch is forgotten, and nothing follows it.

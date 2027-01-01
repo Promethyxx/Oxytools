@@ -15,7 +15,7 @@ pub(super) struct Job<'a> {
 /// Runs the waiting files of `batch` on up to `workers` threads.
 /// `repaint` is called each time there is something new to show.
 pub(super) fn start(batch: Batch, workers: usize, repaint: impl Fn() + Send + Sync + 'static) {
-    let count = batch.state.lock().waiting.len();
+    let count = batch.exec.batch.lock().waiting.len();
     let batch = Arc::new(batch);
     let repaint = Arc::new(repaint);
     for _ in 0..workers.min(count) {
@@ -28,10 +28,10 @@ pub(super) fn start(batch: Batch, workers: usize, repaint: impl Fn() + Send + Sy
 fn work(batch: &Batch, repaint: &dyn Fn()) {
     modules::progress::follow(Arc::clone(&batch.progress));
     loop {
-        while batch.saved.paused() && !batch.state.lock().waiting.is_empty() {
+        while batch.saved.paused() && !batch.exec.batch.lock().waiting.is_empty() {
             std::thread::sleep(std::time::Duration::from_millis(200));
         }
-        let job = batch.state.lock().waiting.pop();
+        let job = batch.exec.batch.lock().waiting.pop();
         let input = match job {
             Some(path) => path,
             None => break,
@@ -41,7 +41,7 @@ fn work(batch: &Batch, repaint: &dyn Fn()) {
 }
 
 fn process(batch: &Batch, input: PathBuf, repaint: &dyn Fn()) {
-    let status_arc = &batch.status_arc;
+    let status_arc = &batch.exec.status;
 
     let lang = batch.lang;
     let module = batch.module;
@@ -57,7 +57,7 @@ fn process(batch: &Batch, input: PathBuf, repaint: &dyn Fn()) {
     let stems = &batch.stems;
     let grouped = &batch.grouped;
 
-    batch.state.lock().active += 1;
+    batch.exec.batch.lock().active += 1;
     let effective_fmt = if module == ModuleType::Doc && *doc_action != DocAction::Convert {
         "pdf".to_string()
     } else {
@@ -131,7 +131,7 @@ fn process(batch: &Batch, input: PathBuf, repaint: &dyn Fn()) {
                 "FAILED | file={:?} | reason=file has no parent folder",
                 input
             ));
-            let (done, total_count) = batch.state.lock().finish_one();
+            let (done, total_count) = batch.exec.batch.lock().finish_one();
             *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(
                 lang.processing_files,
                 &done.to_string(),
@@ -197,7 +197,7 @@ fn process(batch: &Batch, input: PathBuf, repaint: &dyn Fn()) {
     ));
 
     let (current, total_count) = {
-        let state = batch.state.lock();
+        let state = batch.exec.batch.lock();
         (state.completed + state.active, state.total)
     };
     *status_arc.lock().unwrap_or_else(|e| e.into_inner()) = crate::lang::fmt2(
@@ -311,7 +311,7 @@ fn process(batch: &Batch, input: PathBuf, repaint: &dyn Fn()) {
             };
             #[cfg(not(feature = "full"))]
             let outputs = written();
-            batch.state.lock().outputs.extend(outputs);
+            batch.exec.batch.lock().outputs.extend(outputs);
             if elapsed.as_secs() > 30 {
                 log_warn(&format!(
                     "OK but SLOW ({:.1}s) | module={:?} | {:?}",
@@ -330,7 +330,7 @@ fn process(batch: &Batch, input: PathBuf, repaint: &dyn Fn()) {
         }
         Err(raison) => {
             {
-                let mut state = batch.state.lock();
+                let mut state = batch.exec.batch.lock();
                 state.failures += 1;
                 state.errors.push((input.clone(), raison.clone()));
             }
@@ -344,7 +344,7 @@ fn process(batch: &Batch, input: PathBuf, repaint: &dyn Fn()) {
         }
     }
 
-    let (done, total_count) = batch.state.lock().finish_one();
+    let (done, total_count) = batch.exec.batch.lock().finish_one();
     if done >= total_count {
         log_info(&format!(
             "=== BATCH END | {}/{} files processed ===",

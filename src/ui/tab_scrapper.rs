@@ -122,7 +122,7 @@ impl OxytoolsApp {
             ui.separator();
             // ── Search ───────────────────────────────────────────────
             ui.horizontal(|ui| {
-                let status_arc = Arc::clone(&self.status);
+                let status_arc = Arc::clone(&self.exec.status);
                 let lang = self.lang;
                 let tmdb_key = self.tmdb_api_key.clone();
                 let lang_id = self.metadata_language();
@@ -188,7 +188,7 @@ impl OxytoolsApp {
                     && !self.record_scrap(ScrapKind::Movie)
                 {
                     if tmdb_key.is_empty() && !anime {
-                        *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) =
                             self.lang.scrap_error_no_key.into();
                     } else {
                         self.scrap.last_is_series = false;
@@ -207,7 +207,7 @@ impl OxytoolsApp {
                     && !self.record_scrap(ScrapKind::Series)
                 {
                     if tmdb_key.is_empty() && !anime {
-                        *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) =
                             self.lang.scrap_error_no_key.into();
                     } else {
                         self.scrap.last_is_series = true;
@@ -259,7 +259,7 @@ impl OxytoolsApp {
                     ui.text_edit_singleline(q);
                     let query2 = q.clone();
                     ui.horizontal(|ui| {
-                        let status_arc2 = Arc::clone(&self.status);
+                        let status_arc2 = Arc::clone(&self.exec.status);
                         let tmdb_key2 = self.tmdb_api_key.clone();
                         let lang_id = self.metadata_language();
                         let anime = self.scrap.anime;
@@ -638,13 +638,13 @@ impl OxytoolsApp {
         let data = data.clone();
         let naming = self.scrap_naming();
         let renamed = Arc::clone(&self.scrap.renamed);
-        let status = Arc::clone(&self.status);
+        let status = Arc::clone(&self.exec.status);
         {
-            let mut batch = self.run_state.lock();
+            let mut batch = self.exec.batch.lock();
             batch.completed = 0;
             batch.total = 1;
         }
-        let batch = self.run_state.clone();
+        let batch = self.exec.batch.clone();
         std::thread::spawn(move || {
             for download in downloads {
                 if download.join().is_err() {
@@ -830,7 +830,7 @@ impl OxytoolsApp {
                     .clicked()
                 {
                     if self.tmdb_api_key.is_empty() {
-                        *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) =
                             self.lang.scrap_error_no_key.into();
                     } else {
                         self.start_scrap_step(ScrapKind::Movie, ctx.clone());

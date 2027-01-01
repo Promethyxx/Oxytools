@@ -519,7 +519,7 @@ impl OxytoolsApp {
     }
 
     pub(crate) fn batch_running(&self) -> bool {
-        self.run_state.lock().running()
+        self.exec.batch.lock().running()
     }
 
     pub(crate) fn steps_complete(&self) -> bool {
@@ -709,7 +709,7 @@ impl OxytoolsApp {
         for e in &failed {
             log_error(&format!("Workflow: rename: {e}"));
         }
-        let mut batch = self.run_state.lock();
+        let mut batch = self.exec.batch.lock();
         batch.failures = failed.len();
         batch.outputs = self.current_files.clone();
     }
@@ -749,8 +749,8 @@ impl OxytoolsApp {
                 (Vec::new(), 1, status)
             }
         };
-        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = status;
-        let mut batch = self.run_state.lock();
+        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = status;
+        let mut batch = self.exec.batch.lock();
         batch.failures = failures;
         batch.outputs = outputs;
     }
@@ -839,7 +839,7 @@ impl OxytoolsApp {
                     Some(action) => self.run_tag(action),
                     None => {
                         log_error(&format!("Workflow: unknown tag action: {}", step.action()));
-                        self.run_state.lock().failures = 1;
+                        self.exec.batch.lock().failures = 1;
                     }
                 }
                 ctx.request_repaint();
@@ -948,8 +948,8 @@ impl OxytoolsApp {
                 }
             }
         }
-        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = format!("✅ {ok} | ⚠️ {err}");
-        let mut batch = self.run_state.lock();
+        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = format!("✅ {ok} | ⚠️ {err}");
+        let mut batch = self.exec.batch.lock();
         batch.failures = err;
         batch.outputs = if ok > 0 {
             self.current_files.clone()
@@ -978,7 +978,7 @@ impl OxytoolsApp {
             return;
         }
         let (failures, mut outputs) = {
-            let mut batch = self.run_state.lock();
+            let mut batch = self.exec.batch.lock();
             (batch.failures, std::mem::take(&mut batch.outputs))
         };
         outputs.retain(|p| p.exists());

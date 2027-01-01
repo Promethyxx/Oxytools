@@ -68,8 +68,8 @@ impl OxytoolsApp {
                 ui.spacing_mut().interact_size.y = TOUCH;
                 ui.add_space(4.0);
                 // The empty tab already asks for files.
-                let idle =
-                    *self.status.lock().unwrap_or_else(|e| e.into_inner()) == self.lang.drop_files;
+                let idle = *self.exec.status.lock().unwrap_or_else(|e| e.into_inner())
+                    == self.lang.drop_files;
                 if !idle || self.batch_running() {
                     self.ui_status(ui, ctx);
                 }

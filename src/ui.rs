@@ -81,7 +81,7 @@ impl OxytoolsApp {
             .unwrap_or_else(|e| e.into_inner())
             .clear();
         if !self.current_files.is_empty() {
-            *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
+            *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = self
                 .lang
                 .files_loaded
                 .replace("{}", &self.current_files.len().to_string());
@@ -108,7 +108,7 @@ impl OxytoolsApp {
             #[cfg(feature = "full")]
             self.clear_scrap();
         }
-        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
+        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = self
             .lang
             .files_loaded
             .replace("{}", &self.current_files.len().to_string());
@@ -116,7 +116,7 @@ impl OxytoolsApp {
 
     /// The status is stored as text, so the idle message is translated by hand.
     fn translate_idle_status(&self, from: &crate::lang::Lang, to: &crate::lang::Lang) {
-        let mut status = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        let mut status = self.exec.status.lock().unwrap_or_else(|e| e.into_inner());
         if *status == from.drop_files {
             *status = to.drop_files.into();
         }
@@ -178,7 +178,7 @@ impl OxytoolsApp {
     }
 
     fn ui_batch_errors(&mut self, ui: &mut egui::Ui) {
-        let errors = self.run_state.lock().errors.clone();
+        let errors = self.exec.batch.lock().errors.clone();
         if errors.is_empty() {
             return;
         }
@@ -232,7 +232,8 @@ impl eframe::App for OxytoolsApp {
         // here, otherwise the next operation would wrongly run on the
         // original files instead of the produced result.
         if let Some(nouveaux) = self
-            .fichiers_produits
+            .exec
+            .produced
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .take()
@@ -258,7 +259,7 @@ impl eframe::App for OxytoolsApp {
                 dropped.sort();
                 self.add_files(dropped);
                 if !self.current_files.is_empty() {
-                    *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
+                    *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = self
                         .lang
                         .files_loaded
                         .replace("{}", &self.current_files.len().to_string());
@@ -436,7 +437,8 @@ impl OxytoolsApp {
 
     fn ui_cancel(&mut self, ui: &mut egui::Ui) {
         let converting = !self
-            .active_pids
+            .exec
+            .pids
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .is_empty();
@@ -448,7 +450,7 @@ impl OxytoolsApp {
     /// Progress of the running batch, or the last status message.
     fn ui_status(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let (completed, total, active, pending) = {
-            let batch = self.run_state.lock();
+            let batch = self.exec.batch.lock();
             (
                 batch.completed,
                 batch.total,
@@ -457,7 +459,8 @@ impl OxytoolsApp {
             )
         };
         let running: Vec<f32> = self
-            .conv_progress
+            .exec
+            .progress
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .values()
@@ -506,7 +509,7 @@ impl OxytoolsApp {
         } else if total > 0 && completed >= total {
             ui.heading(self.lang.done_processed.replace("{}", &total.to_string()));
         } else {
-            ui.heading(&*self.status.lock().unwrap_or_else(|e| e.into_inner()));
+            ui.heading(&*self.exec.status.lock().unwrap_or_else(|e| e.into_inner()));
         }
         if ff_progress {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
@@ -524,17 +527,18 @@ impl OxytoolsApp {
         self.clear_scrap();
         if !self.batch_running() {
             {
-                let mut batch = self.run_state.lock();
+                let mut batch = self.exec.batch.lock();
                 batch.total = 0;
                 batch.completed = 0;
             }
-            *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self.lang.drop_files.into();
+            *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                self.lang.drop_files.into();
         }
     }
 
     /// Stops the running ffmpeg and mkvmerge processes.
     fn kill_processes(&self) {
-        let pids = std::mem::take(&mut *self.active_pids.lock().unwrap_or_else(|e| e.into_inner()));
+        let pids = std::mem::take(&mut *self.exec.pids.lock().unwrap_or_else(|e| e.into_inner()));
         for pid in pids {
             #[cfg(unix)]
             {
@@ -553,7 +557,7 @@ impl OxytoolsApp {
 
     /// Drops the waiting files and stops the conversions in progress.
     pub(crate) fn cancel_conversions(&mut self) {
-        self.run_state.lock().drop_waiting();
+        self.exec.batch.lock().drop_waiting();
         self.stop_queue();
         self.kill_processes();
     }
@@ -563,7 +567,7 @@ impl OxytoolsApp {
         if !self.batch_running() {
             return;
         }
-        let waiting = !self.run_state.lock().waiting.is_empty();
+        let waiting = !self.exec.batch.lock().waiting.is_empty();
         let paused = self.queue.paused();
         if paused && ui.button(self.lang.queue_resume).clicked() {
             self.queue.set_paused(false);
@@ -572,7 +576,8 @@ impl OxytoolsApp {
         }
         #[cfg(feature = "full")]
         let running: f32 = self
-            .conv_progress
+            .exec
+            .progress
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .values()

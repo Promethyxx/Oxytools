@@ -2,7 +2,7 @@ use super::*;
 use crate::choices::DocAction;
 
 pub(super) fn run(batch: &Batch, job: &Job) -> Result<(), String> {
-    let fichiers_produits = &batch.fichiers_produits;
+    let fichiers_produits = &batch.exec.produced;
     let doc_action = &batch.doc_action;
     let pdf_angle = batch.pdf_angle;
     let pdf_pages = &batch.pdf_pages;

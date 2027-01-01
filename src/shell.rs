@@ -225,7 +225,7 @@ impl OxytoolsApp {
             .unwrap_or_default()
             .to_string_lossy()
             .to_string();
-        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = self
+        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = self
             .lang
             .files_loaded
             .replace("{}", &files.len().to_string());

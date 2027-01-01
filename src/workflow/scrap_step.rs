@@ -296,14 +296,14 @@ impl OxytoolsApp {
         let stop = Arc::clone(&self.scrap.stop);
         let renamed = Arc::clone(&self.scrap.renamed);
         {
-            let mut batch = self.run_state.lock();
+            let mut batch = self.exec.batch.lock();
             batch.completed = 0;
             batch.total = targets.len();
             batch.failures = 0;
             batch.outputs.clear();
         }
-        let batch = self.run_state.clone();
-        let status = Arc::clone(&self.status);
+        let batch = self.exec.batch.clone();
+        let status = Arc::clone(&self.exec.status);
         let searcher = Searcher {
             lang_id: self.metadata_language(),
             is_series,

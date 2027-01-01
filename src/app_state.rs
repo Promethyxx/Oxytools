@@ -431,7 +431,6 @@ pub struct OxytoolsApp {
     pub(crate) current_stem: String,
     pub(crate) format_choisi: String,
     pub(crate) module_actif: ModuleType,
-    pub(crate) status: Arc<Mutex<String>>,
     pub(crate) current_theme: String,
     #[cfg(feature = "screenshots")]
     pub(crate) shots: crate::ui::shots::Shots,
@@ -448,11 +447,8 @@ pub struct OxytoolsApp {
     pub(crate) file_details: modules::file_details::Cache,
     pub(crate) info_reports: Arc<Mutex<Option<Vec<modules::media_info::Report>>>>,
     pub(crate) max_parallel_jobs: usize,
-    pub(crate) run_state: crate::jobs::SharedBatch,
+    pub(crate) exec: crate::jobs::Execution,
     pub(crate) queue: crate::queue::Queue,
-    pub(crate) conv_progress: crate::utils::Progress,
-    pub(crate) active_pids: Arc<Mutex<Vec<u32>>>,
-    pub(crate) fichiers_produits: Arc<Mutex<Option<Vec<PathBuf>>>>,
     pub(crate) workflow: crate::workflow::Workflow,
     #[cfg(target_os = "android")]
     pub(crate) explorer: Option<crate::picker::Explorer>,
@@ -482,7 +478,6 @@ impl Default for OxytoolsApp {
             current_stem: String::new(),
             format_choisi: "mp4".into(),
             module_actif: ModuleType::Image,
-            status: Arc::new(Mutex::new(crate::lang::english().drop_files.into())),
             current_theme: "Dark".into(),
             #[cfg(feature = "screenshots")]
             shots: crate::ui::shots::Shots::new(),
@@ -499,11 +494,8 @@ impl Default for OxytoolsApp {
             file_details: Default::default(),
             info_reports: Default::default(),
             max_parallel_jobs: 4,
-            run_state: Default::default(),
+            exec: crate::jobs::Execution::new(crate::lang::english().drop_files),
             queue: Default::default(),
-            conv_progress: Default::default(),
-            active_pids: Arc::new(Mutex::new(Vec::new())),
-            fichiers_produits: Arc::new(Mutex::new(None)),
             workflow: crate::workflow::Workflow::default(),
             #[cfg(target_os = "android")]
             explorer: None,

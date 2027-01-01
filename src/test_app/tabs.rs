@@ -24,7 +24,7 @@ fn the_archive_audio_video_and_settings_tabs_respond_to_clicks() -> Outcome {
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.arc_multi_run)?;
     assert_eq!(
-        *app.status.lock().map_err(|e| e.to_string())?,
+        *app.exec.status.lock().map_err(|e| e.to_string())?,
         lang.arc_no_subfolders
     );
     app.archive.multi_source = dir.join("missing").to_string_lossy().into();
@@ -179,7 +179,7 @@ fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome 
     for label in [lang.scrap_movie, lang.scrap_series] {
         screen.click(&mut app, label)?;
         assert_eq!(
-            *app.status.lock().map_err(|e| e.to_string())?,
+            *app.exec.status.lock().map_err(|e| e.to_string())?,
             lang.scrap_error_no_key
         );
     }
@@ -401,23 +401,24 @@ fn the_main_window_shows_progress_and_clears_the_queue() -> Outcome {
     for tab in [lang.tab_doc, lang.tab_image, lang.tab_archive] {
         screen.click(&mut app, tab)?;
     }
-    *app.fichiers_produits.lock().map_err(|e| e.to_string())? = Some(vec![notes.clone()]);
+    *app.exec.produced.lock().map_err(|e| e.to_string())? = Some(vec![notes.clone()]);
     screen.step(&mut app, Vec::new());
     assert_eq!(app.current_files, [notes]);
     app.format_choisi = "zip".into();
     screen.step(&mut app, Vec::new());
     screen.click(&mut app, lang.run_all)?;
     let start = Instant::now();
-    while app.run_state.lock().completed < 1 {
+    while app.exec.batch.lock().completed < 1 {
         if start.elapsed() > Duration::from_secs(30) {
             return Err("job did not finish".into());
         }
         std::thread::sleep(Duration::from_millis(20));
     }
     screen.step(&mut app, Vec::new());
-    app.run_state.lock().total = 3;
+    app.exec.batch.lock().total = 3;
     screen.step(&mut app, Vec::new());
-    app.conv_progress
+    app.exec
+        .progress
         .lock()
         .map_err(|e| e.to_string())?
         .insert(1, 0.5);

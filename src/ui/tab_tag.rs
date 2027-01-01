@@ -227,6 +227,6 @@ impl OxytoolsApp {
 
     fn tag_error(&self, error: &str) {
         crate::log_error(&format!("tag: {error}"));
-        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = format!("⚠️ {error}");
+        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = format!("⚠️ {error}");
     }
 }

@@ -156,14 +156,14 @@ impl OxytoolsApp {
                                     Ok(_) => self.lang.settings_shell_done_installed.to_string(),
                                     Err(e) => format!("⚠️ {}", e),
                                 };
-                                *self.status.lock().unwrap_or_else(|e| e.into_inner()) = msg;
+                                *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = msg;
                             }
                             if installed && ui.button(self.lang.settings_shell_remove).clicked() {
                                 let msg = match crate::shell::uninstall() {
                                     Ok(_) => self.lang.settings_shell_done_removed.to_string(),
                                     Err(e) => format!("⚠️ {}", e),
                                 };
-                                *self.status.lock().unwrap_or_else(|e| e.into_inner()) = msg;
+                                *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = msg;
                             }
                         });
                         ui.label(egui::RichText::new(hint).small().weak());
@@ -181,7 +181,7 @@ impl OxytoolsApp {
                     if log_path.exists() {
                         let _ = open::that(&log_path);
                     } else {
-                        *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                        *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) =
                             self.lang.settings_no_log.into();
                     }
                 }

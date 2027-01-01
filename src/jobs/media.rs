@@ -3,8 +3,8 @@ use super::*;
 use crate::choices::{AudioAction, VideoAction};
 
 pub(super) fn audio(batch: &Batch, job: &Job, produit: &mut Option<PathBuf>) -> Result<(), String> {
-    let conv_progress = &batch.conv_progress;
-    let active_pids = &batch.active_pids;
+    let conv_progress = &batch.exec.progress;
+    let active_pids = &batch.exec.pids;
     let audio_action = &batch.audio_action;
     let audio_qualite = batch.audio_qualite;
     let volume = batch.volume;
@@ -92,9 +92,9 @@ pub(super) fn video(
     produit: &mut Option<PathBuf>,
     en_plus: &mut Vec<PathBuf>,
 ) -> Result<(), String> {
-    let conv_progress = &batch.conv_progress;
-    let active_pids = &batch.active_pids;
-    let fichiers_produits = &batch.fichiers_produits;
+    let conv_progress = &batch.exec.progress;
+    let active_pids = &batch.exec.pids;
+    let fichiers_produits = &batch.exec.produced;
     let fmt = &batch.fmt;
     let copie = batch.copie;
     let keep_video = batch.keep_video;

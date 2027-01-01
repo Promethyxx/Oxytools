@@ -88,7 +88,7 @@ impl OxytoolsApp {
         };
         if let Err(e) = std::fs::write(path, text) {
             log_error(&format!("Media info not saved {path:?}: {e}"));
-            *self.status.lock().unwrap_or_else(|e| e.into_inner()) = e.to_string();
+            *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) = e.to_string();
         }
     }
 }

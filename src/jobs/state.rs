@@ -1,6 +1,29 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+/// What a running batch shares with the window. A clone points to the same data.
+#[derive(Clone, Default)]
+pub(crate) struct Execution {
+    pub(crate) batch: SharedBatch,
+    /// Message of the status bar.
+    pub(crate) status: Arc<Mutex<String>>,
+    /// Progress of the current file.
+    pub(crate) progress: crate::utils::Progress,
+    /// Child processes to stop when the app closes.
+    pub(crate) pids: Arc<Mutex<Vec<u32>>>,
+    /// Files written by a job that names its own outputs.
+    pub(crate) produced: Arc<Mutex<Option<Vec<PathBuf>>>>,
+}
+
+impl Execution {
+    pub(crate) fn new(status: &str) -> Self {
+        Self {
+            status: Arc::new(Mutex::new(status.into())),
+            ..Self::default()
+        }
+    }
+}
+
 /// Counters, waiting files and results of the running batch.
 #[derive(Default)]
 pub(crate) struct BatchState {

@@ -195,14 +195,15 @@ fn a_missing_key_is_reported_without_any_request() -> Outcome {
     };
     app.start_scrap_step(crate::choices::ScrapKind::Movie, egui::Context::default());
     for _ in 0..500 {
-        if app.run_state.lock().completed == 1 {
+        if app.exec.batch.lock().completed == 1 {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    assert_eq!(app.run_state.lock().failures, 1);
+    assert_eq!(app.exec.batch.lock().failures, 1);
     assert!(
-        app.status
+        app.exec
+            .status
             .lock()
             .map_err(|e| e.to_string())?
             .starts_with("⚠️")

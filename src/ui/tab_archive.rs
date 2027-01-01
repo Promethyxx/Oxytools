@@ -207,7 +207,7 @@ impl OxytoolsApp {
                                 .filter(|p| p.is_dir())
                                 .collect();
                             if self.current_files.is_empty() {
-                                *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                                *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) =
                                     self.lang.arc_no_subfolders.into();
                             } else {
                                 crate::log_info(&format!(
@@ -219,7 +219,7 @@ impl OxytoolsApp {
                             }
                         }
                         Err(e) => {
-                            *self.status.lock().unwrap_or_else(|e| e.into_inner()) =
+                            *self.exec.status.lock().unwrap_or_else(|e| e.into_inner()) =
                                 format!("⚠️ {}", e);
                         }
                     }

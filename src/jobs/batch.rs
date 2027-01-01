@@ -10,16 +10,10 @@ use std::sync::Mutex;
 
 /// What the workers need from the interface, copied when the batch starts.
 pub(super) struct Batch {
-    pub(super) state: SharedBatch,
+    pub(super) exec: Execution,
     pub(super) saved: crate::queue::Queue,
     /// Entry of this batch in the saved queue.
     pub(super) ticket: Option<u64>,
-    pub(super) status_arc: Arc<Mutex<String>>,
-    #[cfg(feature = "full")]
-    pub(super) conv_progress: utils::Progress,
-    #[cfg(feature = "full")]
-    pub(super) active_pids: Arc<Mutex<Vec<u32>>>,
-    pub(super) fichiers_produits: Arc<Mutex<Option<Vec<PathBuf>>>>,
     pub(super) lang: &'static Lang,
     pub(super) module: ModuleType,
     pub(super) fmt: String,
@@ -118,15 +112,9 @@ pub(super) struct Batch {
 
 impl OxytoolsApp {
     pub(super) fn batch(&self) -> Batch {
-        let state = self.run_state.clone();
+        let exec = self.exec.clone();
         let saved = self.queue.clone();
         let ticket = saved.journal().current;
-        let status_arc = Arc::clone(&self.status);
-        #[cfg(feature = "full")]
-        let conv_progress = Arc::clone(&self.conv_progress);
-        #[cfg(feature = "full")]
-        let active_pids = Arc::clone(&self.active_pids);
-        let fichiers_produits = Arc::clone(&self.fichiers_produits);
         let lang = self.lang;
         let module = self.module_actif;
         let fmt = self.format_choisi.clone();
@@ -302,15 +290,9 @@ impl OxytoolsApp {
         let progress = Arc::clone(&self.archive.progress);
         let listing = Arc::clone(&self.archive.listing);
         Batch {
-            state,
+            exec,
             saved,
             ticket,
-            status_arc,
-            #[cfg(feature = "full")]
-            conv_progress,
-            #[cfg(feature = "full")]
-            active_pids,
-            fichiers_produits,
             lang,
             module,
             fmt,
