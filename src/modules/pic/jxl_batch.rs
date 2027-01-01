@@ -66,7 +66,7 @@ pub fn convertir_jxl_dossier(input: &Path, stem: &str) -> Result<(), String> {
 
 /// Converts to JXL through a PNG pivot (for problematic files). (oxyjp.ps1)
 /// Decodes the image with the image crate (equivalent of System.Drawing in the PS1),
-/// saves a temporary PNG, then encodes to JXL.
+/// rewrites it as a clean PNG, then encodes to JXL.
 pub fn convertir_jxl_pivot(input: &Path, stem: &str) -> Result<(), String> {
     let parent = input.parent().ok_or("No parent folder")?;
     let out = parent.join(format!("{}_pivot.jxl", stem));
@@ -83,20 +83,14 @@ pub fn convertir_jxl_pivot(input: &Path, stem: &str) -> Result<(), String> {
     // Load with the image crate (equivalent of System.Drawing.Bitmap)
     let img = charger(input).map_err(|e| format!("Could not open {:?}: {}", input, e))?;
 
-    // Save as temporary PNG (clean pivot format)
-    let temp_png = std::env::temp_dir().join(format!("oxytools_pivot_{}.png", stem));
-    img.save(&temp_png)
-        .map_err(|e| format!("Could not save pivot PNG: {}", e))?;
+    // The pivot stays in memory: two files of the same name cannot mix up.
+    let mut png = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut png, image::ImageFormat::Png)
+        .map_err(|e| format!("Could not encode pivot PNG: {}", e))?;
+    let clean_img = image::load_from_memory(png.get_ref())
+        .map_err(|e| format!("Could not reopen pivot PNG: {}", e))?;
 
-    // Reopen the clean PNG and encode to JXL
-    let clean_img =
-        image::open(&temp_png).map_err(|e| format!("Could not reopen pivot PNG: {}", e))?;
-
-    let result = encoder_jxl(&clean_img, &out).map_err(|e| format!("{e} for {:?}", input));
-
-    // Cleanup
-    let _ = std::fs::remove_file(&temp_png);
-    result
+    encoder_jxl(&clean_img, &out).map_err(|e| format!("{e} for {:?}", input))
 }
 
 /// Recursively collects image files (jpg, png, webp) in a folder.
