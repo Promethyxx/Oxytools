@@ -17,12 +17,25 @@ jobs:
       contents: read
     uses: ./.github/workflows/oxytools_check.yml
     with:
-      platform: windows
+      platform: all
 
-  build:
-    needs: checks
+  build-windows:
     runs-on: windows-latest
-    name: Build Win_x64
+    name: Build Win_x64 (${{ matrix.variant }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: full
+            title: Oxytools
+            id: Oxytools
+            suffix: ''
+            flags: ''
+          - variant: Core
+            title: Oxytools Core
+            id: OxytoolsCore
+            suffix: _Core
+            flags: --no-default-features
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -39,11 +52,12 @@ jobs:
           ~/.cargo/registry
           ~/.cargo/git
           target
-        key: Win_x64-cargo-${{ hashFiles('**/Cargo.lock') }}
+        key: Win_x64${{ matrix.suffix }}-cargo-${{ hashFiles('**/Cargo.lock') }}
         restore-keys: |
-          Win_x64-cargo-
+          Win_x64${{ matrix.suffix }}-cargo-
 
     - name: Download assets
+      if: matrix.variant == 'full'
       run: |
         New-Item -ItemType Directory -Force -Path bin
         gh release download Assets_Windows_x64 --pattern "*.exe" --dir bin --repo ${{ github.repository }}
@@ -51,25 +65,32 @@ jobs:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       shell: pwsh
     - name: Verify assets
+      if: matrix.variant == 'full'
       run: tr -d '\r' < .github/checksums/Assets_Windows_x64.sha256 | (cd bin && sha256sum --strict -c -)
       shell: bash
 
-    - name: Build full
-      run: cargo build --release --target x86_64-pc-windows-msvc
+    - name: Build executable
+      run: cargo build --release ${{ matrix.flags }} --target x86_64-pc-windows-msvc
       env:
         RUSTFLAGS: -C target-feature=+crt-static
 
-    - name: Prepare full binary
-      run: Copy-Item target/x86_64-pc-windows-msvc/release/Oxytools.exe Oxytools_Win_x64.exe
+    - name: Prepare executable
+      run: Copy-Item target/x86_64-pc-windows-msvc/release/Oxytools.exe Oxytools${{ matrix.suffix }}_Win_x64.exe
       shell: pwsh
 
     - name: Build context menu
+      if: matrix.variant == 'full'
       run: cargo build --release -p oxytools_shell --target x86_64-pc-windows-msvc
       env:
         RUSTFLAGS: -C target-feature=+crt-static
 
     - name: Build MSIX
       shell: pwsh
+      env:
+        VARIANT: ${{ matrix.variant }}
+        TITLE: ${{ matrix.title }}
+        ID: ${{ matrix.id }}
+        PACKAGE: Oxytools${{ matrix.suffix }}_Win_x64
       run: |
         $ErrorActionPreference = 'Stop'
         $PSNativeCommandUseErrorActionPreference = $true
@@ -77,8 +98,7 @@ jobs:
         if ($version.StartsWith('0.')) { throw "The Microsoft Store rejects versions starting with 0: $version" }
 
         New-Item -ItemType Directory -Force msix/Assets | Out-Null
-        Copy-Item Oxytools_Win_x64.exe msix/Oxytools.exe
-        Copy-Item target/x86_64-pc-windows-msvc/release/oxytools_shell.dll msix/oxytools_shell.dll
+        Copy-Item "$env:PACKAGE.exe" msix/Oxytools.exe
 
         Add-Type -AssemblyName System.Drawing
         $source = [System.Drawing.Image]::FromFile((Resolve-Path assets/Oxytools_icon.png).Path)
@@ -101,46 +121,10 @@ jobs:
         }
         $source.Dispose()
 
-        @"
-        <?xml version="1.0" encoding="utf-8"?>
-        <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
-                 xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-                 xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
-                 xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-                 xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
-                 xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
-                 xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
-                 xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-                 IgnorableNamespaces="uap uap3 desktop desktop4 desktop5 com rescap">
-          <Identity Name="Promethyxx.Oxytools"
-                    Publisher="CN=967E447C-33B3-4B80-9CCF-F7C3964C0FB7"
-                    Version="$version.0"
-                    ProcessorArchitecture="x64" />
-          <Properties>
-            <DisplayName>Oxytools</DisplayName>
-            <PublisherDisplayName>Promethyxx</PublisherDisplayName>
-            <Logo>Assets\StoreLogo.png</Logo>
-          </Properties>
-          <Dependencies>
-            <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
-          </Dependencies>
-          <Resources>
-            <Resource Language="en-us" />
-            <Resource Language="fr-fr" />
-          </Resources>
-          <Applications>
-            <Application Id="Oxytools" Executable="Oxytools.exe" EntryPoint="Windows.FullTrustApplication">
-              <uap:VisualElements DisplayName="Oxytools"
-                                  Description="Media file toolkit"
-                                  BackgroundColor="transparent"
-                                  Square150x150Logo="Assets\Square150x150Logo.png"
-                                  Square44x44Logo="Assets\Square44x44Logo.png" />
-              <Extensions>
-                <uap3:Extension Category="windows.appExecutionAlias" Executable="Oxytools.exe" EntryPoint="Windows.FullTrustApplication">
-                  <uap3:AppExecutionAlias>
-                    <desktop:ExecutionAlias Alias="Oxytools.exe" />
-                  </uap3:AppExecutionAlias>
-                </uap3:Extension>
+        $contextMenu = ''
+        if ($env:VARIANT -eq 'full') {
+          Copy-Item target/x86_64-pc-windows-msvc/release/oxytools_shell.dll msix/oxytools_shell.dll
+          $contextMenu = @'
                 <desktop4:Extension Category="windows.fileExplorerContextMenus">
                   <desktop4:FileExplorerContextMenus>
                     <desktop5:ItemType Type=".mkv">
@@ -158,6 +142,50 @@ jobs:
                     </com:SurrogateServer>
                   </com:ComServer>
                 </com:Extension>
+        '@
+        }
+
+        @"
+        <?xml version="1.0" encoding="utf-8"?>
+        <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+                 xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+                 xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+                 xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+                 xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+                 xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+                 xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+                 xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+                 IgnorableNamespaces="uap uap3 desktop desktop4 desktop5 com rescap">
+          <Identity Name="Promethyxx.$env:ID"
+                    Publisher="CN=967E447C-33B3-4B80-9CCF-F7C3964C0FB7"
+                    Version="$version.0"
+                    ProcessorArchitecture="x64" />
+          <Properties>
+            <DisplayName>$env:TITLE</DisplayName>
+            <PublisherDisplayName>Promethyxx</PublisherDisplayName>
+            <Logo>Assets\StoreLogo.png</Logo>
+          </Properties>
+          <Dependencies>
+            <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+          </Dependencies>
+          <Resources>
+            <Resource Language="en-us" />
+            <Resource Language="fr-fr" />
+          </Resources>
+          <Applications>
+            <Application Id="$env:ID" Executable="Oxytools.exe" EntryPoint="Windows.FullTrustApplication">
+              <uap:VisualElements DisplayName="$env:TITLE"
+                                  Description="Media file toolkit"
+                                  BackgroundColor="transparent"
+                                  Square150x150Logo="Assets\Square150x150Logo.png"
+                                  Square44x44Logo="Assets\Square44x44Logo.png" />
+              <Extensions>
+                <uap3:Extension Category="windows.appExecutionAlias" Executable="Oxytools.exe" EntryPoint="Windows.FullTrustApplication">
+                  <uap3:AppExecutionAlias>
+                    <desktop:ExecutionAlias Alias="$env:ID.exe" />
+                  </uap3:AppExecutionAlias>
+                </uap3:Extension>
+        $contextMenu
               </Extensions>
             </Application>
           </Applications>
@@ -172,21 +200,34 @@ jobs:
           Select-Object -Last 1 -ExpandProperty DirectoryName
         & "$sdk\makepri.exe" createconfig /cf priconfig.xml /dq en-US /o
         & "$sdk\makepri.exe" new /pr msix /cf priconfig.xml /mn msix\AppxManifest.xml /of msix\resources.pri /o
-        & "$sdk\makeappx.exe" pack /d msix /p Oxytools_Win_x64.msix /o
+        & "$sdk\makeappx.exe" pack /d msix /p "$env:PACKAGE.msix" /o
 
     - name: Upload artifacts
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
-        name: binaries-Win_x64
+        name: binaries${{ matrix.suffix }}_Win_x64
         path: |
           Oxytools_*.exe
           Oxytools_*.msix
         if-no-files-found: error
 
-  build-core:
-    needs: checks
-    runs-on: windows-latest
-    name: Build Core Win_x64
+  build-linux:
+    runs-on: ubuntu-latest
+    name: Build Lin_x64 (${{ matrix.variant }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: full
+            title: Oxytools
+            id: OxytoolsFull
+            suffix: ''
+            flags: ''
+          - variant: Core
+            title: Oxytools Core
+            id: OxytoolsCore
+            suffix: _Core
+            flags: --no-default-features
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -194,7 +235,7 @@ jobs:
       uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
       with:
         toolchain: stable
-        targets: x86_64-pc-windows-msvc
+        targets: x86_64-unknown-linux-gnu
 
     - name: Cache Cargo
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -203,41 +244,253 @@ jobs:
           ~/.cargo/registry
           ~/.cargo/git
           target
-        key: Win_x64_Core-cargo-${{ hashFiles('**/Cargo.lock') }}
+        key: Lin_x64${{ matrix.suffix }}-cargo-${{ hashFiles('**/Cargo.lock') }}
         restore-keys: |
-          Win_x64_Core-cargo-
+          Lin_x64${{ matrix.suffix }}-cargo-
+
+    - name: Install Linux deps
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc g++ cmake pkg-config libfontconfig1-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libwayland-dev libxkbcommon-dev libssl-dev flatpak flatpak-builder appstream appstream-compose
 
     - name: Download assets
+      if: matrix.variant == 'full'
       run: |
-        New-Item -ItemType Directory -Force -Path bin
-        gh release download Assets_Windows_x64 --pattern "*.exe" --dir bin --repo ${{ github.repository }}
+        mkdir -p bin-linux-x64
+        gh release download Assets_Linux_x64 --dir bin-linux-x64 --repo ${{ github.repository }}
+        chmod +x bin-linux-x64/*
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      shell: pwsh
     - name: Verify assets
-      run: tr -d '\r' < .github/checksums/Assets_Windows_x64.sha256 | (cd bin && sha256sum --strict -c -)
+      if: matrix.variant == 'full'
+      run: tr -d '\r' < .github/checksums/Assets_Linux_x64.sha256 | (cd bin-linux-x64 && sha256sum --strict -c -)
       shell: bash
 
-    - name: Build Core
-      run: cargo build --release --no-default-features --target x86_64-pc-windows-msvc
+    - name: Build executable
+      run: cargo build --release ${{ matrix.flags }} --target x86_64-unknown-linux-gnu
+
+    - name: Setup Flatpak runtime
+      run: |
+        flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+        flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
+
+    - name: Build Flatpak
       env:
-        RUSTFLAGS: -C target-feature=+crt-static
+        VARIANT: ${{ matrix.variant }}
+        TITLE: ${{ matrix.title }}
+        app_id: io.github.Promethyxx.${{ matrix.id }}
+        name: Oxytools${{ matrix.suffix }}_Lin_x64
+      run: |
+        version=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
 
-    - name: Prepare Core binary
-      run: Copy-Item target/x86_64-pc-windows-msvc/release/Oxytools.exe Oxytools_Core_Win_x64.exe
-      shell: pwsh
+        cat > "${name}.desktop" <<EOF
+        [Desktop Entry]
+        Type=Application
+        Name=${TITLE}
+        Exec=oxytools
+        Icon=${app_id}
+        StartupWMClass=${app_id}
+        Categories=AudioVideo;Utility;
+        Terminal=false
+        EOF
 
-    - name: Upload artifacts
+        cat > "${name}.metainfo.xml" <<EOF
+        <?xml version="1.0" encoding="UTF-8"?>
+        <component type="desktop-application">
+          <id>${app_id}</id>
+          <name>${TITLE}</name>
+          <summary>Toolkit for conversion, renaming and tagging</summary>
+          <metadata_license>CC0-1.0</metadata_license>
+          <project_license>GPL-3.0-or-later</project_license>
+          <developer id="io.github.promethyxx">
+            <name>Promethyxx</name>
+          </developer>
+          <description>
+            <p>Portable GUI toolkit to convert, rename and tag your files.</p>
+          </description>
+          <launchable type="desktop-id">${app_id}.desktop</launchable>
+          <url type="homepage">https://github.com/Promethyxx/Oxytools</url>
+          <url type="bugtracker">https://github.com/Promethyxx/Oxytools/issues</url>
+          <content_rating type="oars-1.1"/>
+          <releases>
+            <release version="${version}" date="$(date -u +%F)"/>
+          </releases>
+        </component>
+        EOF
+
+        # Only the full version goes online.
+        network=""
+        updates=""
+        if [ "$VARIANT" = full ]; then
+          network="--share=network"
+          # Lets the app install its own updates on the host.
+          updates="--talk-name=org.freedesktop.Flatpak"
+        fi
+
+        cat > "${name}.yaml" <<EOF
+        app-id: ${app_id}
+        runtime: org.freedesktop.Platform
+        runtime-version: '26.08'
+        sdk: org.freedesktop.Sdk
+        command: oxytools
+        finish-args:
+          - --share=ipc
+          ${network:+- $network}
+          ${updates:+- $updates}
+          - --socket=x11
+          - --socket=wayland
+          - --device=dri
+          - --filesystem=host
+        modules:
+          - name: oxytools
+            buildsystem: simple
+            build-commands:
+              - install -Dm755 oxytools /app/bin/oxytools
+              - install -Dm644 app.desktop /app/share/applications/${app_id}.desktop
+              - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/${app_id}.png
+              - install -Dm644 app.metainfo.xml /app/share/metainfo/${app_id}.metainfo.xml
+            sources:
+              - type: file
+                path: target/x86_64-unknown-linux-gnu/release/Oxytools
+                dest-filename: oxytools
+              - type: file
+                path: ${name}.desktop
+                dest-filename: app.desktop
+              - type: file
+                path: ${name}.metainfo.xml
+                dest-filename: app.metainfo.xml
+              - type: file
+                path: assets/Oxytools_icon.png
+                dest-filename: icon.png
+        EOF
+
+        flatpak-builder --user --force-clean --disable-rofiles-fuse --arch=x86_64 --repo=repo-${name} build-${name} "${name}.yaml"
+        flatpak build-bundle --arch=x86_64 repo-${name} "${name}.flatpak" "${app_id}"
+
+    - name: Upload Flatpak
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
-        name: binaries-Core_Win_x64
-        path: Oxytools_Core_Win_x64.exe
+        name: flatpak${{ matrix.suffix }}_Lin_x64
+        path: Oxytools_*.flatpak
         if-no-files-found: error
 
-  build-apk:
-    needs: checks
+  build-macos:
+    runs-on: macos-26
+    name: Build Mac_ARM64 (${{ matrix.variant }})
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: full
+            title: Oxytools
+            id: OxytoolsFull
+            suffix: ''
+            flags: ''
+          - variant: Core
+            title: Oxytools Core
+            id: OxytoolsCore
+            suffix: _Core
+            flags: --no-default-features
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      with:
+        toolchain: stable
+        targets: aarch64-apple-darwin
+
+    - name: Cache Cargo
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: Mac_ARM64${{ matrix.suffix }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: Mac_ARM64${{ matrix.suffix }}-cargo-
+
+    - name: Download assets
+      if: matrix.variant == 'full'
+      run: gh release download Assets_macOS --dir bin-mac-arm --repo ${{ github.repository }}
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - name: Verify assets
+      if: matrix.variant == 'full'
+      run: cd bin-mac-arm && shasum -a 256 --strict -c ../.github/checksums/Assets_macOS.sha256
+
+    - name: Build executable
+      run: cargo build --release --locked ${{ matrix.flags }} --target aarch64-apple-darwin
+
+    - name: Build DMG
+      env:
+        TITLE: ${{ matrix.title }}
+        APP_ID: io.github.Promethyxx.${{ matrix.id }}
+        DMG: Oxytools${{ matrix.suffix }}_Mac_ARM64.dmg
+      run: |
+        VERSION=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
+
+        mkdir -p Oxytools.iconset
+        for size in 16 32 128 256 512; do
+          sips -z $size $size assets/Oxytools_icon.png --out "Oxytools.iconset/icon_${size}x${size}.png" > /dev/null
+          if [ "$size" -lt 512 ]; then
+            double=$((size * 2))
+            sips -z $double $double assets/Oxytools_icon.png --out "Oxytools.iconset/icon_${size}x${size}@2x.png" > /dev/null
+          fi
+        done
+        iconutil -c icns Oxytools.iconset -o Oxytools.icns
+
+        stage="$RUNNER_TEMP/dmg/$APP_ID"
+        app="$stage/$TITLE.app"
+        mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+        cp target/aarch64-apple-darwin/release/Oxytools "$app/Contents/MacOS/Oxytools"
+        chmod +x "$app/Contents/MacOS/Oxytools"
+        cp Oxytools.icns "$app/Contents/Resources/Oxytools.icns"
+
+        cat > "$app/Contents/Info.plist" <<PLIST
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+          <key>CFBundleName</key><string>${TITLE}</string>
+          <key>CFBundleDisplayName</key><string>${TITLE}</string>
+          <key>CFBundleIdentifier</key><string>${APP_ID}</string>
+          <key>CFBundleExecutable</key><string>Oxytools</string>
+          <key>CFBundleIconFile</key><string>Oxytools</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+          <key>CFBundleVersion</key><string>${VERSION}</string>
+          <key>LSMinimumSystemVersion</key><string>${MACOSX_DEPLOYMENT_TARGET}</string>
+          <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+          <key>LSEnvironment</key>
+          <dict>
+            <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+          </dict>
+          <key>NSHighResolutionCapable</key><true/>
+        </dict>
+        </plist>
+        PLIST
+        plutil -lint "$app/Contents/Info.plist"
+
+        codesign --force --sign - "$app"
+        codesign --verify --strict "$app"
+        ln -s /Applications "$stage/Applications"
+        size=$(($(du -sm "$stage" | cut -f1) * 3 / 2 + 50))
+        hdiutil create -volname "$TITLE" -srcfolder "$stage" -fs HFS+ -size "${size}m" -format UDZO -ov "$DMG"
+        hdiutil verify "$DMG"
+
+    - name: Upload DMG
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: dmg${{ matrix.suffix }}_Mac_ARM64
+        path: Oxytools_*.dmg
+        if-no-files-found: error
+
+  build-android:
     runs-on: ubuntu-latest
-    name: Build APK Android_ARM64
+    name: Build Android_ARM64 (Core)
     env:
       NDK_VERSION: 30.0.14904198
     steps:
@@ -305,7 +558,7 @@ jobs:
         if-no-files-found: error
 
   release:
-    needs: [build, build-core, build-apk]
+    needs: [checks, build-windows, build-linux, build-macos, build-android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -345,14 +598,14 @@ jobs:
           || Oxytools | Oxytools_Core |
           |---|:---:|:---:|
           | Windows x64 | ✅ | ✅ |
+          | Linux x64 (Flatpak) | ✅ | ✅ |
+          | macOS ARM64 | ✅ | ✅ |
           | Android ARM64 | ❌ | ✅ |
-          | Linux x64 (Flatpak) | on demand | on demand |
-          | macOS ARM64 | on demand | on demand |
 
-          The `.msix` is unsigned and cannot be installed directly: it is the package submitted to the Microsoft Store.
+          The `.msix` files are unsigned and cannot be installed directly: they are packages for the Microsoft Store.
 
           ## Linux install
-          `flatpak install --user Oxytools_Lin_x64.flatpak`
+          `flatpak install --user Oxytools_Lin_x64.flatpak` (or `Oxytools_Core_Lin_x64.flatpak`)
 
           ## macOS install
           Open the `.dmg` and drag Oxytools (or Oxytools Core) into Applications. The app is not notarized by Apple: after the first blocked launch, go to System Settings > Privacy & Security and click Open Anyway.
@@ -370,7 +623,7 @@ jobs:
     - name: Download MSIX
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
       with:
-        name: binaries-Win_x64
+        name: binaries_Win_x64
     - name: Setup Microsoft Store CLI
       uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
     - name: Configure credentials
@@ -397,7 +650,7 @@ jobs:
     - name: Download executable
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
       with:
-        name: binaries-Win_x64
+        name: binaries_Win_x64
         path: dist
     - name: Update manifest
       run: |
