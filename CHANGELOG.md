@@ -1,3 +1,15 @@
+## [1.32.1] - 2027-01-01
+
+### 🐛 Bug Fixes
+
+- *(doc)* Never overwrite or delete an existing file
+- *(settings)* Write settings in one go and keep unreadable ones
+- *(shell)* Save MKV files before tagging them from the context menu
+- *(tag)* Change tags and run workflow backups without freezing the window
+
+### ⚡ Performance
+
+- *(tools)* Extract the bundled tools once, without delaying the window
 ## [1.32.0] - 2027-01-01
 
 ### 🚜 Refactor
