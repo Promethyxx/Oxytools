@@ -124,7 +124,7 @@ pub fn convert(input: &Path, output: &Path, offset_ms: i64) -> Result<Option<Con
     }
     let name = output.file_name().unwrap_or_default().to_string_lossy();
     let temporary =
-        std::env::temp_dir().join(format!("oxytools_{}_{name}.{from}", std::process::id()));
+        crate::utils::temp_dir().join(format!("oxytools_{}_{name}.{from}", std::process::id()));
     std::fs::write(&temporary, text).map_err(|e| format!("cannot write {temporary:?}: {e}"))?;
     let child = binaries::silent_cmd(binaries::get_ffmpeg())
         .args(["-nostdin", "-i"])

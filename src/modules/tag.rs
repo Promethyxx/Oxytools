@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 static TEMP_XML_COUNT: AtomicUsize = AtomicUsize::new(0);
 
 fn temp_xml_path() -> PathBuf {
-    std::env::temp_dir().join(format!(
+    crate::utils::temp_dir().join(format!(
         "oxytools_tags_{}_{}.xml",
         std::process::id(),
         TEMP_XML_COUNT.fetch_add(1, Ordering::Relaxed)

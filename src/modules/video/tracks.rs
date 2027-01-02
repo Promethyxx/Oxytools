@@ -151,7 +151,7 @@ pub(super) fn nom_pochette(i: usize, pochette: &MediaStream) -> (String, &'stati
 pub(super) fn dossier_pochettes(output: &Path) -> PathBuf {
     let mut hasher = DefaultHasher::new();
     output.hash(&mut hasher);
-    std::env::temp_dir().join(format!(
+    crate::utils::temp_dir().join(format!(
         "oxytools_cover_{}_{:x}",
         std::process::id(),
         hasher.finish()

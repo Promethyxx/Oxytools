@@ -83,7 +83,7 @@ pub fn launch_from_args() -> Launch {
 }
 
 fn spool_dir() -> PathBuf {
-    std::env::temp_dir().join("oxytools_shell")
+    crate::utils::temp_dir().join("oxytools_shell")
 }
 
 pub(crate) fn gather(action: ShellAction, paths: &[PathBuf]) -> Option<Vec<PathBuf>> {

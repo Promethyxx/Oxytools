@@ -61,7 +61,8 @@ pub fn decouper(
 /// temporary list file to delete once it has finished.
 pub fn fusionner(inputs: &[PathBuf], output: &Path) -> Result<(Child, PathBuf), std::io::Error> {
     verifier_fusion(inputs).map_err(std::io::Error::other)?;
-    let liste = std::env::temp_dir().join(format!("oxytools_concat_{}.txt", std::process::id()));
+    let liste =
+        crate::utils::temp_dir().join(format!("oxytools_concat_{}.txt", std::process::id()));
     let mut contenu = String::new();
     for p in inputs {
         let absolu = std::path::absolute(p).unwrap_or_else(|_| p.clone());

@@ -80,7 +80,7 @@ impl Drop for Source {
 
 pub(super) fn dossier_temporaire(purpose: &str) -> Result<PathBuf, String> {
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
-    let folder = std::env::temp_dir().join(format!(
+    let folder = crate::utils::temp_dir().join(format!(
         "oxytools_archive_{purpose}_{}_{}",
         std::process::id(),
         COUNTER.fetch_add(1, Ordering::Relaxed)

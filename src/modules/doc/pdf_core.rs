@@ -16,7 +16,7 @@ pub(super) fn est_pdf(path: &Path) -> bool {
 }
 
 pub(super) fn chemin_temporaire(input: &Path, extension: &str) -> PathBuf {
-    std::env::temp_dir().join(format!(
+    crate::utils::temp_dir().join(format!(
         "oxytools_tmp_{}_{}_{}.{extension}",
         std::process::id(),
         COMPTEUR_TEMP.fetch_add(1, Ordering::Relaxed),

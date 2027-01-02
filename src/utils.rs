@@ -6,6 +6,45 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+/// Folder of the temporary files, closed to the other users of the machine.
+pub fn temp_dir() -> PathBuf {
+    #[cfg(unix)]
+    {
+        static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+        DIR.get_or_init(|| {
+            let user = std::env::var("USER").unwrap_or_default();
+            let shared = std::env::temp_dir();
+            let dir = shared.join(format!("oxytools_private_{user}"));
+            if owned_privately(&dir) {
+                return dir;
+            }
+            // The name was taken by somebody else.
+            let nanos = std::time::SystemTime::UNIX_EPOCH
+                .elapsed()
+                .map_or(0, |d| d.as_nanos());
+            let fallback = shared.join(format!("oxytools_{}_{nanos}", std::process::id()));
+            if owned_privately(&fallback) {
+                fallback
+            } else {
+                shared
+            }
+        })
+        .clone()
+    }
+    // Elsewhere the temporary folder already belongs to the user.
+    #[cfg(not(unix))]
+    std::env::temp_dir()
+}
+
+/// Changing the permissions fails on a folder of another user.
+#[cfg(unix)]
+fn owned_privately(dir: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::create_dir(dir);
+    !dir.is_symlink()
+        && std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).is_ok()
+}
+
 fn is_writable(dir: &Path) -> bool {
     if std::fs::create_dir_all(dir).is_err() {
         return false;

@@ -52,7 +52,7 @@ pub struct TrackEdit {
 }
 
 fn temp_path(extension: &str) -> PathBuf {
-    std::env::temp_dir().join(format!(
+    crate::utils::temp_dir().join(format!(
         "oxytools_mkv_{}_{}.{extension}",
         std::process::id(),
         TEMP_COUNT.fetch_add(1, Ordering::Relaxed)

@@ -316,7 +316,7 @@ pub fn convertir_avec(
 ) -> Result<(), String> {
     // One folder per conversion: several run in parallel.
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
-    let work_dir = std::env::temp_dir().join(format!(
+    let work_dir = crate::utils::temp_dir().join(format!(
         "oxytools_archive_conv_{}_{}",
         std::process::id(),
         COUNTER.fetch_add(1, Ordering::Relaxed)
