@@ -65,6 +65,7 @@ winresource = "0.1"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 eframe = { version = "0.38", default-features = false, features = ["accesskit"] }
+keyring = { version = "4.2", optional = true }
 open = "5"
 rfd = "0.18"
 
@@ -116,5 +117,5 @@ inherits = "release"
 
 [features]
 default = ["full"]
-full = ["dep:dotenvy", "dep:reqwest"]
+full = ["dep:dotenvy", "dep:keyring", "dep:reqwest"]
 screenshots = []

@@ -1,5 +1,6 @@
 //! Settings of the complete version: audio, video and the scraper.
 
+use super::secrets;
 use crate::app_state::{Core, ModuleType};
 use crate::choices::Choice;
 use crate::modules;
@@ -293,7 +294,7 @@ impl Core {
         }
     }
 
-    /// The scraper's settings, and the keys from the `.env` file.
+    /// The scraper's settings, and the keys: a chosen `.env` file, else the system store.
     pub(crate) fn load_scraper(&mut self) {
         // Load the custom .env path if saved in settings.toml
         let custom_env_path: Option<PathBuf> = {
@@ -320,6 +321,12 @@ impl Core {
             self.full.tmdb_api_key = k;
         }
         if let Ok(k) = std::env::var("FANART_API_KEY") {
+            self.full.fanart_api_key = k;
+        }
+        if let Some(k) = secrets::get(secrets::TMDB) {
+            self.full.tmdb_api_key = k;
+        }
+        if let Some(k) = secrets::get(secrets::FANART) {
             self.full.fanart_api_key = k;
         }
         if let Some(ref p) = custom_env_path {

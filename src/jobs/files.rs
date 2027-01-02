@@ -6,13 +6,17 @@ use std::path::Path;
 
 impl Core {
     #[cfg(feature = "full")]
-    pub(crate) fn save_keys(&mut self, target: &Path) {
-        let content = format!(
-            "TMDB_API_KEY={}\nFANART_API_KEY={}\n",
-            self.full.tmdb_api_key, self.full.fanart_api_key
-        );
-        self.full.scrap.status = match std::fs::write(target, content) {
-            Ok(()) => format!("✅ {}", target.to_string_lossy()),
+    pub(crate) fn save_keys(&mut self) {
+        use crate::full::secrets;
+        let saved = secrets::set(secrets::TMDB, &self.full.tmdb_api_key)
+            .and_then(|()| secrets::set(secrets::FANART, &self.full.fanart_api_key));
+        self.full.scrap.status = match saved {
+            Ok(()) => {
+                // A keys file would take over from the store at the next start.
+                self.full.keys_env_path = None;
+                self.save_config();
+                "✅ 🔑".to_string()
+            }
             Err(e) => format!("⚠️ {e}"),
         };
     }

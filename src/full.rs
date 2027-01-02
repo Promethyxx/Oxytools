@@ -4,6 +4,7 @@ pub(crate) mod batch;
 pub(crate) mod jobs;
 mod params;
 pub(crate) mod scrap_step;
+pub(crate) mod secrets;
 mod settings;
 pub mod shell;
 pub(crate) mod state;

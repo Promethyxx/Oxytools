@@ -78,7 +78,7 @@ The list shows the original and the new name before anything is changed. **Apply
 
 ## Tagging and scraping
 
-The Scrapper needs your own TMDB API key, and a Fanart key for the extra artwork. They are stored locally in a `.env` file whose location you can change.
+The Scrapper needs your own TMDB API key, and a Fanart key for the extra artwork. "Save keys" puts them in the credential store of your system (Windows Credential Manager, Secret Service or KWallet on Linux, Keychain on macOS). An existing `.env` file can still be loaded; once the keys are saved, delete it.
 
 Metadata and artwork are saved next to the media files or in an `Extras/` subfolder, where the Tag tab looks for them. Titles and summaries are requested in the language of the application. Tagging a folder leaves the videos of its `Extras/` subfolders untouched.
 

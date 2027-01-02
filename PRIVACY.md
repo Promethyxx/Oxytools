@@ -27,7 +27,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## Deleting your data
 
-Delete the `oxytools_config` folder, or the custom configuration folder if you set one, and your API key file.
+Delete the `oxytools_config` folder, or the custom configuration folder if you set one, the `Oxytools` entries of your system's credential store, and your API key file if you made one.
 
 ## Contact
 

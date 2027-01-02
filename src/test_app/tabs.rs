@@ -174,16 +174,19 @@ fn the_scraper_tab_saves_keys_and_writes_the_chosen_result_offline() -> Outcome 
     app.core.full.scrap.fetch_fanart = false;
     app.core.full.scrap.fetch_clearlogo = false;
     app.core.full.keys_env_path = Some(dir.join("keys.env"));
+    app.core.full.tmdb_api_key = "abc".into();
     let lang = app.core.lang;
     let mut screen = Screen::new(&mut app);
 
     screen.click(&mut app, lang.section_api_keys)?;
     screen.click(&mut app, lang.scrap_save_keys)?;
-    assert!(std::fs::read_to_string(dir.join("keys.env"))?.contains("TMDB_API_KEY="));
-    app.core.full.keys_env_path = Some(dir.join("no/such/keys.env"));
-    screen.step(&mut app, Vec::new());
-    screen.click(&mut app, lang.scrap_save_keys)?;
-    assert!(app.core.full.scrap.status.starts_with("⚠️"));
+    assert_eq!(
+        crate::full::secrets::get(crate::full::secrets::TMDB).as_deref(),
+        Some("abc")
+    );
+    assert_eq!(app.core.full.keys_env_path, None);
+    assert!(!dir.join("keys.env").exists());
+    app.core.full.tmdb_api_key.clear();
     screen.click(&mut app, lang.section_search)?;
     screen.click(&mut app, lang.scrap_fetch_fanart)?;
     screen.click(&mut app, lang.scrap_fetch_fanart)?;

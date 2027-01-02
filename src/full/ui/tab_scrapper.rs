@@ -17,57 +17,10 @@ impl OxytoolsApp {
                     egui::TextEdit::singleline(&mut self.core.full.fanart_api_key).password(true),
                 );
             });
-            // ── .env target path ─────────────────────────────────────
-            let default_env = self.core.config_dir().join(".env");
-            let save_target = self
-                .core
-                .full
-                .keys_env_path
-                .clone()
-                .unwrap_or_else(|| default_env.clone());
-            ui.horizontal(|ui| {
-                ui.label(self.core.lang.scrap_keys_path);
-                ui.label(
-                    egui::RichText::new(save_target.to_string_lossy())
-                        .weak()
-                        .italics(),
-                );
-                if ui.small_button(self.core.lang.scrap_browse_keys).clicked()
-                    && let Some(p) = rfd::FileDialog::new()
-                        .add_filter("env", &["env"])
-                        .set_file_name(".env")
-                        .save_file()
-                {
-                    self.core.full.keys_env_path = Some(p);
-                    self.core.save_config();
-                }
-            });
             // ── Save / Load ──────────────────────────────────────────
             ui.horizontal(|ui| {
                 if ui.button(self.core.lang.scrap_save_keys).clicked() {
-                    let target = self
-                        .core
-                        .full
-                        .keys_env_path
-                        .clone()
-                        .unwrap_or_else(|| default_env.clone());
-                    let do_write = if target.exists() {
-                        rfd::MessageDialog::new()
-                            .set_title("Oxytools")
-                            .set_description(format!(
-                                "{} — {}",
-                                target.to_string_lossy(),
-                                self.core.lang.scrap_overwrite
-                            ))
-                            .set_buttons(rfd::MessageButtons::YesNo)
-                            .show()
-                            == rfd::MessageDialogResult::Yes
-                    } else {
-                        true
-                    };
-                    if do_write {
-                        self.core.save_keys(&target);
-                    }
+                    self.core.save_keys();
                 }
                 if ui.button(self.core.lang.scrap_load_keys).clicked()
                     && let Some(p) = rfd::FileDialog::new()
