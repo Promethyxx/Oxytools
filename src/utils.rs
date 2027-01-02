@@ -123,6 +123,16 @@ pub fn csv_cell(value: &str) -> String {
     format!("\"{guard}{}\"", value.replace('"', "\"\""))
 }
 
+/// A linked folder that leads back to one of the folders holding it.
+pub fn is_loop(dir: &Path) -> bool {
+    dir.is_symlink()
+        && dir.canonicalize().is_ok_and(|target| {
+            dir.ancestors()
+                .skip(1)
+                .any(|a| a.canonicalize().is_ok_and(|a| a == target))
+        })
+}
+
 pub fn expand_to_mkv(paths: &[PathBuf]) -> Vec<PathBuf> {
     let mut result = Vec::new();
     for p in paths {
@@ -132,6 +142,9 @@ pub fn expand_to_mkv(paths: &[PathBuf]) -> Vec<PathBuf> {
                     entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
                 sub.sort();
                 for sp in &sub {
+                    if is_loop(sp) {
+                        continue;
+                    }
                     if sp.is_dir() {
                         // Trailers and bonus videos stay untouched.
                         if sp

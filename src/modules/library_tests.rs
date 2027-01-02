@@ -43,3 +43,17 @@ fn a_formula_in_a_name_stays_text() {
     let out = csv(&[issue], |_| "Name");
     assert!(out.contains("\"'=1+1.mkv\",\"'  @SUM(A1)\""), "{out}");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_link_back_to_its_own_folder_is_not_followed() -> Result<(), std::io::Error> {
+    let dir = std::env::temp_dir().join(format!("oxytools_loop_{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("a"))?;
+    std::fs::write(dir.join("a/Film.mkv"), b"")?;
+    std::os::unix::fs::symlink(&dir, dir.join("a/up"))?;
+    std::os::unix::fs::symlink(dir.join("a"), dir.join("other"))?;
+    let mut found = Vec::new();
+    videos(&dir, &mut found);
+    assert_eq!(found.len(), 2);
+    std::fs::remove_dir_all(&dir)
+}

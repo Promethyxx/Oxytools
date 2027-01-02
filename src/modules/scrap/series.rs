@@ -30,6 +30,9 @@ pub fn extract_series_info(filename: &str) -> Option<(String, u32)> {
 pub fn collect_season_numbers(paths: &[PathBuf]) -> BTreeSet<u32> {
     let mut seasons = BTreeSet::new();
     for path in paths {
+        if crate::utils::is_loop(path) {
+            continue;
+        }
         if path.is_dir() {
             if let Ok(entries) = fs::read_dir(path) {
                 let subpaths: Vec<PathBuf> =
@@ -52,6 +55,9 @@ pub(super) fn walk_dir(dir: &PathBuf) -> Vec<PathBuf> {
     if let Ok(entries) = fs::read_dir(dir) {
         for entry in entries.filter_map(|e| e.ok()) {
             let path = entry.path();
+            if crate::utils::is_loop(&path) {
+                continue;
+            }
             if path.is_dir() {
                 result.extend(walk_dir(&path));
             } else {

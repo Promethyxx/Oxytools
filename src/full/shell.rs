@@ -187,6 +187,9 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     if let Ok(rd) = std::fs::read_dir(dir) {
         for entry in rd.flatten() {
             let p = entry.path();
+            if crate::utils::is_loop(&p) {
+                continue;
+            }
             if p.is_dir() {
                 let is_extras = p
                     .file_name()

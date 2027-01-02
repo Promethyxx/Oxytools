@@ -36,6 +36,9 @@ struct Folder<'a> {
 }
 
 fn videos(path: &Path, found: &mut Vec<PathBuf>) {
+    if utils::is_loop(path) {
+        return;
+    }
     if path.is_dir() {
         let Ok(entries) = std::fs::read_dir(path) else {
             return;

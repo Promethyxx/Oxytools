@@ -130,6 +130,9 @@ pub(crate) fn confident_match<'a>(
 pub(crate) fn video_files(paths: &[PathBuf]) -> Vec<PathBuf> {
     let mut files = Vec::new();
     for path in paths {
+        if crate::utils::is_loop(path) {
+            continue;
+        }
         if path.is_dir() {
             match std::fs::read_dir(path) {
                 Ok(entries) => {

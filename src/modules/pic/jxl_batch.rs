@@ -104,6 +104,9 @@ pub(super) fn collecter_sources_jxl_inner(dir: &Path, out: &mut Vec<std::path::P
     if let Ok(entries) = std::fs::read_dir(dir) {
         for entry in entries.flatten() {
             let path = entry.path();
+            if crate::utils::is_loop(&path) {
+                continue;
+            }
             if path.is_dir() {
                 // Skip " jxl" folders already created
                 let name = path
