@@ -5,12 +5,12 @@ on:
       platform:
         description: Platform to check
         type: choice
-        options: [all, linux, windows]
+        options: [all, linux, windows, macos]
         default: all
   workflow_call:
     inputs:
       platform:
-        description: Platform to check (all, linux or windows)
+        description: Platform to check (all, linux, windows or macos)
         type: string
         default: all
 permissions:
@@ -22,7 +22,7 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 jobs:
   linux:
-    if: inputs.platform != 'windows'
+    if: inputs.platform != 'windows' && inputs.platform != 'macos'
     runs-on: ubuntu-latest
     name: Format, Clippy, tests (Linux, ${{ matrix.variant }})
     strategy:
@@ -81,7 +81,7 @@ jobs:
         } >> "$GITHUB_STEP_SUMMARY"
 
   windows:
-    if: inputs.platform != 'linux'
+    if: inputs.platform != 'linux' && inputs.platform != 'macos'
     runs-on: windows-latest
     name: Format, Clippy, tests (Windows, ${{ matrix.variant }})
     strategy:
@@ -122,6 +122,48 @@ jobs:
     - run: cargo clippy --all-targets --locked ${{ matrix.flags }} -- -D warnings
     - run: cargo test --locked ${{ matrix.flags }}
 
+  macos:
+    if: inputs.platform != 'linux' && inputs.platform != 'windows'
+    runs-on: macos-26
+    name: Format, Clippy, tests (macOS, ${{ matrix.variant }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: full
+            flags: ''
+          - variant: Core
+            flags: --no-default-features
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+    - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      with:
+        toolchain: stable
+        components: clippy, rustfmt
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: check-macos-${{ matrix.variant }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: check-macos-${{ matrix.variant }}-cargo-
+    - name: Download assets
+      if: matrix.variant == 'full'
+      run: |
+        gh release download Assets_macOS --dir bin-mac-arm --repo ${{ github.repository }}
+        chmod +x bin-mac-arm/*
+        echo "$GITHUB_WORKSPACE/bin-mac-arm" >> "$GITHUB_PATH"
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - name: Verify assets
+      if: matrix.variant == 'full'
+      run: cd bin-mac-arm && shasum -a 256 --strict -c ../.github/checksums/Assets_macOS.sha256
+    - if: matrix.variant == 'full'
+      run: cargo fmt --check
+    - run: cargo clippy --all-targets --locked ${{ matrix.flags }} -- -D warnings
+    - run: cargo test --locked ${{ matrix.flags }}
+
   deny:
     runs-on: ubuntu-latest
     name: Dependencies
@@ -130,7 +172,7 @@ jobs:
     - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
 
   cleanup:
-    needs: [linux, windows, deny]
+    needs: [linux, windows, macos, deny]
     if: ${{ !failure() && !cancelled() && github.workflow == 'Oxytools checks' }}
     runs-on: ubuntu-latest
     name: Delete previous runs
