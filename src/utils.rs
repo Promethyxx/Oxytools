@@ -10,9 +10,15 @@ fn is_writable(dir: &Path) -> bool {
     if std::fs::create_dir_all(dir).is_err() {
         return false;
     }
-    let probe = dir.join(".write_test");
-    let ok = std::fs::File::create(&probe).is_ok();
-    let _ = std::fs::remove_file(&probe);
+    // A name of our own: a file of the user is never emptied nor removed.
+    let nanos = std::time::SystemTime::UNIX_EPOCH
+        .elapsed()
+        .map_or(0, |d| d.as_nanos());
+    let probe = dir.join(format!(".write_test_{}_{nanos}", std::process::id()));
+    let ok = std::fs::File::create_new(&probe).is_ok();
+    if ok {
+        let _ = std::fs::remove_file(&probe);
+    }
     ok
 }
 
