@@ -637,3 +637,18 @@ fn a_split_rar_is_created_and_stays_split_when_modified() -> Outcome {
     }
     Ok(())
 }
+
+#[test]
+fn reading_past_the_limit_fails() {
+    let mut out = Vec::new();
+    let mut within = Borne {
+        source: &b"abcd"[..],
+        left: 4,
+    };
+    assert!(within.read_to_end(&mut out).is_ok());
+    let mut beyond = Borne {
+        source: &b"abcde"[..],
+        left: 4,
+    };
+    assert!(beyond.read_to_end(&mut out).is_err());
+}

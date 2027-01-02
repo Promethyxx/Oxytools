@@ -410,6 +410,11 @@ pub(super) fn extraire_tar(
         None => fs::File::open(input).map(|f| Box::new(Counted::new(f)) as Box<dyn Read>),
     }
     .map_err(|e| format!("Tar open error: {}", e))?;
+    let size = fs::metadata(input).map_or(0, |m| m.len());
+    let reader = Borne {
+        source: reader,
+        left: limite_extraction(size),
+    };
     tar::Archive::new(reader)
         .unpack(destination)
         .map_err(|e| format!("Tar extraction error: {}", e))

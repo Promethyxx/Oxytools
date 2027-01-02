@@ -180,7 +180,11 @@ pub(super) fn extraire_fichier(
     };
     fs::create_dir_all(destination).map_err(|e| format!("Folder creation error: {}", e))?;
     let target = destination.join(base);
-    let mut source = decompressor(input, codec).map_err(|e| format!("Open error: {}", e))?;
+    let size = fs::metadata(input).map_or(0, |m| m.len());
+    let mut source = Borne {
+        source: decompressor(input, codec).map_err(|e| format!("Open error: {}", e))?,
+        left: limite_extraction(size),
+    };
     let mut file = fs::File::create(&target).map_err(|e| format!("Creation error: {}", e))?;
     if let Err(e) = io::copy(&mut source, &mut file) {
         drop(file);

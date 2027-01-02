@@ -248,6 +248,27 @@ pub fn extraire(input: &Path, destination: &Path) -> Result<(), String> {
     extraire_avec(input, destination, None)
 }
 
+/// A thousand times the archive, and never under 50 GiB.
+fn limite_extraction(archive: u64) -> u64 {
+    archive.saturating_mul(1000).max(50 << 30)
+}
+
+/// Fails once more than `left` bytes were read.
+struct Borne<R> {
+    source: R,
+    left: u64,
+}
+
+impl<R: Read> Read for Borne<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let read = self.source.read(buffer)?;
+        self.left = self.left.checked_sub(read as u64).ok_or_else(|| {
+            io::Error::other("Archive too large once unpacked: possible decompression bomb")
+        })?;
+        Ok(read)
+    }
+}
+
 pub fn extraire_avec(
     input: &Path,
     destination: &Path,
@@ -276,6 +297,24 @@ pub fn extraire_avec(
         input,
         destination.display()
     ));
+
+    // Zip, 7z and rar announce their sizes, the others are counted while unpacked.
+    let limit = limite_extraction(taille);
+    if matches!(
+        split_suffix(&file_name_of(input)),
+        Some((_, Kind::Zip | Kind::SevenZ | Kind::Rar))
+    ) {
+        let announced = lister(input, password).map(|entries| {
+            entries
+                .iter()
+                .fold(0u64, |sum, e| sum.saturating_add(e.size))
+        });
+        if announced.is_ok_and(|total| total > limit) {
+            let e = "Archive too large once unpacked: possible decompression bomb".to_string();
+            crate::log_error(&format!("archive::extraire FAILED | {input:?} | {e}"));
+            return Err(e);
+        }
+    }
 
     let result = match split_suffix(&file_name_of(input)) {
         Some((_, Kind::Zip)) => extraire_zip(input, destination, password),
