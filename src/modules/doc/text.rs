@@ -18,7 +18,26 @@ pub(super) fn md_vers_html(texte: &str) -> String {
     let parser = pulldown_cmark::Parser::new_ext(texte, opts);
     let mut html = String::new();
     pulldown_cmark::html::push_html(&mut html, parser);
-    html
+    assainir_html(&html)
+}
+
+/// Removes scripts, event handlers and dangerous links from the HTML of a Markdown file.
+fn assainir_html(html: &str) -> String {
+    ammonia::Builder::default()
+        .add_tags(["input"])
+        .add_tag_attributes("input", ["type", "checked", "disabled"])
+        .add_tag_attributes("code", ["class"])
+        .add_tag_attributes("td", ["style"])
+        .add_tag_attributes("th", ["style"])
+        .filter_style_properties(["text-align"].into())
+        .add_url_schemes(["data"])
+        .attribute_filter(|element, _, value| {
+            let data = value.trim_start().to_ascii_lowercase().starts_with("data:");
+            let picture = element == "img" && value.trim_start().starts_with("data:image/");
+            (!data || picture).then_some(value.into())
+        })
+        .clean(html)
+        .to_string()
 }
 
 /// HTML → Markdown via htmd
@@ -443,4 +462,23 @@ pub(super) fn lire_pdf_texte(path: &Path) -> Result<String, String> {
         return Err(format!("PDF text extraction error: {}", derniere_erreur));
     }
     Ok(texte)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::md_vers_html;
+
+    #[test]
+    fn markdown_cannot_carry_a_script() {
+        let html = md_vers_html(
+            "<script>x()</script><img src=a.png onerror=x()>\n\n[a](javascript:x()) [b](data:text/html,x)\n\n- [x] done\n",
+        );
+        for gone in ["script", "onerror", "javascript:", "data:text"] {
+            assert!(!html.contains(gone), "{gone}: {html}");
+        }
+        assert!(
+            html.contains("checkbox") && html.contains("a.png"),
+            "{html}"
+        );
+    }
 }

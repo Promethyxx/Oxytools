@@ -20,6 +20,7 @@ name = "Oxytools"
 path = "src/main.rs"
 
 [dependencies]
+ammonia = "4.2"
 bzip2 = "0.6"
 dotenvy = { version = "0.15", optional = true }
 eframe = { version = "0.38", default-features = false, features = ["clipboard", "default_fonts", "links", "system_fonts", "wayland", "web_screen_reader", "wgpu", "x11"] }
