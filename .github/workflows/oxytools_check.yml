@@ -69,7 +69,7 @@ jobs:
     - run: cargo test --locked ${{ matrix.flags }}
     - name: Install cargo-llvm-cov
       if: matrix.variant == 'full'
-      run: cargo install cargo-llvm-cov --locked
+      run: cargo install cargo-llvm-cov --version 0.9.4 --locked
     - name: Coverage
       if: matrix.variant == 'full'
       run: |

@@ -43,7 +43,7 @@ jobs:
       run: tr -d '\r' < .github/checksums/Assets_Linux_x64.sha256 | (cd bin-linux-x64 && sha256sum --strict -c -)
       shell: bash
     - name: Install cargo-llvm-cov
-      run: cargo install cargo-llvm-cov --locked
+      run: cargo install cargo-llvm-cov --version 0.9.4 --locked
     - name: Coverage
       id: coverage
       run: |
