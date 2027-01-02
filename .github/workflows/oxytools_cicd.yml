@@ -70,7 +70,7 @@ jobs:
       shell: bash
 
     - name: Build executable
-      run: cargo build --release ${{ matrix.flags }} --target x86_64-pc-windows-msvc
+      run: cargo build --release --locked ${{ matrix.flags }} --target x86_64-pc-windows-msvc
       env:
         RUSTFLAGS: -C target-feature=+crt-static
 
@@ -80,7 +80,7 @@ jobs:
 
     - name: Build context menu
       if: matrix.variant == 'full'
-      run: cargo build --release -p oxytools_shell --target x86_64-pc-windows-msvc
+      run: cargo build --release --locked -p oxytools_shell --target x86_64-pc-windows-msvc
       env:
         RUSTFLAGS: -C target-feature=+crt-static
 
@@ -267,7 +267,7 @@ jobs:
       shell: bash
 
     - name: Build executable
-      run: cargo build --release ${{ matrix.flags }} --target x86_64-unknown-linux-gnu
+      run: cargo build --release --locked ${{ matrix.flags }} --target x86_64-unknown-linux-gnu
 
     - name: Setup Flatpak runtime
       run: |
