@@ -113,6 +113,16 @@ pub fn output_stems(files: &[PathBuf]) -> HashMap<PathBuf, String> {
     stems
 }
 
+/// A quoted CSV cell. A spreadsheet must not run what a name or a metadata carries.
+pub fn csv_cell(value: &str) -> String {
+    let formula = value
+        .trim_start_matches(' ')
+        .starts_with(['=', '+', '@', '\t', '\r', '\n'])
+        || (value.starts_with('-') && value.parse::<f64>().is_err());
+    let guard = if formula { "'" } else { "" };
+    format!("\"{guard}{}\"", value.replace('"', "\"\""))
+}
+
 pub fn expand_to_mkv(paths: &[PathBuf]) -> Vec<PathBuf> {
     let mut result = Vec::new();
     for p in paths {

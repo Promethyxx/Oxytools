@@ -1,3 +1,4 @@
+use crate::utils;
 use std::fmt::Write as _;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -377,28 +378,21 @@ pub fn csv(reports: &[Report]) -> String {
             columns.push(name);
         }
     }
-    let cell = |value: &str| {
-        // A spreadsheet must not run what a file carries in its metadata.
-        let formula = value.starts_with(['=', '+', '@', '\t', '\r'])
-            || (value.starts_with('-') && value.parse::<f64>().is_err());
-        let guard = if formula { "'" } else { "" };
-        format!("\"{guard}{}\"", value.replace('"', "\"\""))
-    };
     // The byte order mark makes Excel read the file as UTF-8.
     let mut out = String::from("\u{feff}\"File\"");
     for column in &columns {
-        let _ = write!(out, ";{}", cell(column));
+        let _ = write!(out, ";{}", utils::csv_cell(column));
     }
     out.push_str("\r\n");
     for report in reports {
-        out.push_str(&cell(&report.file.to_string_lossy()));
+        out.push_str(&utils::csv_cell(&report.file.to_string_lossy()));
         for column in &columns {
             let value = report
                 .rows
                 .iter()
                 .find(|(name, _)| name == column)
                 .map_or("", |(_, value)| value);
-            let _ = write!(out, ";{}", cell(value));
+            let _ = write!(out, ";{}", utils::csv_cell(value));
         }
         out.push_str("\r\n");
     }

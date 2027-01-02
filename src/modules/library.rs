@@ -179,14 +179,13 @@ pub fn check(roots: &[PathBuf]) -> Vec<Issue> {
 
 /// One row per issue, `labels` giving the name of each kind.
 pub fn csv(issues: &[Issue], labels: impl Fn(Kind) -> &'static str) -> String {
-    let cell = |text: &str| format!("\"{}\"", text.replace('"', "\"\""));
     let mut out = String::from("\u{feff}");
     for issue in issues {
         out.push_str(&format!(
             "{},{},{}\r\n",
-            cell(labels(issue.kind)),
-            cell(&issue.file.display().to_string()),
-            cell(&issue.detail)
+            utils::csv_cell(labels(issue.kind)),
+            utils::csv_cell(&issue.file.display().to_string()),
+            utils::csv_cell(&issue.detail)
         ));
     }
     out
