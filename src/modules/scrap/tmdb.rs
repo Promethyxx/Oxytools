@@ -1,4 +1,5 @@
 use super::*;
+use std::io::Read;
 
 #[cfg(feature = "full")]
 pub(super) fn request_error(e: reqwest::Error) -> String {
@@ -32,28 +33,53 @@ pub(super) fn get_json(request: RequestBuilder) -> Result<Value, String> {
             None => format!("HTTP {status}"),
         });
     }
-    response.json::<Value>().map_err(request_error)
+    serde_json::from_slice(&read_capped(response, MAX_ANSWER)?).map_err(|e| e.to_string())
+}
+
+#[cfg(feature = "full")]
+/// Far above what a metadata answer or a picture weighs.
+const MAX_ANSWER: u64 = 64 * 1024 * 1024;
+
+#[cfg(feature = "full")]
+pub(super) fn read_capped(source: impl Read, limit: u64) -> Result<Vec<u8>, String> {
+    let mut data = Vec::new();
+    source
+        .take(limit + 1)
+        .read_to_end(&mut data)
+        .map_err(|e| e.to_string())?;
+    if data.len() as u64 > limit {
+        return Err("answer too large".to_string());
+    }
+    Ok(data)
 }
 
 #[cfg(feature = "full")]
 /// Downloads a file. An error page is never taken for the file.
 pub(super) fn get_bytes(client: &Client, url: &str) -> Result<Vec<u8>, String> {
-    client
+    let response = client
         .get(url)
         .send()
         .and_then(|response| response.error_for_status())
-        .and_then(|response| response.bytes())
-        .map(|bytes| bytes.to_vec())
-        .map_err(request_error)
+        .map_err(request_error)?;
+    read_capped(response, MAX_ANSWER)
 }
 
 #[cfg(feature = "full")]
 pub(super) fn save_image(client: &Client, url: &str, out_path: &Path) {
-    let saved = get_bytes(client, url)
+    let saved = https_only(url)
+        .and_then(|()| get_bytes(client, url))
         .and_then(|bytes| fs::write(out_path, bytes).map_err(|e| e.to_string()));
     if let Err(e) = saved {
         crate::log_warn(&format!("scrap: image not saved | {out_path:?}: {e}"));
     }
+}
+
+#[cfg(feature = "full")]
+/// Picture addresses come from the answers of the services: nothing else is followed.
+fn https_only(url: &str) -> Result<(), String> {
+    url.starts_with("https://")
+        .then_some(())
+        .ok_or_else(|| "not an https address".to_string())
 }
 
 #[cfg(feature = "full")]
@@ -63,7 +89,8 @@ pub fn download_image_bytes(poster_path: &str) -> Option<Vec<u8>> {
     } else {
         format!("https://image.tmdb.org/t/p/w92{poster_path}")
     };
-    get_bytes(&Client::new(), &url)
+    https_only(&url)
+        .and_then(|()| get_bytes(&Client::new(), &url))
         .inspect_err(|e| crate::log_warn(&format!("scrap: no poster preview | {e}")))
         .ok()
 }
