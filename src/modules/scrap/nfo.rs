@@ -291,26 +291,17 @@ pub fn save_metadata(
     let is_series = data.is_series;
     let logo_url = if is_series {
         if let Some(tvdb) = tvdb_id {
-            format!(
-                "https://webservice.fanart.tv/v3/tv/{}?api_key={}",
-                tvdb, fanart_api_key
-            )
+            format!("https://webservice.fanart.tv/v3/tv/{}", tvdb)
         } else {
-            format!(
-                "https://webservice.fanart.tv/v3/tv/{}?api_key={}",
-                tmdb_id, fanart_api_key
-            )
+            format!("https://webservice.fanart.tv/v3/tv/{}", tmdb_id)
         }
     } else {
-        format!(
-            "https://webservice.fanart.tv/v3/movies/{}?api_key={}",
-            tmdb_id, fanart_api_key
-        )
+        format!("https://webservice.fanart.tv/v3/movies/{}", tmdb_id)
     };
 
     let out_logo_path = posters_dir.join(format!("{}_clearlogo.png", base_name));
     downloads.push(std::thread::spawn(move || {
-        if let Ok(json) = get_json(client.get(&logo_url))
+        if let Ok(json) = get_json(client.get(&logo_url).query(&[("api_key", &fanart_api_key)]))
             .inspect_err(|e| crate::log_warn(&format!("scrap: no logo | {e}")))
         {
             let logo_path = if is_series {
@@ -656,19 +647,13 @@ pub fn save_series_metadata(
     let tmdb_id = data.id;
     let tvdb_id = data.tvdb_id;
     let logo_url = if let Some(tvdb) = tvdb_id {
-        format!(
-            "https://webservice.fanart.tv/v3/tv/{}?api_key={}",
-            tvdb, fanart_api_key
-        )
+        format!("https://webservice.fanart.tv/v3/tv/{}", tvdb)
     } else {
-        format!(
-            "https://webservice.fanart.tv/v3/tv/{}?api_key={}",
-            tmdb_id, fanart_api_key
-        )
+        format!("https://webservice.fanart.tv/v3/tv/{}", tmdb_id)
     };
     let out_logo = extras_dir.join(format!("{}_clearlogo.png", base_name));
     downloads.push(std::thread::spawn(move || {
-        if let Ok(json) = get_json(client.get(&logo_url))
+        if let Ok(json) = get_json(client.get(&logo_url).query(&[("api_key", &fanart_api_key)]))
             .inspect_err(|e| crate::log_warn(&format!("scrap: no logo | {e}")))
         {
             let url = json["hdtvlogo"]
