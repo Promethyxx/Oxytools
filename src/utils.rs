@@ -50,7 +50,7 @@ pub fn default_config_dir() -> PathBuf {
 }
 
 /// Writes `path` in one go: an interruption leaves the earlier content whole.
-pub fn write_atomic(path: &Path, content: &str) -> std::io::Result<()> {
+pub fn write_atomic(path: &Path, content: impl AsRef<[u8]>) -> std::io::Result<()> {
     use std::io::Write;
     // The target of a link is what gets replaced.
     let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
@@ -59,7 +59,7 @@ pub fn write_atomic(path: &Path, content: &str) -> std::io::Result<()> {
     let partial = PathBuf::from(partial);
     let written = std::fs::File::create(&partial)
         .and_then(|mut file| {
-            file.write_all(content.as_bytes())?;
+            file.write_all(content.as_ref())?;
             file.sync_all()
         })
         .and_then(|()| std::fs::rename(&partial, &path));

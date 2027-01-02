@@ -67,7 +67,7 @@ pub(super) fn encoder_jxl(img: &DynamicImage, output: &Path) -> Result<(), Strin
     JxlSimpleEncoder::new(&pixels, opts)
         .encode(&mut buf)
         .map_err(|e| format!("JXL encoding failed: {e:?}"))?;
-    std::fs::write(output, &buf).map_err(|e| e.to_string())
+    crate::utils::write_atomic(output, &buf).map_err(|e| e.to_string())
 }
 
 /// Decodes JXL to DynamicImage via jxl-oxide
