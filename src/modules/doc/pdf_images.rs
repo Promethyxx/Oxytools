@@ -110,7 +110,9 @@ fn parcourir(
                             mesures.fiable = false;
                             continue;
                         }
-                        let Ok(interne) = flux.decompressed_content() else {
+                        let Ok(interne) =
+                            flux.decompressed_content_with_limit(crate::modules::doc::MAX_STREAM)
+                        else {
                             mesures.fiable = false;
                             continue;
                         };
@@ -296,7 +298,8 @@ fn recompresser(doc: &Document, id: ObjectId, ppi: f64) -> Option<Stream> {
                     return None;
                 }
             }
-            flux.decompressed_content().ok()?
+            flux.decompressed_content_with_limit(crate::modules::doc::MAX_STREAM)
+                .ok()?
         }
         _ => return None,
     };

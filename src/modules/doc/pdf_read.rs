@@ -197,7 +197,9 @@ impl Reading {
                             }
                         }
                         Ok(b"Form") if depth < MAX_FORM_DEPTH => {
-                            let Ok(inner) = stream.decompressed_content() else {
+                            let Ok(inner) = stream
+                                .decompressed_content_with_limit(crate::modules::doc::MAX_STREAM)
+                            else {
                                 continue;
                             };
                             let own = stream
@@ -246,7 +248,9 @@ fn pdf_picture(doc: &Document, stream: &Stream, size: (f64, f64)) -> Option<Pict
             let raw = if filters.is_empty() {
                 stream.content.clone()
             } else {
-                stream.decompressed_content().ok()?
+                stream
+                    .decompressed_content_with_limit(crate::modules::doc::MAX_STREAM)
+                    .ok()?
             };
             let components = composantes(doc, &stream.dict)?;
             let image = match components {

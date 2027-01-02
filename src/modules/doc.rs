@@ -8,6 +8,9 @@ use lopdf::encryption::crypt_filters::{Aes256CryptFilter, CryptFilter};
 use lopdf::encryption::{EncryptionState, EncryptionVersion, Permissions};
 use lopdf::{Document, Object, ObjectId, SaveOptions, Stream, dictionary};
 
+/// Largest PDF stream unpacked in memory.
+const MAX_STREAM: usize = 256 * 1024 * 1024;
+
 mod convert;
 mod helvetica_metrics;
 mod model;
