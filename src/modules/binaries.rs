@@ -319,8 +319,13 @@ pub fn silent_cmd(program: PathBuf) -> Command {
 
 fn get_tool(name: &str) -> PathBuf {
     #[cfg(feature = "full")]
-    if let Some(path) = extraction::tool(name) {
-        return path;
+    {
+        if let Some(path) = extraction::tool(name) {
+            return path;
+        }
+        crate::log_warn(&format!(
+            "binaries: no bundled {name}, using the one of the system"
+        ));
     }
     // Nothing bundled: search the system PATH first, and only fall back
     // to the Flatpak path if nothing was found.
