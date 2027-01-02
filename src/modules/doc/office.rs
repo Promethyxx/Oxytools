@@ -9,6 +9,8 @@ use std::collections::HashMap;
 
 /// Deeper elements are dropped, so that the recursive walks stay bounded
 const MAX_DEPTH: usize = 200;
+/// Largest part read from a document: a few kilobytes of ZIP can unpack to gigabytes.
+const MAX_PART: u64 = 256 * 1024 * 1024;
 
 #[derive(Default)]
 struct Node {
@@ -137,6 +139,13 @@ fn parse(xml: &str) -> Result<Node, String> {
     stack.pop().ok_or_else(|| "Empty XML".to_string())
 }
 
+/// `None` when the content is unreadable or larger than `limit`.
+fn read_capped(source: impl Read, limit: u64) -> Option<Vec<u8>> {
+    let mut data = Vec::new();
+    source.take(limit + 1).read_to_end(&mut data).ok()?;
+    (data.len() as u64 <= limit).then_some(data)
+}
+
 struct Package(zip::ZipArchive<std::fs::File>);
 
 impl Package {
@@ -149,10 +158,8 @@ impl Package {
     }
 
     fn bytes(&mut self, name: &str) -> Option<Vec<u8>> {
-        let mut part = self.0.by_name(name).ok()?;
-        let mut data = Vec::new();
-        part.read_to_end(&mut data).ok()?;
-        Some(data)
+        let part = self.0.by_name(name).ok()?;
+        read_capped(part, MAX_PART)
     }
 
     fn xml(&mut self, name: &str) -> Result<Node, String> {
@@ -866,4 +873,15 @@ pub(super) fn lire_odt(path: &Path) -> Result<Contenu, String> {
         blocks,
         page: odt.page,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read_capped;
+
+    #[test]
+    fn a_part_over_the_limit_is_refused() {
+        assert_eq!(read_capped(&b"abcd"[..], 4), Some(b"abcd".to_vec()));
+        assert_eq!(read_capped(&b"abcde"[..], 4), None);
+    }
 }
