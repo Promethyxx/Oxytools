@@ -73,13 +73,17 @@ impl Journal {
             return Self::default();
         };
         let file = dir.join(FILE);
-        let saved: Saved = match std::fs::read_to_string(&file) {
-            Ok(text) => toml::from_str(&text).unwrap_or_else(|e| {
-                crate::log_warn(&format!("queue: not read | {e}"));
-                Saved::default()
-            }),
-            Err(_) => Saved::default(),
+        let read = match std::fs::read_to_string(&file) {
+            Ok(text) => toml::from_str(&text).map_err(|e| e.to_string()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Saved::default()),
+            Err(e) => Err(e.to_string()),
         };
+        let saved = read.unwrap_or_else(|e| {
+            // Kept under another name: the next save would overwrite it.
+            let kept = crate::utils::set_aside(&file);
+            crate::log_warn(&format!("queue: not read | {e} | kept as {kept:?}"));
+            Saved::default()
+        });
         let mut journal = Self {
             file: Some(file),
             _lock: Some(lock),

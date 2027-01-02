@@ -76,3 +76,14 @@ fn a_queued_batch_runs_with_its_own_settings() -> Result<(), String> {
     assert!(app.selection.current_files.is_empty());
     std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())
 }
+
+#[test]
+fn an_unreadable_queue_is_kept_aside() -> Result<(), String> {
+    let dir = std::env::temp_dir().join(format!("oxytools_queue_bad_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("queue.toml"), "not = [toml").map_err(|e| e.to_string())?;
+    assert!(Journal::open(&dir).entries.is_empty());
+    let kept = std::fs::read_to_string(dir.join("queue.toml.bad")).map_err(|e| e.to_string())?;
+    assert_eq!(kept, "not = [toml");
+    std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())
+}
