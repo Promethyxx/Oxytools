@@ -1,3 +1,38 @@
+## [1.33.0] - 2027-01-02
+
+### 🚀 Features
+
+- *(scrap)* Keep the API keys in the system credential store
+
+### 🐛 Bug Fixes
+
+- *(pic)* Keep the JXL pivot in memory to avoid name collisions
+- *(mkv)* Replace the snapshot only once the new one is complete
+- *(scrap)* Never save an HTTP error page as a series image
+- *(rename)* Keep the spaces and # of saved replace rules
+- *(scrap)* Report the NFO files that cannot be written
+- *(library)* Keep formulas as text in the CSV export
+- *(queue)* Set an unreadable queue aside instead of overwriting it
+- *(files)* Do not follow links that loop back to a parent folder
+- *(binaries)* Log when a system binary replaces a bundled one
+- *(doc)* Limit the size of the parts read from office documents
+- *(pic)* Write the JXL files atomically
+- *(scrap)* Encode the Fanart key as a query parameter
+- *(files)* Never overwrite a file when testing that a folder is writable
+- *(files)* Keep temporary files in a private folder
+- *(doc)* Sanitize the HTML made from Markdown
+- *(scrap)* Require https for pictures and cap the size of the answers
+- *(doc)* Limit the size of unpacked PDF streams
+- *(archive)* Refuse decompression bombs
+
+### ⚙️ Miscellaneous Tasks
+
+- Build with the locked dependencies
+- Pin the versions of the cargo tools
+
+### 💼 Other
+
+- Make dotenvy part of the full feature
 ## [1.32.1] - 2027-01-01
 
 ### 🐛 Bug Fixes
